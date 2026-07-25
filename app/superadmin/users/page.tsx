@@ -8,6 +8,7 @@ import {
   User,
   Calendar,
   Lightning,
+  CheckSquare,
   CaretLeft,
   CaretRight,
   FunnelSimple,
@@ -37,6 +38,16 @@ type Profile = {
   credit_balance?: number;
   asset_count?: number;
   public_asset_count?: number;
+};
+
+type CreditBalanceRow = {
+  user_id: string;
+  balance: number | null;
+};
+
+type AssetCountRow = {
+  owner_id: string;
+  is_public: boolean | null;
 };
 
 type SortField =
@@ -79,6 +90,18 @@ export default function SuperAdminUsersPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  const [adminUserId, setAdminUserId] = useState<string | null>(null);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [grantCredits, setGrantCredits] = useState("100");
+  const [grantNote, setGrantNote] = useState("");
+  const [grantScope, setGrantScope] = useState<"selected" | "filtered">(
+    "selected",
+  );
+  const [grantLoading, setGrantLoading] = useState(false);
+  const [grantMessage, setGrantMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Filters
   const [sortField, setSortField] = useState<SortField>("created_at");
@@ -96,11 +119,16 @@ export default function SuperAdminUsersPage() {
     loadProfiles();
   }, []);
 
+  function getErrorMessage(error: unknown) {
+    return error instanceof Error ? error.message : "Failed to grant credits";
+  }
+
   async function loadProfiles() {
     try {
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser();
+      setAdminUserId(currentUser?.id || null);
 
       const { data: profilesData, error: profilesError } = await supabase
         .from("profiles")
@@ -118,13 +146,13 @@ export default function SuperAdminUsersPage() {
         .select("owner_id, is_public");
 
       const creditsMap: Record<string, number> = {};
-      (creditsData || []).forEach((c: any) => {
+      ((creditsData || []) as CreditBalanceRow[]).forEach((c) => {
         creditsMap[c.user_id] = c.balance ?? 0;
       });
 
       const assetCountMap: Record<string, number> = {};
       const publicAssetCountMap: Record<string, number> = {};
-      (assetCounts || []).forEach((a: any) => {
+      ((assetCounts || []) as AssetCountRow[]).forEach((a) => {
         assetCountMap[a.owner_id] = (assetCountMap[a.owner_id] || 0) + 1;
         if (a.is_public) {
           publicAssetCountMap[a.owner_id] =
@@ -201,6 +229,26 @@ export default function SuperAdminUsersPage() {
     } finally {
       setBanLoading(null);
     }
+  }
+
+  function toggleUserSelection(profileId: string) {
+    setSelectedUserIds((prev) =>
+      prev.includes(profileId)
+        ? prev.filter((id) => id !== profileId)
+        : [...prev, profileId],
+    );
+  }
+
+  function togglePageSelection() {
+    const pageIds = paginatedProfiles.map((profile) => profile.id);
+    const allSelected = pageIds.every((id) => selectedUserIds.includes(id));
+
+    setSelectedUserIds((prev) => {
+      if (allSelected) {
+        return prev.filter((id) => !pageIds.includes(id));
+      }
+      return Array.from(new Set([...prev, ...pageIds]));
+    });
   }
 
   const filteredProfiles = useMemo(() => {
@@ -291,7 +339,8 @@ export default function SuperAdminUsersPage() {
 
     // Sort
     result.sort((a, b) => {
-      let valA: any, valB: any;
+      let valA: number | string = 0;
+      let valB: number | string = 0;
       if (sortField === "created_at") {
         valA = new Date(a.created_at).getTime();
         valB = new Date(b.created_at).getTime();
@@ -327,25 +376,100 @@ export default function SuperAdminUsersPage() {
     sortOrder,
   ]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    searchTerm,
-    creditFilter,
-    joinedFilter,
-    communityRole,
-    profileFilter,
-    stripeFilter,
-    activityFilter,
-    sortField,
-    sortOrder,
-  ]);
-
   const totalPages = Math.ceil(filteredProfiles.length / PAGE_SIZE);
+  const safeCurrentPage = Math.min(currentPage, Math.max(totalPages, 1));
   const paginatedProfiles = filteredProfiles.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
+    (safeCurrentPage - 1) * PAGE_SIZE,
+    safeCurrentPage * PAGE_SIZE,
   );
+  const allPageSelected =
+    paginatedProfiles.length > 0 &&
+    paginatedProfiles.every((profile) => selectedUserIds.includes(profile.id));
+  const selectedCount = selectedUserIds.length;
+  const filteredCount = filteredProfiles.length;
+
+  async function submitGrant() {
+    const credits = Math.floor(Number(grantCredits));
+    const userIds =
+      grantScope === "filtered"
+        ? filteredProfiles.map((profile) => profile.id)
+        : selectedUserIds;
+
+    if (!adminUserId) {
+      setGrantMessage({ type: "error", text: "Unable to verify superadmin." });
+      return;
+    }
+
+    if (!userIds.length) {
+      setGrantMessage({
+        type: "error",
+        text:
+          grantScope === "filtered"
+            ? "No users match the current filters."
+            : "Select at least one user.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(credits) || credits < 0) {
+      setGrantMessage({
+        type: "error",
+        text: "Enter a valid credit amount 0 or greater.",
+      });
+      return;
+    }
+
+    setGrantLoading(true);
+    setGrantMessage(null);
+
+    try {
+      const res = await fetch("/api/admin/credits/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adminId: adminUserId,
+          userIds,
+          credits,
+          note: grantNote,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to grant credits");
+      }
+
+      const grantedIdSet = new Set(userIds);
+      setProfiles((prev) =>
+        prev.map((profile) =>
+          grantedIdSet.has(profile.id)
+            ? {
+                ...profile,
+                credit_balance: (profile.credit_balance ?? 0) + credits,
+              }
+            : profile,
+        ),
+      );
+
+      if (grantScope === "selected") {
+        setSelectedUserIds([]);
+      }
+
+      setGrantNote("");
+      setGrantMessage({
+        type: "success",
+        text: `Granted ${credits.toLocaleString()} credits to ${data.grantedUsers} user${data.grantedUsers === 1 ? "" : "s"}.`,
+      });
+    } catch (error: unknown) {
+      setGrantMessage({
+        type: "error",
+        text: getErrorMessage(error),
+      });
+    } finally {
+      setGrantLoading(false);
+    }
+  }
 
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
@@ -441,6 +565,90 @@ export default function SuperAdminUsersPage() {
             className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
           />
         </div>
+      </div>
+
+      <div className="border border-white/10 bg-white/[0.02] p-4 mb-4">
+        <div className="flex items-start justify-between gap-4 mb-4 flex-wrap">
+          <div>
+            <h2 className="text-sm uppercase tracking-[0.18em] text-gray-400 mb-1">
+              Free Credit Grant
+            </h2>
+            <p className="text-sm text-gray-500">
+              Give bonus credits to selected users or everyone in the current filtered list.
+            </p>
+          </div>
+          <div className="text-xs text-gray-500">
+            Selected: {selectedCount} | Filtered: {filteredCount}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[180px_220px_minmax(0,1fr)_auto] gap-3 items-end">
+          <div>
+            <label className="text-xs text-gray-500 uppercase tracking-wider mb-1.5 block">
+              Scope
+            </label>
+            <select
+              value={grantScope}
+              onChange={(e) =>
+                setGrantScope(e.target.value as "selected" | "filtered")
+              }
+              className={selectClass + " w-full"}
+            >
+              <option value="selected">Selected Users</option>
+              <option value="filtered">All Filtered Users</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs text-gray-500 uppercase tracking-wider mb-1.5 block">
+              Credits Each
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={grantCredits}
+              onChange={(e) => setGrantCredits(e.target.value)}
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs text-gray-500 uppercase tracking-wider mb-1.5 block">
+              Note
+            </label>
+            <input
+              type="text"
+              placeholder="Optional note for transaction history"
+              value={grantNote}
+              onChange={(e) => setGrantNote(e.target.value)}
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+            />
+          </div>
+
+          <button
+            onClick={submitGrant}
+            disabled={
+              grantLoading ||
+              (grantScope === "selected" ? selectedCount === 0 : filteredCount === 0)
+            }
+            className="h-[42px] px-4 bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {grantLoading ? "Granting..." : "Grant Credits"}
+          </button>
+        </div>
+
+        {grantMessage && (
+          <div
+            className={`mt-3 px-3 py-2 text-sm border ${
+              grantMessage.type === "success"
+                ? "bg-green-500/10 text-green-300 border-green-500/20"
+                : "bg-red-500/10 text-red-300 border-red-500/20"
+            }`}
+          >
+            {grantMessage.text}
+          </div>
+        )}
       </div>
 
       {/* Filters Panel */}
@@ -689,6 +897,18 @@ export default function SuperAdminUsersPage() {
         <table className="w-full text-sm">
           <thead className="bg-white/5 sticky top-0">
             <tr className="text-left text-gray-400">
+              <th className="p-3 w-12">
+                <button
+                  onClick={togglePageSelection}
+                  className="cursor-pointer text-gray-400 hover:text-white transition-colors"
+                  title={allPageSelected ? "Unselect page" : "Select page"}
+                >
+                  <CheckSquare
+                    size={18}
+                    weight={allPageSelected ? "fill" : "regular"}
+                  />
+                </button>
+              </th>
               <th className="p-3">User</th>
               <th className="p-3">Credits</th>
               <th className="p-3">Assets</th>
@@ -701,7 +921,7 @@ export default function SuperAdminUsersPage() {
           <tbody>
             {paginatedProfiles.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-500">
+                <td colSpan={8} className="p-8 text-center text-gray-500">
                   No users found matching your filters
                 </td>
               </tr>
@@ -712,6 +932,18 @@ export default function SuperAdminUsersPage() {
                   onClick={() => router.push(`/superadmin/users/${profile.id}`)}
                   className="border-t border-white/10 hover:bg-white/5 transition-colors cursor-pointer"
                 >
+                  <td className="p-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedUserIds.includes(profile.id)}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        toggleUserSelection(profile.id);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-4 h-4 cursor-pointer accent-red-500"
+                    />
+                  </td>
                   {/* User */}
                   <td className="p-3">
                     <div className="flex items-center gap-3">
@@ -845,8 +1077,11 @@ export default function SuperAdminUsersPage() {
 
           <div className="flex items-center gap-1">
             <button
-              onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); topRef.current?.scrollIntoView({ behavior: "smooth" }); }}
-              disabled={currentPage === 1}
+              onClick={() => {
+                setCurrentPage((p) => Math.max(1, p - 1));
+                topRef.current?.scrollIntoView({ behavior: "smooth" });
+              }}
+              disabled={safeCurrentPage === 1}
               className="p-2 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <CaretLeft size={16} />
@@ -860,9 +1095,12 @@ export default function SuperAdminUsersPage() {
               ) : (
                 <button
                   key={page}
-                  onClick={() => { setCurrentPage(page); topRef.current?.scrollIntoView({ behavior: "smooth" }); }}
+                  onClick={() => {
+                    setCurrentPage(page);
+                    topRef.current?.scrollIntoView({ behavior: "smooth" });
+                  }}
                   className={`min-w-[32px] h-8 px-2 transition-colors cursor-pointer ${
-                    currentPage === page
+                    safeCurrentPage === page
                       ? "bg-red-500/20 text-red-400 border border-red-500/30"
                       : "hover:bg-white/10 text-gray-400 border border-transparent"
                   }`}
@@ -873,8 +1111,11 @@ export default function SuperAdminUsersPage() {
             )}
 
             <button
-              onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); topRef.current?.scrollIntoView({ behavior: "smooth" }); }}
-              disabled={currentPage === totalPages}
+              onClick={() => {
+                setCurrentPage((p) => Math.min(totalPages, p + 1));
+                topRef.current?.scrollIntoView({ behavior: "smooth" });
+              }}
+              disabled={safeCurrentPage === totalPages}
               className="p-2 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <CaretRight size={16} />
