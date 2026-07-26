@@ -14,6 +14,9 @@ import {
   Link as LinkIcon,
   CaretLeft,
   CaretRight,
+  Flag,
+  X,
+  Warning,
 } from "phosphor-react";
 
 type Asset = {
@@ -34,6 +37,7 @@ type Asset = {
   last_agent_action: string | null;
   last_agent_run_at: string | null;
   manual_override_until: string | null;
+  moderation_status?: string | null;
 };
 
 type AssetMetadata = {
@@ -55,6 +59,14 @@ type RemixRelation = {
 };
 
 const PAGE_SIZE = 15;
+const REPORT_REASON_OPTIONS = [
+  { value: "copyright", label: "Copyright / DMCA" },
+  { value: "nudity", label: "Nudity / Explicit" },
+  { value: "violence", label: "Violence / Gore" },
+  { value: "hate_speech", label: "Hate Speech" },
+  { value: "spam", label: "Spam / Misleading" },
+  { value: "other", label: "Other" },
+] as const;
 
 function storageUrl(path?: string | null) {
   if (!path) return null;
@@ -106,6 +118,10 @@ export default function MarketplacePage() {
     metadata: 1,
     remix: 1,
   });
+  const [assetActionModal, setAssetActionModal] = useState<Asset | null>(null);
+  const [assetActionReason, setAssetActionReason] = useState<string>("copyright");
+  const [assetActionNote, setAssetActionNote] = useState("");
+  const [assetActionLoading, setAssetActionLoading] = useState<"flag" | "remove" | null>(null);
 
   const [loading, setLoading] = useState(true);
 
@@ -122,37 +138,38 @@ export default function MarketplacePage() {
     currentPage * PAGE_SIZE
   );
 
+  async function loadData() {
+    setLoading(true);
+    const [assetsRes, metadataRes, remixRes] = await Promise.all([
+      supabase
+        .from("assets")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabase.from("asset_metadata").select("*"),
+      supabase
+        .from("remix_relations")
+        .select("*")
+        .order("created_at", { ascending: false }),
+    ]);
+
+    if (assetsRes.data) {
+      setAssets(assetsRes.data);
+      setFilteredAssets(assetsRes.data);
+    }
+    if (metadataRes.data) {
+      setMetadata(metadataRes.data);
+      setFilteredMetadata(metadataRes.data);
+    }
+    if (remixRes.data) {
+      setRemixRelations(remixRes.data);
+      setFilteredRemixRelations(remixRes.data);
+    }
+
+    setLoading(false);
+  }
+
   // Load all data
   useEffect(() => {
-    const loadData = async () => {
-      const [assetsRes, metadataRes, remixRes] = await Promise.all([
-        supabase
-          .from("assets")
-          .select("*")
-          .order("created_at", { ascending: false }),
-        supabase.from("asset_metadata").select("*"),
-        supabase
-          .from("remix_relations")
-          .select("*")
-          .order("created_at", { ascending: false }),
-      ]);
-
-      if (assetsRes.data) {
-        setAssets(assetsRes.data);
-        setFilteredAssets(assetsRes.data);
-      }
-      if (metadataRes.data) {
-        setMetadata(metadataRes.data);
-        setFilteredMetadata(metadataRes.data);
-      }
-      if (remixRes.data) {
-        setRemixRelations(remixRes.data);
-        setFilteredRemixRelations(remixRes.data);
-      }
-
-      setLoading(false);
-    };
-
     loadData();
   }, []);
 
@@ -408,6 +425,45 @@ export default function MarketplacePage() {
     );
   };
 
+  async function submitAssetAction(action: "flag" | "remove") {
+    if (!assetActionModal) return;
+
+    setAssetActionLoading(action);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const res = await fetch("/api/admin/marketplace/flag", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({
+          asset_id: assetActionModal.id,
+          reason: assetActionReason,
+          description: assetActionNote,
+          action,
+        }),
+      }).then((r) => r.json());
+
+      if (!res.success) {
+        alert(res.error || "Failed to update asset moderation status.");
+        return;
+      }
+
+      setAssetActionModal(null);
+      setAssetActionNote("");
+      setAssetActionReason("copyright");
+      await loadData();
+    } catch (error: any) {
+      alert(error?.message || "Failed to update asset moderation status.");
+    } finally {
+      setAssetActionLoading(null);
+    }
+  }
+
   // if (loading) {
   //   return (
   //     <div className="flex items-center justify-center min-h-[calc(100vh-6rem)]">
@@ -519,16 +575,18 @@ export default function MarketplacePage() {
                   <th className="p-3">Featured</th>
                   <th className="p-3">Purchases</th>
                   <th className="p-3">Public</th>
+                  <th className="p-3">Moderation</th>
                   <th className="p-3">Agent Mode</th>
                   <th className="p-3">Last Action</th>
                   <th className="p-3">Created</th>
                   <th className="p-3">ID</th>
+                  <th className="p-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredAssets.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="p-8 text-center text-gray-500">
+                    <td colSpan={13} className="p-8 text-center text-gray-500">
                       No assets found
                     </td>
                   </tr>
@@ -623,6 +681,19 @@ export default function MarketplacePage() {
                           <span className="text-gray-500">No</span>
                         )}
                       </td>
+                      <td className="p-3 text-xs">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-1 ${
+                            asset.moderation_status === "removed"
+                              ? "border-red-500/30 bg-red-500/15 text-red-300"
+                              : asset.moderation_status?.startsWith("flagged")
+                                ? "border-yellow-500/30 bg-yellow-500/15 text-yellow-300"
+                                : "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                          }`}
+                        >
+                          {asset.moderation_status || "approved"}
+                        </span>
+                      </td>
                       <td className="p-3 text-xs">{asset.agent_mode || "—"}</td>
                       <td className="p-3 text-xs">
                         {asset.last_agent_action || "—"}
@@ -634,6 +705,19 @@ export default function MarketplacePage() {
                         <code className="text-xs text-gray-500 bg-white/5 px-2 py-1 rounded">
                           {asset.id.slice(0, 8)}...
                         </code>
+                      </td>
+                      <td className="p-3">
+                        <button
+                          onClick={() => {
+                            setAssetActionModal(asset);
+                            setAssetActionReason("copyright");
+                            setAssetActionNote("");
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 transition-all hover:bg-red-500/15"
+                        >
+                          <Flag size={14} weight="duotone" />
+                          Moderate
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -816,6 +900,102 @@ export default function MarketplacePage() {
             </table>
           </div>
           <div className="mt-4">{renderPagination()}</div>
+        </div>
+      )}
+
+      {assetActionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0b0b0b] shadow-2xl">
+            <div className="flex items-start justify-between border-b border-white/10 px-6 py-5">
+              <div>
+                <h2 className="text-lg font-medium text-white">
+                  Moderate Asset
+                </h2>
+                <p className="mt-1 text-sm text-gray-400">
+                  Flag or remove <span className="text-white">{assetActionModal.title}</span>
+                </p>
+              </div>
+              <button
+                onClick={() => setAssetActionModal(null)}
+                className="rounded-md border border-white/10 p-2 text-gray-400 transition-all hover:bg-white/5 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-5 px-6 py-5">
+              <div className="rounded-xl border border-yellow-500/20 bg-yellow-500/10 px-4 py-3 text-xs text-yellow-200">
+                <div className="flex items-center gap-2 font-medium text-yellow-300">
+                  <Warning size={14} weight="fill" />
+                  Admin moderation action
+                </div>
+                <p className="mt-1 text-yellow-100/80">
+                  Flag for review hides the asset and opens a pending moderation
+                  case. Remove now hides it immediately and records a completed
+                  takedown.
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-xs font-medium text-gray-300">
+                  Reason
+                </label>
+                <select
+                  value={assetActionReason}
+                  onChange={(e) => setAssetActionReason(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white focus:border-white/20 focus:outline-none"
+                >
+                  {REPORT_REASON_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                      className="bg-[#0b0b0b]"
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-xs font-medium text-gray-300">
+                  Admin note
+                </label>
+                <textarea
+                  value={assetActionNote}
+                  onChange={(e) => setAssetActionNote(e.target.value)}
+                  rows={4}
+                  placeholder="Optional note for creator and internal audit trail"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:border-white/20 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-white/10 px-6 py-4">
+              <button
+                onClick={() => setAssetActionModal(null)}
+                className="rounded-lg border border-white/10 px-4 py-2 text-sm text-gray-300 transition-all hover:bg-white/5 hover:text-white"
+              >
+                Cancel
+              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => submitAssetAction("flag")}
+                  disabled={!!assetActionLoading}
+                  className="rounded-lg border border-yellow-500/20 bg-yellow-500/10 px-4 py-2 text-sm text-yellow-300 transition-all hover:bg-yellow-500/15 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {assetActionLoading === "flag" ? "Flagging..." : "Flag for review"}
+                </button>
+                <button
+                  onClick={() => submitAssetAction("remove")}
+                  disabled={!!assetActionLoading}
+                  className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm text-red-300 transition-all hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {assetActionLoading === "remove" ? "Removing..." : "Remove now"}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
