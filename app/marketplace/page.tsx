@@ -2884,6 +2884,8 @@ export default function MarketplacePage() {
                                 poster={videoPosterUrl}
                                 className="w-full h-full object-cover rounded-xl group-hover:scale-[1.03] transition-transform duration-700 ease-out"
                                 controls
+                                controlsList="nodownload noplaybackrate"
+                                disablePictureInPicture
                                 playsInline
                                 preload="metadata"
                                 onClick={(e) => e.stopPropagation()}
@@ -4689,6 +4691,8 @@ function CommerceAnalysisCard({
             src={imageUrl}
             className="w-full h-full object-cover"
             controls
+            controlsList="nodownload noplaybackrate"
+            disablePictureInPicture
             playsInline
             autoPlay
             muted
@@ -4957,6 +4961,8 @@ function CommerceAssetCard({
             src={imageUrl}
             className="w-full h-full object-cover"
             controls
+            controlsList="nodownload noplaybackrate"
+            disablePictureInPicture
             playsInline
             autoPlay
             muted
