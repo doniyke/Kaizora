@@ -1,7 +1,7 @@
 "use client";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter, usePathname } from "next/navigation";
 import CreatorSidebar from "../components/CreatorSidebar";
@@ -14,6 +14,7 @@ export default function CreatorLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [loading, setLoading] = useState(true);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     async function check() {
@@ -39,6 +40,10 @@ export default function CreatorLayout({
     };
   }, []);
 
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: "auto" });
+  }, [pathname]);
+
   if (loading) {
     return (
       <div className="bg-black text-white h-[calc(100vh-4rem)] overflow-hidden p-3">
@@ -56,6 +61,7 @@ export default function CreatorLayout({
     <div className="flex bg-black text-white h-[calc(100vh-4rem)] overflow-hidden">
       <CreatorSidebar />
       <main
+        ref={mainRef}
         data-lenis-prevent
         className="flex-1 min-w-0 overflow-y-auto h-full"
       >

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { driver, type Driver, type DriveStep } from "driver.js";
-import "driver.js/dist/driver.css";
 
 export const useDecisionLayerTour = (
   shouldStart: boolean,
