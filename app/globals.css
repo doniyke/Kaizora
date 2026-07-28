@@ -181,6 +181,10 @@
     letter-spacing: 0.008em;
     font-feature-settings: "liga" 1, "kern" 1, "calt" 1;
   }
+
+  body[data-app-env="staging"] {
+    box-shadow: inset 0 4px 0 rgb(251 191 36 / 0.85);
+  }
 }
 
 @layer utilities {

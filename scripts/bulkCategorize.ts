@@ -14,7 +14,8 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 
 try {
-  const envPath = join(process.cwd(), ".env");
+  const appEnv = process.env.KAIZORA_APP_ENV === "production" ? "production" : "staging";
+  const envPath = join(process.cwd(), `.env.${appEnv}`);
   const envContent = readFileSync(envPath, "utf-8");
   envContent.split("\n").forEach((line) => {
     const trimmed = line.trim();

@@ -291,29 +291,25 @@ Handles:
 
 ## Environments
 
-The repo now supports separate env files for local/default, staging, and production.
+The repo is set up for two environments only: staging and production.
 
 Relevant files:
 
-- `.env`
-  Local/default environment
 - `.env.staging`
   Staging environment
 - `.env.production`
   Production environment
-- `.env.example`
 - `.env.staging.example`
 - `.env.production.example`
 
 Commands:
 
-- `npm run dev`
-- `npm run dev:staging`
-- `npm run dev:production`
-- `npm run build:staging`
-- `npm run build:production`
-- `npm run start:staging`
-- `npm run start:production`
+- `npm run staging`
+- `npm run staging:build`
+- `npm run staging:start`
+- `npm run production`
+- `npm run production:build`
+- `npm run production:start`
 
 More details:
 
@@ -329,25 +325,13 @@ npm install
 
 ### 2. Create env files
 
-At minimum:
-
-- copy `.env.example` to `.env`
-
-If you also need multi-environment local workflows:
-
 - create `.env.staging`
 - create `.env.production`
 
 ### 3. Start the app
 
 ```bash
-npm run dev
-```
-
-Or for staging config:
-
-```bash
-npm run dev:staging
+npm run staging
 ```
 
 ## Where To Start For Common Tasks

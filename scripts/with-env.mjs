@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
+
 function parseEnvFile(filePath) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Env file not found: ${filePath}`);
@@ -35,6 +36,17 @@ function parseEnvFile(filePath) {
   return env;
 }
 
+function inferAppEnv(envFileArg) {
+  const fileName = path.basename(envFileArg).toLowerCase();
+
+  if (fileName.includes("staging")) return "staging";
+  if (fileName.includes("production")) return "production";
+
+  throw new Error(
+    `Unsupported env file "${envFileArg}". Use .env.staging or .env.production only.`,
+  );
+}
+
 const [, , envFileArg, command, ...commandArgs] = process.argv;
 
 if (!envFileArg || !command) {
@@ -44,11 +56,14 @@ if (!envFileArg || !command) {
 
 const envPath = path.resolve(process.cwd(), envFileArg);
 const fileEnv = parseEnvFile(envPath);
+const appEnv = inferAppEnv(envFileArg);
 
 const child = spawn(command, commandArgs, {
   cwd: process.cwd(),
   env: {
     ...process.env,
+    KAIZORA_APP_ENV: appEnv,
+    NEXT_PUBLIC_APP_ENV: appEnv,
     ...fileEnv,
   },
   stdio: "inherit",

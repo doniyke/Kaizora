@@ -7,6 +7,8 @@ import SmoothScroll from "./components/SmoothScroll";
 import SecurityGuard from "./components/SecurityGuard";
 import BanGuard from "./components/BanGuard";
 import CreditsExhaustedModal from "./components/CreditsExhaustedModal";
+import EnvironmentBadge from "./components/EnvironmentBadge";
+import { appEnv } from "@/lib/appEnv";
 
 export const metadata: Metadata = {
   title: "KAIZORA",
@@ -22,11 +24,13 @@ export default function RootLayout({
     <html lang="en">
       <body
         suppressHydrationWarning
+        data-app-env={appEnv}
         className="antialiased bg-black text-white"
       >
         <SecurityGuard />
         <BanGuard />
         <CreditsExhaustedModal />
+        <EnvironmentBadge />
         <SmoothScroll>
           <Navbar />
 

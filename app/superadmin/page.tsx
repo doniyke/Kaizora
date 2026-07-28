@@ -469,7 +469,7 @@ export default function SuperAdminDashboard() {
             <Warning size={20} className="text-yellow-400 shrink-0 mt-0.5" weight="fill" />
             <div className="flex-1">
               <div className="text-sm font-light text-yellow-400 mb-1">Stripe Not Configured</div>
-              <div className="text-xs text-gray-400">Add your Stripe API keys to .env.local to enable payments</div>
+              <div className="text-xs text-gray-400">Add your Stripe API keys to the active staging or production env file to enable payments</div>
             </div>
           </>
         )}
