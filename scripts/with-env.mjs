@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 
 function parseEnvFile(filePath) {
   if (!fs.existsSync(filePath)) {
-    throw new Error(`Env file not found: ${filePath}`);
+    return null;
   }
 
   const raw = fs.readFileSync(filePath, "utf8");
@@ -55,7 +55,7 @@ if (!envFileArg || !command) {
 }
 
 const envPath = path.resolve(process.cwd(), envFileArg);
-const fileEnv = parseEnvFile(envPath);
+const fileEnv = parseEnvFile(envPath) ?? {};
 const appEnv = inferAppEnv(envFileArg);
 
 const child = spawn(command, commandArgs, {
