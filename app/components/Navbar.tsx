@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Menu,
@@ -14,24 +14,34 @@ import { supabase } from "@/lib/supabaseClient";
 import { clearBetaEmailCookie, setBetaEmailCookie } from "@/lib/betaAccess";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import NotificationBell from "./NotificationBell";
+import MusicControl from "./kaizora/MusicControl";
+import MagneticNavLink from "./kaizora/MagneticNavLink";
 
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
-type PrimaryNavItem =
-  | { label: string; href: string }
-  | { label: string; action: "decision-layer" };
+
+/**
+ * `anchor` is the landing-page section each item points at for signed-out
+ * visitors, matching the Base44 marketing nav. Signed-in users keep the real
+ * in-app destination (`href` / `action`) untouched.
+ */
+type PrimaryNavItem = { label: string; anchor: string } & (
+  | { href: string }
+  | { action: "decision-layer" }
+);
 
 const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
-  { label: "Marketplace", href: "/marketplace" },
-  { label: "My Assets", href: "/my-assets" },
-  { label: "Pulse", href: "/community" },
-  { label: "Decision Layer", action: "decision-layer" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Dashboard", href: "/creator" },
-  { label: "Remix Studio", href: "/remix" },
+  { label: "Marketplace", href: "/marketplace", anchor: "#hero" },
+  { label: "My Assets", href: "/my-assets", anchor: "#browse" },
+  { label: "Pulse", href: "/community", anchor: "#value" },
+  { label: "Decision Layer", action: "decision-layer", anchor: "#decision" },
+  { label: "Pricing", href: "/pricing", anchor: "#footer" },
+  { label: "Dashboard", href: "/creator", anchor: "#how" },
+  { label: "Remix Studio", href: "/remix", anchor: "#drops" },
 ];
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -241,6 +251,20 @@ export default function Navbar() {
   }
 
   function handlePrimaryNavClick(item: PrimaryNavItem) {
+    // Signed-out visitors browse the marketing page rather than being sent to
+    // app routes that would just bounce them to /login. Already on the landing
+    // page we scroll; anywhere else we go there first and let the hash land.
+    if (!user) {
+      if (pathname === "/") {
+        document
+          .querySelector(item.anchor)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        router.push(`/${item.anchor}`);
+      }
+      return;
+    }
+
     if ("action" in item && item.action === "decision-layer") {
       goToDecisionLayerWithWelcomeVoice();
       return;
@@ -287,27 +311,25 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-        isScrolled ? "bg-black/80 backdrop-blur-md " : " "
+      className={`fixed top-0 left-0 right-0 z-50 border-b border-white/5 transition-all duration-500 ${
+        isScrolled ? "bg-black/90 backdrop-blur-md" : "bg-black"
       }`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
 
           <div
             onClick={() => router.push("/")}
-            className="flex items-center space-x-2 cursor-pointer group flex-shrink-0"
+            className="flex items-center gap-2 cursor-pointer group flex-shrink-0"
           >
             <img src="/logo.png" alt="Logo" className="w-8 h-8" />
-            <span className="text-lg font-light tracking-tight">
-              <span className="bg-linear-to-r from-red-500 to-red-600 bg-clip-text text-transparent">
-                KAIZORA
-              </span>
+            <span className="text-[#D90429] font-bold tracking-[0.2em] text-sm">
+              KAIZORA
             </span>
           </div>
           {/* Desktop Menu */}
-          <div className="hidden lg:flex items-center space-x-4 xl:space-x-8">
+          <div className="hidden lg:flex items-center gap-2.5">
             {userRole === "superadmin" ? (
               <>
                 <button
@@ -320,13 +342,11 @@ export default function Navbar() {
             ) : (
               <>
                 {PRIMARY_NAV_ITEMS.map((item) => (
-                  <button
+                  <MagneticNavLink
                     key={item.label}
+                    label={item.label}
                     onClick={() => handlePrimaryNavClick(item)}
-                    className="text-sm text-gray-400 hover:text-white cursor-pointer transition-colors duration-300"
-                  >
-                    {item.label}
-                  </button>
+                  />
                 ))}
               </>
             )}
@@ -381,15 +401,17 @@ export default function Navbar() {
                 </div>
               </div>
             )}
+            {/* Ambient soundtrack */}
+            {userRole !== "superadmin" && <MusicControl />}
             {/* Cart Icon */}
             {userRole !== "superadmin" && (
               <div
                 onClick={() => router.push("/cart")}
-                className="relative cursor-pointer group"
+                className="relative cursor-pointer group flex items-center justify-center rounded-full border border-white/15 w-9 h-9 text-white hover:bg-white/10 transition"
               >
-                <ShoppingCart className="w-5 h-5 text-gray-400 group-hover:text-white transition-colors duration-300" />
+                <ShoppingCart className="w-4 h-4 text-gray-300 group-hover:text-white transition-colors duration-300" />
                 {mounted && cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-linear-to-r from-red-500 to-red-600 text-white text-xs w-4 h-4 flex items-center justify-center rounded-full font-light">
+                  <span className="absolute -top-1 -right-1 bg-linear-to-r from-red-500 to-red-600 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-full font-light">
                     {cartCount}
                   </span>
                 )}
@@ -397,12 +419,20 @@ export default function Navbar() {
             )}
             {/* Auth Section */}
             {mounted && !user && (
-              <button
-                onClick={() => router.push("/login")}
-                className="px-5 py-2 text-sm border border-white/20 hover:border-white/40 hover:bg-white/5 transition-all duration-300"
-              >
-                Sign In
-              </button>
+              <>
+                <button
+                  onClick={() => router.push("/login")}
+                  className="rounded-full border border-[#ff3344] h-7 px-3.5 flex items-center text-[9px] font-semibold tracking-wide text-zinc-300 hover:text-white hover:border-[#D90429] hover:bg-[#D90429]/10 hover:shadow-[0_0_14px_rgba(217,4,41,0.7),0_0_28px_rgba(217,4,41,0.35)] transition-all duration-300 cursor-pointer"
+                >
+                  Sign In
+                </button>
+                <button
+                  onClick={() => router.push("/signup")}
+                  className="rounded-full bg-[#ff3344] border border-[#ff3344] h-7 px-3.5 flex items-center text-[9px] font-semibold tracking-wide text-white hover:bg-[#ff4455] hover:shadow-[0_0_14px_rgba(255,51,68,0.8),0_0_28px_rgba(255,51,68,0.4)] transition-all duration-300 cursor-pointer"
+                >
+                  Sign Up
+                </button>
+              </>
             )}
             {mounted && user && userRole !== "superadmin" && <NotificationBell />}
             {mounted && user && (
@@ -518,6 +548,8 @@ export default function Navbar() {
                 </div>
               </div>
             )}
+            {/* Mobile ambient soundtrack */}
+            {userRole !== "superadmin" && <MusicControl />}
             {/* Mobile Cart Icon */}
             {userRole !== "superadmin" && (
               <div
@@ -590,15 +622,26 @@ export default function Navbar() {
           <div className="h-px bg-white/10 my-4" />
           {/* Mobile Auth */}
           {mounted && !user && (
-            <button
-              onClick={() => {
-                setIsMenuOpen(false);
-                router.push("/login");
-              }}
-              className="w-full text-left px-4 py-2 text-sm border border-white/20 hover:border-white/40 hover:bg-white/5 transition-all duration-300 font-light"
-            >
-              Sign In
-            </button>
+            <div className="space-y-2">
+              <button
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  router.push("/login");
+                }}
+                className="w-full rounded-full border border-[#ff3344] px-4 py-2 text-sm font-semibold text-zinc-300 hover:text-white hover:border-[#D90429] hover:bg-[#D90429]/10 transition-all duration-300"
+              >
+                Sign In
+              </button>
+              <button
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  router.push("/signup");
+                }}
+                className="w-full rounded-full bg-[#ff3344] border border-[#ff3344] px-4 py-2 text-sm font-semibold text-white hover:bg-[#ff4455] transition-all duration-300"
+              >
+                Sign Up
+              </button>
+            </div>
           )}
           {/* Mobile User Menu */}
           {mounted && user && (
