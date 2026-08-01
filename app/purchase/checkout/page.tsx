@@ -268,6 +268,12 @@ export default function CheckoutPage() {
       const cartIds = urlParams.get("cartIds")?.split(",").filter(Boolean) || [];
       const assetId = urlParams.get("assetId");
       const licenseId = urlParams.get("licenseId");
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const authHeaders = session?.access_token
+        ? { Authorization: `Bearer ${session.access_token}` }
+        : undefined;
 
       if (cartIds.length > 0) {
         setCheckoutSource("cart");
@@ -347,29 +353,26 @@ export default function CheckoutPage() {
           return;
         }
 
-        let licenseQuery = supabase
-          .from("asset_licenses")
-          .select(
-            `
-      id,
-      price_override,
-      is_available,
-      license_type:license_types(*)
-    `,
-          )
-          .eq("asset_id", assetId)
-          .eq("is_available", true);
+        const licensesRes = await fetch(`/api/assets/${assetId}/licenses`, {
+          headers: authHeaders,
+          cache: "no-store",
+        });
 
-        if (licenseId) {
-          licenseQuery = licenseQuery.eq("id", licenseId);
+        let licensesData: any[] = [];
+        if (!licensesRes.ok) {
+          console.error(
+            "License checkout fetch error:",
+            await licensesRes.text().catch(() => "Failed to read response"),
+          );
+        } else {
+          const licensesJson = await licensesRes.json();
+          licensesData = licensesJson.licenses || [];
         }
 
-        const { data: licensesData, error: licenseError } = await licenseQuery;
-        if (licenseError) {
-          console.error("License checkout fetch error:", licenseError);
-        }
-
-        const licenses = (licensesData || []).map((license) => ({
+        const licenses = (licenseId
+          ? licensesData.filter((license) => license.id === licenseId)
+          : licensesData
+        ).map((license) => ({
           ...license,
           license_type: Array.isArray(license.license_type)
             ? license.license_type[0]
