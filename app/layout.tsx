@@ -9,6 +9,7 @@ import SecurityGuard from "./components/SecurityGuard";
 import BanGuard from "./components/BanGuard";
 import CreditsExhaustedModal from "./components/CreditsExhaustedModal";
 import EnvironmentBadge from "./components/EnvironmentBadge";
+import GlobalToast from "./components/GlobalToast";
 import { appEnv } from "@/lib/appEnv";
 
 export const metadata: Metadata = {
@@ -32,6 +33,7 @@ export default function RootLayout({
         <BanGuard />
         <CreditsExhaustedModal />
         <EnvironmentBadge />
+        <GlobalToast />
         <SmoothScroll>
           <Navbar />
 

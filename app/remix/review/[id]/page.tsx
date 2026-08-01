@@ -333,7 +333,7 @@ export default function ReviewPage() {
               ) : asset.content_type === "video" && imageUrl ? (
                 <video
                   src={imageUrl}
-                  className="w-full h-full object-cover"
+                  className="media-preview-video"
                   muted
                   loop
                   autoPlay

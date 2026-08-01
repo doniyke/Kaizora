@@ -188,6 +188,10 @@
 }
 
 @layer utilities {
+  .media-preview-video {
+    @apply h-full w-full object-contain object-center bg-black;
+  }
+
   body.bg-black .font-light {
     font-weight: 425;
   }

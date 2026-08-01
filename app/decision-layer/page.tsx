@@ -20,6 +20,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import InsufficientCreditsBadge from "@/app/components/InsufficientCreditsBadge";
 import CreditGate from "@/app/components/CreditGate";
 import { useCreditBalance, useActionCost } from "@/app/hooks/useCreditStatus";
+import { validateImageFile } from "@/lib/imageValidation";
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 const DECISION_LAYER_INPUT_DEBUG =
   process.env.NEXT_PUBLIC_DECISION_LAYER_INPUT_DEBUG === "true";
@@ -3339,6 +3340,17 @@ function DecisionLayerFlowContent() {
         }
       }
 
+      if (isPrimaryTypeForMode(file, "image")) {
+        try {
+          await validateImageFile(file);
+        } catch (error: any) {
+          errors.push(
+            `${file.name}: ${error?.message || "image does not meet upload requirements."}`,
+          );
+          continue;
+        }
+      }
+
       const isText = isPrimaryTypeForMode(file, "text");
       prepared.push({
         file,
@@ -3362,6 +3374,7 @@ function DecisionLayerFlowContent() {
 
     if (errors.length > 0) {
       setError(errors[0]);
+      showToast("error", errors[0]);
     } else {
       setError("");
     }
@@ -5941,7 +5954,7 @@ function DecisionLayerFlowContent() {
                         ) : item.type === "video" ? (
                           <video
                             src={item.preview || ""}
-                            className="w-full h-full object-cover border border-zinc-800"
+                            className="media-preview-video border border-zinc-800"
                             controls
                           />
                         ) : item.type === "image" && item.preview ? (

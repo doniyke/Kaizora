@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import { trackUpload } from "@/lib/usageTracking";
 import { getLicenseRule } from "@/lib/licenses";
+import { showGlobalToast } from "@/lib/globalToast";
+import { validateImageFile } from "@/lib/imageValidation";
 import {
   Upload,
   SpinnerGap,
@@ -929,11 +931,26 @@ export default function CreateAssetPage() {
                   accept="image/*,video/*,audio/*,.pdf,.txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.css,.html,.xml,.yml,.yaml"
                   onChange={async (e) => {
                     const selectedFile = e.target.files?.[0] || null;
-                    setFile(selectedFile);
                     if (!selectedFile) {
+                      setFile(null);
                       setThumbnail(null);
                       return;
                     }
+
+                    try {
+                      await validateImageFile(selectedFile);
+                    } catch (error: any) {
+                      const message =
+                        error?.message ||
+                        "That image does not meet upload requirements.";
+                      showGlobalToast("error", message);
+                      setFile(null);
+                      setThumbnail(null);
+                      e.target.value = "";
+                      return;
+                    }
+
+                    setFile(selectedFile);
 
                     const detectedType =
                       detectContentTypeFromFile(selectedFile);
@@ -1067,9 +1084,26 @@ export default function CreateAssetPage() {
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={(e) =>
-                        setThumbnail(e.target.files?.[0] || null)
-                      }
+                      onChange={async (e) => {
+                        const nextThumbnail = e.target.files?.[0] || null;
+                        if (!nextThumbnail) {
+                          setThumbnail(null);
+                          return;
+                        }
+
+                        try {
+                          await validateImageFile(nextThumbnail);
+                          setThumbnail(nextThumbnail);
+                        } catch (error: any) {
+                          showGlobalToast(
+                            "error",
+                            error?.message ||
+                              "That thumbnail does not meet upload requirements.",
+                          );
+                          setThumbnail(null);
+                          e.target.value = "";
+                        }
+                      }}
                       className="hidden"
                       id="thumbnail-upload"
                     />

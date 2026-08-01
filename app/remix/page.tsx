@@ -140,7 +140,7 @@ export default function RemixHub() {
       return (
         <video
           src={url}
-          className="w-full h-full object-cover"
+          className="media-preview-video"
           controls
           preload="metadata"
           onClick={(e) => e.stopPropagation()}

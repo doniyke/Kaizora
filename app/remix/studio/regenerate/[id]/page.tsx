@@ -23,6 +23,8 @@ import InsufficientCreditsBadge from "@/app/components/InsufficientCreditsBadge"
 import CreditGate from "@/app/components/CreditGate";
 import { useCreditBalance, useActionCost } from "@/app/hooks/useCreditStatus";
 import { getRemixCreditActionKey } from "@/lib/creditPricing";
+import { showGlobalToast } from "@/lib/globalToast";
+import { validateImageFile } from "@/lib/imageValidation";
 
 export default function RegenerateStudio() {
   const router = useRouter();
@@ -726,11 +728,34 @@ export default function RegenerateStudio() {
     "aud2aud",
   ].includes(aiMode);
   const showDuration = ["video", "vid2vid", "audio"].includes(aiMode);
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []).filter(
-      (f) => f.size <= 50 * 1024 * 1024,
-    );
-    setUploadedFiles((prev) => [...prev, ...files]);
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(e.target.files ?? []);
+    const validFiles: File[] = [];
+
+    for (const file of selectedFiles) {
+      if (file.size > 50 * 1024 * 1024) {
+        showGlobalToast("error", `${file.name}: file must be 50MB or smaller.`);
+        continue;
+      }
+
+      try {
+        await validateImageFile(file);
+        validFiles.push(file);
+      } catch (error: any) {
+        showGlobalToast(
+          "error",
+          `${file.name}: ${error?.message || "image does not meet upload requirements."}`,
+        );
+      }
+    }
+
+    if (validFiles.length === 0) {
+      e.target.value = "";
+      return;
+    }
+
+    setUploadedFiles((prev) => [...prev, ...validFiles]);
+    e.target.value = "";
   };
   const removeFile = (idx: number) =>
     setUploadedFiles((prev) => prev.filter((_, i) => i !== idx));
@@ -1165,7 +1190,7 @@ export default function RegenerateStudio() {
                             muted
                             autoPlay
                             loop
-                            className="w-full h-full object-cover"
+                            className="media-preview-video"
                           />
                         ) : asset.content_type === "audio" && imageUrl ? (
                           <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-3">
@@ -1278,7 +1303,7 @@ export default function RegenerateStudio() {
                                   src={src}
                                   controls
                                   muted
-                                  className="w-full h-full object-cover"
+                                  className="media-preview-video"
                                 />
                                 <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[9px] uppercase tracking-wider text-red-500 border border-red-600/40">
                                   video

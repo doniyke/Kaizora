@@ -18,6 +18,8 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import { showGlobalToast } from "@/lib/globalToast";
+import { validateImageFile } from "@/lib/imageValidation";
 
 export default function AssetDetailPage() {
   const router = useRouter();
@@ -302,7 +304,7 @@ export default function AssetDetailPage() {
           <video
             src={actualFileURL}
             controls
-            className="w-full h-full object-cover bg-black"
+            className="media-preview-video"
           />
         );
 
@@ -629,7 +631,26 @@ export default function AssetDetailPage() {
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={(e) => setNewThumbnail(e.target.files?.[0] ?? null)}
+                  onChange={async (e) => {
+                    const nextThumbnail = e.target.files?.[0] ?? null;
+                    if (!nextThumbnail) {
+                      setNewThumbnail(null);
+                      return;
+                    }
+
+                    try {
+                      await validateImageFile(nextThumbnail);
+                      setNewThumbnail(nextThumbnail);
+                    } catch (error: any) {
+                      showGlobalToast(
+                        "error",
+                        error?.message ||
+                          "That thumbnail does not meet upload requirements.",
+                      );
+                      setNewThumbnail(null);
+                      e.target.value = "";
+                    }
+                  }}
                   className="hidden"
                   id="edit-thumbnail-upload"
                 />
