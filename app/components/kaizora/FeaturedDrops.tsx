@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { Image } from "./Image";
 import type { FeaturedDropItem } from "./useLandingContent";
+import { useAuthedNavigate } from "./useAuthedNavigate";
 
 export default function FeaturedDrops({ drops }: { drops: FeaturedDropItem[] }) {
   const router = useRouter();
-
-  if (drops.length === 0) return null;
+  const navigate = useAuthedNavigate();
 
   return (
     <section id="drops" className="relative py-28 px-6">
@@ -81,7 +81,7 @@ export default function FeaturedDrops({ drops }: { drops: FeaturedDropItem[] }) 
                     Buy
                   </button>
                   <button
-                    onClick={() => router.push("/remix")}
+                    onClick={() => navigate("/remix")}
                     className="rounded-lg border border-[#ff3344] text-white text-sm font-medium py-2 hover:border-[#D90429] hover:bg-[#D90429]/10 hover:shadow-[0_0_14px_rgba(217,4,41,0.91),0_0_28px_rgba(217,4,41,0.46)] transition"
                   >
                     Remix

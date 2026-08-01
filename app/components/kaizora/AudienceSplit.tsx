@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { useAuthedNavigate } from "./useAuthedNavigate";
 import {
   Upload,
   ShoppingCart,
@@ -85,6 +86,7 @@ function Panel({
 
 export default function AudienceSplit() {
   const router = useRouter();
+  const navigate = useAuthedNavigate();
 
   return (
     <section id="audience" className="relative py-28 px-6">
@@ -96,7 +98,7 @@ export default function AudienceSplit() {
             sub="Monetize your AI generations. Transform creative experiments into revenue."
             features={CREATOR_FEATURES}
             cta="Start Uploading"
-            onCta={() => router.push("/creator")}
+            onCta={() => navigate("/creator")}
           />
           <Panel
             icon={ShoppingCart}

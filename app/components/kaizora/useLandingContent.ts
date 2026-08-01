@@ -121,6 +121,46 @@ const fallbackBrowseItems: BrowseItem[] = [
   },
 ];
 
+/** Shown only when the marketplace yields no drop with usable artwork. */
+const fallbackFeaturedDrops: FeaturedDropItem[] = [
+  {
+    id: "drop-remixed-clip",
+    title: "1773693521258.mp4 (Remixed)",
+    description: "Remixed with Vid2Vid — Luma Modify Video",
+    model: "AI Content",
+    price: "Free",
+    creatorName: "Test",
+    contentType: "Video",
+    image:
+      "https://images.unsplash.com/photo-1535016120720-0bb21e8a9c5b?auto=format&fit=crop&w=800&q=80",
+    purchaseCount: 0,
+  },
+  {
+    id: "drop-the-watcher",
+    title: "The Watcher",
+    description: "Cybernetic owl perched on metal branch",
+    model: "ChatGPT",
+    price: "$60.00",
+    creatorName: "Testing",
+    contentType: "Image",
+    image:
+      "https://images.unsplash.com/photo-1473445292566-25d9e2aab3b2?auto=format&fit=crop&w=800&q=80",
+    purchaseCount: 0,
+  },
+  {
+    id: "drop-mars-colony",
+    title: "Mars Colony",
+    description: "Mining working walking across the martian landscape",
+    model: "ChatGPT",
+    price: "$3.00",
+    creatorName: "Testing",
+    contentType: "Image",
+    image:
+      "https://images.unsplash.com/photo-1614728263952-7ea790faef03?auto=format&fit=crop&w=800&q=80",
+    purchaseCount: 0,
+  },
+];
+
 function storageUrl(path?: string | null) {
   if (!path) return null;
   const { data } = supabase.storage.from("assets").getPublicUrl(path);
@@ -129,7 +169,8 @@ function storageUrl(path?: string | null) {
 
 export function useLandingContent(activeCategory: string) {
   const [marketplaceItems, setMarketplaceItems] = useState<BrowseItem[]>([]);
-  const [featuredDrops, setFeaturedDrops] = useState<FeaturedDropItem[]>([]);
+  const [featuredDrops, setFeaturedDrops] =
+    useState<FeaturedDropItem[]>(fallbackFeaturedDrops);
   const [marketplaceLoading, setMarketplaceLoading] = useState(true);
 
   useEffect(() => {
@@ -146,6 +187,7 @@ export function useLandingContent(activeCategory: string) {
 
       if (error || !data?.length) {
         setMarketplaceItems([]);
+        setFeaturedDrops(fallbackFeaturedDrops);
         setMarketplaceLoading(false);
         return;
       }
@@ -348,7 +390,9 @@ export function useLandingContent(activeCategory: string) {
         });
 
       setMarketplaceItems(formatted);
-      setFeaturedDrops(featuredFormatted);
+      setFeaturedDrops(
+        featuredFormatted.length > 0 ? featuredFormatted : fallbackFeaturedDrops,
+      );
       setMarketplaceLoading(false);
     }
 

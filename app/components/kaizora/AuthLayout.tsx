@@ -3,6 +3,8 @@
 import type { ComponentType, ReactNode } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import Image from "next/image";
+import logoSrc from "@/public/logo.png";
 
 const CINEMATIC_VIDEO =
   "https://media.base44.com/videos/public/6a6984ae3df2ae3b9c071a1c/321c6a8a4_Kling_Style_Clip.mp4";
@@ -10,9 +12,7 @@ const CINEMATIC_VIDEO =
 function BrandMark() {
   return (
     <Link href="/" className="inline-flex items-center gap-2 group">
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-gradient-to-br from-[#D90429] to-[#ff3344]">
-        <span className="text-white font-bold text-lg">K</span>
-      </div>
+      <Image src={logoSrc} alt="KAIZORA" width={36} height={36} className="w-9 h-9" />
       <span className="text-[#ff3344] font-bold tracking-[0.2em] text-sm">KAIZORA</span>
     </Link>
   );
