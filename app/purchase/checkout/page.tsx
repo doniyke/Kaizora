@@ -254,12 +254,15 @@ export default function CheckoutPage() {
       }
     });
     async function fetchFeePercent() {
-      const { data } = await supabase
-        .from("platform_settings")
-        .select("value_number")
-        .eq("key", "platform_fee_percent")
-        .maybeSingle();
-      setFeePercent(data?.value_number ?? 10);
+      try {
+        const res = await fetch("/api/platform-fee/current", {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        setFeePercent(Number(data?.platform_fee_percent) || 10);
+      } catch {
+        setFeePercent(10);
+      }
     }
     fetchFeePercent();
 

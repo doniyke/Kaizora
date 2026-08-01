@@ -126,12 +126,13 @@ export default function AssetDetailPage() {
       }
     }
     loadUser();
-    supabase
-      .from("platform_settings")
-      .select("value_number")
-      .eq("key", "platform_fee_percent")
-      .maybeSingle()
-      .then(({ data }) => { if (data?.value_number != null) setFeePercent(data.value_number); });
+    fetch("/api/platform-fee/current", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        const value = Number(data?.platform_fee_percent);
+        if (!Number.isNaN(value)) setFeePercent(value);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
