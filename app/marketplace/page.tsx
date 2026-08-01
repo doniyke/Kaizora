@@ -1373,36 +1373,37 @@ export default function MarketplacePage() {
       throw new Error("Select a license before publishing a paid asset.");
     }
 
-    const licenseTypeId = await getLicenseTypeId(licenseSlug);
+    const normalizedLicenseSlug = normalizeLicenseSlug(licenseSlug);
+    const licenseTypeId = await getLicenseTypeId(normalizedLicenseSlug);
     if (!licenseTypeId) {
       throw new Error("Selected license is not available. Choose another license.");
     }
 
-    const { data: existingLicense } = await supabase
-      .from("asset_licenses")
-      .select("id, is_available")
-      .eq("asset_id", assetId)
-      .eq("license_type_id", licenseTypeId)
-      .maybeSingle();
+    const accessToken =
+      authToken || (await supabase.auth.getSession()).data.session?.access_token;
 
-    if (existingLicense) {
-      if (!existingLicense.is_available) {
-        await supabase
-          .from("asset_licenses")
-          .update({ is_available: true })
-          .eq("id", existingLicense.id);
-      }
-      return;
+    if (!accessToken) {
+      throw new Error("Your session has expired. Please log in again.");
     }
 
-    const { error } = await supabase.from("asset_licenses").insert({
-      asset_id: assetId,
-      license_type_id: licenseTypeId,
-      price_override: null,
-      is_available: true,
+    const response = await fetch("/api/assets/license", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        asset_id: assetId,
+        license_slug: normalizedLicenseSlug,
+        is_available: true,
+      }),
     });
 
-    if (error) throw error;
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(payload?.error || "Failed to save asset license.");
+    }
   }
 
   async function materializeTempAsset(
@@ -1467,16 +1468,6 @@ export default function MarketplacePage() {
         word_count: null,
         language: null,
         programming_language: null,
-      });
-    }
-
-    const licenseTypeId = await getLicenseTypeId(meta.license);
-    if (licenseTypeId) {
-      await supabase.from("asset_licenses").insert({
-        asset_id: assetRow.id,
-        license_type_id: licenseTypeId,
-        price_override: null,
-        is_available: true,
       });
     }
 

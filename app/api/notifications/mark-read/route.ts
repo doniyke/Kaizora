@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 
+type MarkReadPayload = {
+  id?: string;
+  all?: boolean;
+};
+
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
@@ -15,14 +20,14 @@ export async function POST(req: NextRequest) {
     }
 
     const userId = userData.user.id;
-    const { id, all } = await req.json().catch(() => ({}) as any);
+    const { id, all } = (await req.json().catch(() => ({}))) as MarkReadPayload;
 
     if (all === true) {
       const { error } = await supabaseAdmin
         .from("notifications")
-        .update({ is_read: true })
+        .update({ read: true })
         .eq("user_id", userId)
-        .eq("is_read", false);
+        .eq("read", false);
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
@@ -38,7 +43,7 @@ export async function POST(req: NextRequest) {
 
     const { error } = await supabaseAdmin
       .from("notifications")
-      .update({ is_read: true })
+      .update({ read: true })
       .eq("id", id)
       .eq("user_id", userId);
 
@@ -47,7 +52,10 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+  } catch (e: unknown) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Failed to mark notification read" },
+      { status: 500 },
+    );
   }
 }
