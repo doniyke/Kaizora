@@ -428,7 +428,7 @@ export default function Navbar() {
                 )}
               </div>
             )}
-            {/* Auth Section */}
+            {/* Auth Section here */}
             {mounted && !user && (
               <>
                 <button
