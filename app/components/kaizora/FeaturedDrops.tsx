@@ -9,8 +9,6 @@ import type { FeaturedDropItem } from "./useLandingContent";
 export default function FeaturedDrops({ drops }: { drops: FeaturedDropItem[] }) {
   const router = useRouter();
 
-  if (drops.length === 0) return null;
-
   return (
     <section id="drops" className="relative py-28 px-6">
       <div className="mx-auto max-w-[1200px]">
