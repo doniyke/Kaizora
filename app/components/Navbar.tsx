@@ -20,23 +20,27 @@ import MagneticNavLink from "./kaizora/MagneticNavLink";
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 
 /**
- * `anchor` is the landing-page section each item points at for signed-out
- * visitors, matching the Base44 marketing nav. Signed-in users keep the real
- * in-app destination (`href` / `action`) untouched.
+ * Where each nav item sends a visitor.
+ *
+ * `section` is set only where the landing page actually explains the
+ * destination — signed-out visitors scroll there instead of leaving the
+ * marketing page. Everything else goes to its real page, and `gated` marks
+ * the pages that need an account so signed-out visitors reach login first.
+ * Signed-in users always get the real destination.
  */
-type PrimaryNavItem = { label: string; anchor: string } & (
+type PrimaryNavItem = { label: string; section?: string; gated?: boolean } & (
   | { href: string }
-  | { action: "decision-layer" }
+  | { action: "decision-layer"; href?: undefined }
 );
 
 const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
-  { label: "Marketplace", href: "/marketplace", anchor: "#hero" },
-  { label: "My Assets", href: "/my-assets", anchor: "#browse" },
-  { label: "Pulse", href: "/community", anchor: "#value" },
-  { label: "Decision Layer", action: "decision-layer", anchor: "#decision" },
-  { label: "Pricing", href: "/pricing", anchor: "#footer" },
-  { label: "Dashboard", href: "/creator", anchor: "#how" },
-  { label: "Remix Studio", href: "/remix", anchor: "#drops" },
+  { label: "Marketplace", href: "/marketplace" },
+  { label: "My Assets", href: "/my-assets", gated: true },
+  { label: "Pulse", href: "/community", gated: true },
+  { label: "Decision Layer", action: "decision-layer", section: "#decision" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "Dashboard", href: "/creator", gated: true },
+  { label: "Remix Studio", href: "/remix", gated: true },
 ];
 
 export default function Navbar() {
@@ -251,16 +255,16 @@ export default function Navbar() {
   }
 
   function handlePrimaryNavClick(item: PrimaryNavItem) {
-    // Signed-out visitors browse the marketing page rather than being sent to
-    // app routes that would just bounce them to /login. Already on the landing
-    // page we scroll; anywhere else we go there first and let the hash land.
-    if (!user) {
+    // Where the landing page explains the destination, signed-out visitors
+    // read about it there rather than being sent into the app. Already on the
+    // landing page we scroll; anywhere else we go there and let the hash land.
+    if (!user && item.section) {
       if (pathname === "/") {
         document
-          .querySelector(item.anchor)
+          .querySelector(item.section)
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       } else {
-        router.push(`/${item.anchor}`);
+        router.push(`/${item.section}`);
       }
       return;
     }
@@ -270,9 +274,16 @@ export default function Navbar() {
       return;
     }
 
-    if ("href" in item) {
-      router.push(item.href);
+    if (!item.href) return;
+
+    // Pages that need an account collect the login first, then hand the
+    // visitor on to where they were headed.
+    if (!user && item.gated) {
+      router.push(`/login?redirectTo=${encodeURIComponent(item.href)}`);
+      return;
     }
+
+    router.push(item.href);
   }
 
   // Skeleton navbar — shown until auth + profile finish loading
