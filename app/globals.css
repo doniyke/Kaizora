@@ -261,3 +261,36 @@
   50%  { opacity: 1; }
   100% { opacity: 0.15; }
 }
+
+/* --- KAIZORA outer-page (landing + auth) design system ---------------------
+   Ported from the Base44 build. These class names are used only by the
+   components under app/components/kaizora/ and the auth pages; nothing in the
+   authenticated app references them. */
+:root {
+  --font-display: ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-strong {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.text-gradient-cyan {
+  background: linear-gradient(120deg, #ff3344 0%, #ff5577 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
