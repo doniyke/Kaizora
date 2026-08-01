@@ -5,6 +5,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Image } from "./Image";
 
+/**
+ * The hero CTA keeps one label across every phase. Each phase still carries
+ * its own `cta` copy from the Base44 source, but the button no longer swaps
+ * text as the carousel advances.
+ */
+const HERO_CTA = "Explore Marketplace";
+
 const ORB_IMG =
   "https://media.base44.com/images/public/6a6984ae3df2ae3b9c071a1c/00ac9dd39_generated_image.png";
 const ORB_VIDEO =
@@ -384,7 +391,7 @@ export default function OrbitalHero() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5z" />
                 </svg>
-                {phase.cta}
+                {HERO_CTA}
               </button>
               <p className="mt-6 text-xs tracking-widest text-zinc-500 uppercase">
                 For visionary creators worldwide
