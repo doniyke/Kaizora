@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -39,8 +39,8 @@ interface NotificationRow {
   title: string;
   body: string | null;
   link: string | null;
-  metadata: Record<string, any> | null;
-  is_read: boolean;
+  metadata: Record<string, unknown> | null;
+  read: boolean;
   created_at: string;
 }
 
@@ -112,7 +112,7 @@ export default function NotificationBell() {
     }
   }
 
-  async function load() {
+  const load = useCallback(async () => {
     const token = await getToken();
     if (!token) return;
     try {
@@ -127,13 +127,15 @@ export default function NotificationBell() {
     } catch {
       // ignore
     }
-  }
+  }, []);
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 60_000);
+    void load();
+    const id = setInterval(() => {
+      void load();
+    }, 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -153,7 +155,7 @@ export default function NotificationBell() {
     if (!token) return;
     // optimistic
     setItems((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
     );
     setUnread((u) => Math.max(0, u - 1));
     try {
@@ -173,7 +175,7 @@ export default function NotificationBell() {
   async function markAllRead() {
     const token = await getToken();
     if (!token) return;
-    setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnread(0);
     try {
       await fetch("/api/notifications/mark-read", {
@@ -190,7 +192,7 @@ export default function NotificationBell() {
   }
 
   function handleItemClick(n: NotificationRow) {
-    if (!n.is_read) {
+    if (!n.read) {
       markRead(n.id);
     }
     setOpen(false);
@@ -250,7 +252,7 @@ export default function NotificationBell() {
                   <button
                     onClick={() => handleItemClick(n)}
                     className={`group w-full flex items-start gap-3 px-4 py-3 text-left transition-colors duration-200 ${
-                      n.is_read ? "hover:bg-white/[0.03]" : "bg-white/[0.02] hover:bg-white/[0.05]"
+                      n.read ? "hover:bg-white/[0.03]" : "bg-white/[0.02] hover:bg-white/[0.05]"
                     }`}
                   >
                     <div className="mt-0.5 shrink-0 w-7 h-7 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
@@ -260,12 +262,12 @@ export default function NotificationBell() {
                       <div className="flex items-start justify-between gap-2">
                         <span
                           className={`text-[13px] font-light truncate ${
-                            n.is_read ? "text-gray-300" : "text-white"
+                            n.read ? "text-gray-300" : "text-white"
                           }`}
                         >
                           {n.title}
                         </span>
-                        {!n.is_read && (
+                        {!n.read && (
                           <span className="mt-1.5 shrink-0 w-1.5 h-1.5 rounded-full bg-red-500" />
                         )}
                       </div>

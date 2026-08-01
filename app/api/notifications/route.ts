@@ -32,11 +32,11 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const { count, error: cErr } = await supabaseAdmin
+    const { data: unreadRows, error: cErr } = await supabaseAdmin
       .from("notifications")
-      .select("id", { count: "exact", head: true })
+      .select("id")
       .eq("user_id", userId)
-      .eq("is_read", false);
+      .eq("read", false);
 
     if (cErr) {
       console.error("Notifications count error:", cErr);
@@ -49,9 +49,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       notifications: notifications || [],
-      unread_count: count || 0,
+      unread_count: unreadRows?.length || 0,
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error("Notifications route failed:", e);
     return NextResponse.json({
       notifications: [],

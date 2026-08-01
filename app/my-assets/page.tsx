@@ -370,7 +370,7 @@ export default function MyAssetsPage() {
         return (
           <video
             src={main}
-            className="h-full w-full object-cover"
+            className="media-preview-video"
             muted
             playsInline
             preload="metadata"
@@ -907,5 +907,4 @@ export default function MyAssetsPage() {
     </div>
   );
 }
-
 

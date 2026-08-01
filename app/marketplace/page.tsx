@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
+import { showGlobalToast } from "@/lib/globalToast";
+import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
 
 // ─── Terminal log helper (fire-and-forget, mirrors to dev server terminal) ───
 function logServer(tag: string, data?: any) {
@@ -286,12 +288,12 @@ function upsertRowById<T extends { id: string }>(rows: T[], nextRow: T) {
   return next;
 }
 
-const MIN_IMAGE_WIDTH = 100;
-const MIN_IMAGE_HEIGHT = 100;
-const MAX_IMAGE_ASPECT_RATIO = 3;
-
 function getTempPreviewFitMode(meta?: CommerceMeta | null) {
   return meta?.imageFit === "contain" ? "object-contain" : "object-cover";
+}
+
+function getVideoPreviewClassName(extraClasses = "") {
+  return ["media-preview-video", extraClasses].filter(Boolean).join(" ");
 }
 
 function formatElapsedAnalysisTime(elapsedMs: number) {
@@ -301,32 +303,6 @@ function formatElapsedAnalysisTime(elapsedMs: number) {
 
   if (minutes <= 0) return `${seconds}s`;
   return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
-}
-
-async function getImageDimensions(file: File): Promise<{
-  width: number;
-  height: number;
-}> {
-  const objectUrl = URL.createObjectURL(file);
-
-  try {
-    const dimensions = await new Promise<{ width: number; height: number }>(
-      (resolve, reject) => {
-        const image = new Image();
-        image.onload = () =>
-          resolve({
-            width: image.naturalWidth,
-            height: image.naturalHeight,
-          });
-        image.onerror = () => reject(new Error("Unable to read image dimensions."));
-        image.src = objectUrl;
-      },
-    );
-
-    return dimensions;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 async function validateUploadFile(file: File, contentType: string) {
@@ -341,24 +317,7 @@ async function validateUploadFile(file: File, contentType: string) {
     return { imageFit: "cover" as const };
   }
 
-  const { width, height } = await getImageDimensions(file);
-  const shortSide = Math.min(width, height);
-  const longSide = Math.max(width, height);
-  const aspectRatio = longSide / shortSide;
-
-  if (width < MIN_IMAGE_WIDTH || height < MIN_IMAGE_HEIGHT) {
-    throw new Error(
-      `Images must be at least ${MIN_IMAGE_WIDTH}x${MIN_IMAGE_HEIGHT}px.`,
-    );
-  }
-
-  if (aspectRatio > MAX_IMAGE_ASPECT_RATIO) {
-    throw new Error(
-      "Image aspect ratio is too extreme. Please upload something closer to square, portrait, or standard landscape.",
-    );
-  }
-
-  return { imageFit: "contain" as const };
+  return (await validateImageFile(file)) ?? { imageFit: "contain" as const };
 }
 
 // ─── Main Page ───────────────────────────────────────────────────────────────
@@ -1414,36 +1373,37 @@ export default function MarketplacePage() {
       throw new Error("Select a license before publishing a paid asset.");
     }
 
-    const licenseTypeId = await getLicenseTypeId(licenseSlug);
+    const normalizedLicenseSlug = normalizeLicenseSlug(licenseSlug);
+    const licenseTypeId = await getLicenseTypeId(normalizedLicenseSlug);
     if (!licenseTypeId) {
       throw new Error("Selected license is not available. Choose another license.");
     }
 
-    const { data: existingLicense } = await supabase
-      .from("asset_licenses")
-      .select("id, is_available")
-      .eq("asset_id", assetId)
-      .eq("license_type_id", licenseTypeId)
-      .maybeSingle();
+    const accessToken =
+      authToken || (await supabase.auth.getSession()).data.session?.access_token;
 
-    if (existingLicense) {
-      if (!existingLicense.is_available) {
-        await supabase
-          .from("asset_licenses")
-          .update({ is_available: true })
-          .eq("id", existingLicense.id);
-      }
-      return;
+    if (!accessToken) {
+      throw new Error("Your session has expired. Please log in again.");
     }
 
-    const { error } = await supabase.from("asset_licenses").insert({
-      asset_id: assetId,
-      license_type_id: licenseTypeId,
-      price_override: null,
-      is_available: true,
+    const response = await fetch("/api/assets/license", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        asset_id: assetId,
+        license_slug: normalizedLicenseSlug,
+        is_available: true,
+      }),
     });
 
-    if (error) throw error;
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(payload?.error || "Failed to save asset license.");
+    }
   }
 
   async function materializeTempAsset(
@@ -1508,16 +1468,6 @@ export default function MarketplacePage() {
         word_count: null,
         language: null,
         programming_language: null,
-      });
-    }
-
-    const licenseTypeId = await getLicenseTypeId(meta.license);
-    if (licenseTypeId) {
-      await supabase.from("asset_licenses").insert({
-        asset_id: assetRow.id,
-        license_type_id: licenseTypeId,
-        price_override: null,
-        is_available: true,
       });
     }
 
@@ -2882,7 +2832,9 @@ export default function MarketplacePage() {
                               <video
                                 src={videoUrl}
                                 poster={videoPosterUrl}
-                                className="w-full h-full object-cover rounded-xl group-hover:scale-[1.03] transition-transform duration-700 ease-out"
+                                className={getVideoPreviewClassName(
+                                  "rounded-xl group-hover:scale-[1.03] transition-transform duration-700 ease-out",
+                                )}
                                 controls
                                 controlsList="nodownload noplaybackrate"
                                 disablePictureInPicture
@@ -3438,7 +3390,7 @@ export default function MarketplacePage() {
                           {uploadFile ? uploadFile.name : "Choose file"}
                         </p>
                         <p className="text-[10px] text-gray-700 mt-0.5">
-                          Max size: 20 MB · Images: min {MIN_IMAGE_WIDTH}x{MIN_IMAGE_HEIGHT}
+                          Max size: 20 MB · Images: min {IMAGE_UPLOAD_RULES.minWidth}x{IMAGE_UPLOAD_RULES.minHeight}
                         </p>
                       </div>
                       {uploadFile && (
@@ -3478,9 +3430,10 @@ export default function MarketplacePage() {
                         } catch (error: any) {
                           setUploadFile(null);
                           setUploadFilePreview(null);
-                          setUploadError(
-                            error?.message || "That file cannot be uploaded.",
-                          );
+                          const message =
+                            error?.message || "That file cannot be uploaded.";
+                          setUploadError(message);
+                          showGlobalToast("error", message);
                           if (fileInputRef.current) {
                             fileInputRef.current.value = "";
                           }
@@ -4689,7 +4642,7 @@ function CommerceAnalysisCard({
         {effectiveContentType === "video" && !asset.thumbnail_path && imageUrl ? (
           <video
             src={imageUrl}
-            className="w-full h-full object-cover"
+            className={getVideoPreviewClassName()}
             controls
             controlsList="nodownload noplaybackrate"
             disablePictureInPicture
@@ -4959,7 +4912,7 @@ function CommerceAssetCard({
         {asset.content_type === "video" && !asset.thumbnail_path && imageUrl ? (
           <video
             src={imageUrl}
-            className="w-full h-full object-cover"
+            className={getVideoPreviewClassName()}
             controls
             controlsList="nodownload noplaybackrate"
             disablePictureInPicture

@@ -134,7 +134,7 @@ export default function SelectModePage() {
       return (
         <video
           src={url}
-          className="w-full h-full object-cover"
+          className="media-preview-video"
           preload="metadata"
           onClick={(e) => e.stopPropagation()}
         />

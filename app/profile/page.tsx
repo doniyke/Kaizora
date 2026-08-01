@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, Save, CheckCircle, XCircle, ImagePlus, X, Upload, Trash2, AlertTriangle } from "lucide-react";
+import { validateImageFile } from "@/lib/imageValidation";
 
 const DICEBEAR_SEEDS = [
   "Felix", "Lily", "Luna", "Max", "Nova", "Pixel",
@@ -137,6 +138,17 @@ export default function ProfilePage() {
   async function uploadAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    try {
+      await validateImageFile(file);
+    } catch (error: any) {
+      showToast(
+        "error",
+        error?.message || "That image does not meet upload requirements.",
+      );
+      e.target.value = "";
+      return;
+    }
 
     setUploadingAvatar(true);
 

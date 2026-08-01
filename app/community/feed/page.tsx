@@ -11,6 +11,8 @@ import {
   type SetStateAction,
 } from "react";
 import CommunityAssistant from "../../components/CommunityAssistant";
+import { showGlobalToast } from "@/lib/globalToast";
+import { validateImageFile } from "@/lib/imageValidation";
 import {
   Heart,
   MessageCircle,
@@ -1432,9 +1434,23 @@ export default function PulseFeedPage() {
     setShowCreateModal(true);
   }
 
-  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
+
+    try {
+      await validateImageFile(f);
+    } catch (error: any) {
+      const message =
+        error?.message || "That image does not meet upload requirements.";
+      setPostError(message);
+      showGlobalToast("error", message);
+      setPostFile(null);
+      setPostFilePreview(null);
+      e.target.value = "";
+      return;
+    }
+
     setPostFile(f);
     if (f.type.startsWith("image/")) {
       const url = URL.createObjectURL(f);

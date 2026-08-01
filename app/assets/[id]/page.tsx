@@ -96,6 +96,13 @@ export default function AssetDetailPage() {
     async function load() {
       setLoading(true);
 
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const authHeaders = session?.access_token
+        ? { Authorization: `Bearer ${session.access_token}` }
+        : undefined;
+
       const { data: assetData, error: assetErr } = await supabase
         .from("assets")
         .select(
@@ -165,18 +172,15 @@ export default function AssetDetailPage() {
       if (mounted) setMetadata(metaDataRes || null);
       //
       // Load available licenses
-      const { data: licensesData } = await supabase
-        .from("asset_licenses")
-        .select(
-          `
-      id,
-      price_override,
-      is_available,
-      license_type:license_types(*)
-    `,
-        )
-        .eq("asset_id", assetId)
-        .eq("is_available", true);
+      let licensesData: any[] = [];
+      const licensesRes = await fetch(`/api/assets/${assetId}/licenses`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      if (licensesRes.ok) {
+        const licensesJson = await licensesRes.json();
+        licensesData = licensesJson.licenses || [];
+      }
 
       // Check which licenses user already owns
       const {
