@@ -10,7 +10,7 @@ export default function Footer() {
   if (pathname?.startsWith("/superadmin")) return null;
 
   return (
-    <footer className=" bg-black mt-24 backdrop-blur-sm">
+    <footer id="footer" className=" bg-black mt-24 backdrop-blur-sm">
       <div className="container mx-auto px-4 py-12">
         {/* Subtle crimson line */}
         <div className="h-px w-full kaizora-gradient mb-12 opacity-30"></div>
