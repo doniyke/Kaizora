@@ -403,7 +403,10 @@ export default function AssetDetailPage() {
     try {
       const priceCents = newPrice ? Math.round(parseFloat(newPrice) * 100) : 0;
       if (asset.is_public && priceCents > 0 && assetLicenses.length === 0) {
-        alert("Select at least one license before publishing a paid asset.");
+        showGlobalToast(
+          "error",
+          "Select at least one license before publishing a paid asset.",
+        );
         return;
       }
 
@@ -501,8 +504,12 @@ export default function AssetDetailPage() {
         thumbnail_path: nextThumbnailPath,
       }));
       setNewThumbnail(null);
+      showGlobalToast("success", "Asset changes saved.");
     } catch (error: any) {
-      alert(`Failed to update asset: ${error?.message ?? "Unknown error"}`);
+      showGlobalToast(
+        "error",
+        `Failed to update asset: ${error?.message ?? "Unknown error"}`,
+      );
     } finally {
       setSaving(false);
     }
