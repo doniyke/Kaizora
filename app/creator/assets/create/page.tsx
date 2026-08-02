@@ -7,6 +7,7 @@ import { trackUpload } from "@/lib/usageTracking";
 import { getLicenseRule } from "@/lib/licenses";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
+import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import {
   Upload,
   SpinnerGap,
@@ -915,6 +916,8 @@ export default function CreateAssetPage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-6">
+        <PayoutSetupBanner className="mb-4 md:mb-6" />
+
         <form id="create-asset-form" onSubmit={handleCreateAsset}>
           <div className="flex flex-col md:flex-row gap-0 items-start w-full">
             <div

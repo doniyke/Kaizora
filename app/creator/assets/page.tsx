@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import { Plus, Folder, Eye, EyeOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
+import { ensureStripePayoutReady } from "@/lib/stripePayout";
 export default function CreatorAssetsPage() {
   const PAGE_SIZE = 12;
   const router = useRouter();
@@ -64,6 +66,15 @@ export default function CreatorAssetsPage() {
       if (licenseError || !licenses || licenses.length === 0) {
         alert("Select at least one license before publishing a paid asset.");
         router.push(`/creator/assets/${assetId}`);
+        return;
+      }
+
+      const payout = await ensureStripePayoutReady({
+        priceCents: asset.price_cents,
+        redirectOnIncomplete: true,
+      });
+
+      if (!payout.ready) {
         return;
       }
     }
@@ -208,6 +219,8 @@ export default function CreatorAssetsPage() {
             <span>Create Asset</span>
           </button>
         </div>
+
+        <PayoutSetupBanner className="mb-6" />
 
         {assets.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 md:py-32">

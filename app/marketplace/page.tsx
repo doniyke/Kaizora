@@ -27,8 +27,10 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
+import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { showGlobalToast } from "@/lib/globalToast";
 import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
+import { ensureStripePayoutReady } from "@/lib/stripePayout";
 
 // ─── Terminal log helper (fire-and-forget, mirrors to dev server terminal) ───
 function logServer(tag: string, data?: any) {
@@ -1360,6 +1362,23 @@ export default function MarketplacePage() {
       return false;
     }
 
+    try {
+      const payout = await ensureStripePayoutReady({
+        priceCents,
+        redirectOnIncomplete: true,
+      });
+
+      if (!payout.ready) {
+        setUploadError(payout.message || "Connect Stripe payouts before publishing paid assets.");
+        return false;
+      }
+    } catch (error: any) {
+      setUploadError(
+        error?.message || "We could not verify your Stripe payout setup.",
+      );
+      return false;
+    }
+
     return true;
   }
 
@@ -2532,6 +2551,10 @@ export default function MarketplacePage() {
             Upload assets, get AI-powered commerce intelligence, and publish
             optimized drops — all in one flow.
           </p>
+
+          {activeTab === "commerce" && user ? (
+            <PayoutSetupBanner className="mb-6 max-w-3xl" />
+          ) : null}
 
           {/* ── Tab bar ── */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] w-fit mb-6">

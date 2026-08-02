@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter, useParams } from "next/navigation";
 import { getLicenseRule } from "@/lib/licenses";
+import { ensureStripePayoutReady } from "@/lib/stripePayout";
 import {
   Trash2,
   Download,
@@ -404,6 +405,18 @@ export default function AssetDetailPage() {
       if (asset.is_public && priceCents > 0 && assetLicenses.length === 0) {
         alert("Select at least one license before publishing a paid asset.");
         return;
+      }
+
+      if (asset.is_public && priceCents > 0) {
+        const payout = await ensureStripePayoutReady({
+          priceCents,
+          redirectOnIncomplete: true,
+        });
+
+        if (!payout.ready) {
+          setSaving(false);
+          return;
+        }
       }
 
       let nextThumbnailPath: string | null = asset.thumbnail_path ?? null;
