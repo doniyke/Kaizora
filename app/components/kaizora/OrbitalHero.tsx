@@ -272,6 +272,7 @@ export default function OrbitalHero() {
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const phase = SEQUENCE[index];
+  const nextMedia = SEQUENCE[(index + 1) % SEQUENCE.length].media;
 
   useEffect(() => {
     const t = setTimeout(
@@ -305,14 +306,17 @@ export default function OrbitalHero() {
       <div className="relative z-10 flex flex-col items-center px-6">
         <div className="relative w-[min(72vw,500px)] aspect-[3/4]">
           {/* Screen media */}
-          <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden">
-            <AnimatePresence mode="wait">
+          <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden bg-[#101012]">
+            <AnimatePresence initial={false}>
               <motion.div
                 key={`${phase.key}-${phase.overlay ?? ""}-${index}`}
-                initial={{ opacity: 0, scale: 1.08 }}
+                initial={{ opacity: 0, scale: 1.04 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 1.2, ease: "easeInOut" }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={{
+                  opacity: { duration: 0.6, ease: "easeInOut" },
+                  scale: { duration: 1.2, ease: "easeInOut" },
+                }}
                 className="absolute inset-0"
               >
                 {phase.media.type === "video" ? (
@@ -323,6 +327,7 @@ export default function OrbitalHero() {
                     loop
                     muted
                     playsInline
+                    preload="auto"
                     className="w-full h-full object-cover object-center"
                   />
                 ) : (
@@ -341,6 +346,19 @@ export default function OrbitalHero() {
               </motion.div>
             </AnimatePresence>
           </div>
+
+          {/* Warm the next clip so it has frames ready the moment it mounts */}
+          {nextMedia.type === "video" && (
+            <video
+              key={nextMedia.src}
+              src={nextMedia.src}
+              muted
+              playsInline
+              preload="auto"
+              aria-hidden
+              className="absolute w-px h-px opacity-0 pointer-events-none"
+            />
+          )}
 
           {/* Phase dots */}
           <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-2">
