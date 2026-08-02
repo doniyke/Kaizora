@@ -12,6 +12,13 @@ const THUMBNAIL_QUALITY = 0.92;
 /** Seek a touch past zero — frame 0 is often black on encoded video. */
 const CAPTURE_SEEK_SECONDS = 0.1;
 
+/**
+ * A codec the browser can't decode may fire neither `loadeddata` nor `error`,
+ * and callers await this inline in their upload flow. Give up rather than
+ * leaving the upload hanging on a poster we were always willing to skip.
+ */
+const CAPTURE_TIMEOUT_MS = 15_000;
+
 export const VIDEO_THUMBNAIL_EXTENSION = "jpg";
 export const VIDEO_THUMBNAIL_MIME = THUMBNAIL_MIME;
 
@@ -23,16 +30,22 @@ function captureFrame(src: string, crossOrigin: boolean) {
     video.playsInline = true;
     if (crossOrigin) video.crossOrigin = "anonymous";
 
-    const cleanup = () => {
+    let settled = false;
+    let timer = 0;
+
+    const finish = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
       video.pause();
       video.removeAttribute("src");
       video.load();
+      resolve(blob);
     };
 
-    const fail = () => {
-      cleanup();
-      resolve(null);
-    };
+    const fail = () => finish(null);
+
+    timer = window.setTimeout(fail, CAPTURE_TIMEOUT_MS);
 
     const capture = () => {
       const width = video.videoWidth;
@@ -53,20 +66,17 @@ function captureFrame(src: string, crossOrigin: boolean) {
         return;
       }
 
-      context.drawImage(video, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          cleanup();
-          resolve(blob);
-        },
-        THUMBNAIL_MIME,
-        THUMBNAIL_QUALITY,
-      );
+      try {
+        context.drawImage(video, 0, 0, width, height);
+        // Throws on a cross-origin canvas that the bucket didn't allow.
+        canvas.toBlob((blob) => finish(blob), THUMBNAIL_MIME, THUMBNAIL_QUALITY);
+      } catch {
+        fail();
+      }
     };
 
     // Nudge past the first frame once there's enough data to seek, then grab
-    // whatever we land on. If the seek never resolves we still capture on
-    // loadeddata rather than hanging.
+    // whatever we land on. Videos too short to seek are captured as-is.
     video.addEventListener(
       "loadeddata",
       () => {
