@@ -7,6 +7,8 @@ import { trackUpload } from "@/lib/usageTracking";
 import { getLicenseRule } from "@/lib/licenses";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
+import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
+import { createVideoThumbnailFromFile } from "@/lib/videoThumbnail";
 import {
   Upload,
   SpinnerGap,
@@ -193,72 +195,6 @@ export default function CreateAssetPage() {
     loadUser();
   }, []);
 
-  async function createVideoThumbnailFromFirstFrame(videoFile: File) {
-    const objectUrl = URL.createObjectURL(videoFile);
-
-    try {
-      return await new Promise<Blob | null>((resolve) => {
-        const video = document.createElement("video");
-        video.preload = "auto";
-        video.muted = true;
-        video.playsInline = true;
-        video.src = objectUrl;
-
-        const cleanup = () => {
-          video.pause();
-          video.removeAttribute("src");
-          video.load();
-        };
-
-        const fail = () => {
-          cleanup();
-          resolve(null);
-        };
-
-        const capture = () => {
-          const width = video.videoWidth;
-          const height = video.videoHeight;
-
-          if (!width || !height) {
-            fail();
-            return;
-          }
-
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const context = canvas.getContext("2d");
-
-          if (!context) {
-            fail();
-            return;
-          }
-
-          context.drawImage(video, 0, 0, width, height);
-          canvas.toBlob(
-            (blob) => {
-              cleanup();
-
-              if (!blob) {
-                resolve(null);
-                return;
-              }
-
-              resolve(blob);
-            },
-            "image/jpeg",
-            0.92,
-          );
-        };
-
-        video.addEventListener("loadeddata", capture, { once: true });
-        video.addEventListener("error", fail, { once: true });
-      });
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
-  }
-
   function detectContentTypeFromFile(selectedFile: File) {
     const mime = (selectedFile.type || "").toLowerCase();
     const ext = selectedFile.name.split(".").pop()?.toLowerCase() || "";
@@ -359,7 +295,7 @@ export default function CreateAssetPage() {
         !selectedThumbnail &&
         file.type.startsWith("video/")
       ) {
-        selectedThumbnail = await createVideoThumbnailFromFirstFrame(file);
+        selectedThumbnail = await createVideoThumbnailFromFile(file);
       }
 
       if (
@@ -915,6 +851,8 @@ export default function CreateAssetPage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-6">
+        <PayoutSetupBanner className="mb-4 md:mb-6" />
+
         <form id="create-asset-form" onSubmit={handleCreateAsset}>
           <div className="flex flex-col md:flex-row gap-0 items-start w-full">
             <div
@@ -958,7 +896,7 @@ export default function CreateAssetPage() {
 
                     if (detectedType === "video") {
                       const generatedThumbBlob =
-                        await createVideoThumbnailFromFirstFrame(selectedFile);
+                        await createVideoThumbnailFromFile(selectedFile);
 
                       if (generatedThumbBlob) {
                         const baseName = selectedFile.name.replace(

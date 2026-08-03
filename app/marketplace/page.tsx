@@ -27,8 +27,15 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
+import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { showGlobalToast } from "@/lib/globalToast";
 import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
+import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import {
+  createVideoThumbnailFromFile,
+  VIDEO_THUMBNAIL_EXTENSION,
+  VIDEO_THUMBNAIL_MIME,
+} from "@/lib/videoThumbnail";
 
 // ─── Terminal log helper (fire-and-forget, mirrors to dev server terminal) ───
 function logServer(tag: string, data?: any) {
@@ -1051,6 +1058,12 @@ export default function MarketplacePage() {
     if (!path) return false;
     return /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(path);
   }
+  // Listings uploaded before poster generation have no thumbnail. A media
+  // fragment makes the browser seek to a real frame on load, so the card shows
+  // the video instead of an empty tile.
+  function videoPreviewSrc(url: string, hasPoster: boolean) {
+    return hasPoster ? url : `${url}#t=0.1`;
+  }
   function tempStorageUrl(path?: string | null) {
     if (!path) return null;
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${TEMP_ASSET_BUCKET}/${path}`;
@@ -1360,6 +1373,23 @@ export default function MarketplacePage() {
       return false;
     }
 
+    try {
+      const payout = await ensureStripePayoutReady({
+        priceCents,
+        redirectOnIncomplete: true,
+      });
+
+      if (!payout.ready) {
+        setUploadError(payout.message || "Connect Stripe payouts before publishing paid assets.");
+        return false;
+      }
+    } catch (error: any) {
+      setUploadError(
+        error?.message || "We could not verify your Stripe payout setup.",
+      );
+      return false;
+    }
+
     return true;
   }
 
@@ -1406,6 +1436,43 @@ export default function MarketplacePage() {
     }
   }
 
+  // Video has no intrinsic poster, so capture one at upload time. Without it the
+  // card renders a <video preload="metadata"> with no poster, which shows as an
+  // empty black tile until the browser decides to decode a frame.
+  async function uploadVideoThumbnail(
+    bucket: string,
+    storagePath: string,
+    source: Blob,
+  ) {
+    const thumbnail = await createVideoThumbnailFromFile(source);
+    if (!thumbnail) return null;
+
+    const thumbnailPath = `${storagePath.replace(/\.[^./]+$/, "")}-thumb.${VIDEO_THUMBNAIL_EXTENSION}`;
+    const { error } = await supabase.storage
+      .from(bucket)
+      .upload(thumbnailPath, thumbnail, {
+        contentType: VIDEO_THUMBNAIL_MIME,
+        upsert: true,
+      });
+
+    // A missing poster degrades the card but shouldn't sink the whole upload.
+    if (error) return null;
+    return thumbnailPath;
+  }
+
+  async function resolveThumbnailPath(
+    contentType: string,
+    bucket: string,
+    storagePath: string,
+    source: Blob,
+  ) {
+    if (contentType === "image") return storagePath;
+    if (contentType === "video") {
+      return await uploadVideoThumbnail(bucket, storagePath, source);
+    }
+    return null;
+  }
+
   async function materializeTempAsset(
     tempAssetId: string,
     meta: CommerceMeta,
@@ -1438,6 +1505,19 @@ export default function MarketplacePage() {
       "other"
     ).toLowerCase();
 
+    // A downloaded blob can come back untyped, which stops the <video> element
+    // from decoding it — restore the recorded mime before capturing a frame.
+    const thumbnailSource = tempFile.type
+      ? tempFile
+      : new Blob([tempFile], { type: tempAsset.mime_type || "video/mp4" });
+
+    const finalThumbnailPath = await resolveThumbnailPath(
+      finalContentType,
+      "assets",
+      finalStoragePath,
+      thumbnailSource,
+    );
+
     const { data: assetRow, error: assetInsertError } = await supabase
       .from("assets")
       .insert({
@@ -1446,7 +1526,7 @@ export default function MarketplacePage() {
         description: meta.desc.trim(),
         content_type: finalContentType,
         storage_path: finalStoragePath,
-        thumbnail_path: finalContentType === "image" ? finalStoragePath : null,
+        thumbnail_path: finalThumbnailPath,
         ai_model: meta.aiModel,
         tags: meta.tags,
         price_cents: meta.priceCents,
@@ -1477,9 +1557,15 @@ export default function MarketplacePage() {
   async function cleanupTempAsset(
     tempAssetId: string,
     storagePath?: string | null,
+    thumbnailPath?: string | null,
   ) {
-    if (storagePath) {
-      await supabase.storage.from(TEMP_ASSET_BUCKET).remove([storagePath]);
+    // A generated poster is a separate object, so it needs removing alongside
+    // the upload. Images reuse storage_path as their thumbnail — don't re-remove.
+    const paths = [storagePath, thumbnailPath !== storagePath ? thumbnailPath : null]
+      .filter((path): path is string => !!path);
+
+    if (paths.length) {
+      await supabase.storage.from(TEMP_ASSET_BUCKET).remove(paths);
     }
     await supabase.from("temp_assets").delete().eq("id", tempAssetId);
     setTempAssets((prev) => prev.filter((asset) => asset.id !== tempAssetId));
@@ -1505,7 +1591,7 @@ export default function MarketplacePage() {
 
     try {
       if (asset.is_temp) {
-        await cleanupTempAsset(asset.id, asset.storage_path);
+        await cleanupTempAsset(asset.id, asset.storage_path, asset.thumbnail_path);
       } else {
         const accessToken = authToken || (await supabase.auth.getSession()).data.session?.access_token;
 
@@ -1708,6 +1794,13 @@ export default function MarketplacePage() {
         .upload(fileName, uploadFile);
       if (storageErr) throw storageErr;
 
+      const tempThumbnailPath = await resolveThumbnailPath(
+        actualContentType,
+        TEMP_ASSET_BUCKET,
+        fileName,
+        uploadFile,
+      );
+
       const { data: tempAssetRow, error: tempAssetErr } = await supabase
         .from("temp_assets")
         .insert({
@@ -1716,9 +1809,7 @@ export default function MarketplacePage() {
           description: uploadDesc.trim(),
           content_type: actualContentType,
           storage_path: fileName,
-          thumbnail_path: actualContentType === "image"
-            ? fileName
-            : null,
+          thumbnail_path: tempThumbnailPath,
           mime_type: uploadFile.type || null,
           file_size: fileSize,
           analysis_status: "pending",
@@ -2354,6 +2445,7 @@ export default function MarketplacePage() {
           await cleanupTempAsset(
             assetId,
             materialized.tempAsset.storage_path || null,
+            materialized.tempAsset.thumbnail_path || null,
           );
           await refreshListingsData();
 
@@ -2532,6 +2624,10 @@ export default function MarketplacePage() {
             Upload assets, get AI-powered commerce intelligence, and publish
             optimized drops — all in one flow.
           </p>
+
+          {activeTab === "commerce" && user ? (
+            <PayoutSetupBanner className="mb-6 max-w-3xl" />
+          ) : null}
 
           {/* ── Tab bar ── */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] w-fit mb-6">
@@ -2830,7 +2926,7 @@ export default function MarketplacePage() {
                               onClick={(e) => e.stopPropagation()}
                             >
                               <video
-                                src={videoUrl}
+                                src={videoPreviewSrc(videoUrl, !!videoPosterUrl)}
                                 poster={videoPosterUrl}
                                 className={getVideoPreviewClassName(
                                   "rounded-xl group-hover:scale-[1.03] transition-transform duration-700 ease-out",

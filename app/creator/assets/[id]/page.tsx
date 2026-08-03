@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter, useParams } from "next/navigation";
 import { getLicenseRule } from "@/lib/licenses";
+import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import { createVideoThumbnailFromUrl } from "@/lib/videoThumbnail";
 import {
   Trash2,
   Download,
@@ -335,75 +337,29 @@ export default function AssetDetailPage() {
     }
   }
 
-  async function createVideoThumbnailFromUrl(videoUrl: string) {
-    return await new Promise<Blob | null>((resolve) => {
-      const video = document.createElement("video");
-      video.preload = "auto";
-      video.muted = true;
-      video.playsInline = true;
-      video.crossOrigin = "anonymous";
-      video.src = videoUrl;
-
-      const cleanup = () => {
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-      };
-
-      const fail = () => {
-        cleanup();
-        resolve(null);
-      };
-
-      const capture = () => {
-        const width = video.videoWidth;
-        const height = video.videoHeight;
-
-        if (!width || !height) {
-          fail();
-          return;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-
-        if (!context) {
-          fail();
-          return;
-        }
-
-        context.drawImage(video, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            cleanup();
-
-            if (!blob) {
-              resolve(null);
-              return;
-            }
-
-            resolve(blob);
-          },
-          "image/jpeg",
-          0.92,
-        );
-      };
-
-      video.addEventListener("loadeddata", capture, { once: true });
-      video.addEventListener("error", fail, { once: true });
-    });
-  }
-
   async function handleSave() {
     setSaving(true);
 
     try {
       const priceCents = newPrice ? Math.round(parseFloat(newPrice) * 100) : 0;
       if (asset.is_public && priceCents > 0 && assetLicenses.length === 0) {
-        alert("Select at least one license before publishing a paid asset.");
+        showGlobalToast(
+          "error",
+          "Select at least one license before publishing a paid asset.",
+        );
         return;
+      }
+
+      if (asset.is_public && priceCents > 0) {
+        const payout = await ensureStripePayoutReady({
+          priceCents,
+          redirectOnIncomplete: true,
+        });
+
+        if (!payout.ready) {
+          setSaving(false);
+          return;
+        }
       }
 
       let nextThumbnailPath: string | null = asset.thumbnail_path ?? null;
@@ -488,8 +444,12 @@ export default function AssetDetailPage() {
         thumbnail_path: nextThumbnailPath,
       }));
       setNewThumbnail(null);
+      showGlobalToast("success", "Asset changes saved.");
     } catch (error: any) {
-      alert(`Failed to update asset: ${error?.message ?? "Unknown error"}`);
+      showGlobalToast(
+        "error",
+        `Failed to update asset: ${error?.message ?? "Unknown error"}`,
+      );
     } finally {
       setSaving(false);
     }

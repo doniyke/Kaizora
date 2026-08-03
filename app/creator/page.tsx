@@ -19,6 +19,7 @@ import {
   CaretRight,
 } from "phosphor-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ensureStripePayoutReady } from "@/lib/stripePayout";
 import {
   LineChart,
   Line,
@@ -350,6 +351,18 @@ export default function CreatorDashboardPage() {
     setSaving(true);
     try {
       if (editType === "asset") {
+        if (editingItem.is_public && (editingItem.price_cents || 0) > 0) {
+          const payout = await ensureStripePayoutReady({
+            priceCents: editingItem.price_cents || 0,
+            redirectOnIncomplete: true,
+          });
+
+          if (!payout.ready) {
+            setSaving(false);
+            return;
+          }
+        }
+
         const { error } = await supabase
           .from("assets")
           .update({
