@@ -140,6 +140,7 @@ export async function fulfillAssetPurchase(
         asset_id: sellerTxns[0].asset_id,
         source_transaction_id: sourceTransactionId,
         items: sellerTxns.map((t) => ({
+          transaction_id: t.id,
           asset_id: t.asset_id,
           price_cents: t.amount_cents,
         })),

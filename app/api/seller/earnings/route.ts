@@ -46,6 +46,24 @@ export async function GET(req: Request) {
       );
     }
 
+    const saleIds = (sales || []).map((sale) => sale.id);
+    const { data: payoutRows, error: payoutError } = saleIds.length
+      ? await supabaseAdmin
+          .from("seller_payouts")
+          .select(
+            "transaction_id, status, seller_payout_cents, stripe_transfer_id, failure_reason, paid_at",
+          )
+          .in("transaction_id", saleIds)
+      : { data: [], error: null };
+
+    if (payoutError) {
+      console.error("Seller payouts fetch error:", payoutError);
+    }
+
+    const payoutByTransactionId = new Map(
+      (payoutRows || []).map((row) => [row.transaction_id, row]),
+    );
+
     // Fetch all related data
     const transactions = await Promise.all(
       (sales || []).map(async (sale) => {
@@ -69,6 +87,12 @@ export async function GET(req: Request) {
           .eq("id", sale.asset_id)
           .single();
 
+        const payout = payoutByTransactionId.get(sale.id);
+        const payoutStatus = payout?.status || "pending";
+        const sellerPayoutCents =
+          payout?.seller_payout_cents ??
+          ((sale.amount_cents || 0) - (sale.platform_fee_cents || 0));
+
         return {
           id: sale.id,
           purchased_at: sale.created_at,
@@ -77,33 +101,29 @@ export async function GET(req: Request) {
           buyer_name: profile?.display_name || buyerEmail.split("@")[0],
           purchase_price: sale.amount_cents || 0,
           platform_fee_cents: sale.platform_fee_cents || 0,
-          net_earnings_cents:
-            (sale.amount_cents || 0) - (sale.platform_fee_cents || 0),
-          status: sale.status || "pending",
+          net_earnings_cents: sellerPayoutCents,
+          status: payoutStatus,
+          payout_status: payoutStatus,
+          payout_received_at: payout?.paid_at || null,
+          payout_failure_reason: payout?.failure_reason || null,
+          stripe_transfer_id: payout?.stripe_transfer_id || null,
           currency: sale.currency || "usd",
         };
       })
     );
 
-    const paidSales = (sales || []).filter((sale) => sale.status === "paid");
+    const paidSales = transactions.filter((sale) => sale.payout_status === "paid");
     const totalEarnings =
-      paidSales.reduce(
-        (sum, sale) =>
-          sum + ((sale.amount_cents || 0) - (sale.platform_fee_cents || 0)),
-        0,
-      ) || 0;
+      paidSales.reduce((sum, sale) => sum + (sale.net_earnings_cents || 0), 0) ||
+      0;
     const totalSales = paidSales.length || 0;
 
     const now = new Date();
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const thisMonth =
       paidSales
-        .filter((sale) => new Date(sale.created_at) >= firstDayOfMonth)
-        .reduce(
-          (sum, sale) =>
-            sum + ((sale.amount_cents || 0) - (sale.platform_fee_cents || 0)),
-          0,
-        ) || 0;
+        .filter((sale) => new Date(sale.purchased_at) >= firstDayOfMonth)
+        .reduce((sum, sale) => sum + (sale.net_earnings_cents || 0), 0) || 0;
 
     // ── Royalty income ──────────────────────────────────────────────────────
     // The 3% this user earns as the ORIGINAL creator when a downstream resale

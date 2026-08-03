@@ -28,6 +28,26 @@ function getNetEarningsCents(sale: any) {
   return sale.net_earnings_cents ?? sale.purchase_price ?? 0;
 }
 
+function getPayoutStatusLabel(status?: string) {
+  if (status === "paid") return "Paid";
+  if (status === "failed") return "Failed";
+  return "Pending";
+}
+
+function getPayoutStatusClasses(status?: string) {
+  if (status === "paid") {
+    return "bg-green-500/20 text-green-400 border-green-500/30";
+  }
+  if (status === "failed") {
+    return "bg-red-500/20 text-red-400 border-red-500/30";
+  }
+  return "bg-yellow-500/20 text-yellow-300 border-yellow-500/30";
+}
+
+function isPaidPayout(sale: any) {
+  return (sale.payout_status || sale.status) === "paid";
+}
+
 export default function EarningsPage() {
   const TOP_ASSETS_PAGE_SIZE = 5;
   const ROYALTIES_PAGE_SIZE = 10;
@@ -210,7 +230,7 @@ export default function EarningsPage() {
   const processChartData = (transactions: any[]) => {
     const dailyData = new Map();
 
-    transactions.forEach((sale) => {
+    transactions.filter(isPaidPayout).forEach((sale) => {
       const date = new Date(sale.purchased_at).toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
@@ -342,7 +362,7 @@ export default function EarningsPage() {
   const processTopAssets = (transactions: any[]) => {
     const assetMap = new Map();
 
-    transactions.forEach((sale) => {
+    transactions.filter(isPaidPayout).forEach((sale) => {
       const title = sale.asset_title;
       if (assetMap.has(title)) {
         const existing = assetMap.get(title);
@@ -418,14 +438,14 @@ export default function EarningsPage() {
     const lastMonthEarnings = transactions
       .filter((t) => {
         const d = new Date(t.purchased_at);
-        return d >= lastMonth && d < now;
+        return isPaidPayout(t) && d >= lastMonth && d < now;
       })
       .reduce((sum, t) => sum + getNetEarningsCents(t), 0);
 
     const prevMonthEarnings = transactions
       .filter((t) => {
         const d = new Date(t.purchased_at);
-        return d >= twoMonthsAgo && d < lastMonth;
+        return isPaidPayout(t) && d >= twoMonthsAgo && d < lastMonth;
       })
       .reduce((sum, t) => sum + getNetEarningsCents(t), 0);
 
@@ -962,8 +982,12 @@ export default function EarningsPage() {
                         ${(getNetEarningsCents(sale) / 100).toFixed(2)}
                       </td>
                       <td className="p-2 md:p-3">
-                        <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-[10px] md:text-xs rounded border border-green-500/30">
-                          Paid
+                        <span
+                          className={`px-2 py-0.5 text-[10px] md:text-xs rounded border ${getPayoutStatusClasses(
+                            sale.payout_status || sale.status,
+                          )}`}
+                        >
+                          {getPayoutStatusLabel(sale.payout_status || sale.status)}
                         </span>
                       </td>
                     </tr>

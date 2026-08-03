@@ -14,7 +14,7 @@ export interface TransferParams {
   asset_id?: string;
   skip_fee?: boolean;
   source_transaction_id?: string | null;
-  items?: { asset_id: string; price_cents: number }[];
+  items?: { transaction_id?: string; asset_id: string; price_cents: number }[];
 }
 
 export interface TransferResult {
@@ -26,6 +26,70 @@ export interface TransferResult {
   platform_fee_cents?: number;
   royalty_cents?: number;
   amount_transferred?: number;
+}
+
+async function upsertSellerPayoutRows(args: {
+  items: { transaction_id?: string; asset_id: string; price_cents: number }[];
+  seller_id: string;
+  stripe_account_id: string | null;
+  platform_fee_total_cents: number;
+  royalty_total_cents: number;
+  status: "pending" | "paid" | "failed";
+  stripe_transfer_id?: string | null;
+  failure_reason?: string | null;
+}) {
+  const {
+    items,
+    seller_id,
+    stripe_account_id,
+    platform_fee_total_cents,
+    royalty_total_cents,
+    status,
+    stripe_transfer_id,
+    failure_reason,
+  } = args;
+
+  const payoutItems = items.filter((item) => item.transaction_id);
+  if (payoutItems.length === 0) return;
+
+  const grossTotal = payoutItems.reduce(
+    (sum, item) => sum + (item.price_cents || 0),
+    0,
+  );
+  if (grossTotal <= 0) return;
+
+  const rows = payoutItems.map((item, index) => {
+    const gross = item.price_cents || 0;
+    const platformFee = Math.floor(
+      (gross * platform_fee_total_cents) / grossTotal,
+    );
+    const royalty = Math.floor((gross * royalty_total_cents) / grossTotal);
+    const sellerPayout = Math.max(0, gross - platformFee - royalty);
+
+    return {
+      transaction_id: item.transaction_id!,
+      seller_id,
+      stripe_account_id,
+      stripe_transfer_id: index === 0 ? stripe_transfer_id || null : null,
+      gross_amount_cents: gross,
+      platform_fee_cents: platformFee,
+      royalty_cents: royalty,
+      seller_payout_cents: sellerPayout,
+      currency: "usd",
+      status,
+      failure_reason: failure_reason || null,
+      paid_at: status === "paid" ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
+    };
+  });
+
+  const { error } = await supabaseAdmin
+    .from("seller_payouts")
+    .upsert(rows, { onConflict: "transaction_id" });
+
+  if (error) {
+    console.error("❌ Failed to upsert seller_payouts rows:", error);
+  }
 }
 
 /**
@@ -65,7 +129,7 @@ export async function transferToSeller(
   const platformFeeCents = Math.floor((amount_cents * feePercent) / 100);
 
   // ── Creator royalty split ──
-  const saleItems: { asset_id: string; price_cents: number }[] =
+  const saleItems: { transaction_id?: string; asset_id: string; price_cents: number }[] =
     Array.isArray(items) && items.length > 0
       ? items
       : asset_id
@@ -158,11 +222,29 @@ export async function transferToSeller(
 
   if (!profile?.stripe_account_id) {
     console.log("⚠️ Seller has no Stripe account");
+    await upsertSellerPayoutRows({
+      items: saleItems,
+      seller_id,
+      stripe_account_id: null,
+      platform_fee_total_cents: platformFeeCents,
+      royalty_total_cents: totalRoyaltyCents,
+      status: "pending",
+      failure_reason: "Seller not connected to Stripe",
+    });
     return { success: false, error: "Seller not connected" };
   }
 
   if (profile.stripe_onboarding_status !== "completed") {
     console.log("⚠️ Seller Stripe incomplete");
+    await upsertSellerPayoutRows({
+      items: saleItems,
+      seller_id,
+      stripe_account_id: profile.stripe_account_id,
+      platform_fee_total_cents: platformFeeCents,
+      royalty_total_cents: totalRoyaltyCents,
+      status: "pending",
+      failure_reason: "Seller Stripe onboarding incomplete",
+    });
     return { success: false, error: "Seller Stripe incomplete" };
   }
 
@@ -178,15 +260,38 @@ export async function transferToSeller(
   );
 
   // Transfer (sale total − platform fee − royalty) to the seller.
-  const transfer = await stripe.transfers.create({
-    amount: sellerPayout,
-    currency: "usd",
-    destination: profile.stripe_account_id,
-    description: `Payout for asset ${asset_id}`,
-    source_transaction: source_transaction_id || undefined,
-  });
+  let transfer: Stripe.Response<Stripe.Transfer>;
+  try {
+    transfer = await stripe.transfers.create({
+      amount: sellerPayout,
+      currency: "usd",
+      destination: profile.stripe_account_id,
+      description: `Payout for asset ${asset_id}`,
+      source_transaction: source_transaction_id || undefined,
+    });
+  } catch (error: any) {
+    await upsertSellerPayoutRows({
+      items: saleItems,
+      seller_id,
+      stripe_account_id: profile.stripe_account_id,
+      platform_fee_total_cents: platformFeeCents,
+      royalty_total_cents: totalRoyaltyCents,
+      status: "failed",
+      failure_reason: error?.message || "Stripe transfer failed",
+    });
+    throw error;
+  }
 
   console.log("✅ Seller transfer created:", transfer.id);
+  await upsertSellerPayoutRows({
+    items: saleItems,
+    seller_id,
+    stripe_account_id: profile.stripe_account_id,
+    platform_fee_total_cents: platformFeeCents,
+    royalty_total_cents: totalRoyaltyCents,
+    status: "paid",
+    stripe_transfer_id: transfer.id,
+  });
 
   // ── Pay each original creator their royalty; flip its row to 'paid' ──
   for (const r of royalties) {
