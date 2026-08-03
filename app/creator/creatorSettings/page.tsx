@@ -7,29 +7,120 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getLicenseRule } from "@/lib/licenses";
 type AgentMode = "AUTO" | "SUGGEST";
 type TabType = "automation" | "ai-agents" | "licenses" | "payouts";
+type LicenseType = {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string | null;
+  price_multiplier?: number | null;
+};
+type NotificationState = {
+  type: "success" | "error";
+  message: string;
+} | null;
+
+function readInitialPayoutUiState(): {
+  activeTab: TabType;
+  stripeConnected: boolean;
+  notification: NotificationState;
+  shouldCleanUrl: boolean;
+  payoutEvent: "success" | "required" | "retry" | null;
+  payoutStatusHint: string | null;
+} {
+  if (typeof window === "undefined") {
+    return {
+      activeTab: "automation",
+      stripeConnected: false,
+      notification: null,
+      shouldCleanUrl: false,
+      payoutEvent: null,
+      payoutStatusHint: null,
+    };
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const payout = params.get("payout");
+  const requestedTab = params.get("tab");
+  const payoutStatus = params.get("status");
+  const activeTab =
+    requestedTab === "payouts" || payout ? "payouts" : "automation";
+
+  if (payout === "success") {
+    return {
+      activeTab,
+      stripeConnected: false,
+      notification: null,
+      shouldCleanUrl: true,
+      payoutEvent: "success",
+      payoutStatusHint: payoutStatus,
+    };
+  }
+
+  if (payout === "required") {
+    return {
+      activeTab,
+      stripeConnected: false,
+      notification: {
+        type: "error",
+        message:
+          payoutStatus === "pending"
+            ? "Complete your Stripe payout setup before publishing paid assets."
+            : "Connect Stripe before publishing paid assets.",
+      },
+      shouldCleanUrl: true,
+      payoutEvent: "required",
+      payoutStatusHint: payoutStatus,
+    };
+  }
+
+  if (payout === "retry") {
+    return {
+      activeTab,
+      stripeConnected: false,
+      notification: {
+        type: "error",
+        message: "Stripe setup incomplete. Please try again.",
+      },
+      shouldCleanUrl: true,
+      payoutEvent: "retry",
+      payoutStatusHint: payoutStatus,
+    };
+  }
+
+  return {
+    activeTab,
+    stripeConnected: false,
+    notification: null,
+    shouldCleanUrl: requestedTab === "payouts",
+    payoutEvent: null,
+    payoutStatusHint: payoutStatus,
+  };
+}
 
 export default function CreatorSettingsPage() {
+  const initialPayoutUi = readInitialPayoutUiState();
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<TabType>("automation");
+  const [activeTab, setActiveTab] = useState<TabType>(initialPayoutUi.activeTab);
   const [mode, setMode] = useState<AgentMode>("AUTO");
   const [updating, setUpdating] = useState(false);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
   const [aiUpdating, setAiUpdating] = useState(false);
-  const [notification, setNotification] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [notification, setNotification] = useState<NotificationState>(
+    initialPayoutUi.notification,
+  );
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [pendingAIState, setPendingAIState] = useState<boolean | null>(null);
   const [automationEnabled, setAutomationEnabled] = useState(false);
   const [automationUpdating, setAutomationUpdating] = useState(false);
   // License preferences state
-  const [licenseTypes, setLicenseTypes] = useState<any[]>([]);
+  const [licenseTypes, setLicenseTypes] = useState<LicenseType[]>([]);
   const [autoLicensePrefs, setAutoLicensePrefs] = useState<
     Record<string, boolean>
   >({});
   const [licenseUpdating, setLicenseUpdating] = useState(false);
-  const [stripeConnected, setStripeConnected] = useState(false);
+  const [stripeConnected, setStripeConnected] = useState(
+    initialPayoutUi.stripeConnected,
+  );
   // Add this after the stripeConnected state
   useEffect(() => {
     console.log("💡 stripeConnected state changed to:", stripeConnected);
@@ -100,33 +191,9 @@ export default function CreatorSettingsPage() {
     }
   }, [notification]);
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const params = new URLSearchParams(window.location.search);
-    const payout = params.get("payout");
-
-    if (payout === "success") {
-      setActiveTab("payouts");
-      setStripeConnected(true);
-      setNotification({
-        type: "success",
-        message: "Stripe connected successfully. You can now receive payouts.",
-      });
-
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-
-    if (payout === "retry") {
-      setActiveTab("payouts");
-      setStripeConnected(false);
-      setNotification({
-        type: "error",
-        message: "Stripe setup incomplete. Please try again.",
-      });
-
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-  }, []);
+    if (!initialPayoutUi.shouldCleanUrl || typeof window === "undefined") return;
+    window.history.replaceState({}, "", window.location.pathname);
+  }, [initialPayoutUi.shouldCleanUrl]);
   //
   useEffect(() => {
     if (activeTab !== "payouts") return;
@@ -164,6 +231,21 @@ export default function CreatorSettingsPage() {
           const isConnected = json.status === "completed";
           console.log("✅ Setting stripeConnected to:", isConnected);
           setStripeConnected(isConnected);
+
+          if (initialPayoutUi.payoutEvent === "success") {
+            if (isConnected) {
+              setNotification({
+                type: "success",
+                message: "Stripe connected successfully. You can now receive payouts.",
+              });
+            } else {
+              setNotification({
+                type: "error",
+                message:
+                  "Stripe returned to Kaizora, but your payout setup is still incomplete. Finish the remaining Stripe requirements to enable payouts.",
+              });
+            }
+          }
         }
       } catch (error) {
         console.error("❌ Stripe status check failed:", error);
@@ -175,7 +257,7 @@ export default function CreatorSettingsPage() {
     return () => {
       mounted = false;
     };
-  }, [activeTab]);
+  }, [activeTab, initialPayoutUi.payoutEvent]);
   //
   async function updateGlobalMode(newMode: AgentMode) {
     if (mode === newMode) return;
