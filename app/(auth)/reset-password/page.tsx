@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, KeyRound } from "lucide-react";
 import AuthLayout from "@/app/components/kaizora/AuthLayout";
@@ -14,25 +15,95 @@ import {
 } from "@/app/components/kaizora/AuthBits";
 
 export default function ResetPasswordPage() {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const accessToken = urlParams.get("access_token");
+    let active = true;
 
-    if (accessToken) {
-      supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: urlParams.get("refresh_token") || "",
-      });
-    }
+    const markReady = () => {
+      if (!active) return;
+      setReady(true);
+      setIsError(false);
+      setMessage("");
+    };
+
+    const applyRecoverySessionFromUrl = async () => {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const searchParams = new URLSearchParams(window.location.search);
+      const accessToken =
+        hashParams.get("access_token") || searchParams.get("access_token");
+      const refreshToken =
+        hashParams.get("refresh_token") || searchParams.get("refresh_token");
+      const type = hashParams.get("type") || searchParams.get("type");
+
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+
+        if (error && active) {
+          setIsError(true);
+          setMessage(error.message);
+          return;
+        }
+
+        if (type === "recovery") {
+          markReady();
+          window.history.replaceState({}, document.title, "/reset-password");
+        }
+      }
+    };
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if (event === "PASSWORD_RECOVERY") {
+        markReady();
+        return;
+      }
+
+      if (session) {
+        setReady(true);
+      }
+    });
+
+    const initialize = async () => {
+      await applyRecoverySessionFromUrl();
+
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+
+      if (data.session) {
+        setReady(true);
+        return;
+      }
+
+      setIsError(true);
+      setMessage("This password reset link is invalid or has expired. Please request a new one.");
+    };
+
+    void initialize();
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   const handleReset = async () => {
+    if (!ready) {
+      setIsError(true);
+      setMessage("Open the reset link from your email to set a new password.");
+      return;
+    }
+
     if (password !== confirm) {
       setIsError(true);
       setMessage("Passwords do not match.");
@@ -52,6 +123,10 @@ export default function ResetPasswordPage() {
     } else {
       setIsError(false);
       setMessage("Password updated successfully. You can now sign in.");
+      await supabase.auth.signOut();
+      window.setTimeout(() => {
+        router.push("/login?reset=success");
+      }, 1200);
     }
 
     setLoading(false);
@@ -101,7 +176,11 @@ export default function ResetPasswordPage() {
           />
         </div>
 
-        <button onClick={handleReset} disabled={loading} className={authSubmitClass}>
+        <button
+          onClick={handleReset}
+          disabled={loading || !ready}
+          className={authSubmitClass}
+        >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
           {loading ? "Updating..." : "Update Password"}
         </button>

@@ -11,6 +11,7 @@ const ALLOWED_BETA_PATH_PREFIXES = [
   "/login",
   "/signup",
   "/callback",
+  "/reset-password",
   "/api/decision-layer",
   "/api/decision-layer-audio",
   "/api/decision-layer-video",
