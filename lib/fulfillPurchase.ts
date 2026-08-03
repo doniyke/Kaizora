@@ -19,6 +19,7 @@ import { createNotification } from "@/lib/notifications";
 export async function fulfillAssetPurchase(
   paymentIntentId: string,
   origin: string,
+  sourceTransactionId?: string | null,
 ): Promise<{ fulfilled: number; skipped: boolean }> {
   const { data: txns } = await supabaseAdmin
     .from("transactions")
@@ -137,6 +138,7 @@ export async function fulfillAssetPurchase(
         seller_id: sellerId,
         amount_cents: amount,
         asset_id: sellerTxns[0].asset_id,
+        source_transaction_id: sourceTransactionId,
         items: sellerTxns.map((t) => ({
           asset_id: t.asset_id,
           price_cents: t.amount_cents,

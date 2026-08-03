@@ -716,7 +716,15 @@ export async function POST(req: NextRequest) {
       case "payment_intent.succeeded": {
         const pi = event.data.object as any;
         if (pi.metadata?.kind === "asset_purchase") {
-          const result = await fulfillAssetPurchase(pi.id, req.nextUrl.origin);
+          const sourceTransactionId =
+            typeof pi.latest_charge === "string"
+              ? pi.latest_charge
+              : pi.latest_charge?.id || null;
+          const result = await fulfillAssetPurchase(
+            pi.id,
+            req.nextUrl.origin,
+            sourceTransactionId,
+          );
           console.log("Asset purchase fulfilled:", pi.id, result);
         }
         await logWebhookEvent(eventType, eventId, "success", { piId: pi.id });

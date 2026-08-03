@@ -13,6 +13,7 @@ export interface TransferParams {
   amount_cents: number;
   asset_id?: string;
   skip_fee?: boolean;
+  source_transaction_id?: string | null;
   items?: { asset_id: string; price_cents: number }[];
 }
 
@@ -38,7 +39,14 @@ export interface TransferResult {
 export async function transferToSeller(
   params: TransferParams,
 ): Promise<TransferResult> {
-  const { seller_id, amount_cents, asset_id, skip_fee, items } = params;
+  const {
+    seller_id,
+    amount_cents,
+    asset_id,
+    skip_fee,
+    source_transaction_id,
+    items,
+  } = params;
 
   console.log("💸 Transfer request:", {
     seller_id,
@@ -175,6 +183,7 @@ export async function transferToSeller(
     currency: "usd",
     destination: profile.stripe_account_id,
     description: `Payout for asset ${asset_id}`,
+    source_transaction: source_transaction_id || undefined,
   });
 
   console.log("✅ Seller transfer created:", transfer.id);
@@ -196,6 +205,7 @@ export async function transferToSeller(
           currency: "usd",
           destination: creatorProfile.stripe_account_id,
           description: `Creator royalty for asset ${r.assetId}`,
+          source_transaction: source_transaction_id || undefined,
         });
         if (r.payoutRowId) {
           await supabaseAdmin
