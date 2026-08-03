@@ -33,12 +33,17 @@ export async function POST(req: Request) {
     console.log("User ID:", userId);
     console.log("Items:", items);
 
+    const buyerEmail = userId
+      ? (await supabase.auth.admin.getUserById(userId)).data?.user?.email || null
+      : null;
+
     const paymentIntent = await stripe.paymentIntents.create({
       amount: amount,
       currency: "usd",
       automatic_payment_methods: {
         enabled: true,
       },
+      receipt_email: buyerEmail || undefined,
       // Tag the intent so the webhook knows this is a marketplace asset
       // purchase (vs. a credit pack / subscription).
       metadata: {

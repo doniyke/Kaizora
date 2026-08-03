@@ -88,9 +88,27 @@ interface Transaction {
   amount_cents: number;
   platform_fee_cents: number;
   status: string;
+  payout_status?: string;
+  payout_failure_reason?: string | null;
+  seller_payout_cents?: number | null;
   created_at: string;
   currency: string;
   asset_id: string;
+}
+
+function getSellerTransactionStatus(tx: Transaction) {
+  return tx.payout_status || "pending";
+}
+
+function getSellerTransactionAmount(tx: Transaction) {
+  return tx.seller_payout_cents ?? (tx.amount_cents - tx.platform_fee_cents);
+}
+
+function getSellerTransactionStatusLabel(tx: Transaction) {
+  const status = getSellerTransactionStatus(tx);
+  if (status === "paid") return "Paid";
+  if (status === "failed") return "Failed";
+  return "Pending";
 }
 export default function CreatorDashboardPage() {
   const TOP_CONTENT_PAGE_SIZE = 5;
@@ -151,6 +169,7 @@ export default function CreatorDashboardPage() {
 
       const [
         { data: transactionsData },
+        { data: sellerPayoutsData },
         { data: events },
         { data: assetsData },
 
@@ -165,6 +184,12 @@ export default function CreatorDashboardPage() {
           .select("*")
           .eq("creator_id", userData.user.id)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("seller_payouts")
+          .select(
+            "transaction_id, status, seller_payout_cents, failure_reason, stripe_transfer_id",
+          )
+          .eq("seller_id", userData.user.id),
         supabase
           .from("events")
           .select("*")
@@ -205,13 +230,27 @@ export default function CreatorDashboardPage() {
           .single(),
       ]);
 
+      const payoutByTransactionId = new Map(
+        (sellerPayoutsData || []).map((row) => [row.transaction_id, row]),
+      );
+
+      const normalizedTransactions =
+        transactionsData?.map((tx) => {
+          const payout = payoutByTransactionId.get(tx.id);
+          return {
+            ...tx,
+            payout_status: payout?.status || "pending",
+            payout_failure_reason: payout?.failure_reason || null,
+            seller_payout_cents:
+              payout?.seller_payout_cents ??
+              (tx.amount_cents - tx.platform_fee_cents),
+          };
+        }) || [];
+
       const totalEarnings =
-        transactionsData
-          ?.filter((t) => t.status === "paid")
-          .reduce(
-            (sum, t) => sum + (t.amount_cents - t.platform_fee_cents),
-            0,
-          ) || 0;
+        normalizedTransactions
+          .filter((t) => getSellerTransactionStatus(t) === "paid")
+          .reduce((sum, t) => sum + getSellerTransactionAmount(t), 0) || 0;
       const totalViews = events?.filter((e) => e.type === "view").length || 0;
       const pendingReviews =
         agentDecisionsData?.filter((d) => !d.review_action).length || 0;
@@ -232,10 +271,18 @@ export default function CreatorDashboardPage() {
         amount:
           (transactionsData
             ?.filter(
-              (t) => t.created_at.startsWith(date) && t.status === "paid",
+              (t) =>
+                t.created_at.startsWith(date) &&
+                getSellerTransactionStatus(
+                  normalizedTransactions.find((item) => item.id === t.id) || t,
+                ) === "paid",
             )
             .reduce(
-              (sum, t) => sum + (t.amount_cents - t.platform_fee_cents),
+              (sum, t) =>
+                sum +
+                getSellerTransactionAmount(
+                  normalizedTransactions.find((item) => item.id === t.id) || t,
+                ),
               0,
             ) || 0) / 100,
       }));
@@ -274,10 +321,14 @@ export default function CreatorDashboardPage() {
               purchases,
               conversion: views > 0 ? (purchases / views) * 100 : 0,
               revenue:
-                transactionsData
-                  ?.filter((t) => t.asset_id === asset.id && t.status === "paid")
+                normalizedTransactions
+                  ?.filter(
+                    (t) =>
+                      t.asset_id === asset.id &&
+                      getSellerTransactionStatus(t) === "paid",
+                  )
                   .reduce(
-                    (sum, t) => sum + (t.amount_cents - t.platform_fee_cents),
+                    (sum, t) => sum + getSellerTransactionAmount(t),
                     0,
                   ) || 0,
             };
@@ -292,7 +343,9 @@ export default function CreatorDashboardPage() {
         totalAssets: assetsData?.length || 0,
         pendingReviews,
         totalTransactions:
-          transactionsData?.filter((t) => t.status === "paid").length || 0,
+          normalizedTransactions.filter(
+            (t) => getSellerTransactionStatus(t) === "paid",
+          ).length || 0,
         totalPublic: assetsData?.filter((a: any) => a.is_public).length || 0,
         reports: reportsData?.length || 0,
         remixes: remixData?.length || 0,
@@ -307,7 +360,7 @@ export default function CreatorDashboardPage() {
 
       setAgentDecisions(agentDecisionsData || []);
       setNotifications(notificationsData || []);
-      setTransactions(transactionsData || []);
+      setTransactions(normalizedTransactions);
       setPayoutAccount(payoutData || null);
       setReports(reportsData || []);
       setLoading(false);
@@ -1018,25 +1071,23 @@ export default function CreatorDashboardPage() {
                         <div className="flex items-center gap-2 md:gap-4">
                           <div
                             className={`w-2 h-2 rounded-full ${
-                              tx.status === "paid"
+                              getSellerTransactionStatus(tx) === "paid"
                                 ? "bg-green-500"
-                                : tx.status === "pending"
+                                : getSellerTransactionStatus(tx) === "failed"
+                                  ? "bg-red-500"
+                                  : getSellerTransactionStatus(tx) === "pending"
                                   ? "bg-yellow-500"
-                                  : tx.status === "failed"
-                                    ? "bg-red-500"
-                                    : "bg-gray-500"
+                                  : "bg-gray-500"
                             }`}
                           />
                           <div>
                             <p className="text-xs md:text-sm font-light mb-1">
                               $
-                              {(
-                                (tx.amount_cents - tx.platform_fee_cents) /
-                                100
-                              ).toFixed(2)}
+                              {(getSellerTransactionAmount(tx) / 100).toFixed(2)}
                             </p>
                             <p className="text-[10px] md:text-xs text-gray-500">
-                              {tx.status} • {tx.currency.toUpperCase()}
+                              {getSellerTransactionStatusLabel(tx)} •{" "}
+                              {tx.currency.toUpperCase()}
                             </p>
                           </div>
                         </div>
@@ -1184,24 +1235,24 @@ export default function CreatorDashboardPage() {
                         <div className="flex items-center gap-2 md:gap-4 flex-1 min-w-0">
                           <div
                             className={`w-8 h-8 md:w-10 md:h-10 flex items-center justify-center flex-shrink-0 ${
-                              tx.status === "paid"
+                              getSellerTransactionStatus(tx) === "paid"
                                 ? "bg-green-500/20"
-                                : tx.status === "pending"
+                                : getSellerTransactionStatus(tx) === "failed"
+                                  ? "bg-red-500/20"
+                                  : getSellerTransactionStatus(tx) === "pending"
                                   ? "bg-yellow-500/20"
-                                  : tx.status === "failed"
-                                    ? "bg-red-500/20"
-                                    : "bg-gray-500/20"
+                                  : "bg-gray-500/20"
                             } transition-all`}
                           >
                             <CurrencyDollar
                               className={`w-4 h-4 md:w-5 md:h-5 ${
-                                tx.status === "paid"
+                                getSellerTransactionStatus(tx) === "paid"
                                   ? "text-green-500"
-                                  : tx.status === "pending"
+                                  : getSellerTransactionStatus(tx) === "failed"
+                                    ? "text-red-500"
+                                    : getSellerTransactionStatus(tx) === "pending"
                                     ? "text-yellow-500"
-                                    : tx.status === "failed"
-                                      ? "text-red-500"
-                                      : "text-gray-500"
+                                    : "text-gray-500"
                               }`}
                               weight="light"
                             />
@@ -1210,10 +1261,7 @@ export default function CreatorDashboardPage() {
                             <div className="flex items-center gap-2 md:gap-3 mb-1">
                               <p className="text-xs md:text-sm font-light group-hover:text-white transition-colors">
                                 $
-                                {(
-                                  (tx.amount_cents - tx.platform_fee_cents) /
-                                  100
-                                ).toFixed(2)}
+                                {(getSellerTransactionAmount(tx) / 100).toFixed(2)}
                               </p>
                               <span className="text-[10px] md:text-xs text-gray-600 hidden md:inline">
                                 (Fee: $
@@ -1221,7 +1269,7 @@ export default function CreatorDashboardPage() {
                               </span>
                             </div>
                             <div className="flex gap-3 md:gap-6 text-[10px] md:text-xs text-gray-500">
-                              <span>{tx.status}</span>
+                              <span>{getSellerTransactionStatusLabel(tx)}</span>
                               <span>{tx.currency.toUpperCase()}</span>
                               <span>
                                 {new Date(tx.created_at).toLocaleDateString()}

@@ -22,6 +22,7 @@ export async function POST(
     if (!userData?.user) return NextResponse.json({ error: "Invalid user" }, { status: 401 });
 
     const userId = userData.user.id;
+    const buyerEmail = userData.user.email || undefined;
 
     // Fetch bundle
     const { data: bundle, error: bundleErr } = await supabaseAdmin
@@ -53,6 +54,7 @@ export async function POST(
       amount: bundle.total_price_cents,
       currency: "usd",
       automatic_payment_methods: { enabled: true },
+      receipt_email: buyerEmail,
       metadata: {
         type: "bundle",
         bundle_id: id,
