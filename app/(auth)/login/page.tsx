@@ -98,16 +98,30 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
 
   React.useEffect(() => {
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        setBetaEmailCookie(session.user.email);
-        router.push("/");
-        router.refresh();
-      }
+    let mounted = true;
+
+    const redirectAuthenticatedUser = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!mounted || !session) return;
+
+      setBetaEmailCookie(session.user.email);
+      router.replace("/");
+      router.refresh();
     };
 
-    checkUser();
+    void redirectAuthenticatedUser();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!mounted || !session) return;
+        setBetaEmailCookie(session.user.email);
+        router.replace("/");
+        router.refresh();
+      },
+    );
 
     // Pre-fill saved email if remember me was previously checked
     const savedEmail = localStorage.getItem("kz_remembered_email");
@@ -130,7 +144,11 @@ export default function LoginPage() {
     if (params.get("reset") === "success") {
       setMessage("Your password has been updated. Please sign in with your new password.");
     }
-  }, []);
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [router]);
 
   const handleLogin = async () => {
     setError("");

@@ -24,6 +24,10 @@ const Skeleton = ({ className }: { className: string }) => (
   <div className={`animate-pulse bg-white/10 rounded ${className}`}></div>
 );
 
+function getNetEarningsCents(sale: any) {
+  return sale.net_earnings_cents ?? sale.purchase_price ?? 0;
+}
+
 export default function EarningsPage() {
   const TOP_ASSETS_PAGE_SIZE = 5;
   const ROYALTIES_PAGE_SIZE = 10;
@@ -167,7 +171,7 @@ export default function EarningsPage() {
       }
 
       // Amount range filter
-      const amount = sale.purchase_price / 100;
+      const amount = getNetEarningsCents(sale) / 100;
       if (filters.minAmount && amount < parseFloat(filters.minAmount))
         return false;
       if (filters.maxAmount && amount > parseFloat(filters.maxAmount))
@@ -180,7 +184,7 @@ export default function EarningsPage() {
   // Calculate filtered stats
   const filteredStats = useMemo(() => {
     const total = filteredEarnings.reduce(
-      (sum, sale) => sum + sale.purchase_price,
+      (sum, sale) => sum + getNetEarningsCents(sale),
       0
     );
     return {
@@ -216,13 +220,13 @@ export default function EarningsPage() {
         const existing = dailyData.get(date);
         dailyData.set(date, {
           date,
-          earnings: existing.earnings + sale.purchase_price / 100,
+          earnings: existing.earnings + getNetEarningsCents(sale) / 100,
           sales: existing.sales + 1,
         });
       } else {
         dailyData.set(date, {
           date,
-          earnings: sale.purchase_price / 100,
+          earnings: getNetEarningsCents(sale) / 100,
           sales: 1,
         });
       }
@@ -345,13 +349,13 @@ export default function EarningsPage() {
         assetMap.set(title, {
           name: title,
           sales: existing.sales + 1,
-          revenue: existing.revenue + sale.purchase_price / 100,
+          revenue: existing.revenue + getNetEarningsCents(sale) / 100,
         });
       } else {
         assetMap.set(title, {
           name: title,
           sales: 1,
-          revenue: sale.purchase_price / 100,
+          revenue: getNetEarningsCents(sale) / 100,
         });
       }
     });
@@ -416,14 +420,14 @@ export default function EarningsPage() {
         const d = new Date(t.purchased_at);
         return d >= lastMonth && d < now;
       })
-      .reduce((sum, t) => sum + t.purchase_price, 0);
+      .reduce((sum, t) => sum + getNetEarningsCents(t), 0);
 
     const prevMonthEarnings = transactions
       .filter((t) => {
         const d = new Date(t.purchased_at);
         return d >= twoMonthsAgo && d < lastMonth;
       })
-      .reduce((sum, t) => sum + t.purchase_price, 0);
+      .reduce((sum, t) => sum + getNetEarningsCents(t), 0);
 
     if (prevMonthEarnings === 0) {
       setGrowthRate(lastMonthEarnings > 0 ? 100 : 0);
@@ -955,7 +959,7 @@ export default function EarningsPage() {
                         {sale.buyer_name || sale.buyer_email}
                       </td>
                       <td className="p-2 md:p-3 text-[10px] md:text-xs">
-                        ${(sale.purchase_price / 100).toFixed(2)}
+                        ${(getNetEarningsCents(sale) / 100).toFixed(2)}
                       </td>
                       <td className="p-2 md:p-3">
                         <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-[10px] md:text-xs rounded border border-green-500/30">

@@ -18,21 +18,25 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Invalid user" }, { status: 401 });
     }
 
-    // Get all sales where this user is the seller
+    // Use the same source as the creator dashboard so seller earnings always
+    // reflect net seller revenue after marketplace commission.
     const { data: sales, error: salesError } = await supabaseAdmin
-      .from("purchased_assets")
+      .from("transactions")
       .select(
         `
         id,
-        purchase_price,
-        purchased_at,
-        seller_id,
+        amount_cents,
+        platform_fee_cents,
+        created_at,
+        status,
+        creator_id,
         buyer_id,
-        asset_id
+        asset_id,
+        currency
       `
       )
-      .eq("seller_id", user.id)
-      .order("purchased_at", { ascending: false });
+      .eq("creator_id", user.id)
+      .order("created_at", { ascending: false });
 
     if (salesError) {
       console.error("Sales fetch error:", salesError);
@@ -67,25 +71,39 @@ export async function GET(req: Request) {
 
         return {
           id: sale.id,
-          purchased_at: sale.purchased_at,
+          purchased_at: sale.created_at,
           asset_title: asset?.title || "Unknown Asset",
           buyer_email: buyerEmail,
-          buyer_name: profile?.display_name || buyerEmail.split("@")[0], // Fallback to email username
-          purchase_price: sale.purchase_price,
+          buyer_name: profile?.display_name || buyerEmail.split("@")[0],
+          purchase_price: sale.amount_cents || 0,
+          platform_fee_cents: sale.platform_fee_cents || 0,
+          net_earnings_cents:
+            (sale.amount_cents || 0) - (sale.platform_fee_cents || 0),
+          status: sale.status || "pending",
+          currency: sale.currency || "usd",
         };
       })
     );
 
+    const paidSales = (sales || []).filter((sale) => sale.status === "paid");
     const totalEarnings =
-      sales?.reduce((sum, sale) => sum + (sale.purchase_price || 0), 0) || 0;
-    const totalSales = sales?.length || 0;
+      paidSales.reduce(
+        (sum, sale) =>
+          sum + ((sale.amount_cents || 0) - (sale.platform_fee_cents || 0)),
+        0,
+      ) || 0;
+    const totalSales = paidSales.length || 0;
 
     const now = new Date();
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const thisMonth =
-      sales
-        ?.filter((sale) => new Date(sale.purchased_at) >= firstDayOfMonth)
-        .reduce((sum, sale) => sum + (sale.purchase_price || 0), 0) || 0;
+      paidSales
+        .filter((sale) => new Date(sale.created_at) >= firstDayOfMonth)
+        .reduce(
+          (sum, sale) =>
+            sum + ((sale.amount_cents || 0) - (sale.platform_fee_cents || 0)),
+          0,
+        ) || 0;
 
     // ── Royalty income ──────────────────────────────────────────────────────
     // The 3% this user earns as the ORIGINAL creator when a downstream resale
@@ -151,8 +169,9 @@ export async function GET(req: Request) {
       royalties,
       royaltyPercent,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
     console.error("Earnings API error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

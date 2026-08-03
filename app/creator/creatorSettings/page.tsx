@@ -146,6 +146,9 @@ export default function CreatorSettingsPage() {
   );
   const [stripeDiagnostics, setStripeDiagnostics] =
     useState<StripePayoutDiagnostics | null>(null);
+  const [stripeStatusLoading, setStripeStatusLoading] = useState(
+    initialPayoutUi.activeTab === "payouts",
+  );
   // Add this after the stripeConnected state
   useEffect(() => {
     console.log("💡 stripeConnected state changed to:", stripeConnected);
@@ -227,6 +230,9 @@ export default function CreatorSettingsPage() {
 
     async function checkStripeStatus() {
       try {
+        if (mounted) {
+          setStripeStatusLoading(true);
+        }
         console.log("🔍 Starting Stripe status check...");
 
         const { data } = await supabase.auth.getSession();
@@ -276,6 +282,10 @@ export default function CreatorSettingsPage() {
         }
       } catch (error) {
         console.error("❌ Stripe status check failed:", error);
+      } finally {
+        if (mounted) {
+          setStripeStatusLoading(false);
+        }
       }
     }
 
@@ -884,7 +894,21 @@ export default function CreatorSettingsPage() {
               Stripe Payout Setup
             </h2>
 
-            {stripeConnected ? (
+            {stripeStatusLoading ? (
+              <div className="p-4 bg-white/5 border border-white/10">
+                <div className="flex items-center gap-3">
+                  <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+                  <div>
+                    <p className="text-sm text-white font-light">
+                      Checking Stripe payout status
+                    </p>
+                    <p className="text-xs text-gray-400 font-light mt-1">
+                      Please wait while we verify your connected account.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : stripeConnected ? (
               // FULLY CONNECTED
               <div className="p-4 bg-green-500/10 border border-green-500/30">
                 <p className="text-sm text-green-400 font-light">
