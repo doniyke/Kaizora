@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRouter, useParams } from "next/navigation";
 import { getLicenseRule } from "@/lib/licenses";
 import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import { createVideoThumbnailFromUrl } from "@/lib/videoThumbnail";
 import {
   Trash2,
   Download,
@@ -334,67 +335,6 @@ export default function AssetDetailPage() {
           </div>
         );
     }
-  }
-
-  async function createVideoThumbnailFromUrl(videoUrl: string) {
-    return await new Promise<Blob | null>((resolve) => {
-      const video = document.createElement("video");
-      video.preload = "auto";
-      video.muted = true;
-      video.playsInline = true;
-      video.crossOrigin = "anonymous";
-      video.src = videoUrl;
-
-      const cleanup = () => {
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-      };
-
-      const fail = () => {
-        cleanup();
-        resolve(null);
-      };
-
-      const capture = () => {
-        const width = video.videoWidth;
-        const height = video.videoHeight;
-
-        if (!width || !height) {
-          fail();
-          return;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-
-        if (!context) {
-          fail();
-          return;
-        }
-
-        context.drawImage(video, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            cleanup();
-
-            if (!blob) {
-              resolve(null);
-              return;
-            }
-
-            resolve(blob);
-          },
-          "image/jpeg",
-          0.92,
-        );
-      };
-
-      video.addEventListener("loadeddata", capture, { once: true });
-      video.addEventListener("error", fail, { once: true });
-    });
   }
 
   async function handleSave() {
