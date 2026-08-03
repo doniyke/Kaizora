@@ -18,6 +18,29 @@ type NotificationState = {
   type: "success" | "error";
   message: string;
 } | null;
+type StripeIssue = {
+  code: string;
+  title: string;
+  message: string;
+};
+type StripePayoutDiagnostics = {
+  status: "completed" | "pending" | "not_connected";
+  issue: StripeIssue | null;
+  requirements?: {
+    disabled_reason: string | null;
+    currently_due: string[];
+    eventually_due: string[];
+    past_due: string[];
+    pending_verification: string[];
+  };
+  account?: {
+    id: string;
+    charges_enabled: boolean;
+    payouts_enabled: boolean;
+    details_submitted: boolean;
+    has_accepted_terms: boolean;
+  };
+};
 
 function readInitialPayoutUiState(): {
   activeTab: TabType;
@@ -121,6 +144,8 @@ export default function CreatorSettingsPage() {
   const [stripeConnected, setStripeConnected] = useState(
     initialPayoutUi.stripeConnected,
   );
+  const [stripeDiagnostics, setStripeDiagnostics] =
+    useState<StripePayoutDiagnostics | null>(null);
   // Add this after the stripeConnected state
   useEffect(() => {
     console.log("💡 stripeConnected state changed to:", stripeConnected);
@@ -228,6 +253,7 @@ export default function CreatorSettingsPage() {
         console.log("📦 Response JSON:", json);
 
         if (mounted) {
+          setStripeDiagnostics(json as StripePayoutDiagnostics);
           const isConnected = json.status === "completed";
           console.log("✅ Setting stripeConnected to:", isConnected);
           setStripeConnected(isConnected);
@@ -242,6 +268,7 @@ export default function CreatorSettingsPage() {
               setNotification({
                 type: "error",
                 message:
+                  json?.issue?.message ||
                   "Stripe returned to Kaizora, but your payout setup is still incomplete. Finish the remaining Stripe requirements to enable payouts.",
               });
             }
@@ -409,6 +436,30 @@ export default function CreatorSettingsPage() {
     }
   }
   //
+
+  function formatStripeRequirement(value: string) {
+    return value
+      .replace(/^tos_acceptance\.date$/, "Accept Stripe connected account terms")
+      .replace(/^business_profile\.mcc$/, "Business category")
+      .replace(/^business_profile\.url$/, "Business website")
+      .replace(/^business_profile\.product_description$/, "What you're selling")
+      .replace(/^company\.address\./, "Company address: ")
+      .replace(/^individual\.address\./, "Individual address: ")
+      .replace(/^individual\./, "Individual details: ")
+      .replace(/^external_account$/, "Bank account details")
+      .replace(/\./g, " ");
+  }
+
+  function getStripeActionText() {
+    if (!stripeDiagnostics?.issue) return "Complete Stripe Setup";
+    if (stripeDiagnostics.issue.code === "terms_not_accepted") {
+      return "Accept Terms in Stripe";
+    }
+    if (stripeDiagnostics.issue.code === "pending_verification") {
+      return "Review Stripe Status";
+    }
+    return "Complete Stripe Setup";
+  }
 
   if (loading) {
     return (
@@ -845,26 +896,56 @@ export default function CreatorSettingsPage() {
               <>
                 {/* INCOMPLETE OR NOT STARTED */}
                 <div className="mb-6">
-                  {stripeConnected === false ? (
-                    // INCOMPLETE - Show what's missing
-                    <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 mb-4">
-                      <p className="text-sm text-yellow-400 font-light mb-2">
-                        ⚠️ Your Stripe setup is incomplete
-                      </p>
-                      <p className="text-xs text-yellow-300/80 font-light">
-                        Stripe needs additional information to activate payouts.
-                        This usually includes your business category and address
-                        details.
-                      </p>
-                    </div>
-                  ) : null}
+	                  {stripeConnected === false ? (
+	                    // INCOMPLETE - Show what's missing
+	                    <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 mb-4">
+	                      <p className="text-sm text-yellow-400 font-light mb-2">
+	                        ⚠️ {stripeDiagnostics?.issue?.title || "Your Stripe setup is incomplete"}
+	                      </p>
+	                      <p className="text-xs text-yellow-300/80 font-light">
+	                        {stripeDiagnostics?.issue?.message ||
+	                          "Stripe needs additional information to activate payouts."}
+	                      </p>
+                        {stripeDiagnostics?.requirements?.disabled_reason ? (
+                          <p className="mt-2 text-[11px] text-yellow-200/70 font-light">
+                            Status: {stripeDiagnostics.requirements.disabled_reason}
+                          </p>
+                        ) : null}
+                        {stripeDiagnostics?.requirements?.past_due?.length ? (
+                          <div className="mt-3">
+                            <p className="text-[11px] text-yellow-200/80 mb-1">
+                              Overdue items
+                            </p>
+                            <ul className="space-y-1 text-[11px] text-yellow-100/80">
+                              {stripeDiagnostics.requirements.past_due.map((item) => (
+                                <li key={item}>- {formatStripeRequirement(item)}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                        {stripeDiagnostics?.requirements?.currently_due?.length ? (
+                          <div className="mt-3">
+                            <p className="text-[11px] text-yellow-200/80 mb-1">
+                              Required next
+                            </p>
+                            <ul className="space-y-1 text-[11px] text-yellow-100/80">
+                              {stripeDiagnostics.requirements.currently_due.map((item) => (
+                                <li key={item}>- {formatStripeRequirement(item)}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+	                    </div>
+	                  ) : null}
 
-                  <p className="text-sm text-gray-400">
-                    {stripeConnected === false
-                      ? "Click below to complete the required information and activate your account."
-                      : "Connect your Stripe account to receive payments when your assets are sold."}
-                  </p>
-                </div>
+	                  <p className="text-sm text-gray-400">
+	                    {stripeConnected === false
+	                      ? stripeDiagnostics?.issue?.code === "terms_not_accepted"
+	                        ? "Open Stripe to accept the connected account terms and finish the restricted account setup."
+	                        : "Open Stripe to complete the required account information and activate payouts."
+	                      : "Connect your Stripe account to receive payments when your assets are sold."}
+	                  </p>
+	                </div>
 
                 <button
                   className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white text-sm font-light hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300"
@@ -908,11 +989,11 @@ export default function CreatorSettingsPage() {
                       });
                     }
                   }}
-                >
-                  {stripeConnected === false
-                    ? "Complete Stripe Setup"
-                    : "Connect Stripe"}
-                </button>
+	                >
+	                  {stripeConnected === false
+	                    ? getStripeActionText()
+	                    : "Connect Stripe"}
+	                </button>
               </>
             )}
           </div>
