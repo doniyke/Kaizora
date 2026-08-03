@@ -8,6 +8,19 @@ export interface StripePayoutReadiness {
   message?: string;
 }
 
+function redirectToPayoutSettings(status: StripePayoutStatus) {
+  const params = new URLSearchParams();
+  params.set("tab", "payouts");
+  params.set("payout", "required");
+  params.set("status", status);
+
+  if (typeof window !== "undefined") {
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    params.set("from", currentPath);
+    window.location.href = `/creator/creatorSettings?${params.toString()}`;
+  }
+}
+
 async function getAccessToken() {
   const {
     data: { session },
@@ -88,7 +101,7 @@ export async function ensureStripePayoutReady(options?: {
       : "Connect Stripe payouts before publishing paid assets.";
 
   if (options?.redirectOnIncomplete) {
-    await beginStripePayoutOnboarding();
+    redirectToPayoutSettings(status);
   }
 
   return {

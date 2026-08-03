@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRightLeft, Loader2 } from "lucide-react";
 import {
   beginStripePayoutOnboarding,
@@ -10,9 +11,12 @@ import {
 
 export default function PayoutSetupBanner({
   className = "",
+  ctaMode = "settings",
 }: {
   className?: string;
+  ctaMode?: "settings" | "onboarding";
 }) {
+  const router = useRouter();
   const [status, setStatus] = useState<StripePayoutStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -44,6 +48,20 @@ export default function PayoutSetupBanner({
   }
 
   const isPending = status === "pending";
+  const routeToSettings = () => {
+    const params = new URLSearchParams();
+    params.set("tab", "payouts");
+    params.set("payout", "required");
+    params.set("status", status);
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    params.set("from", currentPath);
+    router.push(`/creator/creatorSettings?${params.toString()}`);
+  };
+
+  function getErrorMessage(error: unknown) {
+    if (error instanceof Error && error.message) return error.message;
+    return "Failed to start Stripe onboarding.";
+  }
 
   return (
     <div
@@ -78,12 +96,17 @@ export default function PayoutSetupBanner({
         <button
           type="button"
           onClick={async () => {
+            if (ctaMode === "settings") {
+              routeToSettings();
+              return;
+            }
+
             try {
               setConnecting(true);
               setError(null);
               await beginStripePayoutOnboarding();
-            } catch (err: any) {
-              setError(err?.message || "Failed to start Stripe onboarding.");
+            } catch (err: unknown) {
+              setError(getErrorMessage(err));
               setConnecting(false);
             }
           }}
@@ -95,7 +118,11 @@ export default function PayoutSetupBanner({
           ) : (
             <ArrowRightLeft className="h-4 w-4" />
           )}
-          {isPending ? "Finish setup" : "Connect Stripe"}
+          {ctaMode === "settings"
+            ? "Open payouts"
+            : isPending
+              ? "Finish setup"
+              : "Connect Stripe"}
         </button>
       </div>
     </div>
