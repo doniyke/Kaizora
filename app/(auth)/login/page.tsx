@@ -32,7 +32,10 @@ function ForgotPasswordForm({
     setLoading(true);
     setMessage("");
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const redirectTo = `${window.location.origin}/reset-password`;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo,
+    });
 
     if (error) {
       setMessage(error.message);
@@ -123,6 +126,9 @@ export default function LoginPage() {
     }
     if (params.get("registered") === "true") {
       setMessage("Signup request received. Please confirm your email before logging in.");
+    }
+    if (params.get("reset") === "success") {
+      setMessage("Your password has been updated. Please sign in with your new password.");
     }
   }, []);
 
