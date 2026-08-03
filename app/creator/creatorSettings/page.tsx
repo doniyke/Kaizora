@@ -893,6 +893,12 @@ export default function CreatorSettingsPage() {
             <h2 className="text-lg font-light mb-2 text-white">
               Stripe Payout Setup
             </h2>
+            {stripeDiagnostics?.account?.id ? (
+              <p className="mb-4 text-xs text-gray-500 font-light">
+                Connected Stripe account:{" "}
+                <span className="text-gray-300">{stripeDiagnostics.account.id}</span>
+              </p>
+            ) : null}
 
             {stripeStatusLoading ? (
               <div className="p-4 bg-white/5 border border-white/10">
