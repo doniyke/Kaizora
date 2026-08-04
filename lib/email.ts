@@ -290,7 +290,7 @@ export async function sendNewSaleEmail(params: {
     </div>
 
     <p style="font-size:14px;color:#666;">Earnings will be reflected in your seller dashboard shortly.</p>
-    <p><a class="btn" href="${SITE_URL}/dashboard/earnings">View earnings</a></p>
+    <p><a class="btn" href="${SITE_URL}/creator/earnings">View earnings</a></p>
   `;
 
   await safeSend({
