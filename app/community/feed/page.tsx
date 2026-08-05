@@ -795,11 +795,28 @@ export default function PulseFeedPage() {
       } = await supabase.auth.getUser();
       setCurrentUser(user);
 
+      const feedResponse = await fetch("/api/community/feed", {
+        cache: "no-store",
+      });
+
+      let feedPayload: {
+        posts?: any[];
+        challenges?: any[];
+        signals?: any[];
+        error?: string;
+      } | null = null;
+
+      if (feedResponse.ok) {
+        feedPayload = await feedResponse.json();
+      } else {
+        console.error("Community feed API failed:", feedResponse.status);
+      }
+
       const [
-        { data: profilesData },
-        { data: postsData },
-        { data: challengesData },
-        { data: signalsData },
+        { data: profilesData, error: profilesError },
+        directPostsResult,
+        directChallengesResult,
+        directSignalsResult,
       ] = await Promise.all([
         supabase
           .from("profiles")
@@ -823,24 +840,45 @@ export default function PulseFeedPage() {
           .order("created_at", { ascending: false }),
       ]);
 
+      const postsData = feedPayload?.posts ?? directPostsResult.data ?? [];
+      const challengesData =
+        feedPayload?.challenges ?? directChallengesResult.data ?? [];
+      const signalsData = feedPayload?.signals ?? directSignalsResult.data ?? [];
+
+      const postsError =
+        feedPayload?.posts != null ? null : directPostsResult.error;
+      const challengesError =
+        feedPayload?.challenges != null ? null : directChallengesResult.error;
+      const signalsError =
+        feedPayload?.signals != null ? null : directSignalsResult.error;
+
+      if (profilesError) console.error("Community profiles load failed:", profilesError);
+      if (postsError) console.error("Community posts load failed:", postsError);
+      if (challengesError) console.error("Community challenges load failed:", challengesError);
+      if (signalsError) console.error("Community signals load failed:", signalsError);
+
       setChallenges(challengesData || []);
       setSignals(signalsData || []);
+      setAssets(postsData || []);
 
       // Which challenges has this user already submitted an entry to?
       if (user?.id) {
-        const { data: myEntries } = await supabase
+        const { data: myEntries, error: myEntriesError } = await supabase
           .from("challenge_entries")
           .select("challenge_id")
           .eq("user_id", user.id);
+        if (myEntriesError) {
+          console.error("Community challenge entry state load failed:", myEntriesError);
+        }
         setEnteredChallengeIds(new Set((myEntries || []).map((e: any) => e.challenge_id)));
       }
 
       const postIds = (postsData || []).map((a: any) => a.id);
 
       // Load engagement counts + user's liked/saved state in parallel
-      let likesRes: any = { data: [] };
-      let commentsRes: any = { data: [] };
-      let sharesRes: any = { data: [] };
+      let likesRes: any = { data: [], error: null };
+      let commentsRes: any = { data: [], error: null };
+      let sharesRes: any = { data: [], error: null };
 
       if (postIds.length > 0) {
         [likesRes, commentsRes, sharesRes] = await Promise.all([
@@ -854,6 +892,10 @@ export default function PulseFeedPage() {
             .in("post_id", postIds),
           supabase.from("post_shares").select("post_id").in("post_id", postIds),
         ]);
+
+        if (likesRes?.error) console.error("Community likes load failed:", likesRes.error);
+        if (commentsRes?.error) console.error("Community comments count load failed:", commentsRes.error);
+        if (sharesRes?.error) console.error("Community shares load failed:", sharesRes.error);
       }
 
       let favRes: any = null;
@@ -876,8 +918,11 @@ export default function PulseFeedPage() {
             .eq("id", user.id)
             .single(),
         ]);
+        if (favRes?.error) console.error("Favorite creators load failed:", favRes.error);
+        if (savedRes?.error) console.error("Saved items load failed:", savedRes.error);
+        if (pdRes?.error) console.error("Current profile load failed:", pdRes.error);
 
-        await Promise.all([loadConnections(user.id), loadNotifs(user.id)]);
+        await Promise.allSettled([loadConnections(user.id), loadNotifs(user.id)]);
       }
 
       // Engagement maps
@@ -928,7 +973,10 @@ export default function PulseFeedPage() {
 
       // Users with real metrics
       const userIds = (profilesData || []).map((u: any) => u.id);
-      const [{ data: reviewsData }, { data: assetCountsData }] =
+      const [
+        { data: reviewsData, error: reviewsError },
+        { data: assetCountsData, error: assetCountsError },
+      ] =
         await Promise.all([
           supabase
             .from("user_reviews")
@@ -940,8 +988,11 @@ export default function PulseFeedPage() {
                 .select("owner_id")
                 .in("owner_id", userIds)
                 .eq("is_public", true)
-            : Promise.resolve({ data: [] }),
+            : Promise.resolve({ data: [], error: null }),
         ]);
+
+      if (reviewsError) console.error("Creator review stats load failed:", reviewsError);
+      if (assetCountsError) console.error("Creator asset counts load failed:", assetCountsError);
 
       const reviewStats = new Map<
         string,
@@ -975,8 +1026,6 @@ export default function PulseFeedPage() {
           };
         }),
       );
-
-      setAssets(postsData || []);
     } catch (e) {
       console.error(e);
     } finally {
