@@ -20,14 +20,18 @@ const stripePromise = loadStripe(
 // Real Stripe Payment Form Component
 function StripePaymentForm({
   items,
+  subtotal,
+  platformFee,
   total,
   onSuccess,
-  onClose,
+  feePercent,
 }: {
   items: any[];
+  subtotal: number;
+  platformFee: number;
   total: number;
   onSuccess: () => void;
-  onClose: () => void;
+  feePercent: number;
 }) {
   const stripe = useStripe();
   const elements = useElements();
@@ -61,6 +65,35 @@ function StripePaymentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="bg-white/5 border border-white/10 p-4 space-y-2">
+        <div className="text-xs uppercase text-gray-600 font-light tracking-wider">
+          Payment Summary
+        </div>
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="flex justify-between text-sm font-light text-gray-400"
+          >
+            <span className="truncate mr-2">{item.title}</span>
+            <span className="text-white">
+              ${(item.price_cents / 100).toFixed(2)}
+            </span>
+          </div>
+        ))}
+        <div className="border-t border-white/10 pt-2 flex justify-between text-sm font-light text-gray-400">
+          <span>Subtotal</span>
+          <span className="text-white">${(subtotal / 100).toFixed(2)}</span>
+        </div>
+        <div className="flex justify-between text-sm font-light text-gray-400">
+          <span>Platform fee ({feePercent}%)</span>
+          <span className="text-white">${(platformFee / 100).toFixed(2)}</span>
+        </div>
+        <div className="border-t border-white/10 pt-2 flex justify-between text-base font-light">
+          <span>Total</span>
+          <span>${(total / 100).toFixed(2)}</span>
+        </div>
+      </div>
+
       <div>
         <h3 className="text-xs uppercase text-gray-600 font-light tracking-wider mb-3">
           Payment Information
@@ -144,10 +177,14 @@ function CheckoutSkeleton() {
 // Success Screen Component
 function SuccessScreen({
   items,
+  subtotal,
+  platformFee,
   total,
   onClose,
 }: {
   items: any[];
+  subtotal: number;
+  platformFee: number;
   total: number;
   onClose: () => void;
 }) {
@@ -181,7 +218,15 @@ function SuccessScreen({
                 </span>
               </div>
             ))}
-            <div className="pt-2 mt-2 border-t border-white/10 flex justify-between font-light">
+            <div className="pt-2 mt-2 border-t border-white/10 flex justify-between text-sm font-light text-gray-400">
+              <span>Subtotal</span>
+              <span className="text-white">${(subtotal / 100).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-sm font-light text-gray-400">
+              <span>Platform fee</span>
+              <span className="text-white">${(platformFee / 100).toFixed(2)}</span>
+            </div>
+            <div className="pt-2 border-t border-white/10 flex justify-between font-light">
               <span>Total Paid</span>
               <span className="text-lg">${(total / 100).toFixed(2)}</span>
             </div>
@@ -434,9 +479,10 @@ export default function CheckoutPage() {
     };
   }, [router]);
 
-  const total = items.reduce((acc, cur) => acc + (cur.price_cents || 0), 0);
-  const platformFeeCents = Math.floor((total * feePercent) / 100);
-  const sellerReceivesCents = total - platformFeeCents;
+  const subtotal = items.reduce((acc, cur) => acc + (cur.price_cents || 0), 0);
+  const platformFeeCents = Math.floor((subtotal * feePercent) / 100);
+  const total = subtotal + platformFeeCents;
+  const sellerReceivesCents = subtotal - platformFeeCents;
 
   // Create payment intent when modal opens
   const handleOpenPaymentModal = async () => {
@@ -449,7 +495,6 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          amount: total,
           userId: user?.id,
           items: items,
         }),
@@ -603,14 +648,14 @@ export default function CheckoutPage() {
                 <div className="border-t border-white/10 pt-3 space-y-2">
                   <div className="flex justify-between text-sm font-light text-gray-400">
                     <span>Subtotal</span>
-                    <span className="text-white">${(total / 100).toFixed(2)}</span>
+                    <span className="text-white">${(subtotal / 100).toFixed(2)}</span>
                   </div>
 
                   {feePercent > 0 && (
                     <>
-                      <div className="flex justify-between text-xs font-light text-gray-600">
+                      <div className="flex justify-between text-sm font-light text-gray-400">
                         <span>Platform fee ({feePercent}%)</span>
-                        <span className="text-yellow-500/70">−${(platformFeeCents / 100).toFixed(2)}</span>
+                        <span className="text-white">${(platformFeeCents / 100).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-xs font-light text-gray-600">
                         <span>Seller receives</span>
@@ -658,9 +703,11 @@ export default function CheckoutPage() {
               >
                 <StripePaymentForm
                   items={items}
+                  subtotal={subtotal}
+                  platformFee={platformFeeCents}
                   total={total}
+                  feePercent={feePercent}
                   onSuccess={handlePaymentSuccess}
-                  onClose={() => setShowPaymentModal(false)}
                 />
               </Elements>
             </div>
@@ -671,6 +718,8 @@ export default function CheckoutPage() {
       {showSuccess && (
         <SuccessScreen
           items={items}
+          subtotal={subtotal}
+          platformFee={platformFeeCents}
           total={total}
           onClose={handleSuccessClose}
         />
