@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { resolveAssetMedia } from "@/lib/assetMedia";
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,25 +23,26 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ bundles: [] });
     }
 
-    // Fetch first 4 asset thumbnails for each bundle (for collage)
+    // Fetch first 4 assets for each bundle (for collage). A bundle mixing a
+    // video with an image needs the content type carried through — flattening
+    // to bare URLs left the client rendering an .mp4 inside an <img>.
     const enriched = await Promise.all(
       bundles.map(async (bundle) => {
-        const first4 = (bundle.asset_ids || []).slice(0, 4);
-        if (first4.length === 0) return { ...bundle, collage_urls: [] };
+        const first4: string[] = (bundle.asset_ids || []).slice(0, 4);
+        if (first4.length === 0) return { ...bundle, collage_items: [] };
 
         const { data: assets } = await supabaseAdmin
           .from("assets")
           .select("id, thumbnail_path, storage_path, content_type")
           .in("id", first4);
 
-        const collage_urls = (assets || []).map((a) => {
-          const path = (a as any).thumbnail_path || a.storage_path || null;
-          if (!path) return null;
-          if (path.startsWith("http")) return path;
-          return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
-        }).filter(Boolean);
+        // `in` doesn't preserve the requested order, so restore the bundle's.
+        const byId = new Map((assets || []).map((a) => [a.id, a]));
+        const collage_items = first4
+          .map((id) => resolveAssetMedia(byId.get(id) as any))
+          .filter((media) => media.kind !== "none");
 
-        return { ...bundle, collage_urls };
+        return { ...bundle, collage_items };
       })
     );
 
