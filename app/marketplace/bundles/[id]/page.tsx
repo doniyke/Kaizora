@@ -20,28 +20,40 @@ import {
   ImageIcon,
   Tag,
   Sparkles,
+  Play,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { resolveAssetMedia } from "@/lib/assetMedia";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-function storageUrl(path?: string | null) {
-  if (!path) return null;
-  if (path.startsWith("http")) return path;
-  return `${SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
-}
-
 function AssetCard({ asset }: { asset: any }) {
-  const url = storageUrl(asset.thumbnail_path || asset.storage_path);
+  const media = resolveAssetMedia(asset);
   return (
     <a
       href={`/assets/${asset.id}`}
       className="group border border-white/10 bg-white/[0.02] overflow-hidden hover:border-white/25 hover:-translate-y-0.5 transition-all duration-200 block"
     >
       <div className="aspect-square bg-black relative overflow-hidden">
-        {url ? (
-          <img src={url} alt={asset.title} className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500" />
+        {media.kind === "video" ? (
+          // The card is a link to the asset page, so this preview stays
+          // non-interactive — it exists to show a frame, not to play.
+          <>
+            <video
+              src={media.src}
+              poster={media.poster ?? undefined}
+              className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+              muted
+              playsInline
+              preload="metadata"
+              tabIndex={-1}
+            />
+            <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 backdrop-blur-sm flex items-center justify-center">
+              <Play className="w-3 h-3 text-white fill-white" />
+            </span>
+          </>
+        ) : media.kind === "image" ? (
+          <img src={media.src} alt={asset.title} className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500" />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-3xl">
             {asset.content_type === "video" && "🎥"}

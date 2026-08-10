@@ -28,17 +28,35 @@ export async function POST(req: Request) {
       maxNetworkRetries: 2,
       timeout: 20000,
     });
-    const { amount, userId, items } = await req.json();
-    console.log("Amount to charge:", amount);
+    const { userId, items } = await req.json();
     console.log("User ID:", userId);
     console.log("Items:", items);
+
+    const normalizedItems = Array.isArray(items) ? items : [];
+    const subtotalAmount = normalizedItems.reduce((sum, item) => {
+      const price = Number(item?.price_cents) || 0;
+      return sum + Math.max(0, price);
+    }, 0);
+
+    if (subtotalAmount <= 0) {
+      return NextResponse.json(
+        {
+          error: "Invalid checkout amount",
+        },
+        { status: 400 },
+      );
+    }
 
     const buyerEmail = userId
       ? (await supabase.auth.admin.getUserById(userId)).data?.user?.email || null
       : null;
 
+    const feePercent = await getPlatformFeePercent();
+    const platformFeeAmount = Math.floor((subtotalAmount * feePercent) / 100);
+    const totalAmount = subtotalAmount + platformFeeAmount;
+
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: amount,
+      amount: totalAmount,
       currency: "usd",
       automatic_payment_methods: {
         enabled: true,
@@ -49,14 +67,17 @@ export async function POST(req: Request) {
       metadata: {
         kind: "asset_purchase",
         userId: userId || "",
+        subtotal_cents: String(subtotalAmount),
+        platform_fee_percent: String(feePercent),
+        platform_fee_cents: String(platformFeeAmount),
+        total_cents: String(totalAmount),
       },
     });
     console.log("SUCCESS: Payment intent created");
 
     // 🚀 Store transactions in database — use dynamic platform fee
-    const feePercent = await getPlatformFeePercent();
-    if (items && items.length > 0 && userId) {
-      for (const item of items) {
+    if (normalizedItems.length > 0 && userId) {
+      for (const item of normalizedItems) {
         const { error: txError } = await supabase.from("transactions").insert({
           buyer_id: userId,
           creator_id: item.seller_id,

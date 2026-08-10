@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { MessageCircle, X, Send, ExternalLink, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { resolveAssetMedia } from "@/lib/assetMedia";
 
 interface Message {
   role: "user" | "assistant";
@@ -130,11 +131,6 @@ export default function MarketplaceAssistant({
       if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
     };
   }, []);
-
-  const storageUrl = (path?: string) =>
-    path
-      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`
-      : null;
 
   const getListingById = (id: string) => listings.find((l) => l.id === id);
 
@@ -406,10 +402,7 @@ export default function MarketplaceAssistant({
                         {msg.recommendedAssets.map((id, ci) => {
                           const listing = getListingById(id);
                           if (!listing) return null;
-                          const imgUrl = storageUrl(
-                            listing._asset?.thumbnail_path ||
-                              listing._asset?.storage_path,
-                          );
+                          const media = resolveAssetMedia(listing._asset);
                           const isPaid =
                             listing.price_cents && listing.price_cents > 0;
                           const creator =
@@ -427,9 +420,19 @@ export default function MarketplaceAssistant({
                               }}
                             >
                               <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl border border-white/[0.06] bg-[#0b0b0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                                {imgUrl ? (
+                                {media.kind === "video" ? (
+                                  <video
+                                    src={media.src}
+                                    poster={media.poster ?? undefined}
+                                    className="w-full h-full object-cover"
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                    tabIndex={-1}
+                                  />
+                                ) : media.kind === "image" ? (
                                   <img
-                                    src={imgUrl}
+                                    src={media.src}
                                     alt={listing.title}
                                     className="w-full h-full object-cover"
                                   />
