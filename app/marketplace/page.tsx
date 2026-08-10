@@ -24,6 +24,7 @@ import {
   ShoppingBag,
   Check,
   Trash2,
+  Play,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
@@ -36,6 +37,12 @@ import {
   VIDEO_THUMBNAIL_EXTENSION,
   VIDEO_THUMBNAIL_MIME,
 } from "@/lib/videoThumbnail";
+import {
+  assetStorageUrl,
+  isVideoPath,
+  videoPreviewSrc,
+  type AssetMedia,
+} from "@/lib/assetMedia";
 
 // ─── Terminal log helper (fire-and-forget, mirrors to dev server terminal) ───
 function logServer(tag: string, data?: any) {
@@ -1050,20 +1057,7 @@ export default function MarketplacePage() {
     setSearchQuery("");
   }
 
-  function storageUrl(path?: string | null) {
-    if (!path) return null;
-    return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
-  }
-  function isVideoPreviewPath(path?: string | null) {
-    if (!path) return false;
-    return /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(path);
-  }
-  // Listings uploaded before poster generation have no thumbnail. A media
-  // fragment makes the browser seek to a real frame on load, so the card shows
-  // the video instead of an empty tile.
-  function videoPreviewSrc(url: string, hasPoster: boolean) {
-    return hasPoster ? url : `${url}#t=0.1`;
-  }
+  const storageUrl = assetStorageUrl;
   function tempStorageUrl(path?: string | null) {
     if (!path) return null;
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${TEMP_ASSET_BUCKET}/${path}`;
@@ -2885,7 +2879,7 @@ export default function MarketplacePage() {
                     const contentType = asset?.content_type ?? "asset";
                     const useVideoPreview = contentType === "video" && !!videoUrl;
                     const videoPosterUrl: string | undefined =
-                      asset?.thumbnail_path && !isVideoPreviewPath(asset.thumbnail_path)
+                      asset?.thumbnail_path && !isVideoPath(asset.thumbnail_path)
                         ? storageUrl(asset.thumbnail_path) ?? undefined
                         : undefined;
                     const displayType = contentType.charAt(0).toUpperCase() + contentType.slice(1);
@@ -4181,33 +4175,70 @@ export default function MarketplacePage() {
 
 const SUPABASE_STORAGE = process.env.NEXT_PUBLIC_SUPABASE_URL + "/storage/v1/object/public/assets/";
 
-function BundleCollage({ urls }: { urls: string[] }) {
-  const filled = [...urls, ...Array(4).fill(null)].slice(0, 4);
-  if (urls.length === 0) {
+/**
+ * One collage tile. Videos can't render as an <img>, so they get a muted
+ * <video> that paints its poster — or seeks to a real frame when the listing
+ * predates poster generation.
+ */
+function BundleCollageTile({ media }: { media: AssetMedia }) {
+  if (media.kind === "video") {
+    return (
+      <div className="relative w-full h-full bg-black">
+        <video
+          src={media.src}
+          poster={media.poster ?? undefined}
+          className="w-full h-full object-cover"
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
+        />
+        <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-black/70 backdrop-blur-sm flex items-center justify-center">
+          <Play className="w-2 h-2 text-white fill-white" />
+        </span>
+      </div>
+    );
+  }
+  if (media.kind === "image") {
+    return <img src={media.src} alt="" className="w-full h-full object-cover" />;
+  }
+  return <div className="w-full h-full bg-[#111]" />;
+}
+
+function BundleCollage({ items }: { items: AssetMedia[] }) {
+  if (items.length === 0) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-[#0b0b0b]">
         <ShoppingBag className="w-8 h-8 text-gray-700" />
       </div>
     );
   }
-  if (urls.length === 1) {
-    return <img src={urls[0]} alt="" className="w-full h-full object-cover" />;
+  if (items.length === 1) {
+    return <BundleCollageTile media={items[0]} />;
   }
+  // A pair fills the tile side by side — a 2x2 grid would leave half the card
+  // as dead squares, which reads as a broken thumbnail.
+  if (items.length === 2) {
+    return (
+      <div className="grid grid-cols-2 w-full h-full gap-0.5">
+        {items.map((media, i) => (
+          <BundleCollageTile key={i} media={media} />
+        ))}
+      </div>
+    );
+  }
+  const filled: AssetMedia[] = [...items, ...Array(4).fill({ kind: "none" as const })].slice(0, 4);
   return (
     <div className="grid grid-cols-2 grid-rows-2 w-full h-full gap-0.5">
-      {filled.map((url, i) =>
-        url ? (
-          <img key={i} src={url} alt="" className="w-full h-full object-cover" />
-        ) : (
-          <div key={i} className="w-full h-full bg-[#111]" />
-        )
-      )}
+      {filled.map((media, i) => (
+        <BundleCollageTile key={i} media={media} />
+      ))}
     </div>
   );
 }
 
 function BundleCard({ bundle }: { bundle: any }) {
-  const collageUrls: string[] = bundle.collage_urls || [];
+  const collageItems: AssetMedia[] = bundle.collage_items || [];
   const assetCount = bundle.asset_ids?.length || 0;
   const isPaid = bundle.total_price_cents > 0;
   const priceDisplay = isPaid ? `$${(bundle.total_price_cents / 100).toFixed(2)}` : "Free";
@@ -4219,7 +4250,7 @@ function BundleCard({ bundle }: { bundle: any }) {
     >
       {/* Collage — same aspect ratio as asset cards */}
       <div className="relative aspect-[4/3] bg-[#0b0b0b] overflow-hidden flex-shrink-0">
-        <BundleCollage urls={collageUrls} />
+        <BundleCollage items={collageItems} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent" />
         {/* Bottom row: badges + price */}
         <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between px-3 pb-2.5">
