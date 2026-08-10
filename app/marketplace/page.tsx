@@ -2615,8 +2615,8 @@ export default function MarketplacePage() {
             </span>
           </h1>
           <p className="text-gray-500 text-sm md:text-[15px] max-w-lg leading-relaxed mb-6">
-            Upload assets, get AI-powered commerce intelligence, and publish
-            optimized drops — all in one flow.
+            Upload your original content that you own, get AI-powered commerce
+            intelligence, and publish optimized drops — all in one flow.
           </p>
 
           {activeTab === "commerce" && user ? (
