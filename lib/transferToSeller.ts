@@ -14,6 +14,7 @@ export interface TransferParams {
   asset_id?: string;
   skip_fee?: boolean;
   source_transaction_id?: string | null;
+  stripe_processing_fee_cents?: number | null;
   items?: { transaction_id?: string; asset_id: string; price_cents: number }[];
 }
 
@@ -37,6 +38,30 @@ function calculateStripeProcessingFeeCents(amountCents: number) {
   return Math.round(
     (amountCents * STRIPE_PERCENT_FEE_BPS) / 10_000 + STRIPE_FIXED_FEE_CENTS,
   );
+}
+
+function allocateProportionalTotal(weights: number[], total: number) {
+  if (weights.length === 0) return [];
+  if (total <= 0) return weights.map(() => 0);
+
+  const weightTotal = weights.reduce((sum, weight) => sum + Math.max(0, weight), 0);
+  if (weightTotal <= 0) return weights.map(() => 0);
+
+  const rawShares = weights.map((weight) => (Math.max(0, weight) * total) / weightTotal);
+  const baseShares = rawShares.map((share) => Math.floor(share));
+  let remainder = total - baseShares.reduce((sum, share) => sum + share, 0);
+
+  const rankedIndexes = rawShares
+    .map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+    .sort((a, b) => b.fraction - a.fraction);
+
+  for (const { index } of rankedIndexes) {
+    if (remainder <= 0) break;
+    baseShares[index] += 1;
+    remainder -= 1;
+  }
+
+  return baseShares;
 }
 
 async function upsertSellerPayoutRows(args: {
@@ -71,15 +96,22 @@ async function upsertSellerPayoutRows(args: {
   );
   if (grossTotal <= 0) return;
 
+  const weights = payoutItems.map((item) => item.price_cents || 0);
+  const platformFeeShares = allocateProportionalTotal(
+    weights,
+    platform_fee_total_cents,
+  );
+  const processingFeeShares = allocateProportionalTotal(
+    weights,
+    stripe_processing_fee_total_cents,
+  );
+  const royaltyShares = allocateProportionalTotal(weights, royalty_total_cents);
+
   const rows = payoutItems.map((item, index) => {
     const gross = item.price_cents || 0;
-    const platformFee = Math.floor(
-      (gross * platform_fee_total_cents) / grossTotal,
-    );
-    const processingFee = Math.floor(
-      (gross * stripe_processing_fee_total_cents) / grossTotal,
-    );
-    const royalty = Math.floor((gross * royalty_total_cents) / grossTotal);
+    const platformFee = platformFeeShares[index] || 0;
+    const processingFee = processingFeeShares[index] || 0;
+    const royalty = royaltyShares[index] || 0;
     const sellerPayout = Math.max(
       0,
       gross - platformFee - processingFee - royalty,
@@ -128,6 +160,7 @@ export async function transferToSeller(
     asset_id,
     skip_fee,
     source_transaction_id,
+    stripe_processing_fee_cents,
     items,
   } = params;
 
@@ -199,9 +232,11 @@ export async function transferToSeller(
     }
   }
 
-  const stripeProcessingFeeCents = calculateStripeProcessingFeeCents(
-    amount_cents,
-  );
+  const stripeProcessingFeeCents =
+    typeof stripe_processing_fee_cents === "number" &&
+    Number.isFinite(stripe_processing_fee_cents)
+      ? Math.max(0, Math.round(stripe_processing_fee_cents))
+      : calculateStripeProcessingFeeCents(amount_cents);
   const sellerPayout = Math.max(
     0,
     amount_cents -
