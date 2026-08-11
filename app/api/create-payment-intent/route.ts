@@ -53,10 +53,9 @@ export async function POST(req: Request) {
 
     const feePercent = await getPlatformFeePercent();
     const platformFeeAmount = Math.floor((subtotalAmount * feePercent) / 100);
-    const totalAmount = subtotalAmount + platformFeeAmount;
 
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: totalAmount,
+      amount: subtotalAmount,
       currency: "usd",
       automatic_payment_methods: {
         enabled: true,
@@ -70,7 +69,7 @@ export async function POST(req: Request) {
         subtotal_cents: String(subtotalAmount),
         platform_fee_percent: String(feePercent),
         platform_fee_cents: String(platformFeeAmount),
-        total_cents: String(totalAmount),
+        total_cents: String(subtotalAmount),
       },
     });
     console.log("SUCCESS: Payment intent created");

@@ -24,8 +24,19 @@ export interface TransferResult {
   sale_total_cents?: number;
   platform_fee_percent?: number;
   platform_fee_cents?: number;
+  stripe_processing_fee_cents?: number;
   royalty_cents?: number;
   amount_transferred?: number;
+}
+
+const STRIPE_PERCENT_FEE_BPS = 290;
+const STRIPE_FIXED_FEE_CENTS = 30;
+
+function calculateStripeProcessingFeeCents(amountCents: number) {
+  if (amountCents <= 0) return 0;
+  return Math.round(
+    (amountCents * STRIPE_PERCENT_FEE_BPS) / 10_000 + STRIPE_FIXED_FEE_CENTS,
+  );
 }
 
 async function upsertSellerPayoutRows(args: {
@@ -33,6 +44,7 @@ async function upsertSellerPayoutRows(args: {
   seller_id: string;
   stripe_account_id: string | null;
   platform_fee_total_cents: number;
+  stripe_processing_fee_total_cents: number;
   royalty_total_cents: number;
   status: "pending" | "paid" | "failed";
   stripe_transfer_id?: string | null;
@@ -43,6 +55,7 @@ async function upsertSellerPayoutRows(args: {
     seller_id,
     stripe_account_id,
     platform_fee_total_cents,
+    stripe_processing_fee_total_cents,
     royalty_total_cents,
     status,
     stripe_transfer_id,
@@ -63,8 +76,14 @@ async function upsertSellerPayoutRows(args: {
     const platformFee = Math.floor(
       (gross * platform_fee_total_cents) / grossTotal,
     );
+    const processingFee = Math.floor(
+      (gross * stripe_processing_fee_total_cents) / grossTotal,
+    );
     const royalty = Math.floor((gross * royalty_total_cents) / grossTotal);
-    const sellerPayout = Math.max(0, gross - platformFee - royalty);
+    const sellerPayout = Math.max(
+      0,
+      gross - platformFee - processingFee - royalty,
+    );
 
     return {
       transaction_id: item.transaction_id!,
@@ -180,7 +199,16 @@ export async function transferToSeller(
     }
   }
 
-  const sellerPayout = amount_cents - platformFeeCents - totalRoyaltyCents;
+  const stripeProcessingFeeCents = calculateStripeProcessingFeeCents(
+    amount_cents,
+  );
+  const sellerPayout = Math.max(
+    0,
+    amount_cents -
+      platformFeeCents -
+      stripeProcessingFeeCents -
+      totalRoyaltyCents,
+  );
 
   // ── Record every royalty as 'pending' up-front (before the Stripe check) ──
   for (const r of royalties) {
@@ -227,6 +255,7 @@ export async function transferToSeller(
       seller_id,
       stripe_account_id: null,
       platform_fee_total_cents: platformFeeCents,
+      stripe_processing_fee_total_cents: stripeProcessingFeeCents,
       royalty_total_cents: totalRoyaltyCents,
       status: "pending",
       failure_reason: "Seller not connected to Stripe",
@@ -241,6 +270,7 @@ export async function transferToSeller(
       seller_id,
       stripe_account_id: profile.stripe_account_id,
       platform_fee_total_cents: platformFeeCents,
+      stripe_processing_fee_total_cents: stripeProcessingFeeCents,
       royalty_total_cents: totalRoyaltyCents,
       status: "pending",
       failure_reason: "Seller Stripe onboarding incomplete",
@@ -253,13 +283,15 @@ export async function transferToSeller(
     amount_cents,
     "| Platform fee:",
     platformFeeCents,
+    "| Stripe fee:",
+    stripeProcessingFeeCents,
     "| Royalty:",
     totalRoyaltyCents,
     "| Seller gets:",
     sellerPayout,
   );
 
-  // Transfer (sale total − platform fee − royalty) to the seller.
+  // Transfer the seller's net after platform fee, Stripe fee, and royalties.
   let transfer: Stripe.Response<Stripe.Transfer>;
   try {
     transfer = await stripe.transfers.create({
@@ -275,6 +307,7 @@ export async function transferToSeller(
       seller_id,
       stripe_account_id: profile.stripe_account_id,
       platform_fee_total_cents: platformFeeCents,
+      stripe_processing_fee_total_cents: stripeProcessingFeeCents,
       royalty_total_cents: totalRoyaltyCents,
       status: "failed",
       failure_reason: error?.message || "Stripe transfer failed",
@@ -288,6 +321,7 @@ export async function transferToSeller(
     seller_id,
     stripe_account_id: profile.stripe_account_id,
     platform_fee_total_cents: platformFeeCents,
+    stripe_processing_fee_total_cents: stripeProcessingFeeCents,
     royalty_total_cents: totalRoyaltyCents,
     status: "paid",
     stripe_transfer_id: transfer.id,
@@ -340,6 +374,7 @@ export async function transferToSeller(
     sale_total_cents: amount_cents,
     platform_fee_percent: feePercent,
     platform_fee_cents: platformFeeCents,
+    stripe_processing_fee_cents: stripeProcessingFeeCents,
     royalty_cents: totalRoyaltyCents,
     amount_transferred: sellerPayout,
   };
