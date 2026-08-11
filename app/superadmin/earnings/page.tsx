@@ -26,6 +26,12 @@ type Tx = {
   created_at: string;
 };
 
+type SellerPayout = {
+  transaction_id: string;
+  seller_payout_cents: number;
+  status: string;
+};
+
 type Profile = { id: string; display_name: string | null; avatar_url: string | null };
 
 type Detail = {
@@ -41,6 +47,7 @@ const PAGE_SIZE = 15;
 export default function EarningsPage() {
   const [loading, setLoading] = useState(true);
   const [txs, setTxs] = useState<Tx[]>([]);
+  const [sellerPayoutsByTxId, setSellerPayoutsByTxId] = useState<Record<string, SellerPayout>>({});
   const [usersMap, setUsersMap] = useState<Record<string, Profile>>({});
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -57,6 +64,21 @@ export default function EarningsPage() {
 
     const list: Tx[] = data || [];
     setTxs(list);
+
+    const txIds = list.map((t) => t.id);
+    if (txIds.length > 0) {
+      const { data: payoutRows } = await supabase
+        .from("seller_payouts")
+        .select("transaction_id, seller_payout_cents, status")
+        .in("transaction_id", txIds);
+      const payoutMap: Record<string, SellerPayout> = {};
+      (payoutRows || []).forEach((row: SellerPayout) => {
+        payoutMap[row.transaction_id] = row;
+      });
+      setSellerPayoutsByTxId(payoutMap);
+    } else {
+      setSellerPayoutsByTxId({});
+    }
 
     const ids = new Set<string>();
     list.forEach((t) => { ids.add(t.buyer_id); ids.add(t.creator_id); });
@@ -116,7 +138,13 @@ export default function EarningsPage() {
   const earnedFees = paidTx.reduce((s, t) => s + t.platform_fee_cents, 0) / 100;
   const pendingFees = pendingTx.reduce((s, t) => s + t.platform_fee_cents, 0) / 100;
   const grossRevenue = paidTx.reduce((s, t) => s + t.amount_cents, 0) / 100;
-  const sellerPayouts = grossRevenue - earnedFees;
+  const sellerPayouts =
+    paidTx.reduce((sum, t) => {
+      const payout = sellerPayoutsByTxId[t.id];
+      const cents =
+        payout?.seller_payout_cents ?? (t.amount_cents - t.platform_fee_cents);
+      return sum + cents;
+    }, 0) / 100;
   const {
     currentPage,
     setCurrentPage,
@@ -137,7 +165,10 @@ export default function EarningsPage() {
       usersMap[t.creator_id]?.display_name || t.creator_id.slice(0, 8),
       (t.amount_cents / 100).toFixed(2),
       (t.platform_fee_cents / 100).toFixed(2),
-      ((t.amount_cents - t.platform_fee_cents) / 100).toFixed(2),
+      (
+        ((sellerPayoutsByTxId[t.id]?.seller_payout_cents ??
+          (t.amount_cents - t.platform_fee_cents)) || 0) / 100
+      ).toFixed(2),
       t.status,
     ]);
     const csv = [headers, ...rows].map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
@@ -310,7 +341,9 @@ export default function EarningsPage() {
               const royaltyPercent = tx.amount_cents > 0 && totalRoyalty > 0
                 ? ((totalRoyalty / tx.amount_cents) * 100).toFixed(1)
                 : null;
-              const sellerPayout = tx.amount_cents - tx.platform_fee_cents - totalRoyalty;
+              const sellerPayout =
+                sellerPayoutsByTxId[tx.id]?.seller_payout_cents ??
+                (tx.amount_cents - tx.platform_fee_cents - totalRoyalty);
 
               return (
                 <div className="p-6 space-y-5 overflow-y-auto flex-1">

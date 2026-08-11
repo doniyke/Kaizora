@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { fulfillAssetPurchase } from "@/lib/fulfillPurchase";
+import {
+  fulfillAssetPurchase,
+  paySellersForAssetPurchase,
+} from "@/lib/fulfillPurchase";
 import { createNotification } from "@/lib/notifications";
 import {
   sendCreditTopUpEmail,
@@ -71,6 +75,43 @@ async function logWebhookEvent(
   } catch (error) {
     console.error("Failed to log webhook event:", error);
   }
+}
+
+async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
+  sourceTransactionId: string | null;
+  stripeProcessingFeeCents: number | null;
+}> {
+  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+    expand: ["latest_charge.balance_transaction"],
+  });
+
+  const latestCharge = paymentIntent.latest_charge as
+    | (Stripe.Charge & {
+        balance_transaction?: Stripe.BalanceTransaction | string | null;
+      })
+    | string
+    | null;
+
+  if (!latestCharge || typeof latestCharge === "string") {
+    return { sourceTransactionId: null, stripeProcessingFeeCents: null };
+  }
+
+  const balanceTransaction = latestCharge.balance_transaction;
+  if (
+    !balanceTransaction ||
+    typeof balanceTransaction === "string" ||
+    typeof balanceTransaction.fee !== "number"
+  ) {
+    return {
+      sourceTransactionId: latestCharge.id || null,
+      stripeProcessingFeeCents: null,
+    };
+  }
+
+  return {
+    sourceTransactionId: latestCharge.id || null,
+    stripeProcessingFeeCents: balanceTransaction.fee,
+  };
 }
 
 function getSubscriptionPeriodEnd(subscription: any): string | null {
@@ -716,18 +757,59 @@ export async function POST(req: NextRequest) {
       case "payment_intent.succeeded": {
         const pi = event.data.object as any;
         if (pi.metadata?.kind === "asset_purchase") {
-          const sourceTransactionId =
-            typeof pi.latest_charge === "string"
-              ? pi.latest_charge
-              : pi.latest_charge?.id || null;
+          const feeDetails = await getPaymentIntentFeeDetails(pi.id);
           const result = await fulfillAssetPurchase(
             pi.id,
             req.nextUrl.origin,
-            sourceTransactionId,
+            feeDetails.sourceTransactionId,
+            {
+              skipSellerPayout: feeDetails.stripeProcessingFeeCents == null,
+              stripeProcessingFeeCents: feeDetails.stripeProcessingFeeCents,
+            },
           );
           console.log("Asset purchase fulfilled:", pi.id, result);
         }
         await logWebhookEvent(eventType, eventId, "success", { piId: pi.id });
+        break;
+      }
+
+      case "charge.updated": {
+        const charge = event.data.object as any;
+        if (
+          typeof charge?.payment_intent === "string" &&
+          charge?.balance_transaction
+        ) {
+          const { data: assetTx } = await supabaseAdmin
+            .from("transactions")
+            .select("id")
+            .eq("stripe_payment_intent_id", charge.payment_intent)
+            .maybeSingle();
+
+          if (assetTx) {
+            const feeDetails = await getPaymentIntentFeeDetails(
+              charge.payment_intent,
+            );
+            if (feeDetails.stripeProcessingFeeCents != null) {
+              const payoutResult = await paySellersForAssetPurchase(
+                charge.payment_intent,
+                feeDetails.sourceTransactionId,
+                feeDetails.stripeProcessingFeeCents,
+              );
+              console.log(
+                "Asset purchase payout processed on charge.updated:",
+                charge.payment_intent,
+                payoutResult,
+              );
+            }
+          }
+        }
+        await logWebhookEvent(eventType, eventId, "success", {
+          chargeId: charge.id,
+          paymentIntentId:
+            typeof charge?.payment_intent === "string"
+              ? charge.payment_intent
+              : null,
+        });
         break;
       }
 

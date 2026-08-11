@@ -4,6 +4,113 @@ import { getLicenseRule } from "@/lib/licenses";
 import { transferToSeller } from "@/lib/transferToSeller";
 import { createNotification } from "@/lib/notifications";
 
+function allocateProportionalTotal(weights: number[], total: number) {
+  if (weights.length === 0) return [];
+  if (total <= 0) return weights.map(() => 0);
+
+  const weightTotal = weights.reduce((sum, weight) => sum + Math.max(0, weight), 0);
+  if (weightTotal <= 0) return weights.map(() => 0);
+
+  const rawShares = weights.map((weight) => (Math.max(0, weight) * total) / weightTotal);
+  const baseShares = rawShares.map((share) => Math.floor(share));
+  let remainder = total - baseShares.reduce((sum, share) => sum + share, 0);
+
+  const rankedIndexes = rawShares
+    .map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+    .sort((a, b) => b.fraction - a.fraction);
+
+  for (const { index } of rankedIndexes) {
+    if (remainder <= 0) break;
+    baseShares[index] += 1;
+    remainder -= 1;
+  }
+
+  return baseShares;
+}
+
+async function loadTransactionsForPaymentIntent(paymentIntentId: string) {
+  const { data: txns } = await supabaseAdmin
+    .from("transactions")
+    .select("*")
+    .eq("stripe_payment_intent_id", paymentIntentId);
+
+  return txns || [];
+}
+
+export async function paySellersForAssetPurchase(
+  paymentIntentId: string,
+  sourceTransactionId?: string | null,
+  stripeProcessingFeeCents?: number | null,
+) {
+  const txns = await loadTransactionsForPaymentIntent(paymentIntentId);
+  const eligible = txns.filter((txn) => txn.status === "paid");
+  if (eligible.length === 0) return { paidOut: 0, skipped: true };
+
+  const transactionIds = eligible.map((txn) => txn.id);
+  const { data: payoutRows } = transactionIds.length
+    ? await supabaseAdmin
+        .from("seller_payouts")
+        .select("transaction_id, status")
+        .in("transaction_id", transactionIds)
+    : { data: [] };
+
+  const payoutStatusByTransactionId = new Map(
+    (payoutRows || []).map((row) => [row.transaction_id, row.status]),
+  );
+
+  const bySeller = new Map<string, any[]>();
+  for (const txn of eligible) {
+    if (!txn.creator_id) continue;
+    if (!bySeller.has(txn.creator_id)) bySeller.set(txn.creator_id, []);
+    bySeller.get(txn.creator_id)!.push(txn);
+  }
+
+  const sellerIds = [...bySeller.keys()];
+  const sellerTotals = sellerIds.map((sellerId) =>
+    (bySeller.get(sellerId) || []).reduce(
+      (sum, txn) => sum + (txn.amount_cents || 0),
+      0,
+    ),
+  );
+  const sellerFeeShares = allocateProportionalTotal(
+    sellerTotals,
+    Math.max(0, stripeProcessingFeeCents || 0),
+  );
+
+  let paidOut = 0;
+
+  for (const [sellerIndex, sellerId] of sellerIds.entries()) {
+    const sellerTxns = bySeller.get(sellerId) || [];
+    if (
+      sellerTxns.length > 0 &&
+      sellerTxns.every((txn) => payoutStatusByTransactionId.get(txn.id) === "paid")
+    ) {
+      continue;
+    }
+
+    const amount = sellerTxns.reduce((sum, txn) => sum + (txn.amount_cents || 0), 0);
+    try {
+      await transferToSeller({
+        seller_id: sellerId,
+        amount_cents: amount,
+        asset_id: sellerTxns[0]?.asset_id,
+        source_transaction_id: sourceTransactionId,
+        stripe_processing_fee_cents: sellerFeeShares[sellerIndex] || 0,
+        items: sellerTxns.map((txn) => ({
+          transaction_id: txn.id,
+          asset_id: txn.asset_id,
+          price_cents: txn.amount_cents,
+        })),
+      });
+      paidOut += 1;
+    } catch (error) {
+      console.error("❌ transferToSeller failed for", sellerId, error);
+    }
+  }
+
+  return { paidOut, skipped: false };
+}
+
 /**
  * Fulfills a marketplace asset purchase server-side.
  *
@@ -20,14 +127,21 @@ export async function fulfillAssetPurchase(
   paymentIntentId: string,
   origin: string,
   sourceTransactionId?: string | null,
+  options?: {
+    skipSellerPayout?: boolean;
+    stripeProcessingFeeCents?: number | null;
+  },
 ): Promise<{ fulfilled: number; skipped: boolean }> {
-  const { data: txns } = await supabaseAdmin
-    .from("transactions")
-    .select("*")
-    .eq("stripe_payment_intent_id", paymentIntentId);
-
-  const pending = (txns || []).filter((t) => t.status === "pending");
+  const txns = await loadTransactionsForPaymentIntent(paymentIntentId);
+  const pending = txns.filter((t) => t.status === "pending");
   if (pending.length === 0) {
+    if (!options?.skipSellerPayout) {
+      await paySellersForAssetPurchase(
+        paymentIntentId,
+        sourceTransactionId,
+        options?.stripeProcessingFeeCents,
+      );
+    }
     return { fulfilled: 0, skipped: true };
   }
 
@@ -122,32 +236,12 @@ export async function fulfillAssetPurchase(
     }
   }
 
-  // 4. Seller payout + royalty split — grouped per seller.
-  const bySeller = new Map<string, any[]>();
-  for (const txn of pending) {
-    if (!txn.creator_id) continue;
-    if (!bySeller.has(txn.creator_id)) bySeller.set(txn.creator_id, []);
-    bySeller.get(txn.creator_id)!.push(txn);
-  }
-
-  for (const [sellerId, sellerTxns] of bySeller) {
-    const amount = sellerTxns.reduce((s, t) => s + (t.amount_cents || 0), 0);
-    try {
-      // Direct function call — no HTTP self-request (avoids proxy/SSL issues).
-      await transferToSeller({
-        seller_id: sellerId,
-        amount_cents: amount,
-        asset_id: sellerTxns[0].asset_id,
-        source_transaction_id: sourceTransactionId,
-        items: sellerTxns.map((t) => ({
-          transaction_id: t.id,
-          asset_id: t.asset_id,
-          price_cents: t.amount_cents,
-        })),
-      });
-    } catch (e) {
-      console.error("❌ transferToSeller failed for", sellerId, e);
-    }
+  if (!options?.skipSellerPayout) {
+    await paySellersForAssetPurchase(
+      paymentIntentId,
+      sourceTransactionId,
+      options?.stripeProcessingFeeCents,
+    );
   }
 
   // 5. Certificate + confirmation email — best-effort, never blocks the sale.
