@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { retryPendingRoyaltyPayouts } from "@/lib/royaltyPayouts";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-02-25.clover",
@@ -145,6 +146,19 @@ export async function POST(req: Request) {
           stripe_connected_at: new Date().toISOString(),
         })
         .eq("id", user.id);
+
+      try {
+        const retryResult = await retryPendingRoyaltyPayouts({
+          originalCreatorId: user.id,
+          limit: 100,
+        });
+        console.log("🔁 [CHECK-STATUS] Retried pending royalties:", retryResult);
+      } catch (retryError) {
+        console.error(
+          "⚠️ [CHECK-STATUS] Failed to retry pending royalties:",
+          retryError,
+        );
+      }
     }
 
     // 6. Respond to frontend

@@ -23,6 +23,8 @@ export default function RoyaltyPage() {
   const [dbError, setDbError] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retrySummary, setRetrySummary] = useState<string | null>(null);
 
   useEffect(() => {
     async function init() {
@@ -85,6 +87,36 @@ export default function RoyaltyPage() {
       setErrorMsg(e.message);
     }
     setSaving(false);
+  }
+
+  async function handleRetryPendingRoyalties() {
+    setRetrying(true);
+    setErrorMsg(null);
+    setRetrySummary(null);
+
+    try {
+      const res = await fetch("/api/admin/royalty/retry", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ limit: 100 }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to retry pending royalties");
+      } else {
+        setRetrySummary(
+          `Retried ${data.attempted || 0} pending royalty payouts. Paid ${data.paid || 0}, remaining pending ${data.remainingPending || 0}.`,
+        );
+      }
+    } catch (e: any) {
+      setErrorMsg(e.message);
+    }
+
+    setRetrying(false);
   }
 
   if (loading) {
@@ -200,6 +232,33 @@ ON CONFLICT (key) DO NOTHING;`}
             <p className="text-xs text-red-400 mt-2 flex items-center gap-1">
               <AlertTriangle className="w-3 h-3" /> {errorMsg}
             </p>
+          )}
+        </div>
+
+        <div className="pt-2 border-t border-white/10">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs text-gray-400 uppercase tracking-wider">
+                Pending Royalty Retry
+              </p>
+              <p className="text-[11px] text-gray-600 mt-1">
+                Use this after a creator finishes Stripe onboarding to retry any pending royalty payouts.
+              </p>
+            </div>
+            <button
+              onClick={handleRetryPendingRoyalties}
+              disabled={retrying}
+              className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/15 disabled:bg-gray-800 disabled:text-gray-500 text-sm transition-colors"
+            >
+              {retrying ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Retrying...</>
+              ) : (
+                <><CheckCircle2 className="w-4 h-4" /> Retry Pending Royalties</>
+              )}
+            </button>
+          </div>
+          {retrySummary && (
+            <p className="text-xs text-emerald-400 mt-3">{retrySummary}</p>
           )}
         </div>
 
