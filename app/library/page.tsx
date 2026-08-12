@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import {
   ArrowRight,
@@ -28,20 +28,24 @@ type Asset = {
   is_remix?: boolean | null;
   remix_type?: string | null;
   created_at?: string | null;
+  isPurchased?: boolean;
 };
 
 const filters = [
   { value: "all", label: "All Assets" },
   { value: "original", label: "Originals" },
   { value: "remix", label: "Remixes" },
+  { value: "purchased", label: "Purchased" },
 ] as const;
 
 export default function LibraryPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all");
   const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
+  const isSelectForRemix = searchParams.get("action") === "select-for-remix";
 
   useEffect(() => {
     async function loadAssets() {
@@ -64,12 +68,67 @@ export default function LibraryPage() {
         console.error("Error loading assets:", error);
       }
 
-      setAssets((data || []) as Asset[]);
+      const ownAssets = ((data || []) as Asset[]).map((asset) => ({
+        ...asset,
+        isPurchased: false,
+      }));
+
+      if (!isSelectForRemix) {
+        setAssets(ownAssets);
+        setLoading(false);
+        return;
+      }
+
+      const { data: purchasedAssets, error: purchasedError } = await supabase
+        .from("purchased_assets")
+        .select(
+          `
+            purchased_at,
+            asset:assets(
+              id,
+              title,
+              content_type,
+              storage_path,
+              thumbnail_path,
+              is_remix,
+              remix_type,
+              created_at
+            )
+          `,
+        )
+        .eq("buyer_id", currentUser.id)
+        .order("purchased_at", { ascending: false });
+
+      if (purchasedError) {
+        console.error("Error loading purchased assets:", purchasedError);
+      }
+
+      const purchasedLibraryAssets = (purchasedAssets || [])
+        .map((purchase) => {
+          const asset = Array.isArray(purchase.asset)
+            ? purchase.asset[0]
+            : purchase.asset;
+
+          if (!asset?.id) return null;
+
+          return {
+            ...asset,
+            isPurchased: true,
+          } as Asset;
+        })
+        .filter(Boolean) as Asset[];
+
+      const mergedAssets = [...ownAssets, ...purchasedLibraryAssets].filter(
+        (asset, index, collection) =>
+          collection.findIndex((item) => item.id === asset.id) === index,
+      );
+
+      setAssets(mergedAssets);
       setLoading(false);
     }
 
     loadAssets();
-  }, [router]);
+  }, [isSelectForRemix, router]);
 
   function storageUrl(path?: string | null) {
     if (!path) return null;
@@ -117,6 +176,7 @@ export default function LibraryPage() {
   const filteredAssets = useMemo(() => {
     return assets.filter((asset) => {
       if (filter === "all") return true;
+      if (filter === "purchased") return Boolean(asset.isPurchased);
       if (filter === "original") return !asset.is_remix;
       if (filter === "remix") return Boolean(asset.is_remix);
       return true;
@@ -257,8 +317,9 @@ export default function LibraryPage() {
               Vault Filters
             </p>
             <p className="mt-1 text-sm text-gray-500">
-              Switch views to focus on the assets you want to refine, inspect,
-              or publish next.
+              {isSelectForRemix
+                ? "Browse your originals plus purchased assets, then jump straight into a remix."
+                : "Switch views to focus on the assets you want to refine, inspect, or publish next."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -286,6 +347,8 @@ export default function LibraryPage() {
             <h2 className="mb-2 text-xl font-semibold text-white">
               {filter === "all"
                 ? "Your vault is ready for its first asset"
+                : filter === "purchased"
+                  ? "No purchased assets yet"
                 : `No ${filter === "remix" ? "remix" : "original"} assets yet`}
             </h2>
             <p className="mx-auto mb-6 max-w-xl text-sm leading-6 text-gray-500">
@@ -375,6 +438,11 @@ export default function LibraryPage() {
                           Remix
                         </span>
                       )}
+                      {asset.isPurchased && (
+                        <span className="rounded-full border border-emerald-500/25 bg-emerald-500/15 px-3 py-1 text-[11px] font-medium text-emerald-300 backdrop-blur-sm">
+                          Purchased
+                        </span>
+                      )}
                     </div>
 
                     <div className="absolute right-4 top-4 flex gap-2 opacity-100 transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100">
@@ -385,18 +453,20 @@ export default function LibraryPage() {
                       >
                         <Eye className="h-4 w-4" />
                       </button>
-                      <button
-                        onClick={() => handleDelete(asset.id)}
-                        disabled={deletingAssetId === asset.id}
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-red-500/25 bg-red-500/10 text-red-300 backdrop-blur-sm transition-all hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-70"
-                        title={deletingAssetId === asset.id ? "Deleting asset" : "Delete asset"}
-                      >
-                        {deletingAssetId === asset.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </button>
+                      {!asset.isPurchased && (
+                        <button
+                          onClick={() => handleDelete(asset.id)}
+                          disabled={deletingAssetId === asset.id}
+                          className="flex h-9 w-9 items-center justify-center rounded-full border border-red-500/25 bg-red-500/10 text-red-300 backdrop-blur-sm transition-all hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-70"
+                          title={deletingAssetId === asset.id ? "Deleting asset" : "Delete asset"}
+                        >
+                          {deletingAssetId === asset.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      )}
                     </div>
 
                     <div className="absolute bottom-4 left-4 right-4">
@@ -404,7 +474,9 @@ export default function LibraryPage() {
                         {asset.title || "Untitled asset"}
                       </h2>
                       <p className="text-xs uppercase tracking-[0.18em] text-gray-400">
-                        {asset.is_remix
+                        {asset.isPurchased
+                          ? "purchased asset"
+                          : asset.is_remix
                           ? asset.remix_type || "derived asset"
                           : "original creation"}
                       </p>
