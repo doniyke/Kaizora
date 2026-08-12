@@ -7,6 +7,35 @@ const MODEL = "gemini-3.1-pro-preview";
 const genAI = getGoogleAiClient();
 const geminiModel = genAI.getGenerativeModel({ model: MODEL });
 
+function parseModelJson(rawContent: string) {
+  const cleaned = rawContent
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+
+  const attempts = [rawContent, cleaned];
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    attempts.push(cleaned.slice(firstBrace, lastBrace + 1));
+  }
+
+  let lastError: unknown = null;
+
+  for (const attempt of attempts) {
+    try {
+      return JSON.parse(attempt);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Failed to parse model JSON response");
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
@@ -130,7 +159,7 @@ Respond ONLY with valid JSON.`;
         const geminiContent = geminiRes.response.text();
         console.log("Gemini PDF Response:", geminiContent);
 
-        const suggestions = JSON.parse(geminiContent);
+        const suggestions = parseModelJson(geminiContent || "{}");
         return NextResponse.json(suggestions);
       } catch (pdfError) {
         console.error("Gemini PDF analysis failed, falling back to metadata:", pdfError);
@@ -413,11 +442,7 @@ Respond ONLY with valid JSON.`,
     logGeminiUsage(result, { feature: "analyze_asset", model: MODEL });
 
     const content = result.response.text() || "{}";
-    const cleanContent = content
-      .replace(/```json\n?/g, "")
-      .replace(/```\n?/g, "")
-      .trim();
-    const suggestions = JSON.parse(cleanContent);
+    const suggestions = parseModelJson(content);
     return NextResponse.json(suggestions);
   } catch (error: any) {
     console.error("AI Analysis Error:", error);
