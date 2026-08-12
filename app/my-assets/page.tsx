@@ -194,29 +194,71 @@ export default function MyAssetsPage() {
 
   async function handleDownload(purchase: Purchase) {
     try {
-      await supabase
-        .from("purchased_assets")
-        .update({
-          download_count: (purchase.download_count || 0) + 1,
-          last_downloaded_at: new Date().toISOString(),
-        })
-        .eq("id", purchase.id);
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-      const url = storageUrl(purchase.asset?.storage_path);
-      if (url) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = purchase.asset?.title || "download";
-        link.click();
+      const user = session?.user;
+      const accessToken = session?.access_token;
 
-        setPurchases((prev) =>
-          prev.map((item) =>
-            item.id === purchase.id
-              ? { ...item, download_count: (item.download_count || 0) + 1 }
-              : item,
-          ),
-        );
+      if (!user || !accessToken) {
+        throw new Error("Not authenticated");
       }
+
+      const storagePath = purchase.asset?.storage_path;
+      if (!storagePath) {
+        throw new Error("Missing storage path");
+      }
+
+      const { data: file, error: downloadError } = await supabase.storage
+        .from("assets")
+        .download(storagePath);
+
+      if (downloadError || !file) {
+        throw downloadError || new Error("Failed to download asset");
+      }
+
+      const extension = storagePath.split(".").pop();
+      const filename = extension
+        ? `${purchase.asset?.title || "download"}.${extension}`
+        : purchase.asset?.title || "download";
+
+      const objectUrl = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+
+      const response = await fetch("/api/purchased-assets/download", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ purchaseId: purchase.id }),
+      });
+
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        downloadCount?: number;
+      };
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to record download");
+      }
+
+      const nextDownloadCount = result.downloadCount ?? (purchase.download_count || 0) + 1;
+
+      setPurchases((prev) =>
+        prev.map((item) =>
+          item.id === purchase.id
+            ? { ...item, download_count: nextDownloadCount }
+            : item,
+        ),
+      );
     } catch (error) {
       console.error("Download error:", error);
       alert("Failed to download asset");
@@ -907,4 +949,3 @@ export default function MyAssetsPage() {
     </div>
   );
 }
-

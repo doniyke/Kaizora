@@ -558,8 +558,14 @@ export default function AssetDetailPage() {
 
   async function handleDownload() {
     try {
-      const { data } = await supabase.auth.getUser();
-      if (!data?.user) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const user = session?.user;
+      const accessToken = session?.access_token;
+
+      if (!user || !accessToken) {
         showToast("error", "Please log in to download");
         return;
       }
@@ -568,7 +574,7 @@ export default function AssetDetailPage() {
       const { data: ownedAsset } = await supabase
         .from("purchased_assets")
         .select("id, download_count")
-        .eq("buyer_id", data.user.id)
+        .eq("buyer_id", user.id)
         .eq("asset_id", asset.id)
         .single();
 
@@ -576,15 +582,6 @@ export default function AssetDetailPage() {
         showToast("error", "You don't own this asset");
         return;
       }
-
-      // Update download count
-      await supabase
-        .from("purchased_assets")
-        .update({
-          download_count: (ownedAsset.download_count || 0) + 1,
-          last_downloaded_at: new Date().toISOString(),
-        })
-        .eq("id", ownedAsset.id);
 
       // Trigger download
       const url = storageUrl(asset.storage_path);
@@ -599,7 +596,25 @@ export default function AssetDetailPage() {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(objectUrl);
-        await trackDownload(data.user.id);
+
+        const saveResponse = await fetch("/api/purchased-assets/download", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ purchaseId: ownedAsset.id }),
+        });
+
+        const saveResult = (await saveResponse.json().catch(() => ({}))) as {
+          error?: string;
+        };
+
+        if (!saveResponse.ok) {
+          throw new Error(saveResult.error || "Failed to record download");
+        }
+
+        await trackDownload(user.id);
         showToast("success", "Download started");
       }
     } catch (error) {
