@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -39,6 +39,14 @@ const filters = [
 ] as const;
 
 export default function LibraryPage() {
+  return (
+    <Suspense fallback={<LibraryPageSkeleton />}>
+      <LibraryPageContent />
+    </Suspense>
+  );
+}
+
+function LibraryPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
@@ -212,42 +220,7 @@ export default function LibraryPage() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#070707] text-white">
-        <section className="border-b border-white/[0.05]">
-          <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
-            <Skeleton className="mb-4 h-7 w-32 rounded-full bg-white/[0.05]" />
-            <Skeleton className="mb-3 h-14 w-full max-w-xl rounded-2xl bg-white/[0.05]" />
-            <Skeleton className="h-5 w-full max-w-2xl rounded-xl bg-white/[0.04]" />
-          </div>
-        </section>
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mb-6 grid gap-3 md:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton
-                key={index}
-                className="h-28 rounded-2xl bg-white/[0.04]"
-              />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div
-                key={index}
-                className="overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0f0f0f]"
-              >
-                <Skeleton className="aspect-[4/3] w-full bg-white/[0.04]" />
-                <div className="space-y-3 p-4">
-                  <Skeleton className="h-4 w-2/3 rounded-lg bg-white/[0.05]" />
-                  <Skeleton className="h-3 w-1/2 rounded-lg bg-white/[0.04]" />
-                  <Skeleton className="h-10 w-full rounded-xl bg-white/[0.05]" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+    return <LibraryPageSkeleton />;
   }
 
   return (
@@ -519,6 +492,45 @@ export default function LibraryPage() {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function LibraryPageSkeleton() {
+  return (
+    <div className="min-h-screen bg-[#070707] text-white">
+      <section className="border-b border-white/[0.05]">
+        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
+          <Skeleton className="mb-4 h-7 w-32 rounded-full bg-white/[0.05]" />
+          <Skeleton className="mb-3 h-14 w-full max-w-xl rounded-2xl bg-white/[0.05]" />
+          <Skeleton className="h-5 w-full max-w-2xl rounded-xl bg-white/[0.04]" />
+        </div>
+      </section>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-6 grid gap-3 md:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className="h-28 rounded-2xl bg-white/[0.04]"
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div
+              key={index}
+              className="overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0f0f0f]"
+            >
+              <Skeleton className="aspect-[4/3] w-full bg-white/[0.04]" />
+              <div className="space-y-3 p-4">
+                <Skeleton className="h-4 w-2/3 rounded-lg bg-white/[0.05]" />
+                <Skeleton className="h-3 w-1/2 rounded-lg bg-white/[0.04]" />
+                <Skeleton className="h-10 w-full rounded-xl bg-white/[0.05]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
