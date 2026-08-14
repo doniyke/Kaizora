@@ -186,20 +186,22 @@ export default function AssetDetailPage() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      let userOwnedLicenseIds: string[] = [];
+      let userOwnedLicenseTypeIds: string[] = [];
 
       if (user) {
         if (mounted) setCurrentUserId(user.id);
         const { data: purchasedLicenses } = await supabase
           .from("purchased_licenses")
-          .select("license_id")
+          .select("license_type_id")
           .eq("buyer_id", user.id)
           .eq("asset_id", assetId);
 
         if (purchasedLicenses) {
-          userOwnedLicenseIds = purchasedLicenses.map((pl) => pl.license_id);
+          userOwnedLicenseTypeIds = purchasedLicenses
+            .map((pl) => pl.license_type_id)
+            .filter(Boolean);
           if (mounted) {
-            setOwnedLicenseIds(userOwnedLicenseIds);
+            setOwnedLicenseIds(userOwnedLicenseTypeIds);
           }
         }
 
@@ -223,7 +225,7 @@ export default function AssetDetailPage() {
             ? l.license_type[0]
             : l.license_type;
 
-          const isOwned = userOwnedLicenseIds.includes(l.id);
+          const isOwned = userOwnedLicenseTypeIds.includes(l.license_type_id);
 
           return {
             ...l,
@@ -240,13 +242,18 @@ export default function AssetDetailPage() {
 
         setAvailableLicenses(licenses);
 
-        // Pre-select cheapest license that user doesn't own
-        const unownedLicenses = licenses.filter((l) => !l.isOwned);
-        if (unownedLicenses.length > 0) {
-          const cheapest = unownedLicenses.reduce((prev, curr) =>
-            curr.final_price < prev.final_price ? curr : prev,
-          );
-          setSelectedLicense(cheapest);
+        const ownedLicense = licenses.find((l) => l.isOwned);
+        if (ownedLicense) {
+          setSelectedLicense(ownedLicense);
+        } else {
+          // Pre-select cheapest license that user doesn't own.
+          const unownedLicenses = licenses.filter((l) => !l.isOwned);
+          if (unownedLicenses.length > 0) {
+            const cheapest = unownedLicenses.reduce((prev, curr) =>
+              curr.final_price < prev.final_price ? curr : prev,
+            );
+            setSelectedLicense(cheapest);
+          }
         }
         setLoadingLicenses(false);
       }
