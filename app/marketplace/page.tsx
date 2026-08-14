@@ -3008,8 +3008,8 @@ export default function MarketplacePage() {
                             </p>
                           </div>
                           <div className="flex gap-2">
-                            <button onClick={(e) => { e.stopPropagation(); router.push(`/assets/${listing.id}`); }} className="flex-1 py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.97] transition-all shadow-md shadow-red-600/20">{isOwnListing ? "View" : "Buy"}</button>
-                            <button onClick={(e) => { e.stopPropagation(); router.push(`/remix?asset=${listing.id}`); }} className="flex-1 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-[12px] text-gray-300 hover:bg-white/[0.09] hover:text-white hover:border-white/[0.16] active:scale-[0.97] transition-all">Remix</button>
+                            <button onClick={(e) => { e.stopPropagation(); router.push(`/assets/${listing.id}`); }} className="w-full py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.97] transition-all shadow-md shadow-red-600/20">{isOwnListing ? "View" : "Buy"}</button>
+                            {/* <button onClick={(e) => { e.stopPropagation(); router.push(`/remix?asset=${listing.id}`); }} className="flex-1 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-[12px] text-gray-300 hover:bg-white/[0.09] hover:text-white hover:border-white/[0.16] active:scale-[0.97] transition-all">Remix</button> */}
                           </div>
                         </div>
                       </article>

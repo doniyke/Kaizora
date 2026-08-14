@@ -11,7 +11,14 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getLicenseRule, normalizeLicenseSlug } from "@/lib/licenses";
+
+function debugLog(label: string, payload: unknown) {
+  try {
+    console.log(label, JSON.stringify(payload, null, 2));
+  } catch {
+    console.log(label, payload);
+  }
+}
 
 export default function SelectModePage() {
   const router = useRouter();
@@ -35,6 +42,11 @@ export default function SelectModePage() {
       }
 
       setUser(currentUser);
+      debugLog("[remix/select-mode] auth user", {
+        assetId,
+        userId: currentUser.id,
+        email: currentUser.email,
+      });
 
       const { data: assetData, error } = await supabase
         .from("assets")
@@ -58,37 +70,57 @@ export default function SelectModePage() {
       }
 
       setAsset(assetData);
+      debugLog("[remix/select-mode] asset loaded", {
+        assetId,
+        ownerId: assetData.owner_id,
+        title: assetData.title,
+        contentType: assetData.content_type,
+      });
 
       const isOwner = assetData.owner_id === currentUser.id;
+      debugLog("[remix/select-mode] ownership check", {
+        assetId,
+        isOwner,
+        ownerId: assetData.owner_id,
+        currentUserId: currentUser.id,
+      });
 
-      // Remix permission comes from the KAIZORA license model:
-      //   Personal     → cannot remix
-      //   Commercial   → can remix
-      //   Royalty-Free → can remix
-      let canRemix = isOwner;
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const authHeaders = session?.access_token
+        ? { Authorization: `Bearer ${session.access_token}` }
+        : undefined;
 
-      if (!isOwner) {
-        const { data: plRows } = await supabase
-          .from("purchased_licenses")
-          .select("license_type:license_types(slug)")
-          .eq("buyer_id", currentUser.id)
-          .eq("asset_id", assetId);
+      const rightsRes = await fetch(`/api/assets/${assetId}/remix-rights`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const rightsJson = await rightsRes.json().catch(() => null);
+      debugLog("[remix/select-mode] remix rights response", {
+        assetId,
+        ok: rightsRes.ok,
+        status: rightsRes.status,
+        payload: rightsJson,
+      });
 
-        for (const row of plRows || []) {
-          const raw = Array.isArray((row as any).license_type)
-            ? (row as any).license_type[0]?.slug
-            : (row as any).license_type?.slug;
-          if (getLicenseRule(normalizeLicenseSlug(raw))?.canRemix) {
-            canRemix = true;
-            break;
-          }
-        }
-      }
+      const canRemix =
+        isOwner || Boolean(rightsRes.ok && rightsJson?.canRemix);
+
+      debugLog("[remix/select-mode] final remix rights", {
+        assetId,
+        isOwner,
+        canRemix,
+        contentType: assetData.content_type,
+      });
 
       const rights = {
-        canTransform: canRemix,
-        canAIRegenerate: canRemix,
-        canMakeVideo: canRemix && assetData.content_type === "image",
+        canTransform:
+          isOwner || Boolean(rightsRes.ok && rightsJson?.canTransform),
+        canAIRegenerate:
+          isOwner || Boolean(rightsRes.ok && rightsJson?.canAIRegenerate),
+        canMakeVideo:
+          isOwner || Boolean(rightsRes.ok && rightsJson?.canMakeVideo),
         requiresAttribution: false,
         revenueShare: 0,
       };
