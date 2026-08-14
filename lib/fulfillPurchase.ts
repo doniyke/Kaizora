@@ -3,6 +3,7 @@ import { generateLicenseCertificate } from "@/lib/generateCertificate";
 import { getLicenseRule } from "@/lib/licenses";
 import { transferToSeller } from "@/lib/transferToSeller";
 import { createNotification } from "@/lib/notifications";
+import { sendNewSaleEmail } from "@/lib/email";
 
 function allocateProportionalTotal(weights: number[], total: number) {
   if (weights.length === 0) return [];
@@ -35,6 +36,59 @@ async function loadTransactionsForPaymentIntent(paymentIntentId: string) {
     .eq("stripe_payment_intent_id", paymentIntentId);
 
   return txns || [];
+}
+
+async function sendSellerSaleEmail(params: {
+  sellerId: string;
+  buyerId: string;
+  assetTitle: string;
+  priceCents: number;
+  licenseTypeId?: string | null;
+}) {
+  const { sellerId, buyerId, assetTitle, priceCents, licenseTypeId } = params;
+
+  try {
+    const [{ data: sellerAuth }, { data: sellerProfile }, { data: buyerProfile }] =
+      await Promise.all([
+        supabaseAdmin.auth.admin.getUserById(sellerId),
+        supabaseAdmin
+          .from("profiles")
+          .select("display_name")
+          .eq("id", sellerId)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("profiles")
+          .select("display_name")
+          .eq("id", buyerId)
+          .maybeSingle(),
+      ]);
+
+    const sellerEmail = sellerAuth?.user?.email;
+    if (!sellerEmail) return;
+
+    let licenseTypeName = "License";
+    if (licenseTypeId) {
+      const { data: licenseType } = await supabaseAdmin
+        .from("license_types")
+        .select("name")
+        .eq("id", licenseTypeId)
+        .maybeSingle();
+      if (licenseType?.name) {
+        licenseTypeName = licenseType.name;
+      }
+    }
+
+    await sendNewSaleEmail({
+      to: sellerEmail,
+      sellerName: sellerProfile?.display_name || "",
+      assetTitle,
+      buyerName: buyerProfile?.display_name || "A KAIZORA user",
+      priceCents,
+      licenseType: licenseTypeName,
+    });
+  } catch (error) {
+    console.error("Seller sale email failed:", error);
+  }
 }
 
 export async function paySellersForAssetPurchase(
@@ -233,6 +287,14 @@ export async function fulfillAssetPurchase(
         link: "/creator/earnings",
         metadata: { asset_id: txn.asset_id, price_cents: txn.amount_cents },
       });
+
+      sendSellerSaleEmail({
+        sellerId: txn.creator_id,
+        buyerId: txn.buyer_id,
+        assetTitle,
+        priceCents: txn.amount_cents || 0,
+        licenseTypeId: txn.license_type_id,
+      }).catch(() => {});
     }
   }
 
