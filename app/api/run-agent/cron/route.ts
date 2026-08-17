@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { runFeatureAssetAgent } from "@/lib/agents/featureAssetAgent";
 import { runUnfeatureAssetAgent } from "@/lib/agents/unfeatureAssetAgent";
 import { runPricingAgent } from "@/lib/agents/pricingAgent";
@@ -20,7 +21,7 @@ const AGENTS: { name: string; run: () => Promise<any> }[] = [
   { name: "debundling", run: runDebundlingBatchAgent },
 ];
 
-export async function POST() {
+async function runAgentsBatch() {
   const results: Record<string, any> = {};
   const failures: string[] = [];
 
@@ -34,12 +35,34 @@ export async function POST() {
     }
   }
 
-  return Response.json({
+  const summary = {
     success: failures.length === 0,
     succeeded: AGENTS.length - failures.length,
     failed: failures,
     results,
+  };
+
+  console.log("Cron agent batch completed", summary);
+  return summary;
+}
+
+export async function POST() {
+  after(async () => {
+    try {
+      await runAgentsBatch();
+    } catch (error) {
+      console.error("Cron agent batch crashed", error);
+    }
   });
+
+  return Response.json(
+    {
+      accepted: true,
+      queued: AGENTS.length,
+      message: "Agent batch queued",
+    },
+    { status: 202 },
+  );
 }
 
 export async function GET() {

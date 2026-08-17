@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useId } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -3606,23 +3606,12 @@ export default function MarketplacePage() {
 
                   {/* AI Model */}
                   <FieldGroup label="AI Model Used" required>
-                    <div className="relative">
-                      <select
-                        value={uploadAiModel}
-                        onChange={(e) => setUploadAiModel(e.target.value)}
-                        className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-gray-300 focus:outline-none focus:ring-1 focus:ring-red-500/30 appearance-none cursor-pointer transition-all hover:border-white/[0.14]"
-                      >
-                        <option value="" disabled className="bg-[#111]">
-                          Select AI model
-                        </option>
-                        {AI_MODELS.map((m) => (
-                          <option key={m} value={m} className="bg-[#111]">
-                            {m}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600 pointer-events-none" />
-                    </div>
+                    <ComboBox
+                      value={uploadAiModel}
+                      options={AI_MODELS}
+                      onChange={setUploadAiModel}
+                      placeholder="Select or type AI model"
+                    />
                   </FieldGroup>
 
                   {/* License + Free toggle */}
@@ -4575,6 +4564,217 @@ function Chip({
       {label}
       <X className="w-2.5 h-2.5 flex-shrink-0" />
     </span>
+  );
+}
+
+/**
+ * Searchable select that also accepts free text: the user can pick a known
+ * option from the dropdown, or type a model we don't list yet and select it
+ * as a "use what I typed" row.
+ */
+function ComboBox({
+  value,
+  options,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+  placeholder: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [highlight, setHighlight] = useState(0);
+  const [dropUp, setDropUp] = useState(false);
+  const listId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const q = query.trim();
+  const matches = q
+    ? options.filter((o) => o.toLowerCase().includes(q.toLowerCase()))
+    : options;
+  // Only offer the custom row when the text isn't already a listed option.
+  const custom =
+    q && !options.some((o) => o.toLowerCase() === q.toLowerCase()) ? q : null;
+  const rows: { label: string; value: string; custom?: boolean }[] = [
+    ...matches.map((o) => ({ label: o, value: o })),
+    ...(custom ? [{ label: custom, value: custom, custom: true }] : []),
+  ];
+
+  // Close (and drop any uncommitted text) when clicking outside.
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  // Keep the highlighted row scrolled into view.
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const el = listRef.current.children[highlight] as HTMLElement | undefined;
+    el?.scrollIntoView({ block: "nearest" });
+  }, [highlight, open]);
+
+  function openList() {
+    if (open) return;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (rect) {
+      const below = window.innerHeight - rect.bottom;
+      setDropUp(below < 260 && rect.top > below);
+    }
+    setHighlight(0);
+    setOpen(true);
+  }
+
+  function commit(v: string) {
+    onChange(v);
+    setQuery("");
+    setOpen(false);
+    inputRef.current?.blur();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        openList();
+        return;
+      }
+      if (!rows.length) return;
+      setHighlight((h) =>
+        e.key === "ArrowDown"
+          ? (h + 1) % rows.length
+          : (h - 1 + rows.length) % rows.length,
+      );
+    } else if (e.key === "Enter") {
+      // Don't submit the upload form while the list is open.
+      if (open) e.preventDefault();
+      const row = rows[highlight];
+      if (open && row) commit(row.value);
+      else if (q) commit(q);
+    } else if (e.key === "Escape") {
+      if (open) {
+        e.preventDefault();
+        setOpen(false);
+        setQuery("");
+      }
+    }
+  }
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <input
+        ref={inputRef}
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        autoComplete="off"
+        value={open ? query : value}
+        placeholder={value ? value : placeholder}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setHighlight(0);
+          if (!open) openList();
+        }}
+        onFocus={openList}
+        onClick={openList}
+        onKeyDown={onKeyDown}
+        className={`w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white/[0.04] border text-[13px] focus:outline-none focus:ring-1 focus:ring-red-500/30 cursor-text transition-all hover:border-white/[0.14] ${
+          open ? "border-red-500/30" : "border-white/[0.09]"
+        } ${value && !open ? "text-gray-300" : "text-white"} placeholder-gray-600`}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={open ? "Close model list" : "Open model list"}
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+            setQuery("");
+          } else {
+            inputRef.current?.focus();
+            openList();
+          }
+        }}
+        className="absolute right-0 top-0 h-full px-3 flex items-center"
+      >
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-gray-600 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {open && (
+        <div
+          className={`absolute left-0 right-0 z-40 bg-[#101010] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/60 overflow-hidden ${
+            dropUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
+          }`}
+        >
+          <div
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            className="max-h-60 overflow-y-auto py-1"
+            data-lenis-prevent
+          >
+            {rows.length === 0 && (
+              <div className="px-3 py-3 text-[12px] text-gray-600">
+                Type a model name to add it
+              </div>
+            )}
+            {rows.map((r, i) => {
+              const selected = r.value === value;
+              return (
+                <button
+                  key={`${r.custom ? "custom:" : ""}${r.value}`}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onMouseEnter={() => setHighlight(i)}
+                  onClick={() => commit(r.value)}
+                  className={`flex items-center justify-between gap-2 w-full px-3 py-2 text-[12.5px] text-left transition-colors ${
+                    i === highlight
+                      ? "bg-white/[0.06] text-white"
+                      : selected
+                        ? "text-red-300 bg-red-500/[0.07]"
+                        : "text-gray-400"
+                  }`}
+                >
+                  {r.custom ? (
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Plus className="w-3.5 h-3.5 flex-shrink-0 text-red-400" />
+                      <span className="truncate">
+                        Use &ldquo;{r.label}&rdquo;
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="truncate">{r.label}</span>
+                  )}
+                  {selected && (
+                    <Check className="w-3.5 h-3.5 flex-shrink-0 text-red-300" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {custom && matches.length > 0 && (
+            <div className="px-3 py-1.5 text-[10.5px] text-gray-600 border-t border-white/[0.07]">
+              Not listed? Pick &ldquo;Use {custom}&rdquo; to add your own.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
