@@ -9,6 +9,8 @@ import { runPostLaunchBatchAgent } from "@/lib/agents/postLaunchBatchAgent";
 import { runBundlingBatchAgent } from "@/lib/agents/bundlingBatchAgent";
 import { runDebundlingBatchAgent } from "@/lib/agents/debundlingBatchAgent";
 
+const CRON_ENABLED = false;
+
 const AGENTS: { name: string; run: () => Promise<any> }[] = [
   { name: "pricing", run: runPricingAgent },
   { name: "feature", run: runFeatureAssetAgent },
