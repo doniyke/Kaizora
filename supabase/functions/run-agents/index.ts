@@ -19,13 +19,33 @@ serve(async () => {
       return new Response("AI disabled");
     }
 
-    // Call your Next.js API with POST
-    const response = await fetch(
-      "https://KAIZORA-nextjs.vercel.app/api/run-agent/cron",
-      { method: "POST" },
-    );
+    const appUrl =
+      Deno.env.get("APP_URL") ??
+      Deno.env.get("NEXT_PUBLIC_APP_URL") ??
+      Deno.env.get("NEXT_PUBLIC_SITE_URL");
+
+    if (!appUrl) {
+      return new Response(
+        "Missing APP_URL env var for run-agents target",
+        { status: 500 },
+      );
+    }
+
+    const cronUrl = new URL("/api/run-agent/cron", appUrl).toString();
+
+    // Call the deployed app endpoint, e.g. Railway
+    const response = await fetch(cronUrl, { method: "POST" });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      return new Response(
+        `Cron endpoint failed (${response.status}): ${errorText}`,
+        { status: 500 },
+      );
+    }
 
     const result = await response.text();
+    console.log("Triggered cron endpoint:", cronUrl);
     console.log("Result:", result);
 
     return new Response("Agents completed: " + result);

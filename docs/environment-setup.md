@@ -31,5 +31,6 @@ This repo is configured to run in only two environments: staging and production.
 - Do not commit real secrets.
 - `staging` and `production` should each have their own Stripe webhook secret.
 - `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_SITE_URL` should match the deployed frontend domain for each environment.
+- Set `APP_URL` in Supabase Edge Function secrets to the public app base URL for that environment, such as your Railway domain, so functions like `run-agents` can call back into `/api/*` routes without relying on Vercel.
 - The staging UI shows a persistent badge and top highlight so it is visually distinct from production.
 - If you use Vertex AI, keep `GOOGLE_CLOUD_CREDENTIALS_JSON` on one line with escaped `\n` values.
