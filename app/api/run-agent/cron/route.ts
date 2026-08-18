@@ -49,6 +49,17 @@ async function runAgentsBatch() {
 }
 
 export async function POST() {
+  if (!CRON_ENABLED) {
+    return Response.json(
+      {
+        accepted: false,
+        skipped: true,
+        reason: "CRON_ENABLED is false; agent batch not queued",
+      },
+      { status: 503 },
+    );
+  }
+
   after(async () => {
     try {
       await runAgentsBatch();
