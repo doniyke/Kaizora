@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
 import { getRoyaltyPercent } from "@/app/api/admin/royalty/route";
 import { createNotification } from "@/lib/notifications";
+import { sendSellerPayoutEmail } from "@/lib/email";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2025-12-15.clover" as any,
@@ -23,6 +24,7 @@ export interface TransferResult {
   error?: string;
   transfer_id?: string;
   sale_total_cents?: number;
+  net_after_stripe_cents?: number;
   platform_fee_percent?: number;
   platform_fee_cents?: number;
   stripe_processing_fee_cents?: number;
@@ -65,7 +67,15 @@ function allocateProportionalTotal(weights: number[], total: number) {
 }
 
 async function upsertSellerPayoutRows(args: {
-  items: { transaction_id?: string; asset_id: string; price_cents: number }[];
+  items: {
+    transaction_id?: string;
+    asset_id: string;
+    price_cents: number;
+    platform_fee_cents?: number;
+    stripe_processing_fee_cents?: number;
+    royalty_cents?: number;
+    seller_payout_cents?: number;
+  }[];
   seller_id: string;
   stripe_account_id: string | null;
   platform_fee_total_cents: number;
@@ -109,13 +119,22 @@ async function upsertSellerPayoutRows(args: {
 
   const rows = payoutItems.map((item, index) => {
     const gross = item.price_cents || 0;
-    const platformFee = platformFeeShares[index] || 0;
-    const processingFee = processingFeeShares[index] || 0;
-    const royalty = royaltyShares[index] || 0;
-    const sellerPayout = Math.max(
-      0,
-      gross - platformFee - processingFee - royalty,
-    );
+    const platformFee =
+      typeof item.platform_fee_cents === "number"
+        ? item.platform_fee_cents
+        : (platformFeeShares[index] || 0);
+    const processingFee =
+      typeof item.stripe_processing_fee_cents === "number"
+        ? item.stripe_processing_fee_cents
+        : (processingFeeShares[index] || 0);
+    const royalty =
+      typeof item.royalty_cents === "number"
+        ? item.royalty_cents
+        : (royaltyShares[index] || 0);
+    const sellerPayout =
+      typeof item.seller_payout_cents === "number"
+        ? item.seller_payout_cents
+        : Math.max(0, gross - platformFee - processingFee - royalty);
 
     return {
       transaction_id: item.transaction_id!,
@@ -178,7 +197,6 @@ export async function transferToSeller(
   // Platform fee — single source of truth.
   // skip_fee=true is for callers (e.g. bundle complete) that already deducted it.
   const feePercent = skip_fee ? 0 : await getPlatformFeePercent();
-  const platformFeeCents = Math.floor((amount_cents * feePercent) / 100);
 
   // ── Creator royalty split ──
   const saleItems: { transaction_id?: string; asset_id: string; price_cents: number }[] =
@@ -188,7 +206,20 @@ export async function transferToSeller(
         ? [{ asset_id, price_cents: amount_cents }]
         : [];
 
+  const stripeProcessingFeeCents =
+    typeof stripe_processing_fee_cents === "number" &&
+    Number.isFinite(stripe_processing_fee_cents)
+      ? Math.max(0, Math.round(stripe_processing_fee_cents))
+      : calculateStripeProcessingFeeCents(amount_cents);
+  const saleItemProcessingFeeShares = allocateProportionalTotal(
+    saleItems.map((item) => item.price_cents || 0),
+    stripeProcessingFeeCents,
+  );
+
   let totalRoyaltyCents = 0;
+  let platformFeeCents = 0;
+  let netAfterStripeCents = 0;
+  let netAfterRoyaltyCents = 0;
   const royalties: {
     creatorId: string;
     assetId: string;
@@ -198,52 +229,91 @@ export async function transferToSeller(
     payoutRowId?: string | null;
   }[] = [];
 
-  if (!skip_fee && saleItems.length > 0) {
-    const royaltyPercent = await getRoyaltyPercent();
-    const assetIds = saleItems.map((i) => i.asset_id).filter(Boolean);
-    const { data: assetRows } = await supabaseAdmin
-      .from("assets")
-      .select("id, title, origin_creator_id, origin_license")
-      .in("id", assetIds);
-    const assetMap = new Map((assetRows || []).map((a: any) => [a.id, a]));
+  const royaltyPercent =
+    !skip_fee && saleItems.length > 0 ? await getRoyaltyPercent() : 0;
+  const assetIds = saleItems.map((i) => i.asset_id).filter(Boolean);
+  const { data: assetRows } =
+    assetIds.length > 0
+      ? await supabaseAdmin
+          .from("assets")
+          .select("id, title, origin_creator_id, origin_license")
+          .in("id", assetIds)
+      : { data: [] as any[] };
+  const assetMap = new Map((assetRows || []).map((a: any) => [a.id, a]));
 
-    for (const item of saleItems) {
-      const a = assetMap.get(item.asset_id);
-      if (!a) continue;
-      if (
-        a.origin_license === "commercial" &&
-        a.origin_creator_id &&
-        a.origin_creator_id !== seller_id
-      ) {
-        const royaltyCents = Math.floor(
-          (item.price_cents * royaltyPercent) / 100,
-        );
-        if (royaltyCents > 0) {
-          totalRoyaltyCents += royaltyCents;
-          royalties.push({
-            creatorId: a.origin_creator_id,
-            assetId: item.asset_id,
-            assetTitle: a.title || "your asset",
-            salePrice: item.price_cents,
-            royaltyCents,
-          });
-        }
+  const payoutLineItems = saleItems.map((item, index) => {
+    const processingFeeCents = saleItemProcessingFeeShares[index] || 0;
+    const itemNetAfterStripeCents = Math.max(
+      0,
+      (item.price_cents || 0) - processingFeeCents,
+    );
+
+    const asset = assetMap.get(item.asset_id);
+    let itemRoyaltyCents = 0;
+
+    if (
+      !skip_fee &&
+      asset?.origin_license === "commercial" &&
+      asset.origin_creator_id &&
+      asset.origin_creator_id !== seller_id
+    ) {
+      itemRoyaltyCents = Math.floor(
+        (itemNetAfterStripeCents * royaltyPercent) / 100,
+      );
+      if (itemRoyaltyCents > 0) {
+        royalties.push({
+          creatorId: asset.origin_creator_id,
+          assetId: item.asset_id,
+          assetTitle: asset.title || "your asset",
+          salePrice: item.price_cents,
+          royaltyCents: itemRoyaltyCents,
+        });
       }
     }
-  }
 
-  const stripeProcessingFeeCents =
-    typeof stripe_processing_fee_cents === "number" &&
-    Number.isFinite(stripe_processing_fee_cents)
-      ? Math.max(0, Math.round(stripe_processing_fee_cents))
-      : calculateStripeProcessingFeeCents(amount_cents);
-  const sellerPayout = Math.max(
+    const itemNetAfterRoyaltyCents = Math.max(
+      0,
+      itemNetAfterStripeCents - itemRoyaltyCents,
+    );
+    const itemPlatformFeeCents = skip_fee
+      ? 0
+      : Math.floor((itemNetAfterRoyaltyCents * feePercent) / 100);
+
+    netAfterStripeCents += itemNetAfterStripeCents;
+    netAfterRoyaltyCents += itemNetAfterRoyaltyCents;
+    platformFeeCents += itemPlatformFeeCents;
+    totalRoyaltyCents += itemRoyaltyCents;
+
+    return {
+      ...item,
+      stripe_processing_fee_cents: processingFeeCents,
+      platform_fee_cents: itemPlatformFeeCents,
+      royalty_cents: itemRoyaltyCents,
+      seller_payout_cents: Math.max(
+        0,
+        (item.price_cents || 0) -
+          processingFeeCents -
+          itemPlatformFeeCents -
+          itemRoyaltyCents,
+      ),
+    };
+  });
+
+  const sellerPayout = payoutLineItems.reduce(
+    (sum, item) => sum + (item.seller_payout_cents || 0),
     0,
-    amount_cents -
-      platformFeeCents -
-      stripeProcessingFeeCents -
-      totalRoyaltyCents,
   );
+
+  for (const lineItem of payoutLineItems) {
+    if (!lineItem.transaction_id) continue;
+    const { error: txUpdateError } = await supabaseAdmin
+      .from("transactions")
+      .update({ platform_fee_cents: lineItem.platform_fee_cents || 0 })
+      .eq("id", lineItem.transaction_id);
+    if (txUpdateError) {
+      console.error("❌ Failed to sync transaction fee:", txUpdateError);
+    }
+  }
 
   // ── Record every royalty as 'pending' up-front (before the Stripe check) ──
   for (const r of royalties) {
@@ -286,7 +356,7 @@ export async function transferToSeller(
   if (!profile?.stripe_account_id) {
     console.log("⚠️ Seller has no Stripe account");
     await upsertSellerPayoutRows({
-      items: saleItems,
+      items: payoutLineItems,
       seller_id,
       stripe_account_id: null,
       platform_fee_total_cents: platformFeeCents,
@@ -301,7 +371,7 @@ export async function transferToSeller(
   if (profile.stripe_onboarding_status !== "completed") {
     console.log("⚠️ Seller Stripe incomplete");
     await upsertSellerPayoutRows({
-      items: saleItems,
+      items: payoutLineItems,
       seller_id,
       stripe_account_id: profile.stripe_account_id,
       platform_fee_total_cents: platformFeeCents,
@@ -338,7 +408,7 @@ export async function transferToSeller(
     });
   } catch (error: any) {
     await upsertSellerPayoutRows({
-      items: saleItems,
+      items: payoutLineItems,
       seller_id,
       stripe_account_id: profile.stripe_account_id,
       platform_fee_total_cents: platformFeeCents,
@@ -352,7 +422,7 @@ export async function transferToSeller(
 
   console.log("✅ Seller transfer created:", transfer.id);
   await upsertSellerPayoutRows({
-    items: saleItems,
+    items: payoutLineItems,
     seller_id,
     stripe_account_id: profile.stripe_account_id,
     platform_fee_total_cents: platformFeeCents,
@@ -361,6 +431,35 @@ export async function transferToSeller(
     status: "paid",
     stripe_transfer_id: transfer.id,
   });
+
+  try {
+    const [{ data: sellerAuth }, { data: sellerProfile }] = await Promise.all([
+      supabaseAdmin.auth.admin.getUserById(seller_id),
+      supabaseAdmin
+        .from("profiles")
+        .select("display_name")
+        .eq("id", seller_id)
+        .maybeSingle(),
+    ]);
+
+    const sellerEmail = sellerAuth?.user?.email;
+    if (sellerEmail) {
+      await sendSellerPayoutEmail({
+        to: sellerEmail,
+        sellerName: sellerProfile?.display_name || "",
+        grossAmountCents: amount_cents,
+        stripeFeeCents: stripeProcessingFeeCents,
+        netAfterStripeCents,
+        netAfterRoyaltyCents,
+        platformFeePercent: feePercent,
+        platformFeeCents,
+        royaltyCents: totalRoyaltyCents,
+        payoutCents: sellerPayout,
+      });
+    }
+  } catch (emailError) {
+    console.error("❌ Seller payout email failed:", emailError);
+  }
 
   // ── Pay each original creator their royalty; flip its row to 'paid' ──
   for (const r of royalties) {
@@ -407,6 +506,7 @@ export async function transferToSeller(
     success: true,
     transfer_id: transfer.id,
     sale_total_cents: amount_cents,
+    net_after_stripe_cents: netAfterStripeCents,
     platform_fee_percent: feePercent,
     platform_fee_cents: platformFeeCents,
     stripe_processing_fee_cents: stripeProcessingFeeCents,

@@ -93,6 +93,10 @@ async function safeSend(opts: {
   }
 }
 
+function formatUsd(cents: number): string {
+  return `$${(Math.max(0, cents || 0) / 100).toFixed(2)} USD`;
+}
+
 // ─────────────────────────────────────────────────────────────
 // 1) Content flagged (hidden pending admin review)
 // ─────────────────────────────────────────────────────────────
@@ -297,6 +301,90 @@ export async function sendNewSaleEmail(params: {
     to,
     subject: "🎉 You made a sale on KAIZORA",
     html: layout({ subtitle: "New Sale", bodyHtml: body }),
+  });
+}
+
+export async function sendSellerPayoutEmail(params: {
+  to: string;
+  sellerName: string;
+  grossAmountCents: number;
+  stripeFeeCents: number;
+  netAfterStripeCents: number;
+  netAfterRoyaltyCents: number;
+  platformFeePercent: number;
+  platformFeeCents: number;
+  royaltyCents: number;
+  payoutCents: number;
+}): Promise<void> {
+  const {
+    to,
+    sellerName,
+    grossAmountCents,
+    stripeFeeCents,
+    netAfterStripeCents,
+    netAfterRoyaltyCents,
+    platformFeePercent,
+    platformFeeCents,
+    royaltyCents,
+    payoutCents,
+  } = params;
+
+  const body = `
+    <h2 style="font-weight:400;font-size:22px;margin-bottom:8px;">Your payout summary</h2>
+    <p style="color:#666;font-size:14px;">Hi ${escapeHtml(sellerName || "there")}, here is the final breakdown for your latest KAIZORA marketplace payout.</p>
+
+    <div style="margin: 24px 0;">
+      <div class="detail-row">
+        <span class="label">Customer paid</span>
+        <span class="value">${formatUsd(grossAmountCents)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Stripe fee</span>
+        <span class="value">-${formatUsd(stripeFeeCents)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Net after Stripe</span>
+        <span class="value">${formatUsd(netAfterStripeCents)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Royalty</span>
+        <span class="value">-${formatUsd(royaltyCents)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">Net after royalty</span>
+        <span class="value">${formatUsd(netAfterRoyaltyCents)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="label">KAIZORA fee (${platformFeePercent}%)</span>
+        <span class="value">-${formatUsd(platformFeeCents)}</span>
+      </div>
+      <div class="detail-row" style="border:none;">
+        <span class="label">Creator payout</span>
+        <span class="value" style="font-size:18px;font-weight:600;">${formatUsd(payoutCents)}</span>
+      </div>
+    </div>
+
+    <p style="font-size:14px;color:#666;">Formula used: creator payout = net after Stripe − royalty − KAIZORA fee.</p>
+    <p><a class="btn" href="${SITE_URL}/creator/earnings">View earnings</a></p>
+  `;
+
+  const text = [
+    "Your KAIZORA payout summary",
+    `Customer paid: ${formatUsd(grossAmountCents)}`,
+    `Stripe fee: -${formatUsd(stripeFeeCents)}`,
+    `Net after Stripe: ${formatUsd(netAfterStripeCents)}`,
+    `Royalty: -${formatUsd(royaltyCents)}`,
+    `Net after royalty: ${formatUsd(netAfterRoyaltyCents)}`,
+    `KAIZORA fee (${platformFeePercent}%): -${formatUsd(platformFeeCents)}`,
+    `Creator payout: ${formatUsd(payoutCents)}`,
+  ].join("\n");
+
+  await safeSend({
+    to,
+    from: BILLING_FROM,
+    subject: "Your KAIZORA payout summary",
+    html: layout({ subtitle: "Marketplace Payout", bodyHtml: body }),
+    text,
   });
 }
 
