@@ -74,27 +74,96 @@ async function safeSend(opts: {
   html: string;
   text?: string;
   from?: string;
+  logLabel?: string;
+  attachments?: Array<{
+    filename: string;
+    content: string | Buffer;
+    encoding?: string;
+    contentType?: string;
+  }>;
 }): Promise<void> {
   if (!opts.to) {
     console.warn("[email] skipped — no recipient", opts.subject);
     return;
   }
+
+  const from = opts.from || FROM;
+  const logLabel = opts.logLabel || opts.subject;
+  const recipientList = opts.to
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  console.log("[email] attempting send", {
+    label: logLabel,
+    subject: opts.subject,
+    from,
+    to: recipientList,
+    smtpHost: process.env.SMTP_HOST || null,
+    smtpPort: process.env.SMTP_PORT || "587",
+    smtpUser: process.env.SMTP_USER || null,
+    billingFromEmail: process.env.BILLING_FROM_EMAIL || null,
+    attachmentCount: opts.attachments?.length || 0,
+  });
+
   try {
     const info = await transporter.sendMail({
-      from: opts.from || FROM,
+      from,
       to: opts.to,
       subject: opts.subject,
       html: opts.html,
       text: opts.text,
+      attachments: opts.attachments,
     });
-    console.log(`[email] sent "${opts.subject}" → ${opts.to} (${info.messageId})`);
-  } catch (err) {
-    console.error(`[email] failed "${opts.subject}" → ${opts.to}:`, err);
+    console.log("[email] send succeeded", {
+      label: logLabel,
+      subject: opts.subject,
+      from,
+      to: recipientList,
+      messageId: info.messageId,
+      accepted: info.accepted || [],
+      rejected: info.rejected || [],
+      response: info.response || null,
+      envelope: info.envelope || null,
+    });
+  } catch (err: any) {
+    console.error("[email] send failed", {
+      label: logLabel,
+      subject: opts.subject,
+      from,
+      to: recipientList,
+      smtpHost: process.env.SMTP_HOST || null,
+      smtpPort: process.env.SMTP_PORT || "587",
+      smtpUser: process.env.SMTP_USER || null,
+      billingFromEmail: process.env.BILLING_FROM_EMAIL || null,
+      errorMessage: err?.message || String(err),
+      errorCode: err?.code || null,
+      errorCommand: err?.command || null,
+      errorResponse: err?.response || null,
+      errorResponseCode: err?.responseCode || null,
+      rejectedErrors: err?.rejectedErrors || null,
+      stack: err?.stack || null,
+    });
   }
 }
 
 function formatUsd(cents: number): string {
   return `$${(Math.max(0, cents || 0) / 100).toFixed(2)} USD`;
+}
+
+function renderInvoiceRows(
+  rows: Array<{ label: string; value: string; emphasize?: boolean }>,
+) {
+  return rows
+    .map(
+      (row, index) => `
+        <div class="detail-row" style="${index === rows.length - 1 ? "border:none;" : ""}">
+          <span class="label">${escapeHtml(row.label)}</span>
+          <span class="value" style="${row.emphasize ? "font-size:18px;font-weight:600;" : ""}">${escapeHtml(row.value)}</span>
+        </div>
+      `,
+    )
+    .join("");
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -301,6 +370,7 @@ export async function sendNewSaleEmail(params: {
     to,
     subject: "🎉 You made a sale on KAIZORA",
     html: layout({ subtitle: "New Sale", bodyHtml: body }),
+    logLabel: "seller-sale-notification",
   });
 }
 
@@ -385,6 +455,7 @@ export async function sendSellerPayoutEmail(params: {
     subject: "Your KAIZORA payout summary",
     html: layout({ subtitle: "Marketplace Payout", bodyHtml: body }),
     text,
+    logLabel: "seller-payout-summary",
   });
 }
 
@@ -439,6 +510,198 @@ export async function sendPurchaseConfirmedEmail(params: {
     to,
     subject: `Your purchase: ${assetTitle}`,
     html: layout({ subtitle: "Purchase Confirmed", bodyHtml: body }),
+    logLabel: "buyer-purchase-confirmation",
+  });
+}
+
+export async function sendBuyerPurchaseInvoiceEmail(params: {
+  to: string;
+  buyerName: string;
+  assetTitle: string;
+  sellerName: string;
+  priceCents: number;
+  licenseType: string;
+  licenseNumber: string;
+  purchaseDate: string;
+  certificatePdfBase64?: string;
+}): Promise<void> {
+  const {
+    to,
+    buyerName,
+    assetTitle,
+    sellerName,
+    priceCents,
+    licenseType,
+    licenseNumber,
+    purchaseDate,
+    certificatePdfBase64,
+  } = params;
+
+  const body = `
+    <h2 style="font-weight:400;font-size:22px;margin-bottom:8px;">KAIZORA Invoice</h2>
+    <p style="color:#666;font-size:14px;">Hi ${escapeHtml(buyerName || "there")}, this is your KAIZORA invoice copy for the marketplace purchase below. Stripe may also send a separate payment receipt.</p>
+    <div style="margin: 24px 0;">
+      ${renderInvoiceRows([
+        { label: "Asset", value: assetTitle },
+        { label: "Seller", value: sellerName || "A KAIZORA creator" },
+        { label: "License", value: licenseType },
+        { label: "Invoice / License No.", value: licenseNumber },
+        { label: "Purchase Date", value: new Date(purchaseDate).toLocaleDateString() },
+        { label: "Amount Paid", value: formatUsd(priceCents), emphasize: true },
+      ])}
+    </div>
+    <p style="font-size:14px;color:#666;">Your license certificate is attached when available, and your purchase is also available in your library.</p>
+    <p><a class="btn" href="${SITE_URL}/library">View your library</a></p>
+  `;
+
+  await safeSend({
+    to,
+    subject: `KAIZORA Invoice - ${assetTitle}`,
+    html: layout({ subtitle: "Buyer Invoice", bodyHtml: body }),
+    text: [
+      "KAIZORA Invoice",
+      `Asset: ${assetTitle}`,
+      `Seller: ${sellerName || "A KAIZORA creator"}`,
+      `License: ${licenseType}`,
+      `Invoice / License No.: ${licenseNumber}`,
+      `Purchase Date: ${new Date(purchaseDate).toLocaleDateString()}`,
+      `Amount Paid: ${formatUsd(priceCents)}`,
+    ].join("\n"),
+    attachments: certificatePdfBase64
+      ? [
+          {
+            filename: `${licenseNumber}.pdf`,
+            content: certificatePdfBase64,
+            encoding: "base64",
+            contentType: "application/pdf",
+          },
+        ]
+      : undefined,
+    logLabel: "buyer-invoice",
+  });
+}
+
+export async function sendSellerSaleInvoiceEmail(params: {
+  to: string;
+  sellerName: string;
+  buyerName: string;
+  assetTitle: string;
+  priceCents: number;
+  licenseType: string;
+  licenseNumber: string;
+  purchaseDate: string;
+}): Promise<void> {
+  const {
+    to,
+    sellerName,
+    buyerName,
+    assetTitle,
+    priceCents,
+    licenseType,
+    licenseNumber,
+    purchaseDate,
+  } = params;
+
+  const body = `
+    <h2 style="font-weight:400;font-size:22px;margin-bottom:8px;">KAIZORA Seller Invoice Copy</h2>
+    <p style="color:#666;font-size:14px;">Hi ${escapeHtml(sellerName || "there")}, this is your KAIZORA invoice copy for a completed marketplace sale. Your separate payout email will include fee and royalty deductions.</p>
+    <div style="margin: 24px 0;">
+      ${renderInvoiceRows([
+        { label: "Asset", value: assetTitle },
+        { label: "Buyer", value: buyerName || "A KAIZORA user" },
+        { label: "License", value: licenseType },
+        { label: "Invoice / License No.", value: licenseNumber },
+        { label: "Purchase Date", value: new Date(purchaseDate).toLocaleDateString() },
+        { label: "Gross Sale Amount", value: formatUsd(priceCents), emphasize: true },
+      ])}
+    </div>
+    <p><a class="btn" href="${SITE_URL}/creator/earnings">View earnings</a></p>
+  `;
+
+  await safeSend({
+    to,
+    from: BILLING_FROM,
+    subject: `KAIZORA Seller Invoice - ${assetTitle}`,
+    html: layout({ subtitle: "Seller Invoice", bodyHtml: body }),
+    text: [
+      "KAIZORA Seller Invoice Copy",
+      `Asset: ${assetTitle}`,
+      `Buyer: ${buyerName || "A KAIZORA user"}`,
+      `License: ${licenseType}`,
+      `Invoice / License No.: ${licenseNumber}`,
+      `Purchase Date: ${new Date(purchaseDate).toLocaleDateString()}`,
+      `Gross Sale Amount: ${formatUsd(priceCents)}`,
+    ].join("\n"),
+    logLabel: "seller-invoice",
+  });
+}
+
+export async function sendKaizoraMarketplaceInvoiceEmail(params: {
+  assetTitle: string;
+  buyerName: string;
+  buyerEmail: string;
+  sellerName: string;
+  sellerEmail: string;
+  priceCents: number;
+  licenseType: string;
+  licenseNumber: string;
+  purchaseDate: string;
+}): Promise<void> {
+  const internalRecipient =
+    process.env.KAIZORA_FINANCE_EMAIL ||
+    process.env.BILLING_FROM_EMAIL ||
+    process.env.SMTP_USER ||
+    "";
+
+  if (!internalRecipient) {
+    console.warn("[email] skipped KAIZORA marketplace invoice — no internal recipient configured");
+    return;
+  }
+
+  const {
+    assetTitle,
+    buyerName,
+    buyerEmail,
+    sellerName,
+    sellerEmail,
+    priceCents,
+    licenseType,
+    licenseNumber,
+    purchaseDate,
+  } = params;
+
+  const body = `
+    <h2 style="font-weight:400;font-size:22px;margin-bottom:8px;">Marketplace Invoice Copy</h2>
+    <p style="color:#666;font-size:14px;">Internal KAIZORA invoice copy for a completed marketplace transaction.</p>
+    <div style="margin: 24px 0;">
+      ${renderInvoiceRows([
+        { label: "Asset", value: assetTitle },
+        { label: "Buyer", value: `${buyerName || "Unknown"} (${buyerEmail || "no email"})` },
+        { label: "Seller", value: `${sellerName || "Unknown"} (${sellerEmail || "no email"})` },
+        { label: "License", value: licenseType },
+        { label: "Invoice / License No.", value: licenseNumber },
+        { label: "Purchase Date", value: new Date(purchaseDate).toLocaleDateString() },
+        { label: "Gross Sale Amount", value: formatUsd(priceCents), emphasize: true },
+      ])}
+    </div>
+  `;
+
+  await safeSend({
+    to: internalRecipient,
+    from: BILLING_FROM,
+    subject: `KAIZORA Internal Invoice - ${assetTitle}`,
+    html: layout({ subtitle: "Internal Invoice", bodyHtml: body }),
+    text: [
+      "KAIZORA Marketplace Invoice Copy",
+      `Asset: ${assetTitle}`,
+      `Buyer: ${buyerName || "Unknown"} (${buyerEmail || "no email"})`,
+      `Seller: ${sellerName || "Unknown"} (${sellerEmail || "no email"})`,
+      `License: ${licenseType}`,
+      `Invoice / License No.: ${licenseNumber}`,
+      `Purchase Date: ${new Date(purchaseDate).toLocaleDateString()}`,
+      `Gross Sale Amount: ${formatUsd(priceCents)}`,
+    ].join("\n"),
+    logLabel: "kaizora-internal-invoice",
   });
 }
 

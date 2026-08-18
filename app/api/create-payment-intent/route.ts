@@ -33,6 +33,11 @@ export async function POST(req: Request) {
     console.log("Items:", items);
 
     const normalizedItems = Array.isArray(items) ? items : [];
+    const resolvedItems = normalizedItems.map((item) => ({
+      ...item,
+      resolved_license_type_id:
+        item?.license?.license_type?.id || item?.license?.id || null,
+    }));
     const subtotalAmount = normalizedItems.reduce((sum, item) => {
       const price = Number(item?.price_cents) || 0;
       return sum + Math.max(0, price);
@@ -42,6 +47,27 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: "Invalid checkout amount",
+        },
+        { status: 400 },
+      );
+    }
+
+    const itemsMissingLicenseType = resolvedItems.filter(
+      (item) => !item.resolved_license_type_id,
+    );
+    if (itemsMissingLicenseType.length > 0) {
+      console.error("Marketplace checkout blocked: missing license_type_id", {
+        userId,
+        items: itemsMissingLicenseType.map((item) => ({
+          asset_id: item?.asset_id || null,
+          title: item?.title || null,
+          listing_id: item?.listing_id || null,
+        })),
+      });
+      return NextResponse.json(
+        {
+          error:
+            "One or more marketplace items are missing a license selection. Please reselect the license and try again.",
         },
         { status: 400 },
       );
@@ -75,14 +101,13 @@ export async function POST(req: Request) {
     console.log("SUCCESS: Payment intent created");
 
     // 🚀 Store transactions in database — use dynamic platform fee
-    if (normalizedItems.length > 0 && userId) {
-      for (const item of normalizedItems) {
+    if (resolvedItems.length > 0 && userId) {
+      for (const item of resolvedItems) {
         const { error: txError } = await supabase.from("transactions").insert({
           buyer_id: userId,
           creator_id: item.seller_id,
           asset_id: item.asset_id,
-          license_type_id:
-            item.license?.license_type?.id || item.license?.id || null,
+          license_type_id: item.resolved_license_type_id,
           listing_id:
             item.listing_id && item.listing_id !== item.asset_id
               ? item.listing_id

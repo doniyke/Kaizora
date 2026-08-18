@@ -3,7 +3,12 @@ import { generateLicenseCertificate } from "@/lib/generateCertificate";
 import { getLicenseRule } from "@/lib/licenses";
 import { transferToSeller } from "@/lib/transferToSeller";
 import { createNotification } from "@/lib/notifications";
-import { sendNewSaleEmail } from "@/lib/email";
+import {
+  sendBuyerPurchaseInvoiceEmail,
+  sendKaizoraMarketplaceInvoiceEmail,
+  sendNewSaleEmail,
+  sendSellerSaleInvoiceEmail,
+} from "@/lib/email";
 
 function allocateProportionalTotal(weights: number[], total: number) {
   if (weights.length === 0) return [];
@@ -27,6 +32,25 @@ function allocateProportionalTotal(weights: number[], total: number) {
   }
 
   return baseShares;
+}
+
+function generateLicenseNumber(txn: {
+  id: string;
+  asset_id?: string | null;
+  buyer_id?: string | null;
+}) {
+  const txPart = (txn.id || "").replace(/-/g, "").slice(0, 8).toUpperCase();
+  const assetPart = (txn.asset_id || "")
+    .replace(/-/g, "")
+    .slice(0, 4)
+    .toUpperCase();
+  const buyerPart = (txn.buyer_id || "")
+    .replace(/-/g, "")
+    .slice(0, 4)
+    .toUpperCase();
+  const timePart = Date.now().toString(36).toUpperCase();
+
+  return `KZR-${txPart}-${assetPart}${buyerPart}-${timePart}`;
 }
 
 async function loadTransactionsForPaymentIntent(paymentIntentId: string) {
@@ -199,12 +223,17 @@ export async function fulfillAssetPurchase(
     return { fulfilled: 0, skipped: true };
   }
 
-  // Behind a tunnel (ngrok) the request origin can come through as
-  // https://localhost — which the local http dev server can't answer.
-  // Normalize it so the best-effort email fetch still works in dev.
-  const emailBase = origin.replace(/^https:\/\/localhost/, "http://localhost");
-
   const createdLicenses: any[] = [];
+  const invoiceJobs: Array<{
+    transactionId: string;
+    buyerId: string;
+    sellerId: string | null;
+    assetTitle: string;
+    priceCents: number;
+    licenseTypeName: string;
+    purchaseDate: string;
+    licenseNumber: string;
+  }> = [];
 
   for (const txn of pending) {
     if (!txn.asset_id) {
@@ -225,6 +254,21 @@ export async function fulfillAssetPurchase(
       { onConflict: "buyer_id,asset_id", ignoreDuplicates: true },
     );
 
+    let invoiceLicenseNumber = generateLicenseNumber(txn);
+    let invoicePurchaseDate = new Date().toISOString();
+    let invoiceLicenseTypeName = "License pending";
+
+    if (txn.license_type_id) {
+      const { data: licenseType } = await supabaseAdmin
+        .from("license_types")
+        .select("name")
+        .eq("id", txn.license_type_id)
+        .maybeSingle();
+      if (licenseType?.name) {
+        invoiceLicenseTypeName = licenseType.name;
+      }
+    }
+
     // 2. License — insert only if not already recorded (idempotency).
     if (txn.license_type_id) {
       const { data: existing } = await supabaseAdmin
@@ -239,6 +283,7 @@ export async function fulfillAssetPurchase(
         const { data: lic, error: licErr } = await supabaseAdmin
           .from("purchased_licenses")
           .insert({
+            license_number: invoiceLicenseNumber,
             buyer_id: txn.buyer_id,
             asset_id: txn.asset_id,
             seller_id: txn.creator_id || null,
@@ -251,7 +296,17 @@ export async function fulfillAssetPurchase(
           )
           .single();
         if (licErr) console.error("❌ purchased_licenses insert:", licErr);
-        if (lic) createdLicenses.push({ ...lic, buyer_id: txn.buyer_id });
+        if (lic) {
+          invoiceLicenseNumber = lic.license_number || invoiceLicenseNumber;
+          invoicePurchaseDate = lic.purchased_at || invoicePurchaseDate;
+          invoiceLicenseTypeName =
+            lic.license_type?.name || invoiceLicenseTypeName;
+          createdLicenses.push({
+            ...lic,
+            buyer_id: txn.buyer_id,
+            transaction_id: txn.id,
+          });
+        }
       }
     }
 
@@ -296,6 +351,17 @@ export async function fulfillAssetPurchase(
         licenseTypeId: txn.license_type_id,
       }).catch(() => {});
     }
+
+    invoiceJobs.push({
+      transactionId: txn.id,
+      buyerId: txn.buyer_id,
+      sellerId: txn.creator_id || null,
+      assetTitle,
+      priceCents: txn.amount_cents || 0,
+      licenseTypeName: invoiceLicenseTypeName,
+      purchaseDate: invoicePurchaseDate,
+      licenseNumber: invoiceLicenseNumber,
+    });
   }
 
   if (!options?.skipSellerPayout) {
@@ -305,6 +371,8 @@ export async function fulfillAssetPurchase(
       options?.stripeProcessingFeeCents,
     );
   }
+
+  const invoiceSentTransactionIds = new Set<string>();
 
   // 5. Certificate + confirmation email — best-effort, never blocks the sale.
   for (const lic of createdLicenses) {
@@ -354,24 +422,198 @@ export async function fulfillAssetPurchase(
           .eq("id", lic.id);
       }
 
+      const pdfBase64 = Buffer.from(arrayBuffer).toString("base64");
+      const [{ data: sellerAuth }, { data: sellerProfile }, { data: buyerProfile }] =
+        await Promise.all([
+          lic.seller_id
+            ? supabaseAdmin.auth.admin.getUserById(lic.seller_id)
+            : Promise.resolve({ data: { user: null } } as any),
+          lic.seller_id
+            ? supabaseAdmin
+                .from("profiles")
+                .select("display_name")
+                .eq("id", lic.seller_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null } as any),
+          supabaseAdmin
+            .from("profiles")
+            .select("display_name")
+            .eq("id", lic.buyer_id)
+            .maybeSingle(),
+        ]);
+
+      const sellerEmail = sellerAuth?.user?.email || "";
+      const sellerName = sellerProfile?.display_name || "A KAIZORA creator";
+      const buyerName = buyerProfile?.display_name || buyerEmail.split("@")[0] || "there";
+      const assetTitle = lic.asset?.title || "KAIZORA asset";
+      const licenseType = lic.license_type?.name || "License";
+      const transactionId = lic.transaction_id || null;
+
+      console.log("[invoice] dispatch starting", {
+        licenseNumber: lic.license_number,
+        assetTitle,
+        purchaseDate: lic.purchased_at,
+        buyerName,
+        buyerEmail: buyerEmail || null,
+        sellerName,
+        sellerEmail: sellerEmail || null,
+        kaizoraRecipient:
+          process.env.KAIZORA_FINANCE_EMAIL ||
+          process.env.BILLING_FROM_EMAIL ||
+          process.env.SMTP_USER ||
+          null,
+        billingFromEmail: process.env.BILLING_FROM_EMAIL || null,
+        smtpUser: process.env.SMTP_USER || null,
+      });
+
       if (buyerEmail) {
-        const pdfBase64 = Buffer.from(arrayBuffer).toString("base64");
-        await fetch(`${emailBase}/api/send-purchase-email`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            to: buyerEmail,
-            assetTitle: lic.asset?.title,
-            licenseType: lic.license_type?.name,
-            purchasePrice: lic.purchase_price,
-            licenseNumber: lic.license_number,
-            purchaseDate: lic.purchased_at,
-            certificatePdfBase64: pdfBase64,
-          }),
-        }).catch((e) => console.error("Purchase email failed:", e));
+        await sendBuyerPurchaseInvoiceEmail({
+          to: buyerEmail,
+          buyerName,
+          assetTitle,
+          sellerName,
+          priceCents: lic.purchase_price,
+          licenseType,
+          licenseNumber: lic.license_number,
+          purchaseDate: lic.purchased_at,
+          certificatePdfBase64: pdfBase64,
+        });
+      } else {
+        console.warn("[invoice] buyer invoice skipped — missing buyer email", {
+          licenseNumber: lic.license_number,
+          assetTitle,
+          buyerId: lic.buyer_id,
+        });
       }
+
+      if (sellerEmail) {
+        await sendSellerSaleInvoiceEmail({
+          to: sellerEmail,
+          sellerName,
+          buyerName,
+          assetTitle,
+          priceCents: lic.purchase_price,
+          licenseType,
+          licenseNumber: lic.license_number,
+          purchaseDate: lic.purchased_at,
+        });
+      } else {
+        console.warn("[invoice] seller invoice skipped — missing seller email", {
+          licenseNumber: lic.license_number,
+          assetTitle,
+          sellerId: lic.seller_id || null,
+        });
+      }
+
+      await sendKaizoraMarketplaceInvoiceEmail({
+        assetTitle,
+        buyerName,
+        buyerEmail,
+        sellerName,
+        sellerEmail,
+        priceCents: lic.purchase_price,
+        licenseType,
+        licenseNumber: lic.license_number,
+        purchaseDate: lic.purchased_at,
+      });
+
+      if (transactionId) {
+        invoiceSentTransactionIds.add(transactionId);
+      }
+
+      console.log("[invoice] dispatch completed", {
+        licenseNumber: lic.license_number,
+        assetTitle,
+        buyerEmail: buyerEmail || null,
+        sellerEmail: sellerEmail || null,
+      });
     } catch (e) {
       console.error("Certificate/email step failed (non-blocking):", e);
+    }
+  }
+
+  // 6. Fallback invoices — if a transaction was paid but no purchased_licenses
+  // row was created, still send invoice copies from the transaction data.
+  for (const job of invoiceJobs) {
+    if (invoiceSentTransactionIds.has(job.transactionId)) continue;
+
+    try {
+      const [{ data: buyerAuth }, { data: sellerAuth }, { data: buyerProfile }, { data: sellerProfile }] =
+        await Promise.all([
+          supabaseAdmin.auth.admin.getUserById(job.buyerId),
+          job.sellerId
+            ? supabaseAdmin.auth.admin.getUserById(job.sellerId)
+            : Promise.resolve({ data: { user: null } } as any),
+          supabaseAdmin
+            .from("profiles")
+            .select("display_name")
+            .eq("id", job.buyerId)
+            .maybeSingle(),
+          job.sellerId
+            ? supabaseAdmin
+                .from("profiles")
+                .select("display_name")
+                .eq("id", job.sellerId)
+                .maybeSingle()
+            : Promise.resolve({ data: null } as any),
+        ]);
+
+      const buyerEmail = buyerAuth?.user?.email || "";
+      const sellerEmail = sellerAuth?.user?.email || "";
+      const buyerName = buyerProfile?.display_name || buyerEmail.split("@")[0] || "there";
+      const sellerName = sellerProfile?.display_name || "A KAIZORA creator";
+
+      console.warn("[invoice] fallback dispatch triggered", {
+        transactionId: job.transactionId,
+        licenseNumber: job.licenseNumber,
+        assetTitle: job.assetTitle,
+        buyerEmail: buyerEmail || null,
+        sellerEmail: sellerEmail || null,
+        reason: "No purchased_licenses row created for paid transaction",
+      });
+
+      if (buyerEmail) {
+        await sendBuyerPurchaseInvoiceEmail({
+          to: buyerEmail,
+          buyerName,
+          assetTitle: job.assetTitle,
+          sellerName,
+          priceCents: job.priceCents,
+          licenseType: job.licenseTypeName,
+          licenseNumber: job.licenseNumber,
+          purchaseDate: job.purchaseDate,
+        });
+      }
+
+      if (sellerEmail) {
+        await sendSellerSaleInvoiceEmail({
+          to: sellerEmail,
+          sellerName,
+          buyerName,
+          assetTitle: job.assetTitle,
+          priceCents: job.priceCents,
+          licenseType: job.licenseTypeName,
+          licenseNumber: job.licenseNumber,
+          purchaseDate: job.purchaseDate,
+        });
+      }
+
+      await sendKaizoraMarketplaceInvoiceEmail({
+        assetTitle: job.assetTitle,
+        buyerName,
+        buyerEmail,
+        sellerName,
+        sellerEmail,
+        priceCents: job.priceCents,
+        licenseType: job.licenseTypeName,
+        licenseNumber: job.licenseNumber,
+        purchaseDate: job.purchaseDate,
+      });
+    } catch (error) {
+      console.error("[invoice] fallback dispatch failed", {
+        transactionId: job.transactionId,
+        error,
+      });
     }
   }
 
