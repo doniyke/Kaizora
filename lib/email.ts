@@ -590,6 +590,15 @@ export async function sendSellerSaleInvoiceEmail(params: {
   licenseType: string;
   licenseNumber: string;
   purchaseDate: string;
+  payoutBreakdown?: {
+    grossAmountCents: number;
+    stripeFeeCents: number;
+    netAfterStripeCents: number;
+    royaltyCents: number;
+    netAfterRoyaltyCents: number;
+    platformFeeCents: number;
+    payoutCents: number;
+  };
 }): Promise<void> {
   const {
     to,
@@ -600,20 +609,44 @@ export async function sendSellerSaleInvoiceEmail(params: {
     licenseType,
     licenseNumber,
     purchaseDate,
+    payoutBreakdown,
   } = params;
+
+  const invoiceRows: Array<{
+    label: string;
+    value: string;
+    emphasize?: boolean;
+  }> = [
+    { label: "Asset", value: assetTitle },
+    { label: "Buyer", value: buyerName || "A KAIZORA user" },
+    { label: "License", value: licenseType },
+    { label: "Invoice / License No.", value: licenseNumber },
+    { label: "Purchase Date", value: new Date(purchaseDate).toLocaleDateString() },
+  ];
+
+  if (payoutBreakdown) {
+    invoiceRows.push(
+      { label: "Customer Paid", value: formatUsd(payoutBreakdown.grossAmountCents) },
+      { label: "Stripe Fee", value: `-${formatUsd(payoutBreakdown.stripeFeeCents)}` },
+      { label: "Net after Stripe", value: formatUsd(payoutBreakdown.netAfterStripeCents) },
+      { label: "Royalty", value: `-${formatUsd(payoutBreakdown.royaltyCents)}` },
+      { label: "Net after Royalty", value: formatUsd(payoutBreakdown.netAfterRoyaltyCents) },
+      { label: "KAIZORA Fee", value: `-${formatUsd(payoutBreakdown.platformFeeCents)}` },
+      { label: "Creator Payout", value: formatUsd(payoutBreakdown.payoutCents), emphasize: true },
+    );
+  } else {
+    invoiceRows.push({
+      label: "Gross Sale Amount",
+      value: formatUsd(priceCents),
+      emphasize: true,
+    });
+  }
 
   const body = `
     <h2 style="font-weight:400;font-size:22px;margin-bottom:8px;">KAIZORA Seller Invoice Copy</h2>
-    <p style="color:#666;font-size:14px;">Hi ${escapeHtml(sellerName || "there")}, this is your KAIZORA invoice copy for a completed marketplace sale. Your separate payout email will include fee and royalty deductions.</p>
+    <p style="color:#666;font-size:14px;">Hi ${escapeHtml(sellerName || "there")}, this is your KAIZORA invoice copy for a completed marketplace sale.${payoutBreakdown ? " The payout breakdown used for this sale is included below." : " Your separate payout email will include fee and royalty deductions."}</p>
     <div style="margin: 24px 0;">
-      ${renderInvoiceRows([
-        { label: "Asset", value: assetTitle },
-        { label: "Buyer", value: buyerName || "A KAIZORA user" },
-        { label: "License", value: licenseType },
-        { label: "Invoice / License No.", value: licenseNumber },
-        { label: "Purchase Date", value: new Date(purchaseDate).toLocaleDateString() },
-        { label: "Gross Sale Amount", value: formatUsd(priceCents), emphasize: true },
-      ])}
+      ${renderInvoiceRows(invoiceRows)}
     </div>
     <p><a class="btn" href="${SITE_URL}/creator/earnings">View earnings</a></p>
   `;
@@ -630,7 +663,17 @@ export async function sendSellerSaleInvoiceEmail(params: {
       `License: ${licenseType}`,
       `Invoice / License No.: ${licenseNumber}`,
       `Purchase Date: ${new Date(purchaseDate).toLocaleDateString()}`,
-      `Gross Sale Amount: ${formatUsd(priceCents)}`,
+      ...(payoutBreakdown
+        ? [
+            `Customer paid: ${formatUsd(payoutBreakdown.grossAmountCents)}`,
+            `Stripe fee: -${formatUsd(payoutBreakdown.stripeFeeCents)}`,
+            `Net after Stripe: ${formatUsd(payoutBreakdown.netAfterStripeCents)}`,
+            `Royalty: -${formatUsd(payoutBreakdown.royaltyCents)}`,
+            `Net after royalty: ${formatUsd(payoutBreakdown.netAfterRoyaltyCents)}`,
+            `KAIZORA fee: -${formatUsd(payoutBreakdown.platformFeeCents)}`,
+            `Creator payout: ${formatUsd(payoutBreakdown.payoutCents)}`,
+          ]
+        : [`Gross Sale Amount: ${formatUsd(priceCents)}`]),
     ].join("\n"),
     logLabel: "seller-invoice",
   });

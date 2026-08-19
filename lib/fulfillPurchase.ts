@@ -62,6 +62,39 @@ async function loadTransactionsForPaymentIntent(paymentIntentId: string) {
   return txns || [];
 }
 
+async function loadSellerInvoiceBreakdown(transactionId: string) {
+  const { data: payoutRow } = await supabaseAdmin
+    .from("seller_payouts")
+    .select(
+      "gross_amount_cents, platform_fee_cents, royalty_cents, seller_payout_cents",
+    )
+    .eq("transaction_id", transactionId)
+    .maybeSingle();
+
+  if (!payoutRow) return null;
+
+  const grossAmountCents = payoutRow.gross_amount_cents || 0;
+  const platformFeeCents = payoutRow.platform_fee_cents || 0;
+  const royaltyCents = payoutRow.royalty_cents || 0;
+  const payoutCents = payoutRow.seller_payout_cents || 0;
+  const stripeFeeCents = Math.max(
+    0,
+    grossAmountCents - platformFeeCents - royaltyCents - payoutCents,
+  );
+  const netAfterStripeCents = Math.max(0, grossAmountCents - stripeFeeCents);
+  const netAfterRoyaltyCents = Math.max(0, netAfterStripeCents - royaltyCents);
+
+  return {
+    grossAmountCents,
+    stripeFeeCents,
+    netAfterStripeCents,
+    royaltyCents,
+    netAfterRoyaltyCents,
+    platformFeeCents,
+    payoutCents,
+  };
+}
+
 async function sendSellerSaleEmail(params: {
   sellerId: string;
   buyerId: string;
@@ -448,6 +481,9 @@ export async function fulfillAssetPurchase(
       const assetTitle = lic.asset?.title || "KAIZORA asset";
       const licenseType = lic.license_type?.name || "License";
       const transactionId = lic.transaction_id || null;
+      const payoutBreakdown = transactionId
+        ? await loadSellerInvoiceBreakdown(transactionId)
+        : null;
 
       console.log("[invoice] dispatch starting", {
         licenseNumber: lic.license_number,
@@ -496,6 +532,7 @@ export async function fulfillAssetPurchase(
           licenseType,
           licenseNumber: lic.license_number,
           purchaseDate: lic.purchased_at,
+          payoutBreakdown: payoutBreakdown || undefined,
         });
       } else {
         console.warn("[invoice] seller invoice skipped — missing seller email", {
@@ -562,6 +599,7 @@ export async function fulfillAssetPurchase(
       const sellerEmail = sellerAuth?.user?.email || "";
       const buyerName = buyerProfile?.display_name || buyerEmail.split("@")[0] || "there";
       const sellerName = sellerProfile?.display_name || "A KAIZORA creator";
+      const payoutBreakdown = await loadSellerInvoiceBreakdown(job.transactionId);
 
       console.warn("[invoice] fallback dispatch triggered", {
         transactionId: job.transactionId,
@@ -595,6 +633,7 @@ export async function fulfillAssetPurchase(
           licenseType: job.licenseTypeName,
           licenseNumber: job.licenseNumber,
           purchaseDate: job.purchaseDate,
+          payoutBreakdown: payoutBreakdown || undefined,
         });
       }
 
