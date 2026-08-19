@@ -9,6 +9,7 @@ import { runPostLaunchBatchAgent } from "@/lib/agents/postLaunchBatchAgent";
 import { runBundlingBatchAgent } from "@/lib/agents/bundlingBatchAgent";
 import { runDebundlingBatchAgent } from "@/lib/agents/debundlingBatchAgent";
 
+const CRON_ENABLED = false; 
 
 const AGENTS: { name: string; run: () => Promise<any> }[] = [
   { name: "pricing", run: runPricingAgent },
@@ -48,6 +49,17 @@ async function runAgentsBatch() {
 }
 
 export async function POST() {
+  if (!CRON_ENABLED) {
+    return Response.json(
+      {
+        accepted: false,
+        skipped: true,
+        reason: "CRON_ENABLED is false; agent batch not queued",
+      },
+      { status: 503 },
+    );
+  }
+
   after(async () => {
     try {
       await runAgentsBatch();

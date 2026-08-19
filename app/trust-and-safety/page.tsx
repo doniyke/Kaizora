@@ -177,23 +177,23 @@ export default function TrustAndSafetyPage() {
                 },
                 {
                   title: "Explicit Adult Content",
-                  body: "Sexually explicit or pornographic content of any kind.",
+                  body: "Pornography, sexually explicit content of any kind, and sexual services.",
                 },
                 {
                   title: "Violence & Gore",
                   body: "Graphic violence, gore, or content intended to shock or disturb.",
                 },
                 {
-                  title: "Hate Speech",
-                  body: "Content promoting hate, violence, or discrimination against protected groups.",
+                  title: "Hate Speech & Violent Extremism",
+                  body: "Content promoting hate, violence, or discrimination against protected groups, or that promotes, recruits for, or provides material assistance to violent extremist organizations.",
                 },
                 {
                   title: "Harmful Misinformation",
                   body: "Content spreading dangerous misinformation about health, safety, or elections.",
                 },
                 {
-                  title: "Child Safety",
-                  body: "Any content depicting, sexualizing, or endangering minors.",
+                  title: "Child Safety (CSAM)",
+                  body: "Child sexual abuse material (CSAM) and any content depicting, sexualizing, or endangering minors. Zero tolerance — reported to the appropriate authorities where required by law.",
                 },
                 {
                   title: "Malicious Software",

@@ -2,6 +2,15 @@ import { supabase } from "@/lib/supabaseClient";
 import { getDemandScore } from "@/lib/ai/shouldAdjustPrice";
 
 export async function runPricingAgent() {
+  // 🔴 AI GLOBAL SWITCH
+  const { data: aiControl } = await supabase
+    .from("ai_controls")
+    .select("enabled")
+    .eq("key", "agents_enabled")
+    .single();
+
+  if (!aiControl?.enabled) return;
+
   const { data: assets, error } = await supabase.from("assets").select(
     `
       id,

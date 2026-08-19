@@ -10,7 +10,7 @@ export default function TermsPage() {
     {
       number: "2",
       title: "Prohibited Content",
-      content: `You may not upload, generate, list, or distribute via KAIZORA: CSAM, non-consensual intimate imagery, deepfakes of real identifiable persons without their consent, content that infringes third-party IP, content promoting violence or illegal activity, malware, or content that violates the acceptable-use policies of our AI providers.`,
+      content: `You may not upload, generate, list, sell, or distribute via KAIZORA: CSAM, non-consensual intimate imagery, deepfakes of real identifiable persons without their consent, pornography, sexually explicit content or sexual services, content that promotes, recruits for, or provides material assistance to violent extremism, content that infringes third-party IP, content promoting violence or illegal activity, malware, or content that violates the acceptable-use policies of our AI providers.\n\nThese categories are set out in full, including our zero-tolerance policy on child sexual abuse material, in our DMCA Policy. KAIZORA may remove, disable, restrict access to, or demonetize content in these categories and may suspend or terminate the associated account.`,
     },
     {
       number: "3",

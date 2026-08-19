@@ -97,9 +97,87 @@ export default function DMCAPage() {
             <div className="shrink-0 w-8" />
             <div className="flex-1">
               <h2 className="text-base md:text-lg font-light text-white mb-3">Copyright Policy</h2>
-              <p className="text-sm text-gray-400 font-light leading-relaxed">
+              <p className="text-sm text-gray-400 font-light leading-relaxed mb-4">
                 KAIZORA respects the intellectual property rights of others and complies with the Digital Millennium Copyright Act (17 U.S.C. § 512). We respond promptly to valid notices of claimed infringement on our service.
               </p>
+              <p className="text-sm text-gray-400 font-light leading-relaxed">
+                Users may only upload, list, sell, license, distribute, or otherwise monetize content for which they have the necessary rights, licenses, permissions, or other lawful authorization.
+              </p>
+            </div>
+          </div>
+
+          {/* Prohibited Content and Services */}
+          <div className="flex gap-6 md:gap-10 py-8 md:py-10 border-b border-white/[0.06]">
+            <div className="shrink-0 w-8" />
+            <div className="flex-1">
+              <h2 className="text-base md:text-lg font-light text-white mb-3">Prohibited Content and Services</h2>
+              <p className="text-sm text-gray-400 font-light leading-relaxed mb-4">
+                KAIZORA prohibits the upload, listing, sale, distribution, promotion, or monetization of content or services that violate applicable law, the rights of others, or KAIZORA&rsquo;s{" "}
+                <a href="/terms" className="text-red-400 hover:text-red-300 transition-colors">Terms of Service</a>{" "}
+                and{" "}
+                <a href="/trust-and-safety" className="text-red-400 hover:text-red-300 transition-colors">Trust &amp; Safety guidelines</a>.
+              </p>
+              <p className="text-sm text-gray-400 font-light leading-relaxed mb-6">
+                The following categories are expressly prohibited on KAIZORA:
+              </p>
+
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-sm font-light text-gray-300 mb-2">Adult Content and Services</h3>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    KAIZORA prohibits pornography, sexually explicit content, explicit sexual imagery or video, sexual services, and other content or services primarily intended for sexual gratification.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed">
+                    Content that sexually exploits, sexualizes, or endangers minors is strictly prohibited.
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-light text-gray-300 mb-2">Copyright-Infringing Content</h3>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    KAIZORA prohibits content that infringes or misappropriates another person&rsquo;s or entity&rsquo;s copyright, trademark, intellectual property, or other proprietary rights.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    Users are responsible for ensuring that they have the necessary rights, licenses, permissions, or other lawful authorization before uploading or monetizing content on KAIZORA.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed">
+                    KAIZORA may remove, disable, or demonetize content that is the subject of a valid copyright complaint or that KAIZORA reasonably believes may infringe third-party rights.
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-light text-gray-300 mb-2">Violent Extremism</h3>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    KAIZORA prohibits content that promotes, praises, supports, recruits for, or provides material assistance to violent extremist organizations or violent extremist activity.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed">
+                    This includes extremist propaganda, recruitment materials, fundraising materials, instructions, or other content intended to facilitate or encourage violent extremist activity.
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-light text-gray-300 mb-2">Child Sexual Abuse Material (CSAM)</h3>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    KAIZORA has zero tolerance for child sexual abuse material (CSAM) and content that sexually exploits or endangers minors.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    The creation, upload, storage, listing, sale, distribution, solicitation, or promotion of CSAM is strictly prohibited.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed">
+                    KAIZORA may immediately remove or disable suspected CSAM, suspend or terminate associated accounts, and make reports to appropriate authorities or organizations when required by applicable law.
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-light text-gray-300 mb-2">Enforcement</h3>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                    KAIZORA may remove, disable, restrict access to, or demonetize content that violates this policy or other KAIZORA policies. KAIZORA may also suspend or terminate accounts associated with prohibited content or activity.
+                  </p>
+                  <p className="text-sm text-gray-400 font-light leading-relaxed">
+                    Nothing in this policy limits KAIZORA&rsquo;s ability to take immediate action when necessary to protect users, comply with applicable law, respond to legal requests, or protect the safety and integrity of the KAIZORA marketplace.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -285,7 +363,7 @@ export default function DMCAPage() {
               <p className="text-sm text-gray-400 font-light leading-relaxed">
                 If your content was removed and you believe this was the result of mistake or misidentification, you may file a counter-notice by emailing{" "}
                 <a href="mailto:dmca@kaizora.app" className="text-red-400 hover:text-red-300 transition-colors">dmca@kaizora.app</a>.
-                Once we receive a valid counter-notice, we will forward it to the original complainant. If they do not file suit within 10–14 business days, we may restore the content per 17 U.S.C. § 512(g).
+                Once we receive a valid counter-notice, we will forward it to the original complainant. If they do not file suit within 10–14 business days, we may restore the content in accordance with 17 U.S.C. § 512(g).
               </p>
             </div>
           </div>
@@ -297,8 +375,11 @@ export default function DMCAPage() {
             </div>
             <div className="flex-1">
               <h2 className="text-base md:text-lg font-light text-white mb-3">Repeat Infringer Policy</h2>
+              <p className="text-sm text-gray-400 font-light leading-relaxed mb-3">
+                KAIZORA terminates, in appropriate circumstances, the accounts of repeat infringers.
+              </p>
               <p className="text-sm text-gray-400 font-light leading-relaxed">
-                KAIZORA terminates, in appropriate circumstances, the accounts of repeat infringers. After three (3) confirmed takedowns, accounts are automatically suspended and all associated content is hidden pending review.
+                After three (3) confirmed takedowns, accounts are automatically suspended and all associated content is hidden pending review.
               </p>
             </div>
           </div>

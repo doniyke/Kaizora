@@ -62,6 +62,12 @@ interface KPICard {
 export default function SuperAdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedKPI, setSelectedKPI] = useState<string | null>(null);
+  const [testEmailTarget, setTestEmailTarget] = useState("");
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
@@ -83,6 +89,45 @@ export default function SuperAdminDashboard() {
   useEffect(() => {
     loadData();
   }, []);
+
+  async function sendTestEmail() {
+    setTestingEmail(true);
+    setTestEmailResult(null);
+
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const response = await fetch("/api/admin/test-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token || ""}`,
+        },
+        body: JSON.stringify({
+          to: testEmailTarget.trim() || undefined,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || "Email test failed");
+      }
+
+      setTestEmailResult({
+        type: "success",
+        text: data?.message || "Test email sent successfully.",
+      });
+    } catch (error: any) {
+      setTestEmailResult({
+        type: "error",
+        text: error?.message || "Email test failed.",
+      });
+    } finally {
+      setTestingEmail(false);
+    }
+  }
 
   async function loadData() {
     setLoading(true);
@@ -472,6 +517,49 @@ export default function SuperAdminDashboard() {
               <div className="text-xs text-gray-400">Add your Stripe API keys to the active staging or production env file to enable payments</div>
             </div>
           </>
+        )}
+      </div>
+
+      <div className="border border-white/10 bg-white/5 p-4 mb-6">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="text-sm font-light mb-1">Email Test</div>
+            <div className="text-xs text-gray-500">
+              Send a live test email from the current environment to verify SMTP on staging.
+            </div>
+          </div>
+          <div className="flex w-full flex-col gap-2 lg:w-auto lg:min-w-[440px] lg:flex-row">
+            <input
+              type="email"
+              value={testEmailTarget}
+              onChange={(e) => setTestEmailTarget(e.target.value)}
+              placeholder="Optional recipient email"
+              className="w-full border border-white/10 bg-black/40 px-3 py-2 text-sm outline-none placeholder:text-gray-600"
+            />
+            <button
+              onClick={sendTestEmail}
+              disabled={testingEmail}
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {testingEmail ? (
+                <>
+                  <ArrowsClockwise size={16} className="animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                "Send test email"
+              )}
+            </button>
+          </div>
+        </div>
+        {testEmailResult && (
+          <div
+            className={`mt-3 text-xs ${
+              testEmailResult.type === "success" ? "text-green-400" : "text-red-400"
+            }`}
+          >
+            {testEmailResult.text}
+          </div>
         )}
       </div>
 
