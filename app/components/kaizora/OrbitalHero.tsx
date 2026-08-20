@@ -13,6 +13,14 @@ import HeroSideCopy, { LEFT_PANEL, RIGHT_PANEL } from "./HeroSideCopy";
  */
 const HERO_CTA = "Explore Marketplace";
 
+/**
+ * Link to the YouTube product demo. Set NEXT_PUBLIC_PRODUCT_DEMO_URL in the
+ * env file for the environment; until it is set the button stays hidden so
+ * the hero never ships a dead link.
+ */
+const PRODUCT_DEMO_URL = process.env.NEXT_PUBLIC_PRODUCT_DEMO_URL ?? "";
+const PRODUCT_DEMO_CTA = "Watch the Product Demo";
+
 const ORB_IMG =
   "https://media.base44.com/images/public/6a6984ae3df2ae3b9c071a1c/00ac9dd39_generated_image.png";
 const ORB_VIDEO =
@@ -420,15 +428,30 @@ export default function OrbitalHero() {
               </h1>
               <p className="mt-6 text-lg font-semibold text-[#ff3344]">{phase.sub}</p>
               <p className="mt-2 text-base text-zinc-300">{phase.body}</p>
-              <button
-                onClick={() => router.push("/marketplace")}
-                className="mt-9 inline-flex items-center gap-2 rounded-full px-8 py-4 border border-[#ff3344] text-white font-semibold text-sm hover:border-[#D90429] hover:bg-[#D90429]/10 hover:shadow-[0_0_14px_rgba(217,4,41,0.91),0_0_28px_rgba(217,4,41,0.46)] transition group"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5z" />
-                </svg>
-                {HERO_CTA}
-              </button>
+              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  onClick={() => router.push("/marketplace")}
+                  className="inline-flex items-center gap-2 rounded-full px-8 py-4 border border-[#ff3344] text-white font-semibold text-sm hover:border-[#D90429] hover:bg-[#D90429]/10 hover:shadow-[0_0_14px_rgba(217,4,41,0.91),0_0_28px_rgba(217,4,41,0.46)] transition group"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5z" />
+                  </svg>
+                  {HERO_CTA}
+                </button>
+                {PRODUCT_DEMO_URL && (
+                  <a
+                    href={PRODUCT_DEMO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full px-8 py-4 border border-white/20 text-white font-semibold text-sm hover:border-white/50 hover:bg-white/5 transition"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    {PRODUCT_DEMO_CTA}
+                  </a>
+                )}
+              </div>
               <p className="mt-6 text-xs tracking-widest text-zinc-500 uppercase">
                 For visionary creators worldwide
               </p>
