@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Image } from "./Image";
+import HeroSideCopy, { LEFT_PANEL, RIGHT_PANEL } from "./HeroSideCopy";
 
 /**
  * The hero CTA keeps one label across every phase. Each phase still carries
@@ -304,83 +305,100 @@ export default function OrbitalHero() {
 
       {/* Screen */}
       <div className="relative z-10 flex flex-col items-center px-6">
-        <div className="relative w-[min(72vw,500px)] aspect-[3/4]">
-          {/* Screen media */}
-          <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden bg-[#101012]">
-            <AnimatePresence initial={false}>
-              <motion.div
-                key={`${phase.key}-${phase.overlay ?? ""}-${index}`}
-                initial={{ opacity: 0, scale: 1.04 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{
-                  opacity: { duration: 0.6, ease: "easeInOut" },
-                  scale: { duration: 1.2, ease: "easeInOut" },
-                }}
-                className="absolute inset-0"
-              >
-                {phase.media.type === "video" ? (
-                  <video
-                    src={phase.media.src}
-                    poster={phase.media.poster}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="auto"
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  <Image
-                    src={phase.media.src}
-                    alt="Kaizora Screen"
-                    fittingType="fill"
-                    className="w-full h-full"
-                  />
-                )}
-                {phase.key === "liquid" && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-4">
-                    <LiquidOverlay overlay={phase.overlay} />
-                  </div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
+        <div className="flex w-full max-w-375 items-center justify-center gap-12 2xl:gap-20">
+          {/* Side copy — flanks the Orb on wide screens, stacks below it otherwise */}
+          <HeroSideCopy
+            panel={LEFT_PANEL}
+            align="left"
+            delay={0.15}
+            className="hidden xl:flex w-75 2xl:w-85 shrink-0"
+          />
 
-          {/* Warm the next clip so it has frames ready the moment it mounts */}
-          {nextMedia.type === "video" && (
-            <video
-              key={nextMedia.src}
-              src={nextMedia.src}
-              muted
-              playsInline
-              preload="auto"
-              aria-hidden
-              className="absolute w-px h-px opacity-0 pointer-events-none"
-            />
-          )}
-
-          {/* Phase dots */}
-          <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-2">
-            {PHASES.map((p, i) => {
-              const target = i * 2;
-              return (
-                <button
-                  key={p.key}
-                  onClick={() => setIndex(target)}
-                  className="group relative h-2 transition-all"
-                  style={{ width: index === target ? 32 : 8 }}
-                  aria-label={p.key}
+          <div className="relative w-[min(72vw,500px)] aspect-[3/4] shrink-0">
+            {/* Screen media */}
+            <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden bg-[#101012]">
+              <AnimatePresence initial={false}>
+                <motion.div
+                  key={`${phase.key}-${phase.overlay ?? ""}-${index}`}
+                  initial={{ opacity: 0, scale: 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
+                  transition={{
+                    opacity: { duration: 0.6, ease: "easeInOut" },
+                    scale: { duration: 1.2, ease: "easeInOut" },
+                  }}
+                  className="absolute inset-0"
                 >
-                  <span
-                    className={`absolute inset-0 rounded-full ${
-                      index === target ? "bg-[#ff3344]" : "bg-white/25"
-                    }`}
-                  />
-                </button>
-              );
-            })}
+                  {phase.media.type === "video" ? (
+                    <video
+                      src={phase.media.src}
+                      poster={phase.media.poster}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      preload="auto"
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <Image
+                      src={phase.media.src}
+                      alt="Kaizora Screen"
+                      fittingType="fill"
+                      className="w-full h-full"
+                    />
+                  )}
+                  {phase.key === "liquid" && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-4">
+                      <LiquidOverlay overlay={phase.overlay} />
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+    
+            {/* Warm the next clip so it has frames ready the moment it mounts */}
+            {nextMedia.type === "video" && (
+              <video
+                key={nextMedia.src}
+                src={nextMedia.src}
+                muted
+                playsInline
+                preload="auto"
+                aria-hidden
+                className="absolute w-px h-px opacity-0 pointer-events-none"
+              />
+            )}
+    
+            {/* Phase dots */}
+            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-2">
+              {PHASES.map((p, i) => {
+                const target = i * 2;
+                return (
+                  <button
+                    key={p.key}
+                    onClick={() => setIndex(target)}
+                    className="group relative h-2 transition-all"
+                    style={{ width: index === target ? 32 : 8 }}
+                    aria-label={p.key}
+                  >
+                    <span
+                      className={`absolute inset-0 rounded-full ${
+                        index === target ? "bg-[#ff3344]" : "bg-white/25"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          <HeroSideCopy
+            panel={RIGHT_PANEL}
+            align="right"
+            delay={0.3}
+            className="hidden xl:flex w-75 2xl:w-85 shrink-0"
+          />
         </div>
 
         {/* Text phase */}
@@ -416,6 +434,12 @@ export default function OrbitalHero() {
               </p>
             </motion.div>
           </AnimatePresence>
+        </div>
+
+        {/* Below xl the side copy has nowhere to sit, so it stacks under the hero copy */}
+        <div className="xl:hidden mt-16 grid gap-12 sm:grid-cols-2 w-full max-w-3xl text-left">
+          <HeroSideCopy panel={LEFT_PANEL} align="left" />
+          <HeroSideCopy panel={RIGHT_PANEL} align="right" />
         </div>
       </div>
     </section>
