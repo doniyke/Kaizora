@@ -6,17 +6,22 @@ import {
   ArrowUpRight,
   BadgeDollarSign,
   Compass,
+  Gauge,
   ShieldCheck,
   Store,
   Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+// Same key the Navbar and DecisionLayerCta use to make /decision-layer show
+// its welcome step on arrival.
+const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
+
 type Item = {
   icon: LucideIcon;
   title: string;
   body: string;
-  link?: { label: string; href: string };
+  link?: { label: string; href: string; onSelect?: () => void };
 };
 
 type Panel = { eyebrow: string; items: Item[] };
@@ -25,6 +30,20 @@ type Panel = { eyebrow: string; items: Item[] };
 export const LEFT_PANEL: Panel = {
   eyebrow: "What you can do here",
   items: [
+    {
+      icon: Gauge,
+      title: "Know what's worth listing",
+      body: "The Decision Layer scores an asset on technical, creative and market readiness, then guides how to price it.",
+      link: {
+        label: "Try the Decision Layer",
+        href: "/decision-layer",
+        onSelect: () => {
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem(DECISION_LAYER_WELCOME_TRIGGER_KEY, "1");
+          }
+        },
+      },
+    },
     {
       icon: Store,
       title: "Sell what you've already made",
@@ -113,6 +132,7 @@ export default function HeroSideCopy({
             {item.link && (
               <Link
                 href={item.link.href}
+                onClick={item.link.onSelect}
                 className={`inline-flex items-center gap-1 text-xs font-semibold text-[#ff3344] hover:text-white transition-colors ${
                   mirrored ? "" : "xl:flex-row-reverse xl:self-end"
                 }`}
