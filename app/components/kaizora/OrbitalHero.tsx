@@ -313,16 +313,16 @@ export default function OrbitalHero() {
 
       {/* Screen */}
       <div className="relative z-10 flex flex-col items-center px-6">
-        <div className="flex w-full max-w-375 items-center justify-center gap-12 2xl:gap-20">
-          {/* Side copy — flanks the Orb on wide screens, stacks below it otherwise */}
+        <div className="flex w-full max-w-375 items-center justify-center gap-8 xl:gap-12 2xl:gap-20">
+          {/* Side copy — flanks the Orb from lg up, stacks below it otherwise */}
           <HeroSideCopy
             panel={LEFT_PANEL}
             align="left"
             delay={0.15}
-            className="hidden xl:flex w-75 2xl:w-85 shrink-0"
+            className="hidden lg:flex w-64 xl:w-75 2xl:w-85 shrink-0"
           />
 
-          <div className="relative w-[min(72vw,500px)] aspect-[3/4] shrink-0">
+          <div className="relative w-[min(72vw,500px)] lg:w-[min(36vw,440px)] xl:w-[min(72vw,500px)] aspect-[3/4] shrink-0">
             {/* Screen media */}
             <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden bg-[#101012]">
               <AnimatePresence initial={false}>
@@ -405,7 +405,7 @@ export default function OrbitalHero() {
             panel={RIGHT_PANEL}
             align="right"
             delay={0.3}
-            className="hidden xl:flex w-75 2xl:w-85 shrink-0"
+            className="hidden lg:flex w-64 xl:w-75 2xl:w-85 shrink-0"
           />
         </div>
 
@@ -459,8 +459,8 @@ export default function OrbitalHero() {
           </AnimatePresence>
         </div>
 
-        {/* Below xl the side copy has nowhere to sit, so it stacks under the hero copy */}
-        <div className="xl:hidden mt-16 grid gap-12 sm:grid-cols-2 w-full max-w-3xl text-left">
+        {/* Below lg the side copy has nowhere to sit, so it stacks under the hero copy */}
+        <div className="lg:hidden mt-16 grid gap-12 sm:grid-cols-2 w-full max-w-3xl text-left">
           <HeroSideCopy panel={LEFT_PANEL} align="left" />
           <HeroSideCopy panel={RIGHT_PANEL} align="right" />
         </div>

@@ -106,7 +106,7 @@ export default function HeroSideCopy({
       initial={{ opacity: 0, x: mirrored ? 24 : -24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.8, ease: "easeOut", delay }}
-      className={`flex flex-col gap-8 ${mirrored ? "xl:text-left" : "xl:text-right"} ${className}`}
+      className={`flex flex-col gap-8 ${mirrored ? "lg:text-left" : "lg:text-right"} ${className}`}
     >
       <p className="text-[10px] tracking-[0.35em] text-[#ff3344]/80 uppercase">
         {panel.eyebrow}
@@ -118,7 +118,7 @@ export default function HeroSideCopy({
           <div key={item.title} className="flex flex-col gap-2">
             <div
               className={`flex items-center gap-3 ${
-                mirrored ? "" : "xl:flex-row-reverse"
+                mirrored ? "" : "lg:flex-row-reverse"
               }`}
             >
               <span className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center bg-[#ff3344]/10 border border-[#ff3344]/40">
@@ -134,7 +134,7 @@ export default function HeroSideCopy({
                 href={item.link.href}
                 onClick={item.link.onSelect}
                 className={`inline-flex items-center gap-1 text-xs font-semibold text-[#ff3344] hover:text-white transition-colors ${
-                  mirrored ? "" : "xl:flex-row-reverse xl:self-end"
+                  mirrored ? "" : "lg:flex-row-reverse lg:self-end"
                 }`}
               >
                 {item.link.label}
