@@ -14,11 +14,14 @@ import HeroSideCopy, { LEFT_PANEL, RIGHT_PANEL } from "./HeroSideCopy";
 const HERO_CTA = "Explore Marketplace";
 
 /**
- * Link to the YouTube product demo. Set NEXT_PUBLIC_PRODUCT_DEMO_URL in the
- * env file for the environment; until it is set the button stays hidden so
- * the hero never ships a dead link.
+ * Link to the hosted product demo recording. The Riverside clip below is the
+ * shipped default; NEXT_PUBLIC_PRODUCT_DEMO_URL still overrides it per
+ * environment when a different cut needs to go out.
  */
-const PRODUCT_DEMO_URL = process.env.NEXT_PUBLIC_PRODUCT_DEMO_URL ?? "";
+const PRODUCT_DEMO_FALLBACK_URL =
+  "https://riverside.com/shared/exported-clip/ce96431c86a1c01be08d";
+const PRODUCT_DEMO_URL =
+  process.env.NEXT_PUBLIC_PRODUCT_DEMO_URL || PRODUCT_DEMO_FALLBACK_URL;
 const PRODUCT_DEMO_CTA = "Watch the Product Demo";
 
 const ORB_IMG =
