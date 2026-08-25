@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Image } from "./Image";
+import HeroSideCopy, { LEFT_PANEL, RIGHT_PANEL } from "./HeroSideCopy";
 
 /**
  * The hero CTA keeps one label across every phase. Each phase still carries
@@ -11,6 +12,17 @@ import { Image } from "./Image";
  * text as the carousel advances.
  */
 const HERO_CTA = "Explore Marketplace";
+
+/**
+ * Link to the hosted product demo recording. The Riverside clip below is the
+ * shipped default; NEXT_PUBLIC_PRODUCT_DEMO_URL still overrides it per
+ * environment when a different cut needs to go out.
+ */
+const PRODUCT_DEMO_FALLBACK_URL =
+  "https://riverside.com/shared/exported-clip/ce96431c86a1c01be08d";
+const PRODUCT_DEMO_URL =
+  process.env.NEXT_PUBLIC_PRODUCT_DEMO_URL || PRODUCT_DEMO_FALLBACK_URL;
+const PRODUCT_DEMO_CTA = "Watch the Product Demo";
 
 const ORB_IMG =
   "https://media.base44.com/images/public/6a6984ae3df2ae3b9c071a1c/00ac9dd39_generated_image.png";
@@ -304,83 +316,100 @@ export default function OrbitalHero() {
 
       {/* Screen */}
       <div className="relative z-10 flex flex-col items-center px-6">
-        <div className="relative w-[min(72vw,500px)] aspect-[3/4]">
-          {/* Screen media */}
-          <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden bg-[#101012]">
-            <AnimatePresence initial={false}>
-              <motion.div
-                key={`${phase.key}-${phase.overlay ?? ""}-${index}`}
-                initial={{ opacity: 0, scale: 1.04 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{
-                  opacity: { duration: 0.6, ease: "easeInOut" },
-                  scale: { duration: 1.2, ease: "easeInOut" },
-                }}
-                className="absolute inset-0"
-              >
-                {phase.media.type === "video" ? (
-                  <video
-                    src={phase.media.src}
-                    poster={phase.media.poster}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="auto"
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  <Image
-                    src={phase.media.src}
-                    alt="Kaizora Screen"
-                    fittingType="fill"
-                    className="w-full h-full"
-                  />
-                )}
-                {phase.key === "liquid" && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-4">
-                    <LiquidOverlay overlay={phase.overlay} />
-                  </div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
+        <div className="flex w-full max-w-375 items-center justify-center gap-8 xl:gap-12 2xl:gap-20">
+          {/* Side copy — flanks the Orb from lg up, stacks below it otherwise */}
+          <HeroSideCopy
+            panel={LEFT_PANEL}
+            align="left"
+            delay={0.15}
+            className="hidden lg:flex w-64 xl:w-75 2xl:w-85 shrink-0"
+          />
 
-          {/* Warm the next clip so it has frames ready the moment it mounts */}
-          {nextMedia.type === "video" && (
-            <video
-              key={nextMedia.src}
-              src={nextMedia.src}
-              muted
-              playsInline
-              preload="auto"
-              aria-hidden
-              className="absolute w-px h-px opacity-0 pointer-events-none"
-            />
-          )}
-
-          {/* Phase dots */}
-          <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-2">
-            {PHASES.map((p, i) => {
-              const target = i * 2;
-              return (
-                <button
-                  key={p.key}
-                  onClick={() => setIndex(target)}
-                  className="group relative h-2 transition-all"
-                  style={{ width: index === target ? 32 : 8 }}
-                  aria-label={p.key}
+          <div className="relative w-[min(72vw,500px)] lg:w-[min(36vw,440px)] xl:w-[min(72vw,500px)] aspect-[3/4] shrink-0">
+            {/* Screen media */}
+            <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden bg-[#101012]">
+              <AnimatePresence initial={false}>
+                <motion.div
+                  key={`${phase.key}-${phase.overlay ?? ""}-${index}`}
+                  initial={{ opacity: 0, scale: 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
+                  transition={{
+                    opacity: { duration: 0.6, ease: "easeInOut" },
+                    scale: { duration: 1.2, ease: "easeInOut" },
+                  }}
+                  className="absolute inset-0"
                 >
-                  <span
-                    className={`absolute inset-0 rounded-full ${
-                      index === target ? "bg-[#ff3344]" : "bg-white/25"
-                    }`}
-                  />
-                </button>
-              );
-            })}
+                  {phase.media.type === "video" ? (
+                    <video
+                      src={phase.media.src}
+                      poster={phase.media.poster}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      preload="auto"
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <Image
+                      src={phase.media.src}
+                      alt="Kaizora Screen"
+                      fittingType="fill"
+                      className="w-full h-full"
+                    />
+                  )}
+                  {phase.key === "liquid" && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-4">
+                      <LiquidOverlay overlay={phase.overlay} />
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+    
+            {/* Warm the next clip so it has frames ready the moment it mounts */}
+            {nextMedia.type === "video" && (
+              <video
+                key={nextMedia.src}
+                src={nextMedia.src}
+                muted
+                playsInline
+                preload="auto"
+                aria-hidden
+                className="absolute w-px h-px opacity-0 pointer-events-none"
+              />
+            )}
+    
+            {/* Phase dots */}
+            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-2">
+              {PHASES.map((p, i) => {
+                const target = i * 2;
+                return (
+                  <button
+                    key={p.key}
+                    onClick={() => setIndex(target)}
+                    className="group relative h-2 transition-all"
+                    style={{ width: index === target ? 32 : 8 }}
+                    aria-label={p.key}
+                  >
+                    <span
+                      className={`absolute inset-0 rounded-full ${
+                        index === target ? "bg-[#ff3344]" : "bg-white/25"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          <HeroSideCopy
+            panel={RIGHT_PANEL}
+            align="right"
+            delay={0.3}
+            className="hidden lg:flex w-64 xl:w-75 2xl:w-85 shrink-0"
+          />
         </div>
 
         {/* Text phase */}
@@ -402,20 +431,41 @@ export default function OrbitalHero() {
               </h1>
               <p className="mt-6 text-lg font-semibold text-[#ff3344]">{phase.sub}</p>
               <p className="mt-2 text-base text-zinc-300">{phase.body}</p>
-              <button
-                onClick={() => router.push("/marketplace")}
-                className="mt-9 inline-flex items-center gap-2 rounded-full px-8 py-4 border border-[#ff3344] text-white font-semibold text-sm hover:border-[#D90429] hover:bg-[#D90429]/10 hover:shadow-[0_0_14px_rgba(217,4,41,0.91),0_0_28px_rgba(217,4,41,0.46)] transition group"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5z" />
-                </svg>
-                {HERO_CTA}
-              </button>
+              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  onClick={() => router.push("/marketplace")}
+                  className="inline-flex items-center gap-2 rounded-full px-8 py-4 border border-[#ff3344] text-white font-semibold text-sm hover:border-[#D90429] hover:bg-[#D90429]/10 hover:shadow-[0_0_14px_rgba(217,4,41,0.91),0_0_28px_rgba(217,4,41,0.46)] transition group"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5z" />
+                  </svg>
+                  {HERO_CTA}
+                </button>
+                {PRODUCT_DEMO_URL && (
+                  <a
+                    href={PRODUCT_DEMO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full px-8 py-4 border border-white/20 text-white font-semibold text-sm hover:border-white/50 hover:bg-white/5 transition"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    {PRODUCT_DEMO_CTA}
+                  </a>
+                )}
+              </div>
               <p className="mt-6 text-xs tracking-widest text-zinc-500 uppercase">
                 For visionary creators worldwide
               </p>
             </motion.div>
           </AnimatePresence>
+        </div>
+
+        {/* Below lg the side copy has nowhere to sit, so it stacks under the hero copy */}
+        <div className="lg:hidden mt-16 grid gap-12 sm:grid-cols-2 w-full max-w-3xl text-left">
+          <HeroSideCopy panel={LEFT_PANEL} align="left" />
+          <HeroSideCopy panel={RIGHT_PANEL} align="right" />
         </div>
       </div>
     </section>
