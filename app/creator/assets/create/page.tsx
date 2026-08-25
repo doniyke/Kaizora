@@ -9,6 +9,8 @@ import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { createVideoThumbnailFromFile } from "@/lib/videoThumbnail";
+import CategoryPicker from "@/app/components/CategoryPicker";
+import { contentTypeForCategory } from "@/lib/marketplaceCategories";
 import {
   Upload,
   SpinnerGap,
@@ -63,69 +65,10 @@ export default function CreateAssetPage() {
     { value: "other", label: "Other", icon: FileIcon },
   ];
 
-  // KAIZORA Marketplace Categories (AI-native, creator-first, agent-ready)
-  const marketplaceCategories = {
-    visual: {
-      label: "Visual",
-      icon: ImageIcon,
-      subcategories: [
-        { value: "ai-images", label: "AI Images" },
-        { value: "ai-illustrations", label: "AI Illustrations" },
-        { value: "concept-art", label: "Concept Art" },
-        { value: "character-designs", label: "Character Designs" },
-        { value: "environments-worlds", label: "Environments & Worlds" },
-        { value: "backgrounds-textures", label: "Backgrounds & Textures" },
-        { value: "icons-ui-assets", label: "Icons & UI Assets" },
-        { value: "logos-brand-elements", label: "Logos & Brand Elements" },
-        { value: "posters-cover-art", label: "Posters & Cover Art" },
-        { value: "social-media-visuals", label: "Social Media Visuals" },
-        { value: "print-ready-assets", label: "Print-Ready Assets" },
-        { value: "stock-style-imagery", label: "Stock-Style Imagery" },
-        {
-          value: "generative-art-collections",
-          label: "Generative Art Collections",
-        },
-      ],
-    },
-    video: {
-      label: "Video",
-      icon: FileVideo,
-      subcategories: [
-        { value: "ai-video-clips", label: "AI Video Clips" },
-        { value: "cinematic-sequences", label: "Cinematic Sequences" },
-        { value: "motion-graphics", label: "Motion Graphics" },
-        { value: "transitions", label: "Transitions" },
-        { value: "overlays", label: "Overlays" },
-        { value: "animated-backgrounds", label: "Animated Backgrounds" },
-        { value: "short-form-video-assets", label: "Short-Form Video Assets" },
-        { value: "video-templates", label: "Video Templates" },
-        { value: "reels-shorts-assets", label: "Reels & Shorts Assets" },
-        { value: "b-roll-footage", label: "B-Roll Footage" },
-        { value: "visual-effects-vfx", label: "Visual Effects (VFX)" },
-        { value: "ai-generated-animations", label: "AI-Generated Animations" },
-      ],
-    },
-    audio: {
-      label: "Audio",
-      icon: MusicNote,
-      subcategories: [
-        { value: "ai-music-tracks", label: "AI Music Tracks" },
-        { value: "beats-instrumentals", label: "Beats & Instrumentals" },
-        { value: "sound-effects-sfx", label: "Sound Effects (SFX)" },
-        { value: "ambience-atmospheres", label: "Ambience & Atmospheres" },
-        { value: "vocal-samples", label: "Vocal Samples" },
-        { value: "ai-voice-clips", label: "AI Voice Clips" },
-        { value: "narration-audio", label: "Narration Audio" },
-        { value: "dialogue-packs", label: "Dialogue Packs" },
-        { value: "audio-loops", label: "Audio Loops" },
-        { value: "podcast-assets", label: "Podcast Assets" },
-      ],
-    },
-  };
-
   // Category state
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
+  const [categoryError, setCategoryError] = useState(false);
 
   useEffect(() => {
     async function loadUser() {
@@ -267,6 +210,14 @@ export default function CreateAssetPage() {
   async function handleCreateAsset(e: React.FormEvent) {
     e.preventDefault();
     if (!file || !user) return;
+
+    // The category picker isn't a native control, so it can't rely on
+    // `required` — validate it here alongside the other submit checks.
+    if (!selectedCategory) {
+      setCategoryError(true);
+      showGlobalToast("error", "Select a category before publishing.");
+      return;
+    }
 
     const priceCents = price ? Math.round(parseFloat(price) * 100) : 0;
     if (priceCents > 0 && Object.keys(selectedLicenses).length === 0) {
@@ -1165,67 +1116,29 @@ export default function CreateAssetPage() {
                       />
                     </div>
                   </div>
-                  {/* Marketplace Category */}
-                  <div>
+                  {/* Marketplace category — searchable across categories
+                      and subcategories (see lib/marketplaceCategories). */}
+                  <div className="col-span-2">
                     <label className="block text-[10px] font-medium text-gray-500 mb-1.5 uppercase tracking-wider">
                       Category
                     </label>
-                    <select
-                      value={selectedCategory}
-                      onChange={(e) => {
-                        setSelectedCategory(e.target.value);
-                        setSelectedSubcategory("");
-                        if (e.target.value === "visual")
-                          setContentType("image");
-                        else if (e.target.value === "video")
-                          setContentType("video");
-                        else if (e.target.value === "audio")
-                          setContentType("audio");
+                    <CategoryPicker
+                      category={selectedCategory}
+                      subcategory={selectedSubcategory}
+                      invalid={categoryError}
+                      onChange={({ category, subcategory }) => {
+                        setSelectedCategory(category);
+                        setSelectedSubcategory(subcategory);
+                        setCategoryError(false);
+                        const ct = contentTypeForCategory(category);
+                        if (ct) setContentType(ct);
                       }}
-                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-red-500/50 outline-none text-sm appearance-none cursor-pointer transition-all"
-                      required
-                    >
-                      <option value="" className="bg-black">
-                        Select
-                      </option>
-                      {Object.entries(marketplaceCategories).map(
-                        ([key, category]) => (
-                          <option key={key} value={key} className="bg-black">
-                            {category.label}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </div>
-
-                  {/* Subcategory */}
-                  <div>
-                    <label className="block text-[10px] font-medium text-gray-500 mb-1.5 uppercase tracking-wider">
-                      Subcategory
-                    </label>
-                    <select
-                      value={selectedSubcategory}
-                      onChange={(e) => setSelectedSubcategory(e.target.value)}
-                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-red-500/50 outline-none text-sm appearance-none cursor-pointer transition-all disabled:opacity-40"
-                      disabled={!selectedCategory}
-                      required
-                    >
-                      <option value="" className="bg-black">
-                        {selectedCategory ? "Select" : "—"}
-                      </option>
-                      {selectedCategory &&
-                        marketplaceCategories[
-                          selectedCategory as keyof typeof marketplaceCategories
-                        ]?.subcategories.map((sub) => (
-                          <option
-                            key={sub.value}
-                            value={sub.value}
-                            className="bg-black"
-                          >
-                            {sub.label}
-                          </option>
-                        ))}
-                    </select>
+                    />
+                    {categoryError && (
+                      <p className="mt-1 text-[10px] text-red-400">
+                        Pick a category before publishing.
+                      </p>
+                    )}
                   </div>
                 </div>
 

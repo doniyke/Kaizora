@@ -29,9 +29,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
+import CategoryPicker from "@/app/components/CategoryPicker";
 import { showGlobalToast } from "@/lib/globalToast";
 import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
 import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import {
+  categoryLabel,
+  searchCategories,
+  subcategoryLabel,
+} from "@/lib/marketplaceCategories";
 import {
   createVideoThumbnailFromFile,
   VIDEO_THUMBNAIL_EXTENSION,
@@ -176,6 +182,10 @@ type CommerceMeta = {
   contentType: string;
   preview: string | null;
   imageFit?: "contain" | "cover";
+  // Creator-picked taxonomy slugs. Preferred over the AI's free-text
+  // suggestion at publish time, since only slugs match the category filter.
+  category?: string;
+  subcategory?: string;
 };
 
 type ListingAssetRecord = {
@@ -362,6 +372,10 @@ export default function MarketplacePage() {
   const [selectedPrice, setSelectedPrice] = useState("all");
   const [selectedRecency, setSelectedRecency] = useState("all");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  // Marketplace category filter. An empty subcategory means "the whole
+  // category"; setting one narrows to that single subcategory.
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [purchasedAssetIds, setPurchasedAssetIds] = useState<Set<string>>(new Set());
   const [purchasedBundleIds, setPurchasedBundleIds] = useState<Set<string>>(new Set());
 
@@ -393,6 +407,8 @@ export default function MarketplacePage() {
     new Date().getFullYear().toString(),
   );
   const [uploadTags, setUploadTags] = useState<string[]>([]);
+  const [uploadCategory, setUploadCategory] = useState("");
+  const [uploadSubcategory, setUploadSubcategory] = useState("");
   const [uploadTagInput, setUploadTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -835,6 +851,13 @@ export default function MarketplacePage() {
           .toLowerCase()
           .includes(selectedType.toLowerCase()),
       );
+    if (selectedCategory) {
+      r = r.filter((l) => {
+        if ((l.category ?? "") !== selectedCategory) return false;
+        if (!selectedSubcategory) return true;
+        return (l.subcategory ?? "") === selectedSubcategory;
+      });
+    }
     if (selectedLicense !== "all")
       r = r.filter((l) => l.license_type === selectedLicense);
     if (selectedPrice === "free")
@@ -885,6 +908,8 @@ export default function MarketplacePage() {
     searchQuery,
     selectedType,
     selectedCatalogScope,
+    selectedCategory,
+    selectedSubcategory,
     selectedLicense,
     selectedPrice,
     selectedRecency,
@@ -899,8 +924,12 @@ export default function MarketplacePage() {
   const gridItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const showAssets = selectedCatalogScope !== "Bundles Only";
+    // Bundles carry no category column, so an active category filter would
+    // leak unfiltered bundles into the grid — hide them instead.
     const showBundles =
-      selectedCatalogScope !== "Assets Only" && selectedType === "All Types";
+      selectedCatalogScope !== "Assets Only" &&
+      selectedType === "All Types" &&
+      !selectedCategory;
     const visibleBundles = showBundles
       ? bundles.filter((b: any) => {
           if (purchasedBundleIds.has(b.id)) return false;
@@ -966,6 +995,7 @@ export default function MarketplacePage() {
     purchasedBundleIds,
     selectedType,
     selectedCatalogScope,
+    selectedCategory,
     selectedPrice,
     selectedRecency,
     selectedTags,
@@ -990,6 +1020,8 @@ export default function MarketplacePage() {
     searchQuery,
     selectedType,
     selectedCatalogScope,
+    selectedCategory,
+    selectedSubcategory,
     selectedLicense,
     selectedPrice,
     selectedRecency,
@@ -1000,6 +1032,7 @@ export default function MarketplacePage() {
   const activeFilterCount =
     (selectedType !== "All Types" ? 1 : 0) +
     (selectedCatalogScope !== "All Listings" ? 1 : 0) +
+    (selectedCategory ? 1 : 0) +
     selectedTags.length +
     (selectedLicense !== "all" ? 1 : 0) +
     (selectedPrice !== "all" ? 1 : 0) +
@@ -1054,6 +1087,8 @@ export default function MarketplacePage() {
     setSelectedPrice("all");
     setSelectedRecency("all");
     setSelectedTags([]);
+    setSelectedCategory("");
+    setSelectedSubcategory("");
     setSearchQuery("");
   }
 
@@ -1523,6 +1558,8 @@ export default function MarketplacePage() {
         thumbnail_path: finalThumbnailPath,
         ai_model: meta.aiModel,
         tags: meta.tags,
+        category: meta.category || null,
+        subcategory: meta.subcategory || null,
         price_cents: meta.priceCents,
         is_public: false,
         // Tag 1: this is a fresh original — the uploader is the origin creator.
@@ -1662,6 +1699,8 @@ export default function MarketplacePage() {
     setUploadPrice("");
     setUploadYear(new Date().getFullYear().toString());
     setUploadTags([]);
+    setUploadCategory("");
+    setUploadSubcategory("");
     setUploadTagInput("");
     setUploadError("");
     if (fileInputRef.current) {
@@ -1823,6 +1862,8 @@ export default function MarketplacePage() {
           ? 0
           : Math.round(parseFloat(uploadPrice || "0") * 100),
         tags: [...uploadTags],
+        category: uploadCategory,
+        subcategory: uploadSubcategory,
         contentType: formatMarketplaceContentTypeLabel(actualContentType),
         preview: uploadFilePreview || tempStorageUrl(fileName),
         imageFit,
@@ -2175,7 +2216,8 @@ export default function MarketplacePage() {
         ai_model: meta.aiModel,
         tags: profile?.suggested_tags?.slice(0, 8) || meta.tags,
         price_cents: priceCents,
-        category: profile?.suggested_categories?.[0] || null,
+        category: meta.category || profile?.suggested_categories?.[0] || null,
+        subcategory: meta.subcategory || null,
       };
       logServer("quickPublish:update:start", { finalAssetId, updatePayload });
       // Publish the asset directly — no listings row. Apply AI-suggested metadata.
@@ -2524,6 +2566,19 @@ export default function MarketplacePage() {
           }))}
         />
       </FilterGroup>
+      <FilterGroup label="Category">
+        {/* CategoryPicker rather than the popover dropdown — its menu is
+            width-matched, so it can't overflow the narrow sidebar drawer. */}
+        <CategoryPicker
+          category={selectedCategory}
+          subcategory={selectedSubcategory}
+          triggerClassName="px-3 py-2 rounded-lg bg-white/[0.04] text-[12px]"
+          onChange={({ category, subcategory }) => {
+            setSelectedCategory(category);
+            setSelectedSubcategory(subcategory);
+          }}
+        />
+      </FilterGroup>
       <FilterGroup label="License">
         <SelectInput
           value={selectedLicense}
@@ -2723,6 +2778,14 @@ export default function MarketplacePage() {
                     label: scope,
                   }))}
                 />
+                <CategoryFilterDropdown
+                  category={selectedCategory}
+                  subcategory={selectedSubcategory}
+                  onChange={({ category, subcategory }) => {
+                    setSelectedCategory(category);
+                    setSelectedSubcategory(subcategory);
+                  }}
+                />
                 <SelectDropdown
                   label="License"
                   value={selectedLicense}
@@ -2797,6 +2860,22 @@ export default function MarketplacePage() {
                     <Chip
                       label={selectedCatalogScope}
                       onRemove={() => setSelectedCatalogScope("All Listings")}
+                    />
+                  )}
+                  {selectedCategory && (
+                    <Chip
+                      label={
+                        selectedSubcategory
+                          ? subcategoryLabel(
+                              selectedCategory,
+                              selectedSubcategory,
+                            )
+                          : categoryLabel(selectedCategory)
+                      }
+                      onRemove={() => {
+                        setSelectedCategory("");
+                        setSelectedSubcategory("");
+                      }}
                     />
                   )}
                   {selectedTags.map((t) => (
@@ -3532,6 +3611,20 @@ export default function MarketplacePage() {
                     />
                   </FieldGroup>
 
+                  {/* Marketplace category — searchable, and the value the
+                      marketplace category filter matches on. */}
+                  <FieldGroup label="Category">
+                    <CategoryPicker
+                      category={uploadCategory}
+                      subcategory={uploadSubcategory}
+                      triggerClassName="px-3.5 py-2.5 rounded-xl bg-white/[0.04] text-[13px]"
+                      onChange={({ category, subcategory }) => {
+                        setUploadCategory(category);
+                        setUploadSubcategory(subcategory);
+                      }}
+                    />
+                  </FieldGroup>
+
                   {/* Tags */}
                   <FieldGroup
                     label={`Tags (Max 10)${uploadTags.length > 0 ? ` · ${uploadTags.length}/10` : ""}`}
@@ -4025,7 +4118,19 @@ export default function MarketplacePage() {
                     />
                     <Field
                       label="Category"
-                      my={null}
+                      my={
+                        meta.category ? (
+                          meta.subcategory ? (
+                            `${categoryLabel(meta.category)} / ${subcategoryLabel(meta.category, meta.subcategory)}`
+                          ) : (
+                            categoryLabel(meta.category)
+                          )
+                        ) : (
+                          <span className="italic text-gray-600">
+                            none — AI will fill
+                          </span>
+                        )
+                      }
                       ai={profile?.suggested_categories?.[0]}
                     />
                     <Field label="Price" my={myPriceStr} ai={aiPriceNode} />
@@ -4537,6 +4642,116 @@ function MultiSelectDropdown({
               Clear tags
             </button>
           )}
+        </div>
+      )}
+    </FilterDropdown>
+  );
+}
+
+/**
+ * Category filter — one dropdown covering the whole taxonomy. Typing searches
+ * categories and subcategories together; picking a category row filters to the
+ * whole category, a subcategory row narrows to that subcategory.
+ */
+function CategoryFilterDropdown({
+  category,
+  subcategory,
+  onChange,
+}: {
+  category: string;
+  subcategory: string;
+  onChange: (next: { category: string; subcategory: string }) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const results = useMemo(() => searchCategories(query), [query]);
+
+  const display = category
+    ? subcategory
+      ? subcategoryLabel(category, subcategory)
+      : categoryLabel(category)
+    : "All Categories";
+
+  return (
+    <FilterDropdown
+      label="Category"
+      display={display}
+      active={Boolean(category)}
+      width="w-72"
+    >
+      {(close) => (
+        <div>
+          <div className="p-2 border-b border-white/[0.07]">
+            <input
+              type="text"
+              autoFocus
+              placeholder="Search categories..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-red-500/30"
+            />
+          </div>
+          <div className="max-h-72 overflow-y-auto py-1" data-lenis-prevent>
+            <button
+              onClick={() => {
+                onChange({ category: "", subcategory: "" });
+                close();
+              }}
+              className={`flex items-center justify-between w-full px-3 py-2 text-[12.5px] text-left transition-colors ${
+                category
+                  ? "text-gray-400 hover:text-white hover:bg-white/[0.05]"
+                  : "text-red-300 bg-red-500/[0.07]"
+              }`}
+            >
+              All Categories
+              {!category && <Check className="w-3.5 h-3.5" />}
+            </button>
+            {results.length === 0 && (
+              <div className="px-3 py-3 text-[12px] text-gray-600">
+                No categories match
+              </div>
+            )}
+            {results.map((entry) => {
+              const selected =
+                entry.kind === "category"
+                  ? entry.category === category && !subcategory
+                  : entry.category === category &&
+                    entry.subcategory === subcategory;
+              return (
+                <button
+                  key={`${entry.category}:${entry.subcategory ?? ""}`}
+                  onClick={() => {
+                    onChange({
+                      category: entry.category,
+                      subcategory: entry.subcategory ?? "",
+                    });
+                    close();
+                  }}
+                  className={`flex items-center justify-between w-full px-3 py-2 text-left transition-colors ${
+                    entry.kind === "category" && entry.hasChildren
+                      ? "text-[11px] font-semibold uppercase tracking-wider"
+                      : entry.kind === "subcategory"
+                        ? "text-[12.5px] pl-6"
+                        : "text-[12.5px]"
+                  } ${
+                    selected
+                      ? "text-red-300 bg-red-500/[0.07]"
+                      : "text-gray-400 hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <span className="truncate">
+                    {entry.label}
+                    {entry.kind === "subcategory" && query.trim() && (
+                      <span className="text-gray-600">
+                        {" "}
+                        · {entry.categoryLabel}
+                      </span>
+                    )}
+                  </span>
+                  {selected && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </FilterDropdown>

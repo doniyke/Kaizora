@@ -2,8 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { taxonomyForPrompt } from "@/lib/marketplaceCategories";
 
 const MODEL = "gemini-3.1-pro-preview";
+
+// Every prompt below picks its category from the live marketplace taxonomy, so
+// categories added to lib/marketplaceCategories flow through to AI suggestions
+// without touching this file.
+const CATEGORY_RULES =
+  'Pick the single best-fitting category slug. If that category lists ' +
+  'subcategories, also pick the best-fitting subcategory slug from under it; ' +
+  'if it lists none, return an empty string for "subcategory". Never invent ' +
+  'a slug that is not listed.';
 const genAI = getGoogleAiClient();
 const geminiModel = genAI.getGenerativeModel({ model: MODEL });
 
@@ -69,28 +79,18 @@ export async function POST(req: NextRequest) {
 File: ${fileName}
 Size: ${(fileSize / 1024).toFixed(2)} KB
 
-KAIZORA VISUAL SUBCATEGORIES (pick the most fitting one):
-- ai-images: General AI-generated images
-- ai-illustrations: Digital illustrations, artwork
-- concept-art: Concept art for games, films, projects
-- character-designs: Character sheets, designs
-- environments-worlds: Landscapes, environments, world-building
-- backgrounds-textures: Background images, seamless textures
-- icons-ui-assets: Icons, UI elements, interface assets
-- logos-brand-elements: Logos, brand marks, identity elements
-- posters-cover-art: Posters, album covers, book covers
-- social-media-visuals: Social media posts, banners, thumbnails
-- print-ready-assets: Print-quality assets, merchandise designs
-- stock-style-imagery: Stock photo style images
-- generative-art-collections: Abstract generative art, patterns
+KAIZORA CATEGORIES FOR IMAGES:
+${taxonomyForPrompt("image")}
+
+${CATEGORY_RULES}
 
 Analyze the image and provide JSON with:
 {
   "title": "descriptive title based on what you see (max 60 chars)",
   "description": "detailed description of the image content, colors, composition, subjects, mood (150-200 words)",
   "contentType": "image",
-  "category": "visual",
-  "subcategory": "exact-slug-from-list-above (e.g. ai-images, concept-art, logos-brand-elements)",
+  "category": "exact-category-slug-from-list-above",
+  "subcategory": "exact-subcategory-slug-from-that-category, or \"\" if it has none",
   "suggestedPrice": number (1-100 based on quality, resolution, commercial value),
   "tags": ["tag1", "tag2", "tag3", "tag4", "tag5"] (relevant keywords),
   "qualityScore": number 1-10 (clarity, composition, lighting, resolution),
@@ -118,24 +118,18 @@ Respond ONLY with valid JSON.`,
 File: ${fileName}
 Size: ${(fileSize / 1024).toFixed(2)} KB
 
-KAIZORA TEXT/DOC SUBCATEGORIES (pick the most fitting one):
-- templates: Document templates, business templates
-- guides-tutorials: How-to guides, tutorials, educational content
-- ebooks: E-books, digital books
-- worksheets: Worksheets, workbooks, planners
-- business-docs: Business plans, proposals, reports
-- creative-writing: Stories, scripts, creative pieces
-- research-papers: Research, whitepapers, academic content
-- checklists: Checklists, cheat sheets, reference cards
-- print-ready-assets: Print-ready designs, brochures, flyers
+KAIZORA CATEGORIES FOR TEXT & DOCUMENTS:
+${taxonomyForPrompt("text")}
+
+${CATEGORY_RULES}
 
 Based on the actual PDF content, provide JSON with:
 {
   "title": "descriptive title based on what you read (max 60 chars)",
   "description": "detailed description of what this PDF contains, its purpose, structure, and value (150-200 words)",
   "contentType": "text",
-  "category": "text",
-  "subcategory": "exact-slug-from-list-above",
+  "category": "exact-category-slug-from-list-above",
+  "subcategory": "exact-subcategory-slug-from-that-category, or \"\" if it has none",
   "suggestedPrice": number (5-75 based on content quality, depth, and usefulness),
   "tags": ["pdf", "tag2", "tag3", "tag4", "tag5"] (relevant keywords from actual content),
   "qualityScore": number 1-10 (content quality, formatting, depth, usefulness),
@@ -205,25 +199,18 @@ Format: ${extension?.toUpperCase()}
 Size: ${(fileSize / (1024 * 1024)).toFixed(2)} MB
 Duration: ~${Math.round(fileSize / 16000)} seconds (estimate)
 
-KAIZORA AUDIO SUBCATEGORIES (pick the most fitting one):
-- ai-music-tracks: Full AI-generated music tracks
-- beats-instrumentals: Beats, instrumentals, backing tracks
-- sound-effects-sfx: Sound effects for games, videos, apps
-- ambience-atmospheres: Ambient sounds, atmosphere loops
-- vocal-samples: Vocal samples, choir, voice snippets
-- ai-voice-clips: AI-generated voice clips
-- narration-audio: Narration, voiceover audio
-- dialogue-packs: Dialogue recordings, conversation packs
-- audio-loops: Loopable audio segments
-- podcast-assets: Podcast intros, outros, transitions
+KAIZORA CATEGORIES FOR AUDIO:
+${taxonomyForPrompt("audio")}
+
+${CATEGORY_RULES}
 
 Based on what you hear, provide JSON with:
 {
   "title": "descriptive title based on audio content (max 60 chars)",
   "description": "detailed description of what this audio contains, topics discussed, tone, quality (150-200 words)",
   "contentType": "audio",
-  "category": "audio",
-  "subcategory": "exact-slug-from-list-above",
+  "category": "exact-category-slug-from-list-above",
+  "subcategory": "exact-subcategory-slug-from-that-category, or \"\" if it has none",
   "suggestedPrice": number (10-75),
   "tags": ["audio", "tag2", "tag3", "tag4", "tag5"],
   "qualityScore": number 1-10,
@@ -263,25 +250,18 @@ File: ${fileName}
 Format: ${extension?.toUpperCase()}
 Size: ${(fileSize / (1024 * 1024)).toFixed(2)} MB
 
-Pick from these KAIZORA AUDIO SUBCATEGORIES:
-- ai-music-tracks: Full AI-generated music tracks
-- beats-instrumentals: Beats, instrumentals, backing tracks
-- sound-effects-sfx: Sound effects for games, videos, apps
-- ambience-atmospheres: Ambient sounds, atmosphere loops
-- vocal-samples: Vocal samples, choir, voice snippets
-- ai-voice-clips: AI-generated voice clips
-- narration-audio: Narration, voiceover audio
-- dialogue-packs: Dialogue recordings, conversation packs
-- audio-loops: Loopable audio segments
-- podcast-assets: Podcast intros, outros, transitions
+KAIZORA CATEGORIES FOR AUDIO:
+${taxonomyForPrompt("audio")}
+
+${CATEGORY_RULES}
 
 Based on the audio transcription, provide JSON with:
 {
   "title": "descriptive title based on audio content (max 60 chars)",
   "description": "detailed description of what this audio contains, topics discussed, tone, quality (150-200 words)",
   "contentType": "audio",
-  "category": "audio",
-  "subcategory": "exact-slug-from-list-above (e.g. ai-music-tracks, sound-effects-sfx, narration-audio)",
+  "category": "exact-category-slug-from-list-above",
+  "subcategory": "exact-subcategory-slug-from-that-category, or \"\" if it has none",
   "suggestedPrice": number (10-75 based on content quality, usefulness, length),
   "tags": ["audio", "tag2", "tag3", "tag4", "tag5"] (relevant keywords from content),
   "qualityScore": number 1-10 (content quality, clarity, usefulness),
@@ -361,27 +341,18 @@ File: ${fileName}
 Format: ${extension?.toUpperCase()}
 Size: ${(fileSize / (1024 * 1024)).toFixed(2)} MB
 
-KAIZORA VIDEO SUBCATEGORIES (pick the most fitting one based on filename):
-- ai-video-clips: General AI-generated video clips
-- cinematic-sequences: Cinematic footage, film-style sequences
-- motion-graphics: Animated graphics, kinetic typography
-- transitions: Video transitions, wipes, effects
-- overlays: Video overlays, light leaks, bokeh
-- animated-backgrounds: Looping animated backgrounds
-- short-form-video-assets: TikTok/Reels/Shorts ready content
-- video-templates: Editable video templates
-- reels-shorts-assets: Social media short-form assets
-- b-roll-footage: Supplementary B-roll footage
-- visual-effects-vfx: VFX elements, explosions, particles
-- ai-generated-animations: AI-created animations
+KAIZORA CATEGORIES FOR VIDEO (pick based on filename and format):
+${taxonomyForPrompt("video")}
+
+${CATEGORY_RULES}
 
 Based on file characteristics, provide JSON with:
 {
   "title": "descriptive title for this video (max 60 chars)",
   "description": "detailed description of what this video likely contains based on filename and format (100-150 words)",
   "contentType": "video",
-  "category": "video",
-  "subcategory": "exact-slug-from-list-above (e.g. ai-video-clips, motion-graphics, visual-effects-vfx)",
+  "category": "exact-category-slug-from-list-above",
+  "subcategory": "exact-subcategory-slug-from-that-category, or \"\" if it has none",
   "suggestedPrice": number (10-100, larger files = higher quality = higher price),
   "tags": ["tag1", "tag2", "tag3", "tag4", "tag5"] (video, format, likely content),
   "qualityScore": number 1-10 (estimate: file size and format quality),
