@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
+import CategoryPicker from "@/app/components/CategoryPicker";
+import { contentTypeForCategory } from "@/lib/marketplaceCategories";
 
 export default function AssetDetailPage() {
   const router = useRouter();
@@ -60,63 +62,6 @@ export default function AssetDetailPage() {
     { value: "prompt", label: "Prompt", icon: Sparkles },
     { value: "other", label: "Other", icon: FileIcon },
   ];
-
-  // KAIZORA Marketplace Categories
-  const marketplaceCategories = {
-    visual: {
-      label: "Visual",
-      subcategories: [
-        { value: "ai-images", label: "AI Images" },
-        { value: "ai-illustrations", label: "AI Illustrations" },
-        { value: "concept-art", label: "Concept Art" },
-        { value: "character-designs", label: "Character Designs" },
-        { value: "environments-worlds", label: "Environments & Worlds" },
-        { value: "backgrounds-textures", label: "Backgrounds & Textures" },
-        { value: "icons-ui-assets", label: "Icons & UI Assets" },
-        { value: "logos-brand-elements", label: "Logos & Brand Elements" },
-        { value: "posters-cover-art", label: "Posters & Cover Art" },
-        { value: "social-media-visuals", label: "Social Media Visuals" },
-        { value: "print-ready-assets", label: "Print-Ready Assets" },
-        { value: "stock-style-imagery", label: "Stock-Style Imagery" },
-        {
-          value: "generative-art-collections",
-          label: "Generative Art Collections",
-        },
-      ],
-    },
-    video: {
-      label: "Video",
-      subcategories: [
-        { value: "ai-video-clips", label: "AI Video Clips" },
-        { value: "cinematic-sequences", label: "Cinematic Sequences" },
-        { value: "motion-graphics", label: "Motion Graphics" },
-        { value: "transitions", label: "Transitions" },
-        { value: "overlays", label: "Overlays" },
-        { value: "animated-backgrounds", label: "Animated Backgrounds" },
-        { value: "short-form-video-assets", label: "Short-Form Video Assets" },
-        { value: "video-templates", label: "Video Templates" },
-        { value: "reels-shorts-assets", label: "Reels & Shorts Assets" },
-        { value: "b-roll-footage", label: "B-Roll Footage" },
-        { value: "visual-effects-vfx", label: "Visual Effects (VFX)" },
-        { value: "ai-generated-animations", label: "AI-Generated Animations" },
-      ],
-    },
-    audio: {
-      label: "Audio",
-      subcategories: [
-        { value: "ai-music-tracks", label: "AI Music Tracks" },
-        { value: "beats-instrumentals", label: "Beats & Instrumentals" },
-        { value: "sound-effects-sfx", label: "Sound Effects (SFX)" },
-        { value: "ambience-atmospheres", label: "Ambience & Atmospheres" },
-        { value: "vocal-samples", label: "Vocal Samples" },
-        { value: "ai-voice-clips", label: "AI Voice Clips" },
-        { value: "narration-audio", label: "Narration Audio" },
-        { value: "dialogue-packs", label: "Dialogue Packs" },
-        { value: "audio-loops", label: "Audio Loops" },
-        { value: "podcast-assets", label: "Podcast Assets" },
-      ],
-    },
-  };
 
   useEffect(() => {
     async function loadUser() {
@@ -778,61 +723,23 @@ export default function AssetDetailPage() {
                 </div>
               </div>
 
-              {/* Category & Subcategory */}
-              <div>
+              {/* Category — searchable across categories and subcategories
+                  (see lib/marketplaceCategories). */}
+              <div className="col-span-2">
                 <label className="block text-xs font-light text-gray-500 mb-2 uppercase tracking-wider">
                   Category
                 </label>
-                <select
-                  value={newCategory}
-                  onChange={(e) => {
-                    setNewCategory(e.target.value);
-                    setNewSubcategory("");
-                    if (e.target.value === "visual") setNewContentType("image");
-                    else if (e.target.value === "video")
-                      setNewContentType("video");
-                    else if (e.target.value === "audio")
-                      setNewContentType("audio");
+                <CategoryPicker
+                  category={newCategory}
+                  subcategory={newSubcategory}
+                  triggerClassName="px-4 py-2.5 bg-white/5 text-sm"
+                  onChange={({ category, subcategory }) => {
+                    setNewCategory(category);
+                    setNewSubcategory(subcategory);
+                    const ct = contentTypeForCategory(category);
+                    if (ct) setNewContentType(ct);
                   }}
-                  className="w-full px-4 py-2.5 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm appearance-none cursor-pointer"
-                >
-                  <option value="" className="bg-black">
-                    Select Category
-                  </option>
-                  {Object.entries(marketplaceCategories).map(([key, cat]) => (
-                    <option key={key} value={key} className="bg-black">
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-light text-gray-500 mb-2 uppercase tracking-wider">
-                  Subcategory
-                </label>
-                <select
-                  value={newSubcategory}
-                  onChange={(e) => setNewSubcategory(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm appearance-none cursor-pointer disabled:opacity-40"
-                  disabled={!newCategory}
-                >
-                  <option value="" className="bg-black">
-                    {newCategory ? "Select Subcategory" : "—"}
-                  </option>
-                  {newCategory &&
-                    marketplaceCategories[
-                      newCategory as keyof typeof marketplaceCategories
-                    ]?.subcategories.map((sub) => (
-                      <option
-                        key={sub.value}
-                        value={sub.value}
-                        className="bg-black"
-                      >
-                        {sub.label}
-                      </option>
-                    ))}
-                </select>
+                />
               </div>
 
               {/* AI Model */}
