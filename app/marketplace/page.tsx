@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Heart,
+  Info,
   X,
   Sparkles,
   Users,
@@ -32,7 +33,12 @@ import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import CategoryPicker from "@/app/components/CategoryPicker";
 import { showGlobalToast } from "@/lib/globalToast";
 import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
-import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import {
+  beginStripePayoutOnboarding,
+  ensureStripePayoutReady,
+  getStripePayoutStatus,
+  type StripePayoutStatus,
+} from "@/lib/stripePayout";
 import {
   categoryLabel,
   searchCategories,
@@ -412,6 +418,12 @@ export default function MarketplacePage() {
   const [uploadTagInput, setUploadTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [uploadPayoutStatus, setUploadPayoutStatus] =
+    useState<StripePayoutStatus | null>(null);
+  const [uploadPayoutLoading, setUploadPayoutLoading] = useState(false);
+  const [uploadPayoutError, setUploadPayoutError] = useState("");
+  const [uploadPayoutConnecting, setUploadPayoutConnecting] = useState(false);
+  const [showUploadPayoutInfo, setShowUploadPayoutInfo] = useState(false);
   // Background analysis flow
   const [pendingAnalyses, setPendingAnalyses] = useState<
     Record<string, CommercePendingEntry>
@@ -480,6 +492,41 @@ export default function MarketplacePage() {
 
     void loadLicenseTypes();
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadUploadPayoutStatus() {
+      if (!uploadOpen || !user) return;
+
+      setUploadPayoutLoading(true);
+      setUploadPayoutError("");
+
+      try {
+        const nextStatus = await getStripePayoutStatus();
+        if (mounted) {
+          setUploadPayoutStatus(nextStatus);
+        }
+      } catch (error: any) {
+        if (mounted) {
+          setUploadPayoutStatus(null);
+          setUploadPayoutError(
+            error?.message || "We could not verify your Stripe payout setup.",
+          );
+        }
+      } finally {
+        if (mounted) {
+          setUploadPayoutLoading(false);
+        }
+      }
+    }
+
+    void loadUploadPayoutStatus();
+
+    return () => {
+      mounted = false;
+    };
+  }, [uploadOpen, user]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1405,7 +1452,7 @@ export default function MarketplacePage() {
     try {
       const payout = await ensureStripePayoutReady({
         priceCents,
-        redirectOnIncomplete: true,
+        redirectOnIncomplete: false,
       });
 
       if (!payout.ready) {
@@ -1420,6 +1467,31 @@ export default function MarketplacePage() {
     }
 
     return true;
+  }
+
+  const uploadPriceCents = uploadFree
+    ? 0
+    : Math.round(parseFloat(uploadPrice || "0") * 100);
+  const uploadNeedsPayoutSetup = uploadPriceCents > 0;
+  const uploadPayoutReady =
+    !uploadNeedsPayoutSetup || uploadPayoutStatus === "completed";
+  const uploadSubmitDisabled =
+    uploading ||
+    uploadPayoutLoading ||
+    uploadPayoutConnecting ||
+    !uploadPayoutReady;
+
+  async function handleUploadPayoutConnect() {
+    try {
+      setUploadPayoutConnecting(true);
+      setUploadPayoutError("");
+      await beginStripePayoutOnboarding();
+    } catch (error: any) {
+      setUploadPayoutError(
+        error?.message || "Failed to start Stripe payout setup.",
+      );
+      setUploadPayoutConnecting(false);
+    }
   }
 
   async function ensurePaidAssetLicense(
@@ -1703,6 +1775,9 @@ export default function MarketplacePage() {
     setUploadSubcategory("");
     setUploadTagInput("");
     setUploadError("");
+    setUploadPayoutError("");
+    setUploadPayoutConnecting(false);
+    setShowUploadPayoutInfo(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -1795,6 +1870,14 @@ export default function MarketplacePage() {
     }
     if (!uploadAiModel) {
       setUploadError("Please select an AI model.");
+      return;
+    }
+    if (uploadNeedsPayoutSetup && !uploadPayoutReady) {
+      setUploadError(
+        uploadPayoutStatus === "pending"
+          ? "Complete your Stripe payout setup before uploading paid content."
+          : "Connect Stripe payouts before uploading paid content.",
+      );
       return;
     }
 
@@ -3765,6 +3848,98 @@ export default function MarketplacePage() {
                     </FieldGroup>
                   </div>
 
+                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-semibold text-gray-300">
+                          Stripe payout status
+                        </p>
+                        <p className="text-[11px] text-gray-600 mt-1">
+                          {uploadNeedsPayoutSetup
+                            ? "Paid uploads require Stripe payouts before this upload can continue."
+                            : "Free uploads can continue without Stripe. Connect it now if you plan to sell paid content."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowUploadPayoutInfo((previous) => !previous)
+                        }
+                        className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/[0.1] bg-white/[0.04] text-gray-400 hover:text-white hover:border-white/[0.16] transition-all"
+                        aria-label="Why Stripe payout setup is required"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {showUploadPayoutInfo && (
+                      <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5">
+                        <p className="text-[11px] text-sky-100 leading-5">
+                          We ask sellers to connect Stripe before paid uploads so
+                          KAIZORA can verify payout readiness early, prevent paid
+                          listings from getting stuck later, and transfer the
+                          seller share automatically after platform fees.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex h-2.5 w-2.5 rounded-full ${
+                            uploadPayoutLoading
+                              ? "bg-amber-400"
+                              : uploadPayoutStatus === "completed"
+                                ? "bg-emerald-400"
+                                : uploadPayoutStatus === "pending"
+                                  ? "bg-amber-400"
+                                  : "bg-red-400"
+                          }`}
+                        />
+                        <div className="text-[12px]">
+                          <p className="font-medium text-white">
+                            {uploadPayoutLoading
+                              ? "Checking Stripe payout status..."
+                              : uploadPayoutStatus === "completed"
+                                ? "Stripe payouts connected"
+                                : uploadPayoutStatus === "pending"
+                                  ? "Stripe setup still needs completion"
+                                  : "Stripe payouts not connected"}
+                          </p>
+                          <p className="text-gray-500 mt-0.5">
+                            {uploadPayoutLoading
+                              ? "Please wait while we verify your account."
+                              : uploadPayoutStatus === "completed"
+                                ? "Paid uploads are enabled for this account."
+                                : uploadPayoutStatus === "pending"
+                                  ? "Finish the missing Stripe details to enable paid uploads."
+                                  : "Connect Stripe to enable paid uploads from this modal."}
+                          </p>
+                        </div>
+                      </div>
+
+                      {uploadPayoutStatus !== "completed" && (
+                        <button
+                          type="button"
+                          onClick={handleUploadPayoutConnect}
+                          disabled={uploadPayoutLoading || uploadPayoutConnecting}
+                          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-white/[0.12] bg-white/[0.05] text-[12px] font-semibold text-white hover:bg-white/[0.1] hover:border-white/[0.2] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                        >
+                          {uploadPayoutConnecting ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : null}
+                          {uploadPayoutStatus === "pending"
+                            ? "Finish Stripe payout setup"
+                            : "Connect Stripe payout"}
+                        </button>
+                      )}
+                    </div>
+
+                    {uploadPayoutError && (
+                      <p className="text-[11px] text-red-300">{uploadPayoutError}</p>
+                    )}
+                  </div>
+
                   {/* Year */}
                   <FieldGroup label="Year Created (Optional)">
                     <input
@@ -3801,13 +3976,22 @@ export default function MarketplacePage() {
               <div className="pt-5 mt-5 border-t border-white/[0.06]">
                 <button
                   type="submit"
-                  disabled={uploading}
-                  className="w-full py-3 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-lg shadow-red-600/20 flex items-center justify-center gap-2"
+                  disabled={uploadSubmitDisabled}
+                  className={`w-full py-3 rounded-xl text-[13px] font-semibold active:scale-[0.99] transition-all flex items-center justify-center gap-2 ${
+                    uploadSubmitDisabled
+                      ? "bg-white/[0.08] border border-white/[0.08] text-gray-500 cursor-not-allowed shadow-none"
+                      : "bg-gradient-to-b from-red-500 to-red-600 text-white hover:from-red-400 hover:to-red-500 shadow-lg shadow-red-600/20"
+                  }`}
                 >
                   {uploading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       Uploading...
+                    </>
+                  ) : uploadNeedsPayoutSetup && !uploadPayoutReady ? (
+                    <>
+                      <Upload className="w-4 h-4" />
+                      Connect Stripe To Enable Upload
                     </>
                   ) : (
                     <>
