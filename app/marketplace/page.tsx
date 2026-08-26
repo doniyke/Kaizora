@@ -29,7 +29,6 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
-import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import CategoryPicker from "@/app/components/CategoryPicker";
 import { showGlobalToast } from "@/lib/globalToast";
 import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
@@ -464,6 +463,27 @@ export default function MarketplacePage() {
   const wasAnalyzingRef = useRef<Set<string>>(new Set());
   // IDs whose modal has already been auto-shown (prevent re-triggering)
   const autoShownRef = useRef<Set<string>>(new Set());
+  // Prevent double-submits before React finishes disabling publish buttons.
+  const publishLocksRef = useRef<Set<string>>(new Set());
+
+  function beginPublishingAsset(assetId: string) {
+    if (publishLocksRef.current.has(assetId)) {
+      return false;
+    }
+
+    publishLocksRef.current.add(assetId);
+    setPublishingIds((prev) => new Set([...prev, assetId]));
+    return true;
+  }
+
+  function finishPublishingAsset(assetId: string) {
+    publishLocksRef.current.delete(assetId);
+    setPublishingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(assetId);
+      return next;
+    });
+  }
 
   // ── Load auth + public listings ────────────────────────────────────────────
   useEffect(() => {
@@ -2279,7 +2299,10 @@ export default function MarketplacePage() {
       return false;
     }
 
-    setPublishingIds((prev) => new Set([...prev, assetId]));
+    if (!beginPublishingAsset(assetId)) {
+      logServer("quickPublish:abort", { reason: "already_publishing", assetId });
+      return false;
+    }
     setUploadError("");
     try {
       const tempAsset = tempAssets.find((asset) => asset.id === assetId);
@@ -2411,11 +2434,7 @@ export default function MarketplacePage() {
       setUploadError(err?.message ?? "Publish failed.");
       return false;
     } finally {
-      setPublishingIds((prev) => {
-        const n = new Set(prev);
-        n.delete(assetId);
-        return n;
-      });
+      finishPublishingAsset(assetId);
     }
   }
 
@@ -2433,7 +2452,9 @@ export default function MarketplacePage() {
       return false;
     }
 
-    setPublishingIds((prev) => new Set([...prev, assetId]));
+    if (!beginPublishingAsset(assetId)) {
+      return false;
+    }
     setUploadError("");
     try {
       const tempAsset = tempAssets.find((asset) => asset.id === assetId);
@@ -2497,11 +2518,7 @@ export default function MarketplacePage() {
       setUploadError(err?.message ?? "Publish failed.");
       return false;
     } finally {
-      setPublishingIds((prev) => {
-        const n = new Set(prev);
-        n.delete(assetId);
-        return n;
-      });
+      finishPublishingAsset(assetId);
     }
   }
 
@@ -2815,10 +2832,6 @@ export default function MarketplacePage() {
             Upload your original content that you own, get AI-powered commerce
             intelligence, and publish optimized drops — all in one flow.
           </p>
-
-          {activeTab === "commerce" && user ? (
-            <PayoutSetupBanner className="mb-6 max-w-3xl" />
-          ) : null}
 
           {/* ── Tab bar ── */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] w-fit mb-6">
@@ -3935,8 +3948,8 @@ export default function MarketplacePage() {
                         </p>
                         <p className="text-[11px] text-gray-600 mt-1">
                           {uploadNeedsPayoutSetup
-                            ? "Paid uploads require Stripe payouts before this upload can continue."
-                            : "Free uploads can continue without Stripe. Connect it now if you plan to sell paid content."}
+                            ? "Connect Stripe in order to receive payouts."
+                            : "Free uploads can continue without Stripe. Connect it if you plan to sell paid content."}
                         </p>
                       </div>
                       <button
@@ -3954,10 +3967,8 @@ export default function MarketplacePage() {
                     {showUploadPayoutInfo && (
                       <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5">
                         <p className="text-[11px] text-sky-100 leading-5">
-                          We ask sellers to connect Stripe before paid uploads so
-                          KAIZORA can verify payout readiness early, prevent paid
-                          listings from getting stuck later, and transfer the
-                          seller share automatically after platform fees.
+                          Connect Stripe before listing paid content so we can
+                          send your payout automatically after each sale.
                         </p>
                       </div>
                     )}
@@ -3992,7 +4003,7 @@ export default function MarketplacePage() {
                                 ? "Paid uploads are enabled for this account."
                                 : uploadPayoutStatus === "pending"
                                   ? "Finish the missing Stripe details to enable paid uploads."
-                                  : "Connect Stripe to enable paid uploads from this modal."}
+                                  : "Connect Stripe in order to receive payouts."}
                           </p>
                         </div>
                       </div>

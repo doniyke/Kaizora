@@ -391,6 +391,7 @@ export default function AssetDetailPage() {
       }));
       setNewThumbnail(null);
       showGlobalToast("success", "Asset changes saved.");
+      router.push("/creator/assets");
     } catch (error: any) {
       showGlobalToast(
         "error",
