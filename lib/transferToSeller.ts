@@ -370,7 +370,30 @@ export async function transferToSeller(
     return { success: false, error: "Seller not connected" };
   }
 
-  if (profile.stripe_onboarding_status !== "completed") {
+  let sellerStripeStatus = profile.stripe_onboarding_status;
+
+  if (sellerStripeStatus !== "completed") {
+    try {
+      const account = await stripe.accounts.retrieve(profile.stripe_account_id);
+      const isCompleted =
+        account.charges_enabled === true && account.payouts_enabled === true;
+
+      if (isCompleted) {
+        sellerStripeStatus = "completed";
+        await supabaseAdmin
+          .from("profiles")
+          .update({
+            stripe_onboarding_status: "completed",
+            stripe_connected_at: new Date().toISOString(),
+          })
+          .eq("id", seller_id);
+      }
+    } catch (accountError) {
+      console.error("❌ Failed to refresh seller Stripe status:", accountError);
+    }
+  }
+
+  if (sellerStripeStatus !== "completed") {
     console.log("⚠️ Seller Stripe incomplete");
     await upsertSellerPayoutRows({
       items: payoutLineItems,

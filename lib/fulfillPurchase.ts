@@ -202,7 +202,7 @@ export async function paySellersForAssetPurchase(
 
     const amount = sellerTxns.reduce((sum, txn) => sum + (txn.amount_cents || 0), 0);
     try {
-      await transferToSeller({
+      const transferResult = await transferToSeller({
         seller_id: sellerId,
         amount_cents: amount,
         asset_id: sellerTxns[0]?.asset_id,
@@ -215,6 +215,14 @@ export async function paySellersForAssetPurchase(
           price_cents: txn.amount_cents,
         })),
       });
+      if (!transferResult.success) {
+        console.error(
+          "❌ transferToSeller did not create a transfer for",
+          sellerId,
+          transferResult.error || "Unknown payout error",
+        );
+        continue;
+      }
       paidOut += 1;
     } catch (error) {
       console.error("❌ transferToSeller failed for", sellerId, error);
