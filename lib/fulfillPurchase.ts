@@ -206,10 +206,15 @@ export async function paySellersForAssetPurchase(
       0,
     ),
   );
-  const sellerFeeShares = allocateProportionalTotal(
-    sellerTotals,
-    Math.max(0, stripeProcessingFeeCents || 0),
-  );
+  const hasActualStripeFee =
+    typeof stripeProcessingFeeCents === "number" &&
+    Number.isFinite(stripeProcessingFeeCents);
+  const sellerFeeShares = hasActualStripeFee
+    ? allocateProportionalTotal(
+        sellerTotals,
+        Math.max(0, stripeProcessingFeeCents || 0),
+      )
+    : [];
 
   let paidOut = 0;
 
@@ -242,7 +247,9 @@ export async function paySellersForAssetPurchase(
         asset_id: sellerTxns[0]?.asset_id,
         source_transaction_id: sourceTransactionId,
         transfer_group: transferGroup,
-        stripe_processing_fee_cents: sellerFeeShares[sellerIndex] || 0,
+        stripe_processing_fee_cents: hasActualStripeFee
+          ? (sellerFeeShares[sellerIndex] || 0)
+          : undefined,
         items: sellerTxns.map((txn) => ({
           transaction_id: txn.id,
           asset_id: txn.asset_id,
