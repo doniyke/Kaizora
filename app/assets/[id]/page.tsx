@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import ParentAssetCard from "../../components/ParentAssetCard";
+import BlueprintViewer from "@/app/components/BlueprintViewer";
 import { getLicenseRule } from "@/lib/licenses";
 export default function AssetDetailPage() {
   const router = useRouter();
@@ -1041,6 +1042,9 @@ export default function AssetDetailPage() {
                 </button>
               </div>
             )}
+
+            {/* Blueprint — renders nothing when the listing has none */}
+            <BlueprintViewer assetId={asset.id} parentLabel="asset" />
 
             {/* Lineage Section - Show if this is a remix */}
             {asset.is_remix && (

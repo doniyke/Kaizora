@@ -10,7 +10,13 @@ import { validateImageFile } from "@/lib/imageValidation";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { createVideoThumbnailFromFile } from "@/lib/videoThumbnail";
 import CategoryPicker from "@/app/components/CategoryPicker";
+import BlueprintEditor from "@/app/components/BlueprintEditor";
 import { contentTypeForCategory } from "@/lib/marketplaceCategories";
+import {
+  blueprintDraftToPayload,
+  validateBlueprintDraft,
+  type BlueprintDraft,
+} from "@/lib/blueprints";
 import {
   Upload,
   SpinnerGap,
@@ -64,6 +70,11 @@ export default function CreateAssetPage() {
     { value: "code", label: "Code", icon: CodeIcon },
     { value: "other", label: "Other", icon: FileIcon },
   ];
+
+  // Optional blueprint, saved once the asset row exists. null = none attached.
+  const [blueprintDraft, setBlueprintDraft] = useState<BlueprintDraft | null>(
+    null,
+  );
 
   // Category state
   const [selectedCategory, setSelectedCategory] = useState<string>("");
@@ -225,6 +236,16 @@ export default function CreateAssetPage() {
       return;
     }
 
+    // Catch an incomplete blueprint before the upload, not after — the asset
+    // is already inserted by the time the blueprint call goes out.
+    if (blueprintDraft) {
+      const blueprintProblem = validateBlueprintDraft(blueprintDraft);
+      if (blueprintProblem) {
+        showGlobalToast("error", blueprintProblem);
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
@@ -357,6 +378,47 @@ export default function CreateAssetPage() {
         .insert(metadata);
 
       if (metaError) throw metaError;
+
+      // ── Blueprint (optional) ──
+      // Saved after the asset exists, since it hangs off the asset id. A
+      // failure here must not lose the upload, so it surfaces as a toast and
+      // the creator can finish the blueprint from the asset's edit page.
+      if (blueprintDraft) {
+        try {
+          const {
+            data: { session: blueprintSession },
+          } = await supabase.auth.getSession();
+
+          const blueprintRes = await fetch("/api/blueprints", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(blueprintSession?.access_token
+                ? { Authorization: `Bearer ${blueprintSession.access_token}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              ...blueprintDraftToPayload(blueprintDraft),
+              asset_id: assetRow.id,
+            }),
+          });
+
+          if (!blueprintRes.ok) {
+            const blueprintError = await blueprintRes.json().catch(() => ({}));
+            showGlobalToast(
+              "error",
+              `Asset uploaded, but the blueprint failed to save: ${
+                blueprintError.error || "unknown error"
+              }`,
+            );
+          }
+        } catch {
+          showGlobalToast(
+            "error",
+            "Asset uploaded, but the blueprint failed to save. Add it from the asset page.",
+          );
+        }
+      }
 
       await trackUpload(user.id);
 
@@ -1326,6 +1388,18 @@ export default function CreateAssetPage() {
                       </p>
                     )}
                 </div>
+
+                {/* Blueprint */}
+                {user && (
+                  <div className="mt-6">
+                    <BlueprintEditor
+                      value={blueprintDraft}
+                      onChange={setBlueprintDraft}
+                      userId={user.id}
+                      disabled={loading}
+                    />
+                  </div>
+                )}
               </div>
             </div>
             {/* Right: AI Suggestions */}

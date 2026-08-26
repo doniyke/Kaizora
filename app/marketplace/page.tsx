@@ -55,6 +55,13 @@ import {
   videoPreviewSrc,
   type AssetMedia,
 } from "@/lib/assetMedia";
+import BlueprintBadge from "@/app/components/BlueprintBadge";
+import {
+  BLUEPRINT_FILTER_OPTIONS,
+  matchesBlueprintFilter,
+  type BlueprintAccessMode,
+  type BlueprintFilter,
+} from "@/lib/blueprints";
 
 // ─── Terminal log helper (fire-and-forget, mirrors to dev server terminal) ───
 function logServer(tag: string, data?: any) {
@@ -369,6 +376,10 @@ export default function MarketplacePage() {
   const [sortBy, setSortBy] = useState("newest");
   const [currentPage, setCurrentPage] = useState(1);
   const [listings, setListings] = useState<any[]>([]);
+  // asset_id → blueprint header, for the "comes with a blueprint" card badge.
+  const [blueprintsByAsset, setBlueprintsByAsset] = useState<
+    Record<string, { access_mode: BlueprintAccessMode; price_cents: number }>
+  >({});
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -377,6 +388,8 @@ export default function MarketplacePage() {
   const [selectedLicense, setSelectedLicense] = useState("all");
   const [selectedPrice, setSelectedPrice] = useState("all");
   const [selectedRecency, setSelectedRecency] = useState("all");
+  const [selectedBlueprint, setSelectedBlueprint] =
+    useState<BlueprintFilter>("all");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   // Marketplace category filter. An empty subcategory means "the whole
   // category"; setting one narrows to that single subcategory.
@@ -585,17 +598,42 @@ export default function MarketplacePage() {
       ];
       const assetIds = data.map((a: any) => a.id);
 
-      const [{ data: profiles }, { data: commerceProfiles }, purchaseCountRes] =
-        await Promise.all([
-          supabase.from("profiles").select("id, display_name").in("id", creatorIds),
-          supabase
-            .from("asset_commerce_profiles")
-            .select("asset_id, suggested_keywords, suggested_tags")
-            .in("asset_id", assetIds),
-          fetch("/api/marketplace/purchase-counts")
-            .then((r) => r.json())
-            .catch(() => ({ counts: {} })),
-        ]);
+      const [
+        { data: profiles },
+        { data: commerceProfiles },
+        purchaseCountRes,
+        { data: blueprintRows },
+      ] = await Promise.all([
+        supabase.from("profiles").select("id, display_name").in("id", creatorIds),
+        supabase
+          .from("asset_commerce_profiles")
+          .select("asset_id, suggested_keywords, suggested_tags")
+          .in("asset_id", assetIds),
+        fetch("/api/marketplace/purchase-counts")
+          .then((r) => r.json())
+          .catch(() => ({ counts: {} })),
+        // Headers only — step content is closed to everyone but the creator,
+        // so this is safe to read straight from the client.
+        supabase
+          .from("blueprints")
+          .select("asset_id, access_mode, price_cents")
+          .eq("is_published", true)
+          .in("asset_id", assetIds),
+      ]);
+
+      setBlueprintsByAsset(
+        Object.fromEntries(
+          (blueprintRows ?? [])
+            .filter((row) => row.asset_id)
+            .map((row) => [
+              row.asset_id as string,
+              {
+                access_mode: row.access_mode as BlueprintAccessMode,
+                price_cents: row.price_cents as number,
+              },
+            ]),
+        ),
+      );
 
       // Purchase counts across ALL buyers (service-role, RLS-safe)
       const purchaseCountMap: Record<string, number> =
@@ -921,6 +959,10 @@ export default function MarketplacePage() {
             : 30 * 24 * 60 * 60 * 1000;
       r = r.filter((l) => now - new Date(l.created_at).getTime() <= windowMs);
     }
+    if (selectedBlueprint !== "all")
+      r = r.filter((l) =>
+        matchesBlueprintFilter(blueprintsByAsset[l.id], selectedBlueprint),
+      );
     if (selectedTags.length > 0)
       r = r.filter((l) => selectedTags.some((t) => (l.tags ?? []).includes(t)));
     // Newly-created assets stay pinned to the front for a freshness window
@@ -960,6 +1002,8 @@ export default function MarketplacePage() {
     selectedLicense,
     selectedPrice,
     selectedRecency,
+    selectedBlueprint,
+    blueprintsByAsset,
     selectedTags,
     sortBy,
     purchasedAssetIds,
@@ -996,6 +1040,10 @@ export default function MarketplacePage() {
                   ? 7 * 24 * 60 * 60 * 1000
                   : 30 * 24 * 60 * 60 * 1000;
             if (now - new Date(b.created_at).getTime() > windowMs) return false;
+          }
+
+          if (!matchesBlueprintFilter(b.blueprint, selectedBlueprint)) {
+            return false;
           }
 
           // Tag filter — match against bundle's AI tags + keywords
@@ -1045,6 +1093,7 @@ export default function MarketplacePage() {
     selectedCategory,
     selectedPrice,
     selectedRecency,
+    selectedBlueprint,
     selectedTags,
     searchQuery,
   ]);
@@ -1072,6 +1121,7 @@ export default function MarketplacePage() {
     selectedLicense,
     selectedPrice,
     selectedRecency,
+    selectedBlueprint,
     selectedTags,
     sortBy,
   ]);
@@ -1083,7 +1133,8 @@ export default function MarketplacePage() {
     selectedTags.length +
     (selectedLicense !== "all" ? 1 : 0) +
     (selectedPrice !== "all" ? 1 : 0) +
-    (selectedRecency !== "all" ? 1 : 0);
+    (selectedRecency !== "all" ? 1 : 0) +
+    (selectedBlueprint !== "all" ? 1 : 0);
 
   function toggleTag(t: string) {
     setSelectedTags((p) =>
@@ -1133,6 +1184,7 @@ export default function MarketplacePage() {
     setSelectedLicense("all");
     setSelectedPrice("all");
     setSelectedRecency("all");
+    setSelectedBlueprint("all");
     setSelectedTags([]);
     setSelectedCategory("");
     setSelectedSubcategory("");
@@ -2692,6 +2744,13 @@ export default function MarketplacePage() {
           options={RECENCY_OPTIONS}
         />
       </FilterGroup>
+      <FilterGroup label="Blueprint">
+        <SelectInput
+          value={selectedBlueprint}
+          onChange={(value) => setSelectedBlueprint(value as BlueprintFilter)}
+          options={BLUEPRINT_FILTER_OPTIONS}
+        />
+      </FilterGroup>
       {allTags.length > 0 && (
         <>
           <div className="h-px bg-white/[0.05]" />
@@ -2896,6 +2955,14 @@ export default function MarketplacePage() {
                   onChange={setSelectedRecency}
                   options={RECENCY_OPTIONS}
                 />
+                <SelectDropdown
+                  label="Blueprint"
+                  value={selectedBlueprint}
+                  onChange={(value) =>
+                    setSelectedBlueprint(value as BlueprintFilter)
+                  }
+                  options={BLUEPRINT_FILTER_OPTIONS}
+                />
                 {allTags.length > 0 && (
                   <MultiSelectDropdown
                     label="Tags"
@@ -2986,6 +3053,16 @@ export default function MarketplacePage() {
                       onRemove={() => setSelectedRecency("all")}
                     />
                   )}
+                  {selectedBlueprint !== "all" && (
+                    <Chip
+                      label={
+                        BLUEPRINT_FILTER_OPTIONS.find(
+                          (option) => option.value === selectedBlueprint,
+                        )?.label || selectedBlueprint
+                      }
+                      onRemove={() => setSelectedBlueprint("all")}
+                    />
+                  )}
                 </div>
               )}
 
@@ -3060,6 +3137,7 @@ export default function MarketplacePage() {
                       month: "short",
                       day: "numeric",
                     });
+                    const blueprint = blueprintsByAsset[listing.id];
 
                     return (
                       <article
@@ -3134,6 +3212,7 @@ export default function MarketplacePage() {
                               {licenseBadge !== "Paid" && (
                                 <span className={`px-2 py-0.5 rounded-md backdrop-blur-sm border text-[10px] font-medium ${licenseBadge === "CC" ? "bg-sky-500/20 border-sky-500/25 text-sky-300" : !isPaid ? "bg-emerald-500/15 border-emerald-500/25 text-emerald-300" : "bg-black/60 border-white/[0.1] text-gray-300"}`}>{licenseBadge}</span>
                               )}
+                              {blueprint && <BlueprintBadge blueprint={blueprint} />}
                             </div>
                             <span className={`text-sm font-bold tracking-tight drop-shadow-sm ${isPaid ? "text-white" : "text-emerald-400"}`}>{priceDisplay}</span>
                           </div>
@@ -4540,6 +4619,7 @@ function BundleCard({ bundle }: { bundle: any }) {
             <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/[0.1] text-[10px] text-gray-300">
               {assetCount} assets
             </span>
+            {bundle.blueprint && <BlueprintBadge blueprint={bundle.blueprint} />}
           </div>
           <span className={`text-sm font-bold tracking-tight drop-shadow-sm ${isPaid ? "text-white" : "text-emerald-400"}`}>
             {priceDisplay}
