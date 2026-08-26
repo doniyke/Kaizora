@@ -15,6 +15,7 @@ export interface TransferParams {
   asset_id?: string;
   skip_fee?: boolean;
   source_transaction_id?: string | null;
+  transfer_group?: string | null;
   stripe_processing_fee_cents?: number | null;
   items?: { transaction_id?: string; asset_id: string; price_cents: number }[];
 }
@@ -179,6 +180,7 @@ export async function transferToSeller(
     asset_id,
     skip_fee,
     source_transaction_id,
+    transfer_group,
     stripe_processing_fee_cents,
     items,
   } = params;
@@ -405,6 +407,7 @@ export async function transferToSeller(
       destination: profile.stripe_account_id,
       description: `Payout for asset ${asset_id}`,
       source_transaction: source_transaction_id || undefined,
+      transfer_group: transfer_group || undefined,
     });
   } catch (error: any) {
     await upsertSellerPayoutRows({
@@ -479,6 +482,7 @@ export async function transferToSeller(
           destination: creatorProfile.stripe_account_id,
           description: `Creator royalty for asset ${r.assetId}`,
           source_transaction: source_transaction_id || undefined,
+          transfer_group: transfer_group || undefined,
         });
         if (r.payoutRowId) {
           await supabaseAdmin

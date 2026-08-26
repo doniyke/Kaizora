@@ -79,6 +79,7 @@ async function logWebhookEvent(
 
 async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
   sourceTransactionId: string | null;
+  transferGroup: string | null;
   stripeProcessingFeeCents: number | null;
 }> {
   const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
@@ -93,7 +94,11 @@ async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
     | null;
 
   if (!latestCharge || typeof latestCharge === "string") {
-    return { sourceTransactionId: null, stripeProcessingFeeCents: null };
+    return {
+      sourceTransactionId: null,
+      transferGroup: paymentIntent.transfer_group || null,
+      stripeProcessingFeeCents: null,
+    };
   }
 
   const balanceTransaction = latestCharge.balance_transaction;
@@ -104,12 +109,14 @@ async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
   ) {
     return {
       sourceTransactionId: latestCharge.id || null,
+      transferGroup: paymentIntent.transfer_group || null,
       stripeProcessingFeeCents: null,
     };
   }
 
   return {
     sourceTransactionId: latestCharge.id || null,
+    transferGroup: paymentIntent.transfer_group || null,
     stripeProcessingFeeCents: balanceTransaction.fee,
   };
 }
@@ -764,6 +771,7 @@ export async function POST(req: NextRequest) {
             feeDetails.sourceTransactionId,
             {
               skipSellerPayout: feeDetails.stripeProcessingFeeCents == null,
+              transferGroup: feeDetails.transferGroup,
               stripeProcessingFeeCents: feeDetails.stripeProcessingFeeCents,
             },
           );
@@ -793,6 +801,7 @@ export async function POST(req: NextRequest) {
               const payoutResult = await paySellersForAssetPurchase(
                 charge.payment_intent,
                 feeDetails.sourceTransactionId,
+                feeDetails.transferGroup,
                 feeDetails.stripeProcessingFeeCents,
               );
               console.log(

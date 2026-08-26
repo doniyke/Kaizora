@@ -151,6 +151,7 @@ async function sendSellerSaleEmail(params: {
 export async function paySellersForAssetPurchase(
   paymentIntentId: string,
   sourceTransactionId?: string | null,
+  transferGroup?: string | null,
   stripeProcessingFeeCents?: number | null,
 ) {
   const txns = await loadTransactionsForPaymentIntent(paymentIntentId);
@@ -206,6 +207,7 @@ export async function paySellersForAssetPurchase(
         amount_cents: amount,
         asset_id: sellerTxns[0]?.asset_id,
         source_transaction_id: sourceTransactionId,
+        transfer_group: transferGroup,
         stripe_processing_fee_cents: sellerFeeShares[sellerIndex] || 0,
         items: sellerTxns.map((txn) => ({
           transaction_id: txn.id,
@@ -240,6 +242,7 @@ export async function fulfillAssetPurchase(
   sourceTransactionId?: string | null,
   options?: {
     skipSellerPayout?: boolean;
+    transferGroup?: string | null;
     stripeProcessingFeeCents?: number | null;
   },
 ): Promise<{ fulfilled: number; skipped: boolean }> {
@@ -250,6 +253,7 @@ export async function fulfillAssetPurchase(
       await paySellersForAssetPurchase(
         paymentIntentId,
         sourceTransactionId,
+        options?.transferGroup,
         options?.stripeProcessingFeeCents,
       );
     }
@@ -401,6 +405,7 @@ export async function fulfillAssetPurchase(
     await paySellersForAssetPurchase(
       paymentIntentId,
       sourceTransactionId,
+      options?.transferGroup,
       options?.stripeProcessingFeeCents,
     );
   }
