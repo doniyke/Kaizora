@@ -190,6 +190,9 @@ export async function transferToSeller(
     amount_cents,
     asset_id,
     skip_fee,
+    source_transaction_id,
+    transfer_group,
+    itemCount: items?.length || 0,
   });
 
   if (!seller_id || !amount_cents) {
@@ -306,6 +309,22 @@ export async function transferToSeller(
     0,
   );
 
+  console.log("[marketplace payout] transferToSeller.calculated", {
+    sellerId: seller_id,
+    assetId: asset_id,
+    sourceTransactionId: source_transaction_id,
+    transferGroup: transfer_group,
+    saleItemCount: payoutLineItems.length,
+    grossAmountCents: amount_cents,
+    stripeProcessingFeeCents,
+    royaltyCents: totalRoyaltyCents,
+    platformFeeCents,
+    sellerPayoutCents: sellerPayout,
+    transactionIds: payoutLineItems
+      .map((item) => item.transaction_id)
+      .filter(Boolean),
+  });
+
   for (const lineItem of payoutLineItems) {
     if (!lineItem.transaction_id) continue;
     const { error: txUpdateError } = await supabaseAdmin
@@ -408,6 +427,12 @@ export async function transferToSeller(
     return { success: false, error: "Seller Stripe incomplete" };
   }
 
+  console.log("[marketplace payout] transferToSeller.seller_ready", {
+    sellerId: seller_id,
+    stripeAccountId: profile.stripe_account_id,
+    stripeStatus: sellerStripeStatus,
+  });
+
   console.log(
     "💰 Sale total:",
     amount_cents,
@@ -424,6 +449,13 @@ export async function transferToSeller(
   // Transfer the seller's net after platform fee, Stripe fee, and royalties.
   let transfer: Stripe.Response<Stripe.Transfer>;
   try {
+    console.log("[marketplace payout] transferToSeller.creating_transfer", {
+      sellerId: seller_id,
+      stripeAccountId: profile.stripe_account_id,
+      sourceTransactionId: source_transaction_id,
+      transferGroup: transfer_group,
+      amountCents: sellerPayout,
+    });
     transfer = await stripe.transfers.create({
       amount: sellerPayout,
       currency: "usd",
@@ -443,10 +475,26 @@ export async function transferToSeller(
       status: "failed",
       failure_reason: error?.message || "Stripe transfer failed",
     });
+    console.error("[marketplace payout] transferToSeller.transfer_failed", {
+      sellerId: seller_id,
+      stripeAccountId: profile.stripe_account_id,
+      sourceTransactionId: source_transaction_id,
+      transferGroup: transfer_group,
+      amountCents: sellerPayout,
+      error: error?.message || "Stripe transfer failed",
+    });
     throw error;
   }
 
   console.log("✅ Seller transfer created:", transfer.id);
+  console.log("[marketplace payout] transferToSeller.transfer_created", {
+    sellerId: seller_id,
+    stripeAccountId: profile.stripe_account_id,
+    transferId: transfer.id,
+    sourceTransactionId: source_transaction_id,
+    transferGroup: transfer_group,
+    amountCents: sellerPayout,
+  });
   await upsertSellerPayoutRows({
     items: payoutLineItems,
     seller_id,
