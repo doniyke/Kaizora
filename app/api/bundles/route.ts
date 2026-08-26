@@ -23,13 +23,34 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ bundles: [] });
     }
 
+    // Blueprint headers for the card badge — no step content, so this is safe
+    // to hand to an unauthenticated grid.
+    const { data: blueprintRows } = await supabaseAdmin
+      .from("blueprints")
+      .select("bundle_id, access_mode, price_cents")
+      .eq("is_published", true)
+      .in(
+        "bundle_id",
+        bundles.map((b) => b.id),
+      );
+
+    const blueprintByBundle = new Map(
+      (blueprintRows || []).map((row) => [
+        row.bundle_id,
+        { access_mode: row.access_mode, price_cents: row.price_cents },
+      ]),
+    );
+
     // Fetch first 4 assets for each bundle (for collage). A bundle mixing a
     // video with an image needs the content type carried through — flattening
     // to bare URLs left the client rendering an .mp4 inside an <img>.
     const enriched = await Promise.all(
       bundles.map(async (bundle) => {
+        const blueprint = blueprintByBundle.get(bundle.id) ?? null;
         const first4: string[] = (bundle.asset_ids || []).slice(0, 4);
-        if (first4.length === 0) return { ...bundle, collage_items: [] };
+        if (first4.length === 0) {
+          return { ...bundle, collage_items: [], blueprint };
+        }
 
         const { data: assets } = await supabaseAdmin
           .from("assets")
@@ -42,7 +63,7 @@ export async function GET(req: NextRequest) {
           .map((id) => resolveAssetMedia(byId.get(id) as any))
           .filter((media) => media.kind !== "none");
 
-        return { ...bundle, collage_items };
+        return { ...bundle, collage_items, blueprint };
       })
     );
 

@@ -23,6 +23,7 @@ import {
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
 import CategoryPicker from "@/app/components/CategoryPicker";
+import BlueprintManager from "@/app/components/BlueprintManager";
 import { contentTypeForCategory } from "@/lib/marketplaceCategories";
 
 export default function AssetDetailPage() {
@@ -931,6 +932,13 @@ export default function AssetDetailPage() {
                 )}
               </div>
             </div>
+
+            {/* Blueprint — saves on its own, independent of Save Changes */}
+            {user && (
+              <div className="pt-4 md:pt-6 border-t border-white/10">
+                <BlueprintManager assetId={id} userId={user.id} />
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-4 md:pt-6 border-t border-white/10">
               <button

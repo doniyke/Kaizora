@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveAssetMedia } from "@/lib/assetMedia";
+import BlueprintViewer from "@/app/components/BlueprintViewer";
+import BlueprintManager from "@/app/components/BlueprintManager";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
@@ -361,6 +363,17 @@ export default function BundlePage() {
                 </div>
               )}
             </div>
+
+            {/* Blueprint — the creator edits it here, everyone else reads it */}
+            {user && bundle.creator_id === user.id ? (
+              <BlueprintManager
+                bundleId={bundleId}
+                userId={user.id}
+                parentLabel="bundle"
+              />
+            ) : (
+              <BlueprintViewer bundleId={bundleId} parentLabel="bundle" />
+            )}
 
             {/* Tags from first asset */}
             {allAssets[0]?.tags?.length > 0 && (
