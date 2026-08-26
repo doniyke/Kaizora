@@ -103,6 +103,9 @@ These are the AI-related environment variable names used in the repo. Secret val
 | Image / general decision-layer evaluation | `/api/decision-layer/evaluate` | `POST` | `app/decision-layer/page.tsx` | Gemini | Evaluates image-like uploads and returns readiness guidance. |
 | Decision-layer greeting | `/api/decision-layer/greeting` | `POST` | Internal Decision Layer start flow | Gemini | Generates the initial assistant greeting / opening prompt. |
 | Handoff debug logging | `/api/decision-layer/handoff-debug` | `POST` | `app/decision-layer/page.tsx` | Internal logging | Stores debug data for decision-layer handoff tracing. |
+| Evaluation history list | `/api/decision-layer/history` | `GET` | `app/decision-layer/history/page.tsx` | Supabase | Lists the caller's saved evaluations newest first, keyset-paginated with no retention limit. |
+| Saved evaluation | `/api/decision-layer/history/[id]` | `GET`, `DELETE` | `app/decision-layer/history/[id]/page.tsx` | Supabase | Returns or deletes one saved evaluation, including the full stored payload. |
+| Evaluation comparison | `/api/decision-layer/history/compare` | `GET` | `app/decision-layer/history/compare/page.tsx` | Supabase | Returns two saved evaluations plus the score, verdict, and recommendation deltas between them. |
 | Decision-layer TTS | `/api/decision-layer/tts` | `POST` | `app/decision-layer/page.tsx` | ElevenLabs | Converts decision-layer responses to spoken audio. |
 | Lightweight readiness evaluation | `/api/lightweight/evaluate` | `POST` | Upload / marketplace lightweight analysis flow | Supabase, Replicate, FFmpeg | Fast single-file readiness check using the same analysis building blocks as Decision Layer. |
 

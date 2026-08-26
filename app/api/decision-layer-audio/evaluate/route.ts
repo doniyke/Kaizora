@@ -16,6 +16,7 @@ import {
 import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { maskSecret } from "@/lib/replicateDebug";
+import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 const GOOGLE_AI_DEBUG_LABEL = getGoogleAiProviderDebugLabel();
@@ -317,9 +318,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Saving to history is a side effect of the evaluation, never a gate on
+    // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
+    // a history outage can't turn a paid-for analysis into an error.
+    const historyId = await recordDecisionLayerEvaluation({
+      userId,
+      mediaType: "audio",
+      files,
+      evaluation,
+      creatorContext,
+      creditCost,
+    });
+
     return NextResponse.json({
       success: true,
       evaluation,
+      historyId,
       ...(exposeDebugUi
         ? {
             debug: {

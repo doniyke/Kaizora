@@ -12,6 +12,7 @@ import {
   writeDecisionLayerAnalysisLog,
 } from "@/lib/decisionLayerAnalysisLogs";
 import { shouldExposeDebugUi } from "@/lib/debugLogs";
+import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
 
 const maskSecret = (value?: string | null) => {
   if (!value) return "Not configured";
@@ -288,9 +289,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Saving to history is a side effect of the evaluation, never a gate on
+    // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
+    // a history outage can't turn a paid-for analysis into an error.
+    const historyId = await recordDecisionLayerEvaluation({
+      userId,
+      mediaType: "text",
+      files,
+      evaluation,
+      creatorContext,
+      creditCost,
+    });
+
     return NextResponse.json({
       success: true,
       evaluation,
+      historyId,
       ...(exposeDebugUi
         ? {
             debug: {
