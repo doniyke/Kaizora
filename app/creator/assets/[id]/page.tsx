@@ -479,6 +479,34 @@ export default function AssetDetailPage() {
       license_type: Array.isArray(data.license_type) ? data.license_type[0] : data.license_type,
     };
     setAssetLicenses([newLicense]);
+
+    const isOriginalAsset =
+      !asset?.origin_creator_id || asset.origin_creator_id === asset.owner_id;
+    if (!asset || !isOriginalAsset) return;
+
+    const nextOriginCreatorId = asset.origin_creator_id || asset.owner_id;
+    const nextOriginLicense =
+      newLicense.license_type?.slug === "commercial" ? "commercial" : null;
+
+    const { error: lineageError } = await supabase
+      .from("assets")
+      .update({
+        origin_creator_id: nextOriginCreatorId,
+        origin_license: nextOriginLicense,
+      })
+      .eq("id", id);
+
+    if (!lineageError) {
+      setAsset((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              origin_creator_id: nextOriginCreatorId,
+              origin_license: nextOriginLicense,
+            }
+          : prev,
+      );
+    }
   }
 
   async function handleUpdateLicensePrice(

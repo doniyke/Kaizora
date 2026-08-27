@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import { trackUpload } from "@/lib/usageTracking";
-import { getLicenseRule } from "@/lib/licenses";
+import { getLicenseRule, normalizeLicenseSlug } from "@/lib/licenses";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
@@ -309,7 +309,8 @@ export default function CreateAssetPage() {
           // use its tags so the royalty link to the original creator is kept.
           // Otherwise this is a fresh original — the uploader is the origin.
           origin_creator_id: lineageRef.current?.originCreatorId || user.id,
-          origin_license: lineageRef.current?.originLicense || null,
+          origin_license:
+            lineageRef.current?.originLicense || getOriginalAssetOriginLicense(),
         })
         .select()
         .single();
@@ -735,6 +736,21 @@ export default function CreateAssetPage() {
         price_override: priceOverride ? parseInt(priceOverride) * 100 : null,
       },
     }));
+  }
+
+  function getOriginalAssetOriginLicense() {
+    const selectedLicenseIds = Object.keys(selectedLicenses);
+    if (selectedLicenseIds.length === 0) return null;
+
+    const selectedSlugs = selectedLicenseIds
+      .map((licenseId) =>
+        normalizeLicenseSlug(
+          licenseTypes.find((license) => license.id === licenseId)?.slug,
+        ),
+      )
+      .filter(Boolean);
+
+    return selectedSlugs.includes("commercial") ? "commercial" : null;
   }
 
   // ADD THIS FUNCTION

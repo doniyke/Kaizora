@@ -1,5 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { normalizeLicenseSlug } from "@/lib/licenses";
+
+async function syncOriginalAssetLineageLicense(args: {
+  assetId: string;
+  ownerId: string;
+  originCreatorId?: string | null;
+  licenseSlug: string;
+}) {
+  const normalizedLicense = normalizeLicenseSlug(args.licenseSlug);
+  if (!normalizedLicense) return;
+
+  const isOriginalAsset =
+    !args.originCreatorId || args.originCreatorId === args.ownerId;
+  if (!isOriginalAsset) return;
+
+  await supabaseAdmin
+    .from("assets")
+    .update({
+      origin_creator_id: args.originCreatorId || args.ownerId,
+      origin_license: normalizedLicense === "commercial" ? "commercial" : null,
+    })
+    .eq("id", args.assetId);
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     const { data: asset } = await supabaseAdmin
       .from("assets")
-      .select("id, owner_id")
+      .select("id, owner_id, origin_creator_id")
       .eq("id", asset_id)
       .maybeSingle();
 
@@ -74,6 +97,13 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      await syncOriginalAssetLineageLicense({
+        assetId: asset.id,
+        ownerId: asset.owner_id,
+        originCreatorId: asset.origin_creator_id,
+        licenseSlug: license_slug,
+      });
+
       return NextResponse.json({ success: true, id: existing.id });
     }
 
@@ -91,6 +121,13 @@ export async function POST(req: NextRequest) {
     if (insertError) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
+
+    await syncOriginalAssetLineageLicense({
+      assetId: asset.id,
+      ownerId: asset.owner_id,
+      originCreatorId: asset.origin_creator_id,
+      licenseSlug: license_slug,
+    });
 
     return NextResponse.json({ success: true, id: inserted.id });
   } catch (error: unknown) {

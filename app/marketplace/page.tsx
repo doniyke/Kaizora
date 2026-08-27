@@ -38,6 +38,7 @@ import {
   getStripePayoutStatus,
   type StripePayoutStatus,
 } from "@/lib/stripePayout";
+import { normalizeLicenseSlug as normalizePlatformLicenseSlug } from "@/lib/licenses";
 import {
   categoryLabel,
   searchCategories,
@@ -1497,11 +1498,27 @@ export default function MarketplacePage() {
   }
 
   function normalizeLicenseSlug(licenseSlug: string | null | undefined) {
-    const normalized = licenseSlug?.toLowerCase()?.trim();
+    const normalized =
+      normalizePlatformLicenseSlug(licenseSlug) ||
+      licenseSlug?.toLowerCase()?.trim();
     const options = getLicenseOptions();
     return options.some((license) => license.value === normalized)
       ? normalized!
       : getDefaultLicenseSlug();
+  }
+
+  function resolvePreferredLicenseSlug(...candidates: (string | null | undefined)[]) {
+    const options = getLicenseOptions();
+
+    for (const candidate of candidates) {
+      const normalized =
+        normalizePlatformLicenseSlug(candidate) || candidate?.toLowerCase()?.trim();
+      if (normalized && options.some((license) => license.value === normalized)) {
+        return normalized;
+      }
+    }
+
+    return getDefaultLicenseSlug();
   }
 
   async function validatePaidPublishLicense(
@@ -2293,8 +2310,14 @@ export default function MarketplacePage() {
       ? meta.priceCents
       : (previewSuggestedPriceBand && previewPriceBandMap[previewSuggestedPriceBand]) || 0;
     const previewLicenseChoice = useAiPrice
-      ? normalizeLicenseSlug(profile?.suggested_license_type || meta.license)
-      : normalizeLicenseSlug(meta.license || profile?.suggested_license_type);
+      ? resolvePreferredLicenseSlug(
+          profile?.suggested_license_type,
+          meta.license,
+        )
+      : resolvePreferredLicenseSlug(
+          meta.license,
+          profile?.suggested_license_type,
+        );
     if (!(await validatePaidPublishLicense(previewLicenseChoice, previewPriceCents))) {
       return false;
     }
@@ -2361,8 +2384,14 @@ export default function MarketplacePage() {
           : (suggestedPriceBand && priceBandMap[suggestedPriceBand]) || 0;
       }
       const licenseChoice = useAiPrice
-        ? normalizeLicenseSlug(profile?.suggested_license_type || meta.license)
-        : normalizeLicenseSlug(meta.license || profile?.suggested_license_type);
+        ? resolvePreferredLicenseSlug(
+            profile?.suggested_license_type,
+            meta.license,
+          )
+        : resolvePreferredLicenseSlug(
+            meta.license,
+            profile?.suggested_license_type,
+          );
       if (priceCents > 0 && !licenseChoice) {
         throw new Error("Select a license before publishing a paid asset.");
       }
@@ -4201,9 +4230,11 @@ export default function MarketplacePage() {
           // License: validate AI suggestion against real active licenses.
           const licenseOptions = getLicenseOptions();
           const defaultLicense = getDefaultLicenseSlug();
-          const validLicenses = licenseOptions.map((l) => l.value);
-          const aiLicenseRaw = profile?.suggested_license_type?.toLowerCase()?.trim() ?? "";
-          const aiLicense = validLicenses.includes(aiLicenseRaw) ? aiLicenseRaw : defaultLicense;
+          const aiLicense = resolvePreferredLicenseSlug(
+            profile?.suggested_license_type,
+            meta.license,
+            defaultLicense,
+          );
           const aiLicenseLabel =
             licenseOptions.find((l) => l.value === aiLicense)?.label ?? aiLicense;
           const myLicenseLabel =
