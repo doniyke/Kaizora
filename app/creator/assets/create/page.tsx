@@ -4,13 +4,19 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import { trackUpload } from "@/lib/usageTracking";
-import { getLicenseRule } from "@/lib/licenses";
+import { getLicenseRule, normalizeLicenseSlug } from "@/lib/licenses";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { createVideoThumbnailFromFile } from "@/lib/videoThumbnail";
 import CategoryPicker from "@/app/components/CategoryPicker";
+import BlueprintEditor from "@/app/components/BlueprintEditor";
 import { contentTypeForCategory } from "@/lib/marketplaceCategories";
+import {
+  blueprintDraftToPayload,
+  validateBlueprintDraft,
+  type BlueprintDraft,
+} from "@/lib/blueprints";
 import {
   Upload,
   SpinnerGap,
@@ -24,6 +30,12 @@ import {
   X,
   MagicWand,
 } from "phosphor-react";
+
+declare global {
+  interface Window {
+    __kaizoraDecisionLayerDrafts?: Record<string, any>;
+  }
+}
 //
 // Add this custom hook after imports
 
@@ -36,6 +48,11 @@ export default function CreateAssetPage() {
   const lineageRef = useRef<{
     originCreatorId: string;
     originLicense: string | null;
+  } | null>(null);
+  const remixListingRef = useRef<{
+    isRemix: boolean;
+    remixType: string | null;
+    remixData: Record<string, any> | null;
   } | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -65,10 +82,167 @@ export default function CreateAssetPage() {
     { value: "other", label: "Other", icon: FileIcon },
   ];
 
+  // Optional blueprint, saved once the asset row exists. null = none attached.
+  const [blueprintDraft, setBlueprintDraft] = useState<BlueprintDraft | null>(
+    null,
+  );
+
   // Category state
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
   const [categoryError, setCategoryError] = useState(false);
+
+  function logCreateAsset(tag: string, data?: any) {
+    try {
+      console.info(`[create asset] ${tag}`, data ?? {});
+      fetch("/api/debug/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag: `[create asset] ${tag}`, data }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // Ignore debug logging failures.
+    }
+  }
+
+  function buildSingleLicenseSelection(licenseSlug: string) {
+    const normalizedTarget = normalizeLicenseSlug(licenseSlug);
+    const matchingLicense = licenseTypes.find(
+      (license) => normalizeLicenseSlug(license.slug) === normalizedTarget,
+    );
+
+    if (!matchingLicense) return null;
+
+    return {
+      [matchingLicense.id]: {
+        license_type_id: matchingLicense.id,
+        price_override: null,
+        is_available: true,
+      },
+    };
+  }
+
+  function normalizeLineagePayload(lineage: any): {
+    originCreatorId: string;
+    originLicense: string | null;
+  } | null {
+    if (!lineage || typeof lineage !== "object") return null;
+
+    const originCreatorId =
+      lineage.originCreatorId ||
+      lineage.origin_creator_id ||
+      lineage.originCreatorID ||
+      null;
+    const originLicense = normalizeLicenseSlug(
+      lineage.originLicense || lineage.origin_license || null,
+    );
+
+    if (!originCreatorId) return null;
+
+    return {
+      originCreatorId,
+      originLicense: originLicense === "commercial" ? "commercial" : null,
+    };
+  }
+
+  function getMarketplaceRemixSelection() {
+    const normalizedLineage = normalizeLineagePayload(lineageRef.current);
+    if (normalizedLineage?.originLicense !== "commercial") {
+      return selectedLicenses;
+    }
+
+    const commercialOnlySelection = buildSingleLicenseSelection("commercial");
+    return commercialOnlySelection || selectedLicenses;
+  }
+
+  async function recomputeRemixLineageForSubmit() {
+    const remixMetadata = remixListingRef.current;
+    const originalAssetId = remixMetadata?.remixData?.originalAssetId;
+    if (!user || !remixMetadata?.isRemix || !originalAssetId) {
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    const { data: originalAsset, error: assetError } = await supabase
+      .from("assets")
+      .select("id, owner_id, origin_creator_id, origin_license")
+      .eq("id", originalAssetId)
+      .maybeSingle();
+
+    if (assetError) {
+      logCreateAsset("submit.lineage_asset_lookup_failed", {
+        userId: user.id,
+        originalAssetId,
+        message: assetError.message,
+      });
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    if (!originalAsset) {
+      logCreateAsset("submit.lineage_asset_missing", {
+        userId: user.id,
+        originalAssetId,
+      });
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    if (originalAsset.owner_id === user.id) {
+      return {
+        originCreatorId: originalAsset.origin_creator_id || user.id,
+        originLicense: normalizeLicenseSlug(originalAsset.origin_license || null),
+      };
+    }
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    const remixRightsResponse = await fetch(
+      `/api/assets/${originalAssetId}/remix-rights`,
+      {
+        headers: session?.access_token
+          ? { Authorization: `Bearer ${session.access_token}` }
+          : undefined,
+      },
+    );
+
+    const remixRightsPayload = await remixRightsResponse.json().catch(() => null);
+
+    if (!remixRightsResponse.ok) {
+      logCreateAsset("submit.lineage_remix_rights_failed", {
+        userId: user.id,
+        originalAssetId,
+        status: remixRightsResponse.status,
+        message: remixRightsPayload?.error || "Unknown remix rights error",
+      });
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    const heldLicense = normalizeLicenseSlug(
+      remixRightsPayload?.heldLicense || null,
+    );
+
+    logCreateAsset("submit.lineage_remix_rights_loaded", {
+      userId: user.id,
+      originalAssetId,
+      heldLicense,
+      isOwner: remixRightsPayload?.isOwner ?? false,
+      canRemix: remixRightsPayload?.canRemix ?? false,
+    });
+
+    if (heldLicense === "commercial") {
+      return {
+        originCreatorId:
+          originalAsset.origin_creator_id || originalAsset.owner_id || user.id,
+        originLicense: "commercial",
+      };
+    }
+
+    return {
+      originCreatorId: user.id,
+      originLicense: null,
+    };
+  }
 
   useEffect(() => {
     async function loadUser() {
@@ -137,6 +311,13 @@ export default function CreateAssetPage() {
     }
     loadUser();
   }, []);
+
+  useEffect(() => {
+    const normalizedLineage = normalizeLineagePayload(lineageRef.current);
+    if (!normalizedLineage?.originLicense || licenseTypes.length === 0) return;
+
+    applyLineageLicenseDefaults(normalizedLineage.originLicense);
+  }, [licenseTypes]);
 
   function detectContentTypeFromFile(selectedFile: File) {
     const mime = (selectedFile.type || "").toLowerCase();
@@ -225,9 +406,38 @@ export default function CreateAssetPage() {
       return;
     }
 
+    // Catch an incomplete blueprint before the upload, not after — the asset
+    // is already inserted by the time the blueprint call goes out.
+    if (blueprintDraft) {
+      const blueprintProblem = validateBlueprintDraft(blueprintDraft);
+      if (blueprintProblem) {
+        showGlobalToast("error", blueprintProblem);
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
+      const resolvedLineage = await recomputeRemixLineageForSubmit();
+      const finalOriginCreatorId = resolvedLineage?.originCreatorId || user.id;
+      const finalOriginLicense =
+        resolvedLineage?.originLicense || getOriginalAssetOriginLicense();
+      const licensesForInsert = Object.values(getMarketplaceRemixSelection());
+
+      logCreateAsset("submit.clicked", {
+        userId: user?.id ?? null,
+        title,
+        contentType,
+        lineage: lineageRef.current,
+        resolvedLineage,
+        remixMetadata: remixListingRef.current,
+        selectedCategory,
+        selectedSubcategory,
+        finalOriginCreatorId,
+        finalOriginLicense,
+      });
+
       const fileExt = file.name.split(".").pop();
       const fileName = `${user.id}/${Date.now()}.${fileExt}`;
 
@@ -287,17 +497,67 @@ export default function CreateAssetPage() {
           // Lineage tags: if a remix was carried in via "List on Marketplace",
           // use its tags so the royalty link to the original creator is kept.
           // Otherwise this is a fresh original — the uploader is the origin.
-          origin_creator_id: lineageRef.current?.originCreatorId || user.id,
-          origin_license: lineageRef.current?.originLicense || null,
+          origin_creator_id: finalOriginCreatorId,
+          origin_license: finalOriginLicense,
+          is_remix: remixListingRef.current?.isRemix ?? false,
+          remix_type: remixListingRef.current?.remixType || null,
+          remix_data: remixListingRef.current?.remixData || null,
         })
         .select()
         .single();
 
       if (assetInsertError) throw assetInsertError;
+
+      let persistedAssetRow = assetRow;
+
+      if (
+        assetRow.origin_creator_id !== finalOriginCreatorId ||
+        (assetRow.origin_license || null) !== (finalOriginLicense || null)
+      ) {
+        const { data: correctedAssetRow, error: correctLineageError } =
+          await supabase
+            .from("assets")
+            .update({
+              origin_creator_id: finalOriginCreatorId,
+              origin_license: finalOriginLicense,
+            })
+            .eq("id", assetRow.id)
+            .select()
+            .single();
+
+        if (correctLineageError) {
+          logCreateAsset("submit.lineage_correction_failed", {
+            userId: user.id,
+            assetId: assetRow.id,
+            expectedOriginCreatorId: finalOriginCreatorId,
+            expectedOriginLicense: finalOriginLicense,
+            message: correctLineageError.message,
+          });
+        } else if (correctedAssetRow) {
+          persistedAssetRow = correctedAssetRow;
+          logCreateAsset("submit.lineage_corrected", {
+            userId: user.id,
+            assetId: correctedAssetRow.id,
+            originCreatorId: correctedAssetRow.origin_creator_id,
+            originLicense: correctedAssetRow.origin_license,
+          });
+        }
+      }
+
+      logCreateAsset("submit.inserted", {
+        userId: user.id,
+        assetId: persistedAssetRow.id,
+        originCreatorId: persistedAssetRow.origin_creator_id,
+        originLicense: persistedAssetRow.origin_license,
+        isRemix: persistedAssetRow.is_remix,
+        remixType: persistedAssetRow.remix_type,
+        originalAssetId: persistedAssetRow.remix_data?.originalAssetId || null,
+      });
+
       // Save selected licenses
-      const licensesToInsert = Object.values(selectedLicenses).map(
+      const licensesToInsert = licensesForInsert.map(
         (license) => ({
-          asset_id: assetRow.id,
+          asset_id: persistedAssetRow.id,
           license_type_id: license.license_type_id,
           price_override: license.price_override,
           is_available: license.is_available,
@@ -311,6 +571,53 @@ export default function CreateAssetPage() {
 
         if (licenseError) console.error("License save error:", licenseError);
       }
+
+      const originalAssetId =
+        persistedAssetRow.remix_data?.originalAssetId ||
+        remixListingRef.current?.remixData?.originalAssetId ||
+        null;
+
+      if (persistedAssetRow.is_remix && originalAssetId) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        const remixRelationResponse = await fetch("/api/remix-relations", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(session?.access_token
+              ? { Authorization: `Bearer ${session.access_token}` }
+              : {}),
+          },
+          body: JSON.stringify({
+            original_asset_id: originalAssetId,
+            derived_asset_id: persistedAssetRow.id,
+          }),
+        });
+
+        const remixRelationPayload = await remixRelationResponse
+          .json()
+          .catch(() => null);
+
+        if (!remixRelationResponse.ok) {
+          logCreateAsset("submit.remix_relation_failed", {
+            userId: user.id,
+            assetId: persistedAssetRow.id,
+            originalAssetId,
+            message:
+              remixRelationPayload?.error ||
+              `HTTP ${remixRelationResponse.status}`,
+          });
+        } else {
+          logCreateAsset("submit.remix_relation_inserted", {
+            userId: user.id,
+            assetId: persistedAssetRow.id,
+            originalAssetId,
+          });
+        }
+      }
+
       const metadata: {
         asset_id: string;
         file_size: number;
@@ -321,7 +628,7 @@ export default function CreateAssetPage() {
         language: string | null;
         programming_language: string | null;
       } = {
-        asset_id: assetRow.id,
+        asset_id: persistedAssetRow.id,
         file_size: file.size,
         width: null,
         height: null,
@@ -358,6 +665,47 @@ export default function CreateAssetPage() {
 
       if (metaError) throw metaError;
 
+      // ── Blueprint (optional) ──
+      // Saved after the asset exists, since it hangs off the asset id. A
+      // failure here must not lose the upload, so it surfaces as a toast and
+      // the creator can finish the blueprint from the asset's edit page.
+      if (blueprintDraft) {
+        try {
+          const {
+            data: { session: blueprintSession },
+          } = await supabase.auth.getSession();
+
+          const blueprintRes = await fetch("/api/blueprints", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(blueprintSession?.access_token
+                ? { Authorization: `Bearer ${blueprintSession.access_token}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              ...blueprintDraftToPayload(blueprintDraft),
+              asset_id: assetRow.id,
+            }),
+          });
+
+          if (!blueprintRes.ok) {
+            const blueprintError = await blueprintRes.json().catch(() => ({}));
+            showGlobalToast(
+              "error",
+              `Asset uploaded, but the blueprint failed to save: ${
+                blueprintError.error || "unknown error"
+              }`,
+            );
+          }
+        } catch {
+          showGlobalToast(
+            "error",
+            "Asset uploaded, but the blueprint failed to save. Add it from the asset page.",
+          );
+        }
+      }
+
       await trackUpload(user.id);
 
       // ── AI Content Moderation (non-blocking) ──
@@ -370,7 +718,7 @@ export default function CreateAssetPage() {
             "Content-Type": "application/json",
             ...(modSession?.access_token ? { Authorization: `Bearer ${modSession.access_token}` } : {}),
           },
-          body: JSON.stringify({ asset_id: assetRow.id }),
+          body: JSON.stringify({ asset_id: persistedAssetRow.id }),
           keepalive: true,
         }).catch(() => {});
       } catch {
@@ -380,6 +728,12 @@ export default function CreateAssetPage() {
       router.push("/creator/assets");
     } catch (err: any) {
       console.error(err);
+      logCreateAsset("submit.failed", {
+        userId: user?.id ?? null,
+        message: err?.message || "Unknown create asset error",
+        lineage: lineageRef.current,
+        remixMetadata: remixListingRef.current,
+      });
       alert("Error creating asset: " + err.message);
     }
 
@@ -675,6 +1029,32 @@ export default function CreateAssetPage() {
     }));
   }
 
+  function getOriginalAssetOriginLicense() {
+    const selectedLicenseIds = Object.keys(selectedLicenses);
+    if (selectedLicenseIds.length === 0) return null;
+
+    const selectedSlugs = selectedLicenseIds
+      .map((licenseId) =>
+        normalizeLicenseSlug(
+          licenseTypes.find((license) => license.id === licenseId)?.slug,
+        ),
+      )
+      .filter(Boolean);
+
+    return selectedSlugs.includes("commercial") ? "commercial" : null;
+  }
+
+  function applyLineageLicenseDefaults(originLicense: string | null) {
+    if (!originLicense) return;
+
+    if (normalizeLicenseSlug(originLicense) === "commercial") {
+      const commercialSelection = buildSingleLicenseSelection("commercial");
+      if (commercialSelection) {
+        setSelectedLicenses(commercialSelection);
+      }
+    }
+  }
+
   // ADD THIS FUNCTION
   function loadDecisionLayerData() {
     const storedData = sessionStorage.getItem("decisionLayerData");
@@ -682,10 +1062,34 @@ export default function CreateAssetPage() {
 
     try {
       const data = JSON.parse(storedData);
-      const { evaluation, context = {}, uploadedFiles, lineage } = data;
+      const {
+        draftId,
+        evaluation,
+        context = {},
+        uploadedFiles,
+        lineage,
+        remixMetadata,
+      } = data;
+      const normalizedLineage = normalizeLineagePayload(lineage);
 
       // Remember lineage tags (set when a remix is listed via "List on Marketplace").
-      lineageRef.current = lineage || null;
+      lineageRef.current = normalizedLineage;
+      remixListingRef.current =
+        remixMetadata && remixMetadata.isRemix
+          ? {
+              isRemix: true,
+              remixType: remixMetadata.remixType || "ai_regenerate",
+              remixData: remixMetadata.remixData || null,
+            }
+          : null;
+
+      logCreateAsset("draft.loaded", {
+        draftId: draftId || null,
+        lineage: normalizedLineage,
+        remixMetadata: remixMetadata || null,
+      });
+
+      applyLineageLicenseDefaults(normalizedLineage?.originLicense || null);
 
       // Pre-populate with evaluation data (initial suggestions from Decision Layer)
       setAiSuggestions({
@@ -722,8 +1126,23 @@ export default function CreateAssetPage() {
       // Load the first uploaded image file
       if (uploadedFiles && uploadedFiles.length > 0) {
         const firstFile = uploadedFiles[0];
-        // Convert base64 back to File object
-        fetch(firstFile.base64)
+        const inMemoryDraft =
+          (draftId &&
+            typeof window !== "undefined" &&
+            window.__kaizoraDecisionLayerDrafts?.[draftId]?.uploadedFiles?.[0]) ||
+          null;
+        const draftFileSource =
+          inMemoryDraft?.url ||
+          firstFile.url ||
+          firstFile.base64 ||
+          firstFile.signedUrl ||
+          null;
+
+        if (!draftFileSource) {
+          throw new Error("Marketplace draft file reference is missing.");
+        }
+
+        fetch(draftFileSource)
           .then((res) => res.blob())
           .then((blob) => {
             const mimeMap: Record<string, string> = {
@@ -736,14 +1155,28 @@ export default function CreateAssetPage() {
               webp: "image/webp",
             };
             const ext = firstFile.name.split(".").pop()?.toLowerCase() || "";
-            const mime = mimeMap[ext] || `${firstFile.type}/${ext}`;
+            const mime = mimeMap[ext] || firstFile.type || "application/octet-stream";
             const file = new File([blob], firstFile.name, { type: mime });
             setFile(file);
+
+            logCreateAsset("draft.file_loaded", {
+              draftId: draftId || null,
+              fileName: firstFile.name,
+              originalAssetId:
+                remixMetadata?.remixData?.originalAssetId || null,
+              lineage: lineage || null,
+            });
 
             // ADD THIS: Trigger AI re-analysis for refined suggestions
             analyzeFile(file);
           })
-          .catch((err) => console.error("Error loading file:", err));
+          .catch((err) => {
+            console.error("Error loading file:", err);
+            logCreateAsset("draft.file_load_failed", {
+              draftId: draftId || null,
+              message: err instanceof Error ? err.message : "Unknown draft file error",
+            });
+          });
       } else {
         // If no file but have suggestions, just show them
         setShowSuggestions(true);
@@ -751,8 +1184,18 @@ export default function CreateAssetPage() {
 
       // Clear storage after loading
       sessionStorage.removeItem("decisionLayerData");
+      if (
+        draftId &&
+        typeof window !== "undefined" &&
+        window.__kaizoraDecisionLayerDrafts
+      ) {
+        delete window.__kaizoraDecisionLayerDrafts[draftId];
+      }
     } catch (error) {
       console.error("Error loading decision layer data:", error);
+      logCreateAsset("draft.load_failed", {
+        message: error instanceof Error ? error.message : "Unknown draft load error",
+      });
     }
   }
 
@@ -771,7 +1214,7 @@ export default function CreateAssetPage() {
   return (
     <div className="min-h-screen bg-black text-white">
       {/* Header */}
-      <div className="border-b border-white/5 bg-black/50 backdrop-blur-sm sticky top-0 z-20">
+      <div className="border-b border-white/5 bg-black/50 backdrop-blur-sm sticky top-17 z-20">
         <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-light tracking-tight">Create Asset</h1>
@@ -801,7 +1244,7 @@ export default function CreateAssetPage() {
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-6">
+      <div className="max-w-7xl mx-auto px-3 md:px-6 pt-20 md:pt-24 pb-3 md:pb-6">
         <PayoutSetupBanner className="mb-4 md:mb-6" />
 
         <form id="create-asset-form" onSubmit={handleCreateAsset}>
@@ -1326,13 +1769,25 @@ export default function CreateAssetPage() {
                       </p>
                     )}
                 </div>
+
+                {/* Blueprint */}
+                {user && (
+                  <div className="mt-6">
+                    <BlueprintEditor
+                      value={blueprintDraft}
+                      onChange={setBlueprintDraft}
+                      userId={user.id}
+                      disabled={loading}
+                    />
+                  </div>
+                )}
               </div>
             </div>
             {/* Right: AI Suggestions */}
             {(showSuggestions || analyzing) && (
               <div
-                className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:sticky md:top-24"
-                style={{ maxHeight: "calc(100vh - 8rem)" }}
+                className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:sticky md:top-41"
+                style={{ maxHeight: "calc(100vh - 10.25rem)" }}
               >
                 <div className="flex flex-col">
                   {/* Header */}

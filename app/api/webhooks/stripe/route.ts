@@ -6,6 +6,7 @@ import {
   fulfillAssetPurchase,
   paySellersForAssetPurchase,
 } from "@/lib/fulfillPurchase";
+import { fulfillBlueprintPurchase } from "@/lib/fulfillBlueprintPurchase";
 import { createNotification } from "@/lib/notifications";
 import {
   sendCreditTopUpEmail,
@@ -79,6 +80,7 @@ async function logWebhookEvent(
 
 async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
   sourceTransactionId: string | null;
+  transferGroup: string | null;
   stripeProcessingFeeCents: number | null;
 }> {
   const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
@@ -93,7 +95,11 @@ async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
     | null;
 
   if (!latestCharge || typeof latestCharge === "string") {
-    return { sourceTransactionId: null, stripeProcessingFeeCents: null };
+    return {
+      sourceTransactionId: null,
+      transferGroup: paymentIntent.transfer_group || null,
+      stripeProcessingFeeCents: null,
+    };
   }
 
   const balanceTransaction = latestCharge.balance_transaction;
@@ -104,14 +110,20 @@ async function getPaymentIntentFeeDetails(paymentIntentId: string): Promise<{
   ) {
     return {
       sourceTransactionId: latestCharge.id || null,
+      transferGroup: paymentIntent.transfer_group || null,
       stripeProcessingFeeCents: null,
     };
   }
 
   return {
     sourceTransactionId: latestCharge.id || null,
+    transferGroup: paymentIntent.transfer_group || null,
     stripeProcessingFeeCents: balanceTransaction.fee,
   };
+}
+
+function logMarketplacePayout(event: string, payload: Record<string, unknown>) {
+  console.log(`[marketplace payout] ${event}`, payload);
 }
 
 function getSubscriptionPeriodEnd(subscription: any): string | null {
@@ -756,18 +768,38 @@ export async function POST(req: NextRequest) {
 
       case "payment_intent.succeeded": {
         const pi = event.data.object as any;
+        if (pi.metadata?.kind === "blueprint_purchase") {
+          const result = await fulfillBlueprintPurchase(pi.id);
+          console.log("Blueprint purchase fulfilled:", pi.id, result);
+          await logWebhookEvent(eventType, eventId, "success", { piId: pi.id });
+          break;
+        }
         if (pi.metadata?.kind === "asset_purchase") {
           const feeDetails = await getPaymentIntentFeeDetails(pi.id);
+          logMarketplacePayout("payment_intent.succeeded.received", {
+            eventId,
+            paymentIntentId: pi.id,
+            latestChargeId:
+              typeof pi.latest_charge === "string" ? pi.latest_charge : null,
+            transferGroup: feeDetails.transferGroup,
+            sourceTransactionId: feeDetails.sourceTransactionId,
+            stripeProcessingFeeCents: feeDetails.stripeProcessingFeeCents,
+          });
           const result = await fulfillAssetPurchase(
             pi.id,
             req.nextUrl.origin,
             feeDetails.sourceTransactionId,
             {
-              skipSellerPayout: feeDetails.stripeProcessingFeeCents == null,
+              transferGroup: feeDetails.transferGroup,
               stripeProcessingFeeCents: feeDetails.stripeProcessingFeeCents,
             },
           );
-          console.log("Asset purchase fulfilled:", pi.id, result);
+          logMarketplacePayout("payment_intent.succeeded.fulfilled", {
+            eventId,
+            paymentIntentId: pi.id,
+            transferGroup: feeDetails.transferGroup,
+            result,
+          });
         }
         await logWebhookEvent(eventType, eventId, "success", { piId: pi.id });
         break;
@@ -789,17 +821,33 @@ export async function POST(req: NextRequest) {
             const feeDetails = await getPaymentIntentFeeDetails(
               charge.payment_intent,
             );
+            logMarketplacePayout("charge.updated.received", {
+              eventId,
+              paymentIntentId: charge.payment_intent,
+              chargeId: charge.id,
+              transferGroup: feeDetails.transferGroup,
+              sourceTransactionId: feeDetails.sourceTransactionId,
+              stripeProcessingFeeCents: feeDetails.stripeProcessingFeeCents,
+            });
             if (feeDetails.stripeProcessingFeeCents != null) {
               const payoutResult = await paySellersForAssetPurchase(
                 charge.payment_intent,
                 feeDetails.sourceTransactionId,
+                feeDetails.transferGroup,
                 feeDetails.stripeProcessingFeeCents,
               );
-              console.log(
-                "Asset purchase payout processed on charge.updated:",
-                charge.payment_intent,
+              logMarketplacePayout("charge.updated.payout_processed", {
+                eventId,
+                paymentIntentId: charge.payment_intent,
+                chargeId: charge.id,
                 payoutResult,
-              );
+              });
+            } else {
+              logMarketplacePayout("charge.updated.missing_fee_details", {
+                eventId,
+                paymentIntentId: charge.payment_intent,
+                chargeId: charge.id,
+              });
             }
           }
         }

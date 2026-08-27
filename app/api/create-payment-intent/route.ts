@@ -79,6 +79,7 @@ export async function POST(req: Request) {
 
     const feePercent = await getPlatformFeePercent();
     const platformFeeAmount = Math.floor((subtotalAmount * feePercent) / 100);
+    const transferGroup = `asset_purchase_${crypto.randomUUID()}`;
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: subtotalAmount,
@@ -86,6 +87,7 @@ export async function POST(req: Request) {
       automatic_payment_methods: {
         enabled: true,
       },
+      transfer_group: transferGroup,
       receipt_email: buyerEmail || undefined,
       // Tag the intent so the webhook knows this is a marketplace asset
       // purchase (vs. a credit pack / subscription).
@@ -96,6 +98,7 @@ export async function POST(req: Request) {
         platform_fee_percent: String(feePercent),
         platform_fee_cents: String(platformFeeAmount),
         total_cents: String(subtotalAmount),
+        transfer_group: transferGroup,
       },
     });
     console.log("SUCCESS: Payment intent created");
