@@ -50,17 +50,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { data: existingRelation, error: existingRelationError } =
+      await supabaseAdmin
+        .from("remix_relations")
+        .select("original_asset_id, derived_asset_id")
+        .eq("original_asset_id", original_asset_id)
+        .eq("derived_asset_id", derived_asset_id)
+        .maybeSingle();
+
+    if (existingRelationError) {
+      return NextResponse.json(
+        { error: existingRelationError.message },
+        { status: 500 },
+      );
+    }
+
+    if (existingRelation) {
+      return NextResponse.json({ success: true, duplicate: true });
+    }
+
     const { error: relationError } = await supabaseAdmin
       .from("remix_relations")
-      .upsert(
-        {
-          original_asset_id,
-          derived_asset_id,
-        },
-        {
-          onConflict: "original_asset_id,derived_asset_id",
-        },
-      );
+      .insert({
+        original_asset_id,
+        derived_asset_id,
+      });
 
     if (relationError) {
       return NextResponse.json(

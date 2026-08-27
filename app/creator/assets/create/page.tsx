@@ -31,12 +31,6 @@ import {
   MagicWand,
 } from "phosphor-react";
 
-const LICENSE_RANK: Record<string, number> = {
-  personal: 0,
-  commercial: 1,
-  "royalty-free": 2,
-};
-
 declare global {
   interface Window {
     __kaizoraDecisionLayerDrafts?: Record<string, any>;
@@ -199,90 +193,44 @@ export default function CreateAssetPage() {
       };
     }
 
-    let purchasedLicenses: any[] | null = null;
-    const preferredPurchasedLicensesQuery = await supabase
-      .from("purchased_licenses")
-      .select("license_slug, license_type_id")
-      .eq("buyer_id", user.id)
-      .eq("asset_id", originalAssetId);
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    purchasedLicenses = preferredPurchasedLicensesQuery.data;
-
-    if (
-      preferredPurchasedLicensesQuery.error &&
-      /license_slug/i.test(preferredPurchasedLicensesQuery.error.message || "")
-    ) {
-      const fallbackPurchasedLicensesQuery = await supabase
-        .from("purchased_licenses")
-        .select("license_type_id")
-        .eq("buyer_id", user.id)
-        .eq("asset_id", originalAssetId);
-
-      purchasedLicenses = fallbackPurchasedLicensesQuery.data;
-
-      logCreateAsset("submit.lineage_purchased_licenses_fallback", {
-        userId: user.id,
-        originalAssetId,
-        initialMessage: preferredPurchasedLicensesQuery.error.message,
-        fallbackMessage: fallbackPurchasedLicensesQuery.error?.message || null,
-      });
-    } else if (preferredPurchasedLicensesQuery.error) {
-      logCreateAsset("submit.lineage_purchased_licenses_failed", {
-        userId: user.id,
-        originalAssetId,
-        message: preferredPurchasedLicensesQuery.error.message,
-      });
-    }
-
-    const licenseTypeIds = Array.from(
-      new Set(
-        (purchasedLicenses || [])
-          .map((row: any) => row?.license_type_id)
-          .filter(Boolean),
-      ),
+    const remixRightsResponse = await fetch(
+      `/api/assets/${originalAssetId}/remix-rights`,
+      {
+        headers: session?.access_token
+          ? { Authorization: `Bearer ${session.access_token}` }
+          : undefined,
+      },
     );
 
-    const { data: licenseTypeRows, error: licenseTypeRowsError } =
-      licenseTypeIds.length > 0
-        ? await supabase
-            .from("license_types")
-            .select("id, slug")
-            .in("id", licenseTypeIds)
-        : { data: [], error: null as any };
+    const remixRightsPayload = await remixRightsResponse.json().catch(() => null);
 
-    if (licenseTypeRowsError) {
-      logCreateAsset("submit.lineage_license_types_failed", {
+    if (!remixRightsResponse.ok) {
+      logCreateAsset("submit.lineage_remix_rights_failed", {
         userId: user.id,
         originalAssetId,
-        message: licenseTypeRowsError.message,
-        licenseTypeIds,
+        status: remixRightsResponse.status,
+        message: remixRightsPayload?.error || "Unknown remix rights error",
       });
+      return normalizeLineagePayload(lineageRef.current);
     }
 
-    const slugByLicenseTypeId = new Map(
-      (licenseTypeRows || []).map((row: any) => [
-        row.id,
-        normalizeLicenseSlug(row.slug),
-      ]),
+    const heldLicense = normalizeLicenseSlug(
+      remixRightsPayload?.heldLicense || null,
     );
 
-    let strongestHeldLicense: string | null = null;
-    for (const licenseRow of purchasedLicenses || []) {
-      const directSlug = normalizeLicenseSlug((licenseRow as any)?.license_slug);
-      const joinedSlug = slugByLicenseTypeId.get(
-        (licenseRow as any)?.license_type_id,
-      );
-      const slug = directSlug || joinedSlug;
-      if (
-        slug &&
-        (strongestHeldLicense === null ||
-          LICENSE_RANK[slug] > LICENSE_RANK[strongestHeldLicense])
-      ) {
-        strongestHeldLicense = slug;
-      }
-    }
+    logCreateAsset("submit.lineage_remix_rights_loaded", {
+      userId: user.id,
+      originalAssetId,
+      heldLicense,
+      isOwner: remixRightsPayload?.isOwner ?? false,
+      canRemix: remixRightsPayload?.canRemix ?? false,
+    });
 
-    if (strongestHeldLicense === "commercial") {
+    if (heldLicense === "commercial") {
       return {
         originCreatorId:
           originalAsset.origin_creator_id || originalAsset.owner_id || user.id,
