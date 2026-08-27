@@ -18,6 +18,22 @@ export interface CoachingPhase {
   timeEstimate?: string;
   actions: string[];
 }
+export type FrameNoteSeverity = "critical" | "moderate" | "minor";
+
+/**
+ * One issue pinned to a position in the asset. `marker` is a timestamp for
+ * video and audio ("0:12"), a region for images ("upper-left quadrant"), or a
+ * passage for text ("Paragraph 3"); `seconds` is filled in only when the marker
+ * is a real clock position, so nothing renders a fake timeline for still media.
+ */
+export interface FrameNote {
+  marker: string;
+  seconds: number | null;
+  issueType: string;
+  severity: FrameNoteSeverity;
+  observation: string;
+  fix: string;
+}
 export interface PricingTier {
   tier: string;
   range: string;
@@ -88,6 +104,8 @@ export interface Evaluation {
     gapSummary: string;
     blindSpots: string[];
   };
+  // Frame/region-anchored issues — what coaching mode quotes positions from.
+  frameNotes?: FrameNote[];
   myRecommendation?: {
     verdict: "Ready" | "Refine" | "Explore" | "Flag";
     reasoning: string;

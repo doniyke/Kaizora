@@ -249,6 +249,8 @@ export async function POST(req: NextRequest) {
       whatIRead: textAnalysis.whatIRead,
       whatYouToldMe: textAnalysis.whatYouToldMe,
       realAlignment: textAnalysis.realAlignment,
+      // Passage-anchored issues (from Call 1)
+      frameNotes: textAnalysis.frameNotes,
       myRecommendation: textAnalysis.myRecommendation,
       exactEdits: textAnalysis.exactEdits,
       honestPricing: textAnalysis.honestPricing,

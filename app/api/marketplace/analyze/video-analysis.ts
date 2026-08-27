@@ -16,6 +16,7 @@ import {
   extractVideoFrames,
   extractAudioTrack,
 } from "@/app/api/decision-layer/utils/frame-extractor";
+import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
 
 const genai = getGoogleAiClient();
 const MARKETPLACE_ANALYSIS_MODEL = "gemini-3.1-pro-preview";
@@ -44,7 +45,7 @@ export async function analyzeVideoCommerce(
     const extraction = await extractVideoFrames(videoBuffer, file.name || "upload.mp4", 20);
     frames = extraction.frames.map((f) => ({
       base64: f.base64,
-      timestamp: parseFloat(f.timestamp.replace(":", "")),
+      timestamp: parseMarkerSeconds(f.timestamp) ?? 0,
     }));
     durationRaw = extraction.duration;
   } catch (e) {

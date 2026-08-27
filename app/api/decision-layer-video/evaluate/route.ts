@@ -22,6 +22,7 @@ import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { maskSecret } from "@/lib/replicateDebug";
 import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 const GOOGLE_AI_DEBUG_LABEL = getGoogleAiProviderDebugLabel();
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
     );
     const frames = extraction.frames.map((f) => ({
       base64: f.base64,
-      timestamp: parseFloat(f.timestamp.replace(":", "")),
+      timestamp: parseMarkerSeconds(f.timestamp) ?? 0,
     }));
     const durationSeconds = extraction.duration;
     console.log(
@@ -289,6 +290,8 @@ demandLevel:
       whatISaw: videoAnalysis.whatISaw,
       whatYouToldMe: videoAnalysis.whatYouToldMe,
       realAlignment: videoAnalysis.realAlignment,
+      // ─── TIMESTAMPED FRAME ISSUES (from Call 1) ───────────
+      frameNotes: videoAnalysis.frameNotes,
       myRecommendation: videoAnalysis.myRecommendation,
       exactEdits: videoAnalysis.exactEdits,
       honestPricing: videoAnalysis.honestPricing,

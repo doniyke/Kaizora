@@ -72,14 +72,21 @@ const RemixStudioActionSkeleton = () => (
   </div>
 );
 // ─── URL detection ───────────────────────────────────────────────────────
-const formatMessageWithLinks = (text: string) => {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = text.split(urlRegex);
-  return parts.map((part, index) => {
-    if (part.match(urlRegex)) {
+// Agent replies are plain text rendered with `whitespace-pre-wrap`, so anything
+// the model emits as markdown used to show up as literal asterisks. Coaching
+// mode now answers with anchored notes ("[0:12] Motion (critical) — ..."), so
+// the renderer resolves inline emphasis and lifts the position marker out of
+// the line where a creator can scan for it.
+const URL_REGEX = /(https?:\/\/[^\s]+)/g;
+const LINE_MARKER_REGEX = /^(\s*)(\[[^\]\n]{1,48}\])(.*)$/;
+
+const renderInlineText = (text: string, keyPrefix: string) =>
+  text.split(URL_REGEX).map((part, index) => {
+    const key = `${keyPrefix}-${index}`;
+    if (part.match(URL_REGEX)) {
       return (
         <a
-          key={index}
+          key={key}
           href={part}
           target="_blank"
           rel="noopener noreferrer"
@@ -89,9 +96,39 @@ const formatMessageWithLinks = (text: string) => {
         </a>
       );
     }
-    return <span key={index}>{part}</span>;
+    return (
+      <span key={key}>
+        {part.split(/(\*\*[^*\n]+\*\*)/g).map((segment, segIndex) =>
+          segment.startsWith("**") && segment.endsWith("**") ? (
+            <strong key={`${key}-b${segIndex}`} className="font-medium">
+              {segment.slice(2, -2)}
+            </strong>
+          ) : (
+            <span key={`${key}-t${segIndex}`}>{segment}</span>
+          ),
+        )}
+      </span>
+    );
   });
-};
+
+const formatMessageWithLinks = (text: string) =>
+  text.split("\n").map((line, index) => {
+    const marker = line.match(LINE_MARKER_REGEX);
+    return (
+      <span key={index}>
+        {index > 0 ? "\n" : ""}
+        {marker ? (
+          <>
+            {marker[1]}
+            <span className="text-red-400 font-mono">{marker[2]}</span>
+            {renderInlineText(marker[3], `l${index}`)}
+          </>
+        ) : (
+          renderInlineText(line, `l${index}`)
+        )}
+      </span>
+    );
+  });
 
 const mapRawContentTypeToFileMode = (
   rawType?: string | null,
@@ -1278,7 +1315,15 @@ function DecisionLayerFlowContent() {
             ...prev,
             { role: "agent", content: data.message },
           ]);
-          speakText(data.message);
+          // The notes are long and full of markers now — reading them aloud
+          // verbatim is unusable, so speak the lead-in and let the text carry
+          // the detail (same pattern as the remix plan).
+          const noteCount = evaluation?.frameNotes?.length || 0;
+          speakText(
+            noteCount > 0
+              ? `I've written up ${noteCount} issue${noteCount === 1 ? "" : "s"} with the exact spot each one shows up and how to fix it. They're below.`
+              : "I've written up the full fix notes below.",
+          );
           setShowButtons(true);
           setButtons([
             {

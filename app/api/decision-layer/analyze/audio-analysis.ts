@@ -2,6 +2,11 @@ import { disableGeminiFallback, GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import type { FrameNote } from "@/lib/decisionLayerEvaluation";
+import {
+  formatMarkerSeconds,
+  normalizeFrameNotes,
+} from "@/lib/decisionLayerFrameNotes";
 import { logReplicateError, maskSecret } from "@/lib/replicateDebug";
 const genai = getGoogleAiClient();
 const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
@@ -265,6 +270,8 @@ export interface AudioAnalysisResult {
     buyerType: string;
   };
   realAlignment: RealAlignment;
+  // Section-anchored issues — coaching mode quotes these timestamps back
+  frameNotes: FrameNote[];
   myRecommendation: {
     verdict: "Ready" | "Refine" | "Explore" | "Flag";
     reasoning: string;
@@ -510,7 +517,11 @@ async function describeAudio(
   speech: { hasSpeech: boolean; transcript: string },
   creatorContext?: CreatorContext,
   knowledgeTier?: string,
-): Promise<{ description: string; whatIHeard: WhatIHeard }> {
+): Promise<{
+  description: string;
+  whatIHeard: WhatIHeard;
+  frameNotes: FrameNote[];
+}> {
   console.log(`  → ${AI_PROVIDER_LABEL} Call 1: Audio description from ML data...`);
 
   const contextSection = creatorContext
@@ -545,6 +556,18 @@ STRUCTURE:
 - Sections: ${structure.structure.length > 0 ? structure.structure.map((s) => `${s.section} (${s.startTime.toFixed(1)}s-${s.endTime.toFixed(1)}s)`).join(", ") : "No sections detected"}
 
 SPEECH: ${speech.hasSpeech ? `Detected — "${speech.transcript.slice(0, 200)}"` : "No speech detected"}
+
+SECTION TIMESTAMPS (the only positions you may reference in timeline_notes):
+${
+  structure.structure.length > 0
+    ? structure.structure
+        .map(
+          (s) =>
+            `- ${formatMarkerSeconds(s.startTime)}–${formatMarkerSeconds(s.endTime)} (${s.section})`,
+        )
+        .join("\n")
+    : "- No sections detected — leave timeline_notes empty"
+}
 `;
 
   const prompt = `
@@ -575,8 +598,13 @@ Respond in this EXACT JSON:
     "tonality": "<Key, harmonic character, chord mood. e.g. 'C minor, melancholic progression, minor-key emotional movement'>",
     "production": "<Mix quality assessment based on engagement/approachability scores and genre standards. e.g. 'Clean mix with wide stereo field, well-balanced low end, professional mastering'>",
     "mood": "<Combine detected moods into a vivid atmosphere description. e.g. 'Contemplative and cinematic, slowly building from intimate to expansive'>"
-  }
-}`;
+  },
+  "timeline_notes": [
+    { "marker": "<a section range copied exactly from SECTION TIMESTAMPS above, e.g. '0:00–0:14'>", "issueType": "<Mix | Arrangement | Dynamics | Transition | Loop point | Vocal | Noise | Pacing>", "severity": "<critical | moderate | minor>", "observation": "<what a buyer would flag in that section, grounded in the ML data — flat dynamics, abrupt transition, unusable loop point, muddy low end>", "fix": "<the exact production move that fixes that section>" }
+  ]
+}
+
+TIMELINE NOTES RULES: 3-6 entries, worst first, each pinned to a real section range from the list above. Never invent a timestamp that is not in that list. If the sections are clean, return an empty array.`;
 
   const descModel = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
@@ -607,6 +635,7 @@ Respond in this EXACT JSON:
         classification.moods.map((m) => m.mood).join(", ") ||
         "See mood analysis",
     },
+    frameNotes: normalizeFrameNotes(result.timeline_notes),
   };
 }
 
@@ -1057,7 +1086,7 @@ if (classification.genres.length === 0 && structure.bpm === 0) {
   throw new Error("NEEDS_REVIEW: ML models returned no data — confidence 0. Re-upload audio in MP3 or WAV format.");
 }
   // ═══ AI Call 1: Description ═══
-  const { description, whatIHeard } = await describeAudio(
+  const { description, whatIHeard, frameNotes } = await describeAudio(
     classification,
     structure,
     speech,
@@ -1217,6 +1246,7 @@ const pricingTiers = shouldShowPricing ? [
       buyerType: creatorContext?.buyer || "not specified",
     },
     realAlignment,
+    frameNotes,
     myRecommendation: {
      verdict:
   alignmentVerdict === "monetize-now" ? "Ready"

@@ -259,6 +259,8 @@ export async function POST(req: NextRequest) {
       whatIHeard: audioAnalysis.whatIHeard,
       whatYouToldMe: audioAnalysis.whatYouToldMe,
       realAlignment: audioAnalysis.realAlignment,
+      // Section-anchored issues (from Call 1)
+      frameNotes: audioAnalysis.frameNotes,
       myRecommendation: audioAnalysis.myRecommendation,
       exactEdits: audioAnalysis.exactEdits,
       honestPricing: audioAnalysis.honestPricing,
