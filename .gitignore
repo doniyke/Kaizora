@@ -9,7 +9,7 @@ pnpm-lock.yaml.next/
 !.env.production.example 
 vertex-api-file.json 
 gen-lang-client-*.json    
-vertex.json 
+vertex.json  
    
     
  
