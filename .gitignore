@@ -6,12 +6,8 @@ pnpm-lock.yaml.next/
 .env.*
 !.env.example 
 !.env.staging.example
+
 !.env.production.example 
 vertex-api-file.json  
 gen-lang-client-*.json     
-vertex.json  
-   
-    
-   
- 
- 
+vertex.json 
