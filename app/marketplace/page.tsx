@@ -56,10 +56,14 @@ import {
   type AssetMedia,
 } from "@/lib/assetMedia";
 import BlueprintBadge from "@/app/components/BlueprintBadge";
+import BlueprintEditor from "@/app/components/BlueprintEditor";
 import {
   BLUEPRINT_FILTER_OPTIONS,
+  blueprintDraftToPayload,
   matchesBlueprintFilter,
+  validateBlueprintDraft,
   type BlueprintAccessMode,
+  type BlueprintDraft,
   type BlueprintFilter,
 } from "@/lib/blueprints";
 
@@ -199,6 +203,10 @@ type CommerceMeta = {
   // suggestion at publish time, since only slugs match the category filter.
   category?: string;
   subcategory?: string;
+  // Blueprint written in the upload modal. It can't be saved yet — a blueprint
+  // hangs off an asset id and the upload only has a temp asset — so it rides
+  // along here and is attached when the temp asset is materialized.
+  blueprint?: BlueprintDraft | null;
 };
 
 type ListingAssetRecord = {
@@ -457,6 +465,10 @@ export default function MarketplacePage() {
   const [uploadCategory, setUploadCategory] = useState("");
   const [uploadSubcategory, setUploadSubcategory] = useState("");
   const [uploadTagInput, setUploadTagInput] = useState("");
+  // Optional blueprint for the upload. null = none attached.
+  const [uploadBlueprint, setUploadBlueprint] = useState<BlueprintDraft | null>(
+    null,
+  );
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [uploadPayoutStatus, setUploadPayoutStatus] =
@@ -1781,7 +1793,58 @@ export default function MarketplacePage() {
       });
     }
 
+    await attachBlueprintToAsset(assetRow.id, meta.blueprint);
+
     return { assetRow, tempAsset };
+  }
+
+  /**
+   * Saves the blueprint written in the upload modal, once the asset row it
+   * hangs off exists. Every publish path materializes through
+   * `materializeTempAsset`, so attaching it there covers all of them.
+   *
+   * A failure here must not sink a publish that already succeeded — the asset
+   * is live by this point — so it surfaces as a toast and the creator can
+   * finish the blueprint from the asset page.
+   */
+  async function attachBlueprintToAsset(
+    assetId: string,
+    draft?: BlueprintDraft | null,
+  ) {
+    if (!draft) return;
+
+    try {
+      const accessToken =
+        authToken ||
+        (await supabase.auth.getSession()).data.session?.access_token;
+
+      const response = await fetch("/api/blueprints", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          ...blueprintDraftToPayload(draft),
+          asset_id: assetId,
+        }),
+      });
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        showGlobalToast(
+          "error",
+          `Asset published, but the blueprint failed to save: ${
+            payload.error || "unknown error"
+          }`,
+        );
+      }
+    } catch {
+      showGlobalToast(
+        "error",
+        "Asset published, but the blueprint failed to save. Add it from the asset page.",
+      );
+    }
   }
 
   async function cleanupTempAsset(
@@ -1901,6 +1964,7 @@ export default function MarketplacePage() {
     setUploadCategory("");
     setUploadSubcategory("");
     setUploadTagInput("");
+    setUploadBlueprint(null);
     setUploadError("");
     setUploadPayoutError("");
     setUploadPayoutConnecting(false);
@@ -2011,6 +2075,16 @@ export default function MarketplacePage() {
       );
       return;
     }
+    // Catch a half-filled blueprint here rather than at publish time, which is
+    // minutes later and past the point where the creator is still looking at
+    // the form.
+    if (uploadBlueprint) {
+      const blueprintProblem = validateBlueprintDraft(uploadBlueprint);
+      if (blueprintProblem) {
+        setUploadError(blueprintProblem);
+        return;
+      }
+    }
 
     setUploading(true);
     setUploadError("");
@@ -2081,6 +2155,7 @@ export default function MarketplacePage() {
         contentType: formatMarketplaceContentTypeLabel(actualContentType),
         preview: uploadFilePreview || tempStorageUrl(fileName),
         imageFit,
+        blueprint: uploadBlueprint,
       };
       updateTempMetaCache(tempAssetRow.id, capturedMeta);
 
@@ -3726,15 +3801,21 @@ export default function MarketplacePage() {
           UPLOAD MODAL
       ═══════════════════════════════════════════════ */}
       {uploadOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          data-lenis-prevent
+        >
           <div
             className="absolute inset-0 bg-black/80 backdrop-blur-md"
             onClick={() => !uploading && setUploadOpen(false)}
           />
 
-          <div className="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-[#0d0d0d] border border-white/[0.09] rounded-2xl shadow-2xl shadow-black/70">
+          {/* Height is capped in dvh, not vh: on mobile browsers vh measures the
+              viewport with the address bar hidden, which pushed the bottom of
+              this modal past the screen with no way to reach it. */}
+          <div className="relative flex w-full max-w-5xl max-h-[92dvh] flex-col overflow-hidden bg-[#0d0d0d] border border-white/[0.09] rounded-2xl shadow-2xl shadow-black/70">
             {/* Modal header */}
-            <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-[#0d0d0d] border-b border-white/[0.06]">
+            <div className="flex flex-shrink-0 items-center justify-between px-6 py-4 bg-[#0d0d0d] border-b border-white/[0.06]">
               <div>
                 <p className="text-[15px] font-bold text-white">
                   Upload Content
@@ -3753,388 +3834,409 @@ export default function MarketplacePage() {
               )}
             </div>
 
-            <form onSubmit={handleUpload} className="p-6 lg:p-7">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="space-y-5 lg:col-span-7">
-                  {/* Title */}
-                  <FieldGroup label="Title" required>
-                    <input
-                      type="text"
-                      value={uploadTitle}
-                      onChange={(e) => setUploadTitle(e.target.value)}
-                      placeholder="My Amazing AI Creation"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 transition-all"
-                    />
-                  </FieldGroup>
-
-                  {/* Description */}
-                  <FieldGroup label="Description">
-                    <div className="relative">
-                      <textarea
-                        value={uploadDesc}
-                        onChange={(e) =>
-                          setUploadDesc(e.target.value.slice(0, 1000))
-                        }
-                        placeholder="Tell us about your creation..."
-                        rows={5}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 transition-all resize-none"
+            <form
+              onSubmit={handleUpload}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 lg:p-7"
+                data-lenis-prevent
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="space-y-5 lg:col-span-7">
+                    {/* Title */}
+                    <FieldGroup label="Title" required>
+                      <input
+                        type="text"
+                        value={uploadTitle}
+                        onChange={(e) => setUploadTitle(e.target.value)}
+                        placeholder="My Amazing AI Creation"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 transition-all"
                       />
-                      <span className="absolute bottom-2.5 right-3 text-[10px] text-gray-700">
-                        {uploadDesc.length}/1000
-                      </span>
-                    </div>
-                  </FieldGroup>
+                    </FieldGroup>
 
-                  {/* File upload */}
-                  <FieldGroup label="File" required>
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all ${
-                        uploadFile
-                          ? "border-red-500/30 bg-red-500/[0.06]"
-                          : "border-white/[0.09] bg-white/[0.03] hover:border-white/[0.15] hover:bg-white/[0.05]"
-                      }`}
-                    >
-                      <Upload
-                        className={`w-4 h-4 flex-shrink-0 ${uploadFile ? "text-red-400" : "text-gray-600"}`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-[13px] truncate ${uploadFile ? "text-white" : "text-gray-500"}`}
-                        >
-                          {uploadFile ? uploadFile.name : "Choose file"}
-                        </p>
-                        <p className="text-[10px] text-gray-700 mt-0.5">
-                          Max size: 20 MB · Images: min {IMAGE_UPLOAD_RULES.minWidth}x{IMAGE_UPLOAD_RULES.minHeight}
-                        </p>
+                    {/* Description */}
+                    <FieldGroup label="Description">
+                      <div className="relative">
+                        <textarea
+                          value={uploadDesc}
+                          onChange={(e) =>
+                            setUploadDesc(e.target.value.slice(0, 1000))
+                          }
+                          placeholder="Tell us about your creation..."
+                          rows={5}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 transition-all resize-none"
+                        />
+                        <span className="absolute bottom-2.5 right-3 text-[10px] text-gray-700">
+                          {uploadDesc.length}/1000
+                        </span>
                       </div>
-                      {uploadFile && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
+                    </FieldGroup>
+
+                    {/* File upload */}
+                    <FieldGroup label="File" required>
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all ${
+                          uploadFile
+                            ? "border-red-500/30 bg-red-500/[0.06]"
+                            : "border-white/[0.09] bg-white/[0.03] hover:border-white/[0.15] hover:bg-white/[0.05]"
+                        }`}
+                      >
+                        <Upload
+                          className={`w-4 h-4 flex-shrink-0 ${uploadFile ? "text-red-400" : "text-gray-600"}`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-[13px] truncate ${uploadFile ? "text-white" : "text-gray-500"}`}
+                          >
+                            {uploadFile ? uploadFile.name : "Choose file"}
+                          </p>
+                          <p className="text-[10px] text-gray-700 mt-0.5">
+                            Max size: 20 MB · Images: min {IMAGE_UPLOAD_RULES.minWidth}x{IMAGE_UPLOAD_RULES.minHeight}
+                          </p>
+                        </div>
+                        {uploadFile && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setUploadFile(null);
+                              if (fileInputRef.current) {
+                                fileInputRef.current.value = "";
+                              }
+                            }}
+                            className="w-5 h-5 flex items-center justify-center rounded-full bg-white/[0.08] text-gray-400 hover:text-white hover:bg-white/[0.15] transition-all flex-shrink-0"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0] ?? null;
+                          if (!f) {
                             setUploadFile(null);
+                            setUploadFilePreview(null);
+                            setUploadError("");
+                            return;
+                          }
+
+                          try {
+                            await validateUploadFile(f, uploadContentType);
+                            setUploadFile(f);
+                            setUploadFilePreview(URL.createObjectURL(f));
+                            setUploadError("");
+                          } catch (error: any) {
+                            setUploadFile(null);
+                            setUploadFilePreview(null);
+                            const message =
+                              error?.message || "That file cannot be uploaded.";
+                            setUploadError(message);
+                            showGlobalToast("error", message);
                             if (fileInputRef.current) {
                               fileInputRef.current.value = "";
                             }
-                          }}
-                          className="w-5 h-5 flex items-center justify-center rounded-full bg-white/[0.08] text-gray-400 hover:text-white hover:bg-white/[0.15] transition-all flex-shrink-0"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0] ?? null;
-                        if (!f) {
-                          setUploadFile(null);
-                          setUploadFilePreview(null);
-                          setUploadError("");
-                          return;
-                        }
-
-                        try {
-                          await validateUploadFile(f, uploadContentType);
-                          setUploadFile(f);
-                          setUploadFilePreview(URL.createObjectURL(f));
-                          setUploadError("");
-                        } catch (error: any) {
-                          setUploadFile(null);
-                          setUploadFilePreview(null);
-                          const message =
-                            error?.message || "That file cannot be uploaded.";
-                          setUploadError(message);
-                          showGlobalToast("error", message);
-                          if (fileInputRef.current) {
-                            fileInputRef.current.value = "";
-                          }
-                        }
-                      }}
-                    />
-                  </FieldGroup>
-
-                  {/* Marketplace category — searchable, and the value the
-                      marketplace category filter matches on. */}
-                  <FieldGroup label="Category">
-                    <CategoryPicker
-                      category={uploadCategory}
-                      subcategory={uploadSubcategory}
-                      triggerClassName="px-3.5 py-2.5 rounded-xl bg-white/[0.04] text-[13px]"
-                      onChange={({ category, subcategory }) => {
-                        setUploadCategory(category);
-                        setUploadSubcategory(subcategory);
-                      }}
-                    />
-                  </FieldGroup>
-
-                  {/* Tags */}
-                  <FieldGroup
-                    label={`Tags (Max 10)${uploadTags.length > 0 ? ` · ${uploadTags.length}/10` : ""}`}
-                  >
-                    <div className="flex gap-2 mb-2">
-                      <input
-                        type="text"
-                        value={uploadTagInput}
-                        onChange={(e) => setUploadTagInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addTag();
                           }
                         }}
-                        placeholder="Add a tag..."
-                        className="flex-1 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 transition-all"
                       />
-                      <button
-                        type="button"
-                        onClick={addTag}
-                        disabled={
-                          !uploadTagInput.trim() || uploadTags.length >= 10
-                        }
-                        className="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.1] text-[13px] text-gray-300 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1.5"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Add
-                      </button>
-                    </div>
-                    {uploadTags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {uploadTags.map((t) => (
-                          <span
-                            key={t}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-300 text-[11px] font-medium"
-                          >
-                            <Tag className="w-2.5 h-2.5" />
-                            {t}
-                            <button
-                              type="button"
-                              onClick={() => removeTag(t)}
-                              className="ml-0.5 text-red-400/60 hover:text-red-300 transition-colors"
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          </span>
-                        ))}
+                    </FieldGroup>
+
+                    {/* Marketplace category — searchable, and the value the
+                        marketplace category filter matches on. */}
+                    <FieldGroup label="Category">
+                      <CategoryPicker
+                        category={uploadCategory}
+                        subcategory={uploadSubcategory}
+                        triggerClassName="px-3.5 py-2.5 rounded-xl bg-white/[0.04] text-[13px]"
+                        onChange={({ category, subcategory }) => {
+                          setUploadCategory(category);
+                          setUploadSubcategory(subcategory);
+                        }}
+                      />
+                    </FieldGroup>
+
+                    {/* Tags */}
+                    <FieldGroup
+                      label={`Tags (Max 10)${uploadTags.length > 0 ? ` · ${uploadTags.length}/10` : ""}`}
+                    >
+                      <div className="flex gap-2 mb-2">
+                        <input
+                          type="text"
+                          value={uploadTagInput}
+                          onChange={(e) => setUploadTagInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              addTag();
+                            }
+                          }}
+                          placeholder="Add a tag..."
+                          className="flex-1 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={addTag}
+                          disabled={
+                            !uploadTagInput.trim() || uploadTags.length >= 10
+                          }
+                          className="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.1] text-[13px] text-gray-300 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add
+                        </button>
                       </div>
-                    )}
-                  </FieldGroup>
-                </div>
+                      {uploadTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {uploadTags.map((t) => (
+                            <span
+                              key={t}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-300 text-[11px] font-medium"
+                            >
+                              <Tag className="w-2.5 h-2.5" />
+                              {t}
+                              <button
+                                type="button"
+                                onClick={() => removeTag(t)}
+                                className="ml-0.5 text-red-400/60 hover:text-red-300 transition-colors"
+                              >
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </FieldGroup>
+                  </div>
 
-                <div className="space-y-5 lg:col-span-5">
-                  {/* Content Type */}
-                  <FieldGroup label="Content Type" required>
-                    <div className="relative">
-                      <select
-                        value={uploadContentType}
-                        onChange={(e) => setUploadContentType(e.target.value)}
-                        className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-gray-300 focus:outline-none focus:ring-1 focus:ring-red-500/30 appearance-none cursor-pointer transition-all hover:border-white/[0.14]"
-                      >
-                        {UPLOAD_CONTENT_TYPES.map((t) => (
-                          <option key={t} value={t} className="bg-[#111]">
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600 pointer-events-none" />
-                    </div>
-                  </FieldGroup>
-
-                  {/* AI Model */}
-                  <FieldGroup label="AI Model Used" required>
-                    <ComboBox
-                      value={uploadAiModel}
-                      options={AI_MODELS}
-                      onChange={setUploadAiModel}
-                      placeholder="Select or type AI model"
-                    />
-                  </FieldGroup>
-
-                  {/* License + Free toggle */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <FieldGroup label="License Type" required>
+                  <div className="space-y-5 lg:col-span-5">
+                    {/* Content Type */}
+                    <FieldGroup label="Content Type" required>
                       <div className="relative">
                         <select
-                          value={uploadLicense}
-                          onChange={(e) => setUploadLicense(e.target.value)}
-                          className="w-full px-3 py-2.5 pr-8 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[12px] text-gray-300 focus:outline-none focus:ring-1 focus:ring-red-500/30 appearance-none cursor-pointer transition-all hover:border-white/[0.14]"
+                          value={uploadContentType}
+                          onChange={(e) => setUploadContentType(e.target.value)}
+                          className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-gray-300 focus:outline-none focus:ring-1 focus:ring-red-500/30 appearance-none cursor-pointer transition-all hover:border-white/[0.14]"
                         >
-                          {getLicenseOptions().map((l) => (
-                            <option
-                              key={l.value}
-                              value={l.value}
-                              className="bg-[#111]"
-                            >
-                              {l.label}
+                          {UPLOAD_CONTENT_TYPES.map((t) => (
+                            <option key={t} value={t} className="bg-[#111]">
+                              {t}
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-600 pointer-events-none" />
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600 pointer-events-none" />
                       </div>
                     </FieldGroup>
 
-                    <FieldGroup label="Pricing">
-                      <div className="flex flex-col gap-2">
-                        <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                          <div
-                            onClick={() => setUploadFree((p) => !p)}
-                            className={`relative w-9 h-5 rounded-full border transition-all ${uploadFree ? "bg-red-500 border-red-500" : "bg-white/[0.07] border-white/[0.12]"}`}
+                    {/* AI Model */}
+                    <FieldGroup label="AI Model Used" required>
+                      <ComboBox
+                        value={uploadAiModel}
+                        options={AI_MODELS}
+                        onChange={setUploadAiModel}
+                        placeholder="Select or type AI model"
+                      />
+                    </FieldGroup>
+
+                    {/* License + Free toggle */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <FieldGroup label="License Type" required>
+                        <div className="relative">
+                          <select
+                            value={uploadLicense}
+                            onChange={(e) => setUploadLicense(e.target.value)}
+                            className="w-full px-3 py-2.5 pr-8 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[12px] text-gray-300 focus:outline-none focus:ring-1 focus:ring-red-500/30 appearance-none cursor-pointer transition-all hover:border-white/[0.14]"
                           >
-                            <div
-                              className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${uploadFree ? "left-[18px]" : "left-0.5"}`}
-                            />
-                          </div>
-                          <span className="text-[12px] text-gray-400">
-                            Free Content
-                          </span>
-                        </label>
-                        {!uploadFree && (
-                          <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 text-[13px]">
-                              $
-                            </span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={uploadPrice}
-                              onChange={(e) => setUploadPrice(e.target.value)}
-                              placeholder="0.00"
-                              className="w-full pl-6 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 transition-all"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </FieldGroup>
-                  </div>
+                            {getLicenseOptions().map((l) => (
+                              <option
+                                key={l.value}
+                                value={l.value}
+                                className="bg-[#111]"
+                              >
+                                {l.label}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-600 pointer-events-none" />
+                        </div>
+                      </FieldGroup>
 
-                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] font-semibold text-gray-300">
-                          Stripe payout status
-                        </p>
-                        <p className="text-[11px] text-gray-600 mt-1">
-                          {uploadNeedsPayoutSetup
-                            ? "Connect Stripe in order to receive payouts."
-                            : "Free uploads can continue without Stripe. Connect it if you plan to sell paid content."}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setShowUploadPayoutInfo((previous) => !previous)
-                        }
-                        className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/[0.1] bg-white/[0.04] text-gray-400 hover:text-white hover:border-white/[0.16] transition-all"
-                        aria-label="Why Stripe payout setup is required"
-                      >
-                        <Info className="w-3.5 h-3.5" />
-                      </button>
+                      <FieldGroup label="Pricing">
+                        <div className="flex flex-col gap-2">
+                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                            <div
+                              onClick={() => setUploadFree((p) => !p)}
+                              className={`relative w-9 h-5 rounded-full border transition-all ${uploadFree ? "bg-red-500 border-red-500" : "bg-white/[0.07] border-white/[0.12]"}`}
+                            >
+                              <div
+                                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${uploadFree ? "left-[18px]" : "left-0.5"}`}
+                              />
+                            </div>
+                            <span className="text-[12px] text-gray-400">
+                              Free Content
+                            </span>
+                          </label>
+                          {!uploadFree && (
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 text-[13px]">
+                                $
+                              </span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={uploadPrice}
+                                onChange={(e) => setUploadPrice(e.target.value)}
+                                placeholder="0.00"
+                                className="w-full pl-6 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 transition-all"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </FieldGroup>
                     </div>
 
-                    {showUploadPayoutInfo && (
-                      <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5">
-                        <p className="text-[11px] text-sky-100 leading-5">
-                          Connect Stripe before listing paid content so we can
-                          send your payout automatically after each sale.
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex h-2.5 w-2.5 rounded-full ${
-                            uploadPayoutLoading
-                              ? "bg-amber-400"
-                              : uploadPayoutStatus === "completed"
-                                ? "bg-emerald-400"
-                                : uploadPayoutStatus === "pending"
-                                  ? "bg-amber-400"
-                                  : "bg-red-400"
-                          }`}
-                        />
-                        <div className="text-[12px]">
-                          <p className="font-medium text-white">
-                            {uploadPayoutLoading
-                              ? "Checking Stripe payout status..."
-                              : uploadPayoutStatus === "completed"
-                                ? "Stripe payouts connected"
-                                : uploadPayoutStatus === "pending"
-                                  ? "Stripe setup still needs completion"
-                                  : "Stripe payouts not connected"}
+                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[11px] font-semibold text-gray-300">
+                            Stripe payout status
                           </p>
-                          <p className="text-gray-500 mt-0.5">
-                            {uploadPayoutLoading
-                              ? "Please wait while we verify your account."
-                              : uploadPayoutStatus === "completed"
-                                ? "Paid uploads are enabled for this account."
-                                : uploadPayoutStatus === "pending"
-                                  ? "Finish the missing Stripe details to enable paid uploads."
-                                  : "Connect Stripe in order to receive payouts."}
+                          <p className="text-[11px] text-gray-600 mt-1">
+                            {uploadNeedsPayoutSetup
+                              ? "Connect Stripe in order to receive payouts."
+                              : "Free uploads can continue without Stripe. Connect it if you plan to sell paid content."}
                           </p>
                         </div>
-                      </div>
-
-                      {uploadPayoutStatus !== "completed" && (
                         <button
                           type="button"
-                          onClick={handleUploadPayoutConnect}
-                          disabled={uploadPayoutLoading || uploadPayoutConnecting}
-                          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-white/[0.12] bg-white/[0.05] text-[12px] font-semibold text-white hover:bg-white/[0.1] hover:border-white/[0.2] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                          onClick={() =>
+                            setShowUploadPayoutInfo((previous) => !previous)
+                          }
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/[0.1] bg-white/[0.04] text-gray-400 hover:text-white hover:border-white/[0.16] transition-all"
+                          aria-label="Why Stripe payout setup is required"
                         >
-                          {uploadPayoutConnecting ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : null}
-                          {uploadPayoutStatus === "pending"
-                            ? "Finish Stripe payout setup"
-                            : "Connect Stripe payout"}
+                          <Info className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+
+                      {showUploadPayoutInfo && (
+                        <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5">
+                          <p className="text-[11px] text-sky-100 leading-5">
+                            Connect Stripe before listing paid content so we can
+                            send your payout automatically after each sale.
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex h-2.5 w-2.5 rounded-full ${
+                              uploadPayoutLoading
+                                ? "bg-amber-400"
+                                : uploadPayoutStatus === "completed"
+                                  ? "bg-emerald-400"
+                                  : uploadPayoutStatus === "pending"
+                                    ? "bg-amber-400"
+                                    : "bg-red-400"
+                            }`}
+                          />
+                          <div className="text-[12px]">
+                            <p className="font-medium text-white">
+                              {uploadPayoutLoading
+                                ? "Checking Stripe payout status..."
+                                : uploadPayoutStatus === "completed"
+                                  ? "Stripe payouts connected"
+                                  : uploadPayoutStatus === "pending"
+                                    ? "Stripe setup still needs completion"
+                                    : "Stripe payouts not connected"}
+                            </p>
+                            <p className="text-gray-500 mt-0.5">
+                              {uploadPayoutLoading
+                                ? "Please wait while we verify your account."
+                                : uploadPayoutStatus === "completed"
+                                  ? "Paid uploads are enabled for this account."
+                                  : uploadPayoutStatus === "pending"
+                                    ? "Finish the missing Stripe details to enable paid uploads."
+                                    : "Connect Stripe in order to receive payouts."}
+                            </p>
+                          </div>
+                        </div>
+
+                        {uploadPayoutStatus !== "completed" && (
+                          <button
+                            type="button"
+                            onClick={handleUploadPayoutConnect}
+                            disabled={uploadPayoutLoading || uploadPayoutConnecting}
+                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-white/[0.12] bg-white/[0.05] text-[12px] font-semibold text-white hover:bg-white/[0.1] hover:border-white/[0.2] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                          >
+                            {uploadPayoutConnecting ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : null}
+                            {uploadPayoutStatus === "pending"
+                              ? "Finish Stripe payout setup"
+                              : "Connect Stripe payout"}
+                          </button>
+                        )}
+                      </div>
+
+                      {uploadPayoutError && (
+                        <p className="text-[11px] text-red-300">{uploadPayoutError}</p>
                       )}
                     </div>
 
-                    {uploadPayoutError && (
-                      <p className="text-[11px] text-red-300">{uploadPayoutError}</p>
-                    )}
-                  </div>
+                    {/* Year */}
+                    <FieldGroup label="Year Created (Optional)">
+                      <input
+                        type="number"
+                        min="2020"
+                        max={new Date().getFullYear()}
+                        value={uploadYear}
+                        onChange={(e) => setUploadYear(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white focus:outline-none focus:ring-1 focus:ring-red-500/30 transition-all"
+                      />
+                    </FieldGroup>
 
-                  {/* Year */}
-                  <FieldGroup label="Year Created (Optional)">
-                    <input
-                      type="number"
-                      min="2020"
-                      max={new Date().getFullYear()}
-                      value={uploadYear}
-                      onChange={(e) => setUploadYear(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white focus:outline-none focus:ring-1 focus:ring-red-500/30 transition-all"
-                    />
-                  </FieldGroup>
-
-                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-                    <p className="text-[11px] font-semibold text-gray-300 mb-1">
-                      Upload checklist
-                    </p>
-                    <p className="text-[11px] text-gray-600">
-                      Set an AI model, choose a license, and add clear tags for
-                      better marketplace discovery.
-                    </p>
+                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+                      <p className="text-[11px] font-semibold text-gray-300 mb-1">
+                        Upload checklist
+                      </p>
+                      <p className="text-[11px] text-gray-600">
+                        Set an AI model, choose a license, and add clear tags for
+                        better marketplace discovery.
+                      </p>
+                    </div>
                   </div>
                 </div>
+
+                {/* Blueprint — same editor the creator upload page uses, so a
+                    marketplace upload can ship its "how it was made" too. */}
+                {user && (
+                  <div className="mt-6">
+                    <BlueprintEditor
+                      value={uploadBlueprint}
+                      onChange={setUploadBlueprint}
+                      userId={user.id}
+                      disabled={uploading}
+                    />
+                  </div>
+                )}
+
+                {/* Error */}
+                {uploadError && (
+                  <div className="mt-5 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                    <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
+                    <p className="text-[12px] text-red-300">{uploadError}</p>
+                  </div>
+                )}
               </div>
 
-              {/* Error */}
-              {uploadError && (
-                <div className="mt-5 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20">
-                  <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
-                  <p className="text-[12px] text-red-300">{uploadError}</p>
-                </div>
-              )}
-
-              {/* Submit */}
-              <div className="pt-5 mt-5 border-t border-white/[0.06]">
+              {/* Submit — outside the scroll area so it is always reachable */}
+              <div className="flex-shrink-0 border-t border-white/[0.06] bg-[#0d0d0d] px-6 py-4 lg:px-7">
                 <button
                   type="submit"
                   disabled={uploadSubmitDisabled}
