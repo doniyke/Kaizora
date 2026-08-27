@@ -86,6 +86,75 @@ export default function ReviewPage() {
     }
   }
 
+  async function uploadDraftForMarketplace(
+    url: string,
+    userId: string,
+    contentType: string,
+  ): Promise<
+    | {
+        name: string;
+        type: string;
+        url: string;
+        storagePath: string;
+      }
+    | null
+  > {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch draft media: ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      const ext =
+        contentType === "video"
+          ? "mp4"
+          : contentType === "audio"
+            ? "mp3"
+            : "png";
+      const mime =
+        contentType === "video"
+          ? "video/mp4"
+          : contentType === "audio"
+            ? "audio/mpeg"
+            : "image/png";
+      const storagePath = `marketplace-drafts/${userId}/${Date.now()}_${asset?.id || assetId}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("decision-layer-temp")
+        .upload(storagePath, blob, {
+          contentType: mime,
+          upsert: true,
+        });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from("decision-layer-temp")
+        .createSignedUrl(storagePath, 60 * 60);
+
+      if (signedError || !signedData?.signedUrl) {
+        throw signedError || new Error("Failed to create draft URL");
+      }
+
+      return {
+        name: `remixed_${asset?.title || "asset"}.${ext}`,
+        type: mime,
+        url: signedData.signedUrl,
+        storagePath,
+      };
+    } catch (error) {
+      logRemixMarketplace("list_on_marketplace.draft_upload_failed", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+        message: error instanceof Error ? error.message : "Unknown draft upload error",
+      });
+      return null;
+    }
+  }
+
   useEffect(() => {
     async function loadData() {
       const {
@@ -327,6 +396,12 @@ export default function ReviewPage() {
 
   const handleSaveToLibrary = async () => {
     setSaving(true);
+    logRemixMarketplace("save_to_library.clicked", {
+      assetId,
+      sourceAssetId: asset?.id ?? null,
+      sourceAssetTitle: asset?.title ?? null,
+      hasGeneratedUrl: !!remixData?.generatedUrl,
+    });
     try {
       const {
         data: { user },
@@ -381,6 +456,12 @@ export default function ReviewPage() {
         .single();
 
       if (error) {
+        logRemixMarketplace("save_to_library.insert_failed", {
+          assetId,
+          sourceAssetId: asset?.id ?? null,
+          userId: user.id,
+          message: error.message,
+        });
         alert("Failed to save");
         setSaving(false);
         return;
@@ -390,6 +471,15 @@ export default function ReviewPage() {
         await ensureAssetLicense(insertedAsset.id, "commercial");
       }
 
+      logRemixMarketplace("save_to_library.inserted", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+        derivedAssetId: insertedAsset?.id ?? null,
+        userId: user.id,
+        originCreatorId,
+        originLicense,
+      });
+
       if (assetId !== "new") {
         await supabase
           .from("remix_relations")
@@ -398,11 +488,21 @@ export default function ReviewPage() {
             derived_asset_id: insertedAsset?.id,
           })
           .then(() => {});
+
+        logRemixMarketplace("save_to_library.relation_inserted", {
+          assetId,
+          sourceAssetId: asset.id,
+          derivedAssetId: insertedAsset?.id ?? null,
+        });
       }
 
       sessionStorage.removeItem(`remix_${assetId}`);
       router.push("/library");
     } catch {
+      logRemixMarketplace("save_to_library.failed", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+      });
       alert("Failed to save");
       setSaving(false);
     }
@@ -462,7 +562,18 @@ export default function ReviewPage() {
         });
       }
 
+      const uploadedDraft = await uploadDraftForMarketplace(
+        generatedUrl,
+        user.id,
+        contentType,
+      );
+
+      if (!uploadedDraft) {
+        throw new Error("Could not prepare the remix file for marketplace listing. Please try again.");
+      }
+
       const decisionLayerData = {
+        draftId: `remix-marketplace-${Date.now()}`,
         evaluation: {
           title: `${asset.title} (Remixed)`,
           reason: `Remixed with ${remixData?.modeLabel || "AI"} using ${remixData?.modelLabel || ""}${remixData?.prompt ? ". Prompt: " + remixData.prompt : ""}`,
@@ -477,16 +588,7 @@ export default function ReviewPage() {
           qualityLevel: remixData?.quality || "balanced",
         },
         uploadedFiles: [
-          {
-            name: `remixed_${asset.title}.${contentType === "video" ? "mp4" : contentType === "audio" ? "mp3" : "png"}`,
-            type:
-              contentType === "video"
-                ? "video/mp4"
-                : contentType === "audio"
-                  ? "audio/mpeg"
-                  : "image/png",
-            base64: generatedUrl,
-          },
+          uploadedDraft,
         ],
         lineage,
         remixMetadata: {
@@ -504,6 +606,7 @@ export default function ReviewPage() {
         },
       };
 
+      sessionStorage.removeItem("decisionLayerData");
       sessionStorage.setItem(
         "decisionLayerData",
         JSON.stringify(decisionLayerData),
@@ -515,6 +618,8 @@ export default function ReviewPage() {
         userId: user.id,
         contentType,
         lineage,
+        draftId: decisionLayerData.draftId,
+        uploadedDraftStoragePath: uploadedDraft.storagePath,
       });
 
       showGlobalToast("success", "Opening marketplace draft...");

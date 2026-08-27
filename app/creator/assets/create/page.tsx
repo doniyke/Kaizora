@@ -86,6 +86,19 @@ export default function CreateAssetPage() {
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
   const [categoryError, setCategoryError] = useState(false);
 
+  function logCreateAsset(tag: string, data?: any) {
+    try {
+      fetch("/api/debug/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag: `[create asset] ${tag}`, data }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // Ignore debug logging failures.
+    }
+  }
+
   function buildSingleLicenseSelection(licenseSlug: string) {
     const normalizedTarget = normalizeLicenseSlug(licenseSlug);
     const matchingLicense = licenseTypes.find(
@@ -269,6 +282,15 @@ export default function CreateAssetPage() {
     }
 
     setLoading(true);
+    logCreateAsset("submit.clicked", {
+      userId: user?.id ?? null,
+      title,
+      contentType,
+      lineage: lineageRef.current,
+      remixMetadata: remixListingRef.current,
+      selectedCategory,
+      selectedSubcategory,
+    });
 
     try {
       const fileExt = file.name.split(".").pop();
@@ -341,6 +363,17 @@ export default function CreateAssetPage() {
         .single();
 
       if (assetInsertError) throw assetInsertError;
+
+      logCreateAsset("submit.inserted", {
+        userId: user.id,
+        assetId: assetRow.id,
+        originCreatorId: assetRow.origin_creator_id,
+        originLicense: assetRow.origin_license,
+        isRemix: assetRow.is_remix,
+        remixType: assetRow.remix_type,
+        originalAssetId: assetRow.remix_data?.originalAssetId || null,
+      });
+
       // Save selected licenses
       const licensesToInsert = Object.values(selectedLicenses).map(
         (license) => ({
@@ -468,6 +501,12 @@ export default function CreateAssetPage() {
       router.push("/creator/assets");
     } catch (err: any) {
       console.error(err);
+      logCreateAsset("submit.failed", {
+        userId: user?.id ?? null,
+        message: err?.message || "Unknown create asset error",
+        lineage: lineageRef.current,
+        remixMetadata: remixListingRef.current,
+      });
       alert("Error creating asset: " + err.message);
     }
 
@@ -797,6 +836,7 @@ export default function CreateAssetPage() {
     try {
       const data = JSON.parse(storedData);
       const {
+        draftId,
         evaluation,
         context = {},
         uploadedFiles,
@@ -814,6 +854,12 @@ export default function CreateAssetPage() {
               remixData: remixMetadata.remixData || null,
             }
           : null;
+
+      logCreateAsset("draft.loaded", {
+        draftId: draftId || null,
+        lineage: lineage || null,
+        remixMetadata: remixMetadata || null,
+      });
 
       applyLineageLicenseDefaults(lineage?.originLicense || null);
 
@@ -852,8 +898,14 @@ export default function CreateAssetPage() {
       // Load the first uploaded image file
       if (uploadedFiles && uploadedFiles.length > 0) {
         const firstFile = uploadedFiles[0];
-        // Convert base64 back to File object
-        fetch(firstFile.base64)
+        const draftFileSource =
+          firstFile.url || firstFile.base64 || firstFile.signedUrl || null;
+
+        if (!draftFileSource) {
+          throw new Error("Marketplace draft file reference is missing.");
+        }
+
+        fetch(draftFileSource)
           .then((res) => res.blob())
           .then((blob) => {
             const mimeMap: Record<string, string> = {
@@ -866,14 +918,28 @@ export default function CreateAssetPage() {
               webp: "image/webp",
             };
             const ext = firstFile.name.split(".").pop()?.toLowerCase() || "";
-            const mime = mimeMap[ext] || `${firstFile.type}/${ext}`;
+            const mime = mimeMap[ext] || firstFile.type || "application/octet-stream";
             const file = new File([blob], firstFile.name, { type: mime });
             setFile(file);
+
+            logCreateAsset("draft.file_loaded", {
+              draftId: draftId || null,
+              fileName: firstFile.name,
+              originalAssetId:
+                remixMetadata?.remixData?.originalAssetId || null,
+              lineage: lineage || null,
+            });
 
             // ADD THIS: Trigger AI re-analysis for refined suggestions
             analyzeFile(file);
           })
-          .catch((err) => console.error("Error loading file:", err));
+          .catch((err) => {
+            console.error("Error loading file:", err);
+            logCreateAsset("draft.file_load_failed", {
+              draftId: draftId || null,
+              message: err instanceof Error ? err.message : "Unknown draft file error",
+            });
+          });
       } else {
         // If no file but have suggestions, just show them
         setShowSuggestions(true);
@@ -883,6 +949,9 @@ export default function CreateAssetPage() {
       sessionStorage.removeItem("decisionLayerData");
     } catch (error) {
       console.error("Error loading decision layer data:", error);
+      logCreateAsset("draft.load_failed", {
+        message: error instanceof Error ? error.message : "Unknown draft load error",
+      });
     }
   }
 
