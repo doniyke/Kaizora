@@ -81,6 +81,7 @@ export default function ReviewPage() {
 
   function logRemixMarketplace(tag: string, data?: any) {
     try {
+      console.info(`[remix review] ${tag}`, data ?? {});
       fetch("/api/debug/log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

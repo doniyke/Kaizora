@@ -94,6 +94,7 @@ export default function CreateAssetPage() {
 
   function logCreateAsset(tag: string, data?: any) {
     try {
+      console.info(`[create asset] ${tag}`, data ?? {});
       fetch("/api/debug/log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
