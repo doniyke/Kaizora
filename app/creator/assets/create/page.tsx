@@ -901,7 +901,7 @@ export default function CreateAssetPage() {
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-6">
+      <div className="max-w-7xl mx-auto px-3 md:px-6 pt-20 md:pt-24 pb-3 md:pb-6">
         <PayoutSetupBanner className="mb-4 md:mb-6" />
 
         <form id="create-asset-form" onSubmit={handleCreateAsset}>

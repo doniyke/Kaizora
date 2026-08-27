@@ -179,19 +179,65 @@ export default function ReviewPage() {
       if (asset.owner_id === userId) {
         originCreatorId = asset.origin_creator_id || userId;
         originLicense = asset.origin_license || null;
+        logRemixMarketplace("compute_lineage.owner_asset", {
+          assetId: asset.id,
+          userId,
+          originCreatorId,
+          originLicense,
+        });
       } else {
-        const { data: purchasedLicenses } = await supabase
+        const { data: purchasedLicenses, error: purchasedLicensesError } =
+          await supabase
           .from("purchased_licenses")
-          .select("license_type:license_types(slug)")
+          .select("license_type_id")
           .eq("buyer_id", userId)
           .eq("asset_id", asset.id);
 
+        if (purchasedLicensesError) {
+          logRemixMarketplace("compute_lineage.purchased_licenses_error", {
+            assetId: asset.id,
+            userId,
+            message: purchasedLicensesError.message,
+          });
+        }
+
+        const licenseTypeIds = Array.from(
+          new Set(
+            (purchasedLicenses || [])
+              .map((row: any) => row?.license_type_id)
+              .filter(Boolean),
+          ),
+        );
+
+        const { data: licenseTypeRows, error: licenseTypesError } =
+          licenseTypeIds.length > 0
+            ? await supabase
+                .from("license_types")
+                .select("id, slug")
+                .in("id", licenseTypeIds)
+            : { data: [], error: null as any };
+
+        if (licenseTypesError) {
+          logRemixMarketplace("compute_lineage.license_types_error", {
+            assetId: asset.id,
+            userId,
+            licenseTypeIds,
+            message: licenseTypesError.message,
+          });
+        }
+
+        const slugByLicenseTypeId = new Map(
+          (licenseTypeRows || []).map((row: any) => [
+            row.id,
+            normalizeLicenseSlug(row.slug),
+          ]),
+        );
+
         let strongestHeldLicense: LicenseSlug | null = null;
         for (const licenseRow of purchasedLicenses || []) {
-          const rawSlug = Array.isArray((licenseRow as any)?.license_type)
-            ? (licenseRow as any)?.license_type[0]?.slug
-            : (licenseRow as any)?.license_type?.slug;
-          const slug = normalizeLicenseSlug(rawSlug);
+          const slug = slugByLicenseTypeId.get(
+            (licenseRow as any)?.license_type_id,
+          ) as LicenseSlug | undefined;
           if (
             slug &&
             (strongestHeldLicense === null ||
@@ -208,6 +254,22 @@ export default function ReviewPage() {
           originCreatorId = userId;
           originLicense = null;
         }
+
+        logRemixMarketplace("compute_lineage.foreign_asset", {
+          assetId: asset.id,
+          userId,
+          assetOwnerId: asset.owner_id,
+          assetOriginCreatorId: asset.origin_creator_id || null,
+          assetOriginLicense: asset.origin_license || null,
+          purchasedLicenseTypeIds: licenseTypeIds,
+          purchasedLicenseSlugs: (licenseTypeRows || []).map((row: any) => ({
+            id: row.id,
+            slug: row.slug,
+          })),
+          strongestHeldLicense,
+          originCreatorId,
+          originLicense,
+        });
       }
     }
 
