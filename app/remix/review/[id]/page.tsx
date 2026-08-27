@@ -16,7 +16,13 @@ import {
   Zap,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { normalizeLicenseSlug } from "@/lib/licenses";
+import { normalizeLicenseSlug, type LicenseSlug } from "@/lib/licenses";
+
+const LICENSE_RANK: Record<LicenseSlug, number> = {
+  personal: 0,
+  commercial: 1,
+  "royalty-free": 2,
+};
 
 export default function ReviewPage() {
   const router = useRouter();
@@ -158,19 +164,28 @@ export default function ReviewPage() {
         originCreatorId = asset.origin_creator_id || userId;
         originLicense = asset.origin_license || null;
       } else {
-        const { data: pl } = await supabase
+        const { data: purchasedLicenses } = await supabase
           .from("purchased_licenses")
           .select("license_type:license_types(slug)")
           .eq("buyer_id", userId)
-          .eq("asset_id", asset.id)
-          .limit(1)
-          .maybeSingle();
-        const rawSlug = Array.isArray((pl as any)?.license_type)
-          ? (pl as any)?.license_type[0]?.slug
-          : (pl as any)?.license_type?.slug;
-        const slug = normalizeLicenseSlug(rawSlug);
+          .eq("asset_id", asset.id);
 
-        if (slug === "commercial") {
+        let strongestHeldLicense: LicenseSlug | null = null;
+        for (const licenseRow of purchasedLicenses || []) {
+          const rawSlug = Array.isArray((licenseRow as any)?.license_type)
+            ? (licenseRow as any)?.license_type[0]?.slug
+            : (licenseRow as any)?.license_type?.slug;
+          const slug = normalizeLicenseSlug(rawSlug);
+          if (
+            slug &&
+            (strongestHeldLicense === null ||
+              LICENSE_RANK[slug] > LICENSE_RANK[strongestHeldLicense])
+          ) {
+            strongestHeldLicense = slug;
+          }
+        }
+
+        if (strongestHeldLicense === "commercial") {
           originCreatorId = asset.origin_creator_id || asset.owner_id;
           originLicense = "commercial";
         } else {
