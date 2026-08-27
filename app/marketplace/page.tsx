@@ -242,19 +242,6 @@ type CommerceBucketItem = {
   pending?: CommercePendingEntry;
 };
 
-type AssetLicenseRow = {
-  asset_id: string;
-  license_type_id?: string | null;
-  price_override?: number | null;
-  is_available?: boolean | null;
-};
-
-type LicenseTypePricingRow = {
-  id: string;
-  slug?: string | null;
-  price_multiplier?: number | string | null;
-};
-
 function inferMarketplaceContentType(
   mimeType?: string | null,
   fileName?: string | null,
@@ -328,44 +315,32 @@ function formatMarketplaceContentTypeLabel(value?: string | null) {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
-function resolveMarketplaceListingPrice(
-  asset: any,
-  assetLicenses: AssetLicenseRow[],
-  licenseTypesById: Map<string, LicenseTypePricingRow>,
-) {
-  const pricedLicenses = assetLicenses
-    .filter((license) => license.asset_id === asset.id && license.is_available)
-    .map((license) => {
-      const licenseType = license.license_type_id
-        ? licenseTypesById.get(license.license_type_id)
-        : null;
-      const multiplier = Number(licenseType?.price_multiplier ?? 1);
-      const priceCents =
-        license.price_override ??
-        Math.round((asset.price_cents ?? 0) * (Number.isFinite(multiplier) ? multiplier : 1));
-
-      return {
-        slug: licenseType?.slug ?? null,
-        priceCents,
-      };
-    })
-    .filter((license) => Number.isFinite(license.priceCents));
-
-  if (pricedLicenses.length === 0) {
-    return {
-      price_cents: asset.price_cents,
-      license_type: null,
-    };
-  }
-
-  const cheapest = pricedLicenses.reduce((prev, curr) =>
-    curr.priceCents < prev.priceCents ? curr : prev,
+async function fetchMarketplacePricing(assetIds: string[]) {
+  const uniqueAssetIds = Array.from(
+    new Set(assetIds.filter((assetId) => typeof assetId === "string" && assetId)),
   );
+  if (uniqueAssetIds.length === 0) return {};
 
-  return {
-    price_cents: cheapest.priceCents,
-    license_type: cheapest.slug,
-  };
+  try {
+    const response = await fetch("/api/assets/licenses/batch", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ assetIds: uniqueAssetIds }),
+    });
+
+    if (!response.ok) {
+      return {};
+    }
+
+    const payload = await response.json().catch(() => null);
+    return payload?.pricing && typeof payload.pricing === "object"
+      ? payload.pricing
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 function upsertRowById<T extends { id: string }>(rows: T[], nextRow: T) {
@@ -671,14 +646,13 @@ export default function MarketplacePage() {
         ),
       ];
       const assetIds = data.map((a: any) => a.id);
+      const pricingByAssetId = await fetchMarketplacePricing(assetIds);
 
       const [
         { data: profiles },
         { data: commerceProfiles },
         purchaseCountRes,
         { data: blueprintRows },
-        { data: assetLicenses },
-        { data: licenseTypes },
       ] = await Promise.all([
         supabase.from("profiles").select("id, display_name").in("id", creatorIds),
         supabase
@@ -695,20 +669,7 @@ export default function MarketplacePage() {
           .select("asset_id, access_mode, price_cents")
           .eq("is_published", true)
           .in("asset_id", assetIds),
-        supabase
-          .from("asset_licenses")
-          .select("asset_id, license_type_id, price_override, is_available")
-          .in("asset_id", assetIds)
-          .eq("is_available", true),
-        supabase
-          .from("license_types")
-          .select("id, slug, price_multiplier")
-          .eq("is_active", true),
       ]);
-
-      const licenseTypesById = new Map(
-        (licenseTypes ?? []).map((licenseType: any) => [licenseType.id, licenseType]),
-      );
 
       setBlueprintsByAsset(
         Object.fromEntries(
@@ -732,11 +693,7 @@ export default function MarketplacePage() {
       setListings(
         data.map((a: any) => {
           const cp = commerceProfiles?.find((c: any) => c.asset_id === a.id);
-          const listingPricing = resolveMarketplaceListingPrice(
-            a,
-            (assetLicenses ?? []) as AssetLicenseRow[],
-            licenseTypesById,
-          );
+          const listingPricing = pricingByAssetId[a.id] ?? {};
           return {
             id: a.id,
             creator_id: a.owner_id,
@@ -745,9 +702,9 @@ export default function MarketplacePage() {
             description: a.description,
             ai_model: a.ai_model,
             tags: a.tags,
-            price_cents: listingPricing.price_cents,
+            price_cents: listingPricing.price_cents ?? a.price_cents,
             category: a.category,
-            license_type: listingPricing.license_type,
+            license_type: listingPricing.license_type ?? null,
             status: "public",
             created_at: a.created_at,
             views_count: a.views_count ?? 0,
@@ -790,23 +747,31 @@ export default function MarketplacePage() {
             return;
           }
 
-          setListings((prev) =>
-            prev.map((listing) =>
-              listing.id === asset.id
-                ? {
-                    ...listing,
-                    title: asset.title,
-                    description: asset.description,
-                    ai_model: asset.ai_model,
-                    tags: asset.tags,
-                    price_cents: asset.price_cents,
-                    category: (asset as any).category,
-                    created_at: (asset as any).created_at,
-                    _asset: { ...listing._asset, ...asset },
-                  }
-                : listing,
-            ),
-          );
+          void (async () => {
+            const pricingByAssetId = await fetchMarketplacePricing([asset.id]);
+            const listingPricing = pricingByAssetId[asset.id] ?? {};
+
+            setListings((prev) =>
+              prev.map((listing) =>
+                listing.id === asset.id
+                  ? {
+                      ...listing,
+                      title: asset.title,
+                      description: asset.description,
+                      ai_model: asset.ai_model,
+                      tags: asset.tags,
+                      price_cents:
+                        listingPricing.price_cents ?? asset.price_cents,
+                      license_type:
+                        listingPricing.license_type ?? listing.license_type,
+                      category: (asset as any).category,
+                      created_at: (asset as any).created_at,
+                      _asset: { ...listing._asset, ...asset },
+                    }
+                  : listing,
+              ),
+            );
+          })();
         },
       )
       .subscribe();
@@ -1965,6 +1930,7 @@ export default function MarketplacePage() {
       .order("created_at", { ascending: false });
     if (publicAssets) {
       const assetIds = publicAssets.map((a: any) => a.id);
+      const pricingByAssetId = await fetchMarketplacePricing(assetIds);
       const creatorIds = [
         ...new Set(
           publicAssets
@@ -1972,37 +1938,15 @@ export default function MarketplacePage() {
             .filter(Boolean),
         ),
       ];
-      const [
-        { data: profiles },
-        { data: assetLicenses },
-        { data: licenseTypes },
-      ] = await Promise.all([
+      const [{ data: profiles }] = await Promise.all([
         creatorIds.length
           ? supabase.from("profiles").select("id, display_name").in("id", creatorIds)
           : Promise.resolve({ data: [] as any[] }),
-        assetIds.length
-          ? supabase
-              .from("asset_licenses")
-              .select("asset_id, license_type_id, price_override, is_available")
-              .in("asset_id", assetIds)
-              .eq("is_available", true)
-          : Promise.resolve({ data: [] as any[] }),
-        supabase
-          .from("license_types")
-          .select("id, slug, price_multiplier")
-          .eq("is_active", true),
       ]);
-      const licenseTypesById = new Map(
-        (licenseTypes ?? []).map((licenseType: any) => [licenseType.id, licenseType]),
-      );
       // Shape as listing-like so existing browse-tab render code keeps working
       setListings(
         publicAssets.map((a: any) => {
-          const listingPricing = resolveMarketplaceListingPrice(
-            a,
-            (assetLicenses ?? []) as AssetLicenseRow[],
-            licenseTypesById,
-          );
+          const listingPricing = pricingByAssetId[a.id] ?? {};
           return {
             id: a.id,
             creator_id: a.owner_id,
@@ -2011,9 +1955,9 @@ export default function MarketplacePage() {
             description: a.description,
             ai_model: a.ai_model,
             tags: a.tags,
-            price_cents: listingPricing.price_cents,
+            price_cents: listingPricing.price_cents ?? a.price_cents,
             category: a.category,
-            license_type: listingPricing.license_type,
+            license_type: listingPricing.license_type ?? null,
             status: "public",
             created_at: a.created_at,
             _profile: profiles?.find((p: any) => p.id === a.owner_id) ?? null,
