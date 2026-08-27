@@ -30,6 +30,12 @@ import {
   X,
   MagicWand,
 } from "phosphor-react";
+
+declare global {
+  interface Window {
+    __kaizoraDecisionLayerDrafts?: Record<string, any>;
+  }
+}
 //
 // Add this custom hook after imports
 
@@ -898,8 +904,17 @@ export default function CreateAssetPage() {
       // Load the first uploaded image file
       if (uploadedFiles && uploadedFiles.length > 0) {
         const firstFile = uploadedFiles[0];
+        const inMemoryDraft =
+          (draftId &&
+            typeof window !== "undefined" &&
+            window.__kaizoraDecisionLayerDrafts?.[draftId]?.uploadedFiles?.[0]) ||
+          null;
         const draftFileSource =
-          firstFile.url || firstFile.base64 || firstFile.signedUrl || null;
+          inMemoryDraft?.url ||
+          firstFile.url ||
+          firstFile.base64 ||
+          firstFile.signedUrl ||
+          null;
 
         if (!draftFileSource) {
           throw new Error("Marketplace draft file reference is missing.");
@@ -947,6 +962,13 @@ export default function CreateAssetPage() {
 
       // Clear storage after loading
       sessionStorage.removeItem("decisionLayerData");
+      if (
+        draftId &&
+        typeof window !== "undefined" &&
+        window.__kaizoraDecisionLayerDrafts
+      ) {
+        delete window.__kaizoraDecisionLayerDrafts[draftId];
+      }
     } catch (error) {
       console.error("Error loading decision layer data:", error);
       logCreateAsset("draft.load_failed", {

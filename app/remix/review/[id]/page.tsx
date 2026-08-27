@@ -26,6 +26,12 @@ const LICENSE_RANK: Record<LicenseSlug, number> = {
   "royalty-free": 2,
 };
 
+declare global {
+  interface Window {
+    __kaizoraDecisionLayerDrafts?: Record<string, any>;
+  }
+}
+
 export default function ReviewPage() {
   const router = useRouter();
   const params = useParams();
@@ -83,75 +89,6 @@ export default function ReviewPage() {
       }).catch(() => {});
     } catch {
       // Ignore logging failures so the UX path never breaks on diagnostics.
-    }
-  }
-
-  async function uploadDraftForMarketplace(
-    url: string,
-    userId: string,
-    contentType: string,
-  ): Promise<
-    | {
-        name: string;
-        type: string;
-        url: string;
-        storagePath: string;
-      }
-    | null
-  > {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch draft media: ${response.status}`);
-      }
-
-      const blob = await response.blob();
-      const ext =
-        contentType === "video"
-          ? "mp4"
-          : contentType === "audio"
-            ? "mp3"
-            : "png";
-      const mime =
-        contentType === "video"
-          ? "video/mp4"
-          : contentType === "audio"
-            ? "audio/mpeg"
-            : "image/png";
-      const storagePath = `marketplace-drafts/${userId}/${Date.now()}_${asset?.id || assetId}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("decision-layer-temp")
-        .upload(storagePath, blob, {
-          contentType: mime,
-          upsert: true,
-        });
-
-      if (uploadError) {
-        throw uploadError;
-      }
-
-      const { data: signedData, error: signedError } = await supabase.storage
-        .from("decision-layer-temp")
-        .createSignedUrl(storagePath, 60 * 60);
-
-      if (signedError || !signedData?.signedUrl) {
-        throw signedError || new Error("Failed to create draft URL");
-      }
-
-      return {
-        name: `remixed_${asset?.title || "asset"}.${ext}`,
-        type: mime,
-        url: signedData.signedUrl,
-        storagePath,
-      };
-    } catch (error) {
-      logRemixMarketplace("list_on_marketplace.draft_upload_failed", {
-        assetId,
-        sourceAssetId: asset?.id ?? null,
-        message: error instanceof Error ? error.message : "Unknown draft upload error",
-      });
-      return null;
     }
   }
 
@@ -291,12 +228,40 @@ export default function ReviewPage() {
           originLicense,
         });
       } else {
-        const { data: purchasedLicenses, error: purchasedLicensesError } =
-          await supabase
+        let purchasedLicenses: any[] | null = null;
+        let purchasedLicensesError: any = null;
+
+        const preferredPurchasedLicensesQuery = await supabase
+          .from("purchased_licenses")
+          .select("license_slug, license_type_id")
+          .eq("buyer_id", userId)
+          .eq("asset_id", asset.id);
+
+        purchasedLicenses = preferredPurchasedLicensesQuery.data;
+        purchasedLicensesError = preferredPurchasedLicensesQuery.error;
+
+        if (
+          preferredPurchasedLicensesQuery.error &&
+          /license_slug/i.test(preferredPurchasedLicensesQuery.error.message || "")
+        ) {
+          const fallbackPurchasedLicensesQuery = await supabase
             .from("purchased_licenses")
-            .select("license_slug, license_type_id")
+            .select("license_type_id")
             .eq("buyer_id", userId)
             .eq("asset_id", asset.id);
+
+          purchasedLicenses = fallbackPurchasedLicensesQuery.data;
+          purchasedLicensesError = fallbackPurchasedLicensesQuery.error;
+
+          logRemixMarketplace("compute_lineage.purchased_licenses_fallback", {
+            assetId: asset.id,
+            userId,
+            fallback: "license_type_id_only",
+            initialMessage: preferredPurchasedLicensesQuery.error.message,
+            fallbackMessage:
+              fallbackPurchasedLicensesQuery.error?.message || null,
+          });
+        }
 
         if (purchasedLicensesError) {
           logRemixMarketplace("compute_lineage.purchased_licenses_error", {
@@ -562,18 +527,34 @@ export default function ReviewPage() {
         });
       }
 
-      const uploadedDraft = await uploadDraftForMarketplace(
-        generatedUrl,
-        user.id,
-        contentType,
-      );
+      const draftId = `remix-marketplace-${Date.now()}`;
+      const draftExt =
+        contentType === "video" ? "mp4" : contentType === "audio" ? "mp3" : "png";
+      const draftMime =
+        contentType === "video"
+          ? "video/mp4"
+          : contentType === "audio"
+            ? "audio/mpeg"
+            : "image/png";
 
-      if (!uploadedDraft) {
-        throw new Error("Could not prepare the remix file for marketplace listing. Please try again.");
+      if (typeof window !== "undefined") {
+        if (!window.__kaizoraDecisionLayerDrafts) {
+          window.__kaizoraDecisionLayerDrafts = {};
+        }
+
+        window.__kaizoraDecisionLayerDrafts[draftId] = {
+          uploadedFiles: [
+            {
+              name: `remixed_${asset.title}.${draftExt}`,
+              type: draftMime,
+              url: generatedUrl,
+            },
+          ],
+        };
       }
 
       const decisionLayerData = {
-        draftId: `remix-marketplace-${Date.now()}`,
+        draftId,
         evaluation: {
           title: `${asset.title} (Remixed)`,
           reason: `Remixed with ${remixData?.modeLabel || "AI"} using ${remixData?.modelLabel || ""}${remixData?.prompt ? ". Prompt: " + remixData.prompt : ""}`,
@@ -588,7 +569,10 @@ export default function ReviewPage() {
           qualityLevel: remixData?.quality || "balanced",
         },
         uploadedFiles: [
-          uploadedDraft,
+          {
+            name: `remixed_${asset.title}.${draftExt}`,
+            type: draftMime,
+          },
         ],
         lineage,
         remixMetadata: {
@@ -619,7 +603,6 @@ export default function ReviewPage() {
         contentType,
         lineage,
         draftId: decisionLayerData.draftId,
-        uploadedDraftStoragePath: uploadedDraft.storagePath,
       });
 
       showGlobalToast("success", "Opening marketplace draft...");
