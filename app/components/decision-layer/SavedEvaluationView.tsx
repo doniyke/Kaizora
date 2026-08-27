@@ -122,7 +122,7 @@ export default function SavedEvaluationView({
 
       {/* Alignment against what the creator said they wanted */}
       {evaluation.realAlignment && (
-        <Section title={`Alignment — ${evaluation.realAlignment.score ?? "—"}%`}>
+        <Section title="Alignment">
           <p className="text-zinc-400 text-xs leading-relaxed">
             {evaluation.realAlignment.gapSummary}
           </p>

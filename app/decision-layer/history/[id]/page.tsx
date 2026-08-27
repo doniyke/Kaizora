@@ -162,16 +162,6 @@ export default function DecisionLayerHistoryEntryPage() {
                     {entry.confidence === null ? "—" : `${entry.confidence}%`}
                   </p>
                 </div>
-                <div>
-                  <p className="text-zinc-600 text-[10px] uppercase tracking-wider">
-                    Alignment
-                  </p>
-                  <p className="text-white text-sm">
-                    {entry.alignment_score === null
-                      ? "—"
-                      : `${entry.alignment_score}%`}
-                  </p>
-                </div>
               </div>
 
               {previous && (

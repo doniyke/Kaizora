@@ -4427,21 +4427,10 @@ function DecisionLayerFlowContent() {
                           {/* Real Alignment */}
                           {evaluation.realAlignment && (
                             <div className="border border-zinc-800 p-5">
-                              <div className="flex items-center justify-between mb-3">
+                              <div className="mb-3">
                                 <p className="text-xs text-zinc-600 uppercase tracking-wider">
                                   Real Alignment
                                 </p>
-                                <span
-                                  className={`text-lg font-medium px-2 py-0.5 ${
-                                    evaluation.realAlignment.score >= 80
-                                      ? "text-green-400 bg-green-950/30"
-                                      : evaluation.realAlignment.score >= 50
-                                        ? "text-yellow-400 bg-yellow-950/30"
-                                        : "text-red-400 bg-red-950/30"
-                                  }`}
-                                >
-                                  {evaluation.realAlignment.score}%
-                                </span>
                               </div>
                               <p className="text-zinc-400 text-xs leading-relaxed mb-3">
                                 {evaluation.realAlignment.gapSummary}
