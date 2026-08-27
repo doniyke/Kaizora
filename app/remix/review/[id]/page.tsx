@@ -14,9 +14,11 @@ import {
   Clock,
   Ratio,
   Zap,
+  Loader2,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { normalizeLicenseSlug, type LicenseSlug } from "@/lib/licenses";
+import { showGlobalToast } from "@/lib/globalToast";
 
 const LICENSE_RANK: Record<LicenseSlug, number> = {
   personal: 0,
@@ -32,7 +34,21 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(true);
   const [asset, setAsset] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [listingToMarketplace, setListingToMarketplace] = useState(false);
   const [remixData, setRemixData] = useState<any>(null);
+
+  function logRemixMarketplace(tag: string, data?: any) {
+    try {
+      fetch("/api/debug/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag: `[remix review] ${tag}`, data }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // Ignore logging failures so the UX path never breaks on diagnostics.
+    }
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -276,6 +292,135 @@ export default function ReviewPage() {
     } catch {
       alert("Failed to save");
       setSaving(false);
+    }
+  };
+
+  const handleListOnMarketplace = async () => {
+    if (saving || listingToMarketplace) return;
+
+    setListingToMarketplace(true);
+    showGlobalToast("success", "Preparing your marketplace draft...");
+    logRemixMarketplace("list_on_marketplace.clicked", {
+      assetId,
+      sourceAssetId: asset?.id ?? null,
+      sourceAssetTitle: asset?.title ?? null,
+      hasGeneratedUrl: !!remixData?.generatedUrl,
+      aiMode: remixData?.aiMode ?? null,
+      modelLabel: remixData?.modelLabel ?? null,
+    });
+
+    try {
+      if (!asset) {
+        throw new Error("Source asset is still loading.");
+      }
+
+      const generatedUrl = remixData?.generatedUrl;
+      if (!generatedUrl) {
+        throw new Error("Missing generated remix output. Generate the remix again and retry.");
+      }
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        throw new Error("Your session expired. Please sign in again.");
+      }
+
+      const contentType = detectContentType(
+        generatedUrl,
+        asset.content_type,
+        remixData?.aiMode,
+      );
+
+      let lineage: {
+        originCreatorId: string;
+        originLicense: string | null;
+      } | null = null;
+
+      try {
+        lineage = await computeLineage(user.id);
+      } catch (error) {
+        logRemixMarketplace("list_on_marketplace.lineage_failed", {
+          assetId,
+          sourceAssetId: asset.id,
+          userId: user.id,
+          message: error instanceof Error ? error.message : "Unknown lineage error",
+        });
+      }
+
+      const decisionLayerData = {
+        evaluation: {
+          title: `${asset.title} (Remixed)`,
+          reason: `Remixed with ${remixData?.modeLabel || "AI"} using ${remixData?.modelLabel || ""}${remixData?.prompt ? ". Prompt: " + remixData.prompt : ""}`,
+          honestPricing: {
+            low: remixData?.price || 2.99,
+          },
+          suggestions: [],
+        },
+        context: {
+          contentType,
+          targetAudience: "",
+          qualityLevel: remixData?.quality || "balanced",
+        },
+        uploadedFiles: [
+          {
+            name: `remixed_${asset.title}.${contentType === "video" ? "mp4" : contentType === "audio" ? "mp3" : "png"}`,
+            type:
+              contentType === "video"
+                ? "video/mp4"
+                : contentType === "audio"
+                  ? "audio/mpeg"
+                  : "image/png",
+            base64: generatedUrl,
+          },
+        ],
+        lineage,
+        remixMetadata: {
+          isRemix: assetId !== "new",
+          remixType: assetId !== "new" ? "ai_regenerate" : null,
+          remixData:
+            assetId !== "new"
+              ? {
+                  originalAssetId: asset.id,
+                  originalAssetTitle: asset.title,
+                  sourceContentType: asset.content_type,
+                  ...remixData,
+                }
+              : null,
+        },
+      };
+
+      sessionStorage.setItem(
+        "decisionLayerData",
+        JSON.stringify(decisionLayerData),
+      );
+
+      logRemixMarketplace("list_on_marketplace.session_stored", {
+        assetId,
+        sourceAssetId: asset.id,
+        userId: user.id,
+        contentType,
+        lineage,
+      });
+
+      showGlobalToast("success", "Opening marketplace draft...");
+      router.push("/creator/assets/create");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not open the marketplace draft.";
+
+      console.error("[remix review] list_on_marketplace failed", error);
+      logRemixMarketplace("list_on_marketplace.failed", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+        message,
+      });
+      showGlobalToast("error", message);
+    } finally {
+      setListingToMarketplace(false);
     }
   };
 
@@ -550,67 +695,29 @@ export default function ReviewPage() {
               </button>
 
               <button
-                onClick={async () => {
-                  // Carry the lineage tags through to the create page so a
-                  // Commercial remix keeps its royalty link to the original creator.
-                  let lineage: {
-                    originCreatorId: string;
-                    originLicense: string | null;
-                  } | null = null;
-                  try {
-                    const {
-                      data: { user },
-                    } = await supabase.auth.getUser();
-                    if (user) lineage = await computeLineage(user.id);
-                  } catch {
-                    /* ignore — create page falls back to fresh-original tagging */
-                  }
-                  sessionStorage.setItem(
-                    "decisionLayerData",
-                    JSON.stringify({
-                      evaluation: {
-                        title: `${asset.title} (Remixed)`,
-                        reason: `Remixed with ${remixData?.modeLabel || "AI"} using ${remixData?.modelLabel || ""}${remixData?.prompt ? ". Prompt: " + remixData.prompt : ""}`,
-                        honestPricing: {
-                          low: remixData?.price || 2.99,
-                        },
-                        suggestions: [],
-                      },
-                      context: {
-                        contentType: contentType,
-                        targetAudience: "",
-                        qualityLevel: remixData?.quality || "balanced",
-                      },
-                      uploadedFiles: generatedUrl
-                        ? [
-                            {
-                              name: `remixed_${asset.title}.${contentType === "video" ? "mp4" : contentType === "audio" ? "mp3" : "png"}`,
-                              type:
-                                contentType === "video"
-                                  ? "video/mp4"
-                                  : contentType === "audio"
-                                    ? "audio/mpeg"
-                                    : "image/png",
-                              base64: generatedUrl,
-                            },
-                          ]
-                        : [],
-                      // Lineage tags for the create page (null = fresh original)
-                      lineage,
-                    }),
-                  );
-                  router.push("/creator/assets/create");
-                }}
-                disabled={saving}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-white/5 border border-white/10 hover:border-amber-500/40 hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
+                onClick={handleListOnMarketplace}
+                disabled={saving || listingToMarketplace}
+                className={`w-full flex items-center gap-3 px-4 py-3 border transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                  listingToMarketplace
+                    ? "bg-amber-500/10 border-amber-500/40"
+                    : "bg-white/5 border-white/10 hover:border-amber-500/40 hover:bg-white/10"
+                }`}
               >
-                <Store className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                {listingToMarketplace ? (
+                  <Loader2 className="w-4 h-4 text-amber-400 flex-shrink-0 animate-spin" />
+                ) : (
+                  <Store className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                )}
                 <div className="flex-1 text-left">
                   <div className="text-xs font-medium text-white">
-                    List on Marketplace
+                    {listingToMarketplace
+                      ? "Opening Marketplace Draft..."
+                      : "List on Marketplace"}
                   </div>
                   <div className="text-[10px] text-gray-500 mt-0.5">
-                    Sell your AI asset
+                    {listingToMarketplace
+                      ? "Saving remix details and carrying lineage..."
+                      : "Sell your AI asset"}
                   </div>
                 </div>
               </button>

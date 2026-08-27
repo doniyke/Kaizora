@@ -43,6 +43,11 @@ export default function CreateAssetPage() {
     originCreatorId: string;
     originLicense: string | null;
   } | null>(null);
+  const remixListingRef = useRef<{
+    isRemix: boolean;
+    remixType: string | null;
+    remixData: Record<string, any> | null;
+  } | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [contentType, setContentType] = useState("image");
@@ -311,6 +316,9 @@ export default function CreateAssetPage() {
           origin_creator_id: lineageRef.current?.originCreatorId || user.id,
           origin_license:
             lineageRef.current?.originLicense || getOriginalAssetOriginLicense(),
+          is_remix: remixListingRef.current?.isRemix ?? false,
+          remix_type: remixListingRef.current?.remixType || null,
+          remix_data: remixListingRef.current?.remixData || null,
         })
         .select()
         .single();
@@ -760,10 +768,24 @@ export default function CreateAssetPage() {
 
     try {
       const data = JSON.parse(storedData);
-      const { evaluation, context = {}, uploadedFiles, lineage } = data;
+      const {
+        evaluation,
+        context = {},
+        uploadedFiles,
+        lineage,
+        remixMetadata,
+      } = data;
 
       // Remember lineage tags (set when a remix is listed via "List on Marketplace").
       lineageRef.current = lineage || null;
+      remixListingRef.current =
+        remixMetadata && remixMetadata.isRemix
+          ? {
+              isRemix: true,
+              remixType: remixMetadata.remixType || "ai_regenerate",
+              remixData: remixMetadata.remixData || null,
+            }
+          : null;
 
       // Pre-populate with evaluation data (initial suggestions from Decision Layer)
       setAiSuggestions({
@@ -849,7 +871,7 @@ export default function CreateAssetPage() {
   return (
     <div className="min-h-screen bg-black text-white">
       {/* Header */}
-      <div className="border-b border-white/5 bg-black/50 backdrop-blur-sm sticky top-0 z-20">
+      <div className="border-b border-white/5 bg-black/50 backdrop-blur-sm sticky top-17 z-20">
         <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-light tracking-tight">Create Asset</h1>
@@ -1421,8 +1443,8 @@ export default function CreateAssetPage() {
             {/* Right: AI Suggestions */}
             {(showSuggestions || analyzing) && (
               <div
-                className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:sticky md:top-24"
-                style={{ maxHeight: "calc(100vh - 8rem)" }}
+                className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:sticky md:top-41"
+                style={{ maxHeight: "calc(100vh - 10.25rem)" }}
               >
                 <div className="flex flex-col">
                   {/* Header */}
