@@ -23,6 +23,7 @@ import {
   extractVideoFrames,
 } from "@/app/api/decision-layer/utils/frame-extractor";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
 
 export const maxDuration = 300;
 
@@ -157,7 +158,7 @@ export async function POST(req: NextRequest) {
       );
       const frames = extraction.frames.map((frame) => ({
         base64: frame.base64,
-        timestamp: parseFloat(frame.timestamp.replace(":", "")),
+        timestamp: parseMarkerSeconds(frame.timestamp) ?? 0,
       }));
       const audioData = await extractAudioTrack(
         videoBuffer,

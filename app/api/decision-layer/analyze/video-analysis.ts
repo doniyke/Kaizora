@@ -8,6 +8,11 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { uploadAudioTempAndGetSignedUrl } from "@/lib/audioTempStorage";
 import { logReplicateError, maskSecret } from "@/lib/replicateDebug";
+import type { FrameNote } from "@/lib/decisionLayerEvaluation";
+import {
+  formatMarkerSeconds,
+  parseFrameNoteLines,
+} from "@/lib/decisionLayerFrameNotes";
 const genai = getGoogleAiClient();
 const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
@@ -469,6 +474,9 @@ export interface VideoAnalysisResult {
   pricingTiers: PricingTier[];
   topPainPoint: string;
 
+  // Timestamped issues pinned to the sampled frames
+  frameNotes: FrameNote[];
+
   // Metadata
   frameCount: number;
   sampledTimestamps: number[];
@@ -520,7 +528,12 @@ async function describeVideoFrames(
   creatorContext?: CreatorContext,
   clientSignals?: any | null,
   knowledgeTier?: string,
-): Promise<{ description: string; evidence: string; whatISaw: WhatISaw }> {
+): Promise<{
+  description: string;
+  evidence: string;
+  whatISaw: WhatISaw;
+  frameNotes: FrameNote[];
+}> {
   const contextBlock = creatorContext
     ? `
 CREATOR CONTEXT (use this to focus your observations):
@@ -542,7 +555,9 @@ CLIENT-SIDE PRE-ANALYSIS (extracted from the file before this call):
     : "";
   const descParts: any[] = [];
   for (const frame of frames) {
-    descParts.push({ text: `Frame at ${frame.timestamp.toFixed(1)}s:` });
+    descParts.push({
+      text: `Frame at ${formatMarkerSeconds(frame.timestamp)} (${frame.timestamp.toFixed(1)}s):`,
+    });
     const b64 = frame.base64.startsWith("data:")
       ? frame.base64.split(",")[1]
       : frame.base64;
@@ -567,15 +582,25 @@ LIGHTING: [Light quality, direction, color temperature, changes across the video
 COLOR: [Dominant palette, saturation, warm/cool shifts, any color grading applied, accent colors.]
 COMPOSITION: [Framing choices, camera movement, depth, focal points, rule of thirds, negative space.]
 MOOD: [Emotional atmosphere, energy level, pacing feel — calm, intense, playful, dark, cinematic, raw.]
+TIMELINE NOTES:
+[3-8 lines. Each line pins ONE concrete problem to the timestamp where it is visible, using EXACTLY this pipe format and nothing else:
+TIMESTAMP | TYPE | SEVERITY | OBSERVATION | FIX
+- TIMESTAMP: copy a timestamp from the frame labels above, exactly as written (e.g. "0:04"). Never invent one.
+- TYPE: one of AI artifact, Motion, Lighting, Color, Composition, Continuity, Detail, Text/Logo, Audio, Pacing
+- SEVERITY: critical, moderate, or minor
+- OBSERVATION: what is actually wrong in that frame and where in the frame it sits (e.g. "the subject's left hand blurs into six fingers, lower-right third")
+- FIX: the exact post-production or re-generation action that removes it
+Cover AI artifacts (warped hands, melting text, flickering detail), motion problems (judder, jump cuts, unstable camera), and continuity breaks (subject or colour drifting between frames) first. If a frame is clean, do not write a line for it.]
 EVIDENCE USED:
 [1 sentence: "Analyzed X frames from a Y-second video spanning timestamps Z"]
 RULES:
 - Only describe what you can literally see in the pixels
 - Note motion/transitions between frames
 - Mention technical quality (resolution, stability, lighting, color grading)
+- Every TIMELINE NOTES timestamp must come from the frame labels — a timestamp you did not receive is a fabrication
 - If you cannot see the frames, respond with "NEEDS_REVIEW" and confidence 0
 - NEVER guess or fabricate details`,
-    generationConfig: { maxOutputTokens: 3000 },
+    generationConfig: { maxOutputTokens: 3600 },
   });
   const descResult = await descModel.generateContent(
     descParts,
@@ -600,7 +625,12 @@ RULES:
   const compositionMatch = text.match(
     /COMPOSITION:\s*([\s\S]*?)(?=MOOD:|EVIDENCE USED:|$)/i,
   );
-  const moodMatch = text.match(/MOOD:\s*([\s\S]*?)(?=EVIDENCE USED:|$)/i);
+  const moodMatch = text.match(
+    /MOOD:\s*([\s\S]*?)(?=TIMELINE NOTES:|EVIDENCE USED:|$)/i,
+  );
+  const timelineMatch = text.match(
+    /TIMELINE NOTES:\s*([\s\S]*?)(?=EVIDENCE USED:|$)/i,
+  );
   const evidenceMatch = text.match(/EVIDENCE USED:\s*([\s\S]*?)$/i);
 
   return {
@@ -613,6 +643,7 @@ RULES:
       composition: compositionMatch?.[1]?.trim() || "See description",
       mood: moodMatch?.[1]?.trim() || "See description",
     },
+    frameNotes: parseFrameNoteLines(timelineMatch?.[1]),
   };
 }
 // ── Call 2: 6-Axis Scoring ──────────────────────────────────────────────────
@@ -1170,7 +1201,7 @@ export async function analyzeVideo(
   creatorContext?.qualityLevel === "professional" ? "STUDIO/COMMERCIAL"
   : creatorContext?.qualityLevel === "intermediate" ? "INDEPENDENT"
   : "HOBBYIST";
- const { description, evidence, whatISaw } = await describeVideoFrames(
+ const { description, evidence, whatISaw, frameNotes } = await describeVideoFrames(
   frames,
   creatorContext,
   clientSignals,
@@ -1357,6 +1388,7 @@ const { realAlignment, exactEdits, fastestPath } =
     coachingRoadmap: roadmap,
     pricingTiers: (verdict === "monetize-now" || verdict === "monetize-with-fixes") ? pricing : [],
     topPainPoint: painPoint,
+    frameNotes,
     frameCount: frames.length,
     sampledTimestamps: frames.map((f) => f.timestamp),
     durationSeconds,

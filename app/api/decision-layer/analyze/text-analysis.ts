@@ -4,6 +4,8 @@ import { disableGeminiFallback, GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import type { FrameNote } from "@/lib/decisionLayerEvaluation";
+import { normalizeFrameNotes } from "@/lib/decisionLayerFrameNotes";
 
 const genai = getGoogleAiClient();
 const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
@@ -196,6 +198,7 @@ export interface TextAnalysisResult {
     strengths: string[];
     weaknesses: string[];
     improvements: string[];
+    passage_notes?: unknown[];
     whatIRead: WhatIRead;
   };
   readinessScore: ReadinessScore;
@@ -236,6 +239,8 @@ export interface TextAnalysisResult {
     buyerType: string;
   };
   realAlignment: RealAlignment;
+  // Passage-anchored issues — coaching mode quotes these positions back
+  frameNotes: FrameNote[];
   myRecommendation: {
     verdict: "Ready" | "Refine" | "Explore" | "Flag";
     reasoning: string;
@@ -369,6 +374,9 @@ Respond in this EXACT JSON:
   "strengths": ["<specific strength referencing actual content>", "<another>", "<another>", "<another>"],
   "weaknesses": ["<specific weakness about actual text>", "<another>", "<another>"],
   "improvements": ["<actionable improvement for THIS text>", "<another>", "<another>", "<another>"],
+  "passage_notes": [
+    { "marker": "<the exact passage the problem sits in — 'Paragraph 3', 'the section titled X', 'the opening two sentences'. Never a timestamp: this is written work.>", "issueType": "<Clarity | Structure | Repetition | Grammar | Voice | Evidence | Pacing | Formatting>", "severity": "<critical | moderate | minor>", "observation": "<what is actually wrong there, quoting or naming the real content>", "fix": "<the exact rewrite or restructure that fixes it>" }
+  ],
   "whatIRead": {
     "contentType": "<Guide, essay, script, blog post, prompt collection, ebook, course module, newsletter, template, etc.>",
     "tone": "<Professional, casual, academic, conversational, instructional, persuasive, etc.>",
@@ -377,12 +385,14 @@ Respond in this EXACT JSON:
     "mood": "<Educational, inspiring, technical, entertaining, urgent, reflective, etc.>"
   }
 }
-Write like a professional editorial consultant advising a client. Stay objective, do not default to agreeing with the user, and provide balanced positives and negatives based only on what is in the text. Be specific about what you ACTUALLY read.`;
+Write like a professional editorial consultant advising a client. Stay objective, do not default to agreeing with the user, and provide balanced positives and negatives based only on what is in the text. Be specific about what you ACTUALLY read.
+
+PASSAGE NOTES RULES: 3-6 entries, worst first. Each marker must point at a passage that really exists in this document so the writer can jump straight to it. If the writing has no real defect, return an empty array rather than inventing one.`;
 
   const call1Model = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 3200,
+      maxOutputTokens: 3600,
       temperature: 0.3,
       responseMimeType: "application/json",
     },
@@ -929,6 +939,7 @@ Respond in this EXACT JSON:
       gapSummary: "Unable to assess alignment gap.",
       blindSpots: [],
     },
+    frameNotes: normalizeFrameNotes(textAnalysis.passage_notes),
     myRecommendation: {
       verdict:
         alignmentVerdict === "monetize-now"

@@ -1,5 +1,6 @@
 node_modules/
 .next/
+tsconfig.tsbuildinfo
 package-lock.json
 pnpm-lock.yaml.next/
 .env

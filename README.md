@@ -225,6 +225,9 @@ Paths:
 - `app/api/decision-layer-video/evaluate/route.ts`
 - `app/api/decision-layer/agent-chat/route.ts`
 - `app/api/decision-layer/tts/route.ts`
+- `app/decision-layer/history/**`
+- `app/api/decision-layer/history/**`
+- `lib/decisionLayerHistory.ts`, `lib/decisionLayerCompare.ts`
 
 Handles:
 
@@ -232,6 +235,9 @@ Handles:
 - AI guidance and chat
 - text/image/audio/video-specific analysis
 - voice output through ElevenLabs
+- permanent evaluation history: every completed evaluation is saved to
+  `decision_layer_evaluations` by the evaluate routes, then browsed, reopened,
+  and compared two at a time from `/decision-layer/history`
 
 ### Marketplace and Assets
 

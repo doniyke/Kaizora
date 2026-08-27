@@ -13,7 +13,9 @@ import {
   VideoCamera,
   Lightning,
   ChatCircle,
+  ClockCounterClockwise,
 } from "phosphor-react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { useDecisionLayerTour } from "../hooks/useDecisionLayerTour";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -21,6 +23,12 @@ import InsufficientCreditsBadge from "@/app/components/InsufficientCreditsBadge"
 import CreditGate from "@/app/components/CreditGate";
 import { useCreditBalance, useActionCost } from "@/app/hooks/useCreditStatus";
 import { validateImageFile } from "@/lib/imageValidation";
+import {
+  CoachingRoadmapDisplay,
+  PricingTiersDisplay,
+  ReadinessRadar,
+} from "@/app/components/decision-layer/EvaluationVisuals";
+import type { Evaluation } from "@/lib/decisionLayerEvaluation";
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 const DECISION_LAYER_INPUT_DEBUG =
   process.env.NEXT_PUBLIC_DECISION_LAYER_INPUT_DEBUG === "true";
@@ -64,14 +72,21 @@ const RemixStudioActionSkeleton = () => (
   </div>
 );
 // ─── URL detection ───────────────────────────────────────────────────────
-const formatMessageWithLinks = (text: string) => {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = text.split(urlRegex);
-  return parts.map((part, index) => {
-    if (part.match(urlRegex)) {
+// Agent replies are plain text rendered with `whitespace-pre-wrap`, so anything
+// the model emits as markdown used to show up as literal asterisks. Coaching
+// mode now answers with anchored notes ("[0:12] Motion (critical) — ..."), so
+// the renderer resolves inline emphasis and lifts the position marker out of
+// the line where a creator can scan for it.
+const URL_REGEX = /(https?:\/\/[^\s]+)/g;
+const LINE_MARKER_REGEX = /^(\s*)(\[[^\]\n]{1,48}\])(.*)$/;
+
+const renderInlineText = (text: string, keyPrefix: string) =>
+  text.split(URL_REGEX).map((part, index) => {
+    const key = `${keyPrefix}-${index}`;
+    if (part.match(URL_REGEX)) {
       return (
         <a
-          key={index}
+          key={key}
           href={part}
           target="_blank"
           rel="noopener noreferrer"
@@ -81,9 +96,39 @@ const formatMessageWithLinks = (text: string) => {
         </a>
       );
     }
-    return <span key={index}>{part}</span>;
+    return (
+      <span key={key}>
+        {part.split(/(\*\*[^*\n]+\*\*)/g).map((segment, segIndex) =>
+          segment.startsWith("**") && segment.endsWith("**") ? (
+            <strong key={`${key}-b${segIndex}`} className="font-medium">
+              {segment.slice(2, -2)}
+            </strong>
+          ) : (
+            <span key={`${key}-t${segIndex}`}>{segment}</span>
+          ),
+        )}
+      </span>
+    );
   });
-};
+
+const formatMessageWithLinks = (text: string) =>
+  text.split("\n").map((line, index) => {
+    const marker = line.match(LINE_MARKER_REGEX);
+    return (
+      <span key={index}>
+        {index > 0 ? "\n" : ""}
+        {marker ? (
+          <>
+            {marker[1]}
+            <span className="text-red-400 font-mono">{marker[2]}</span>
+            {renderInlineText(marker[3], `l${index}`)}
+          </>
+        ) : (
+          renderInlineText(line, `l${index}`)
+        )}
+      </span>
+    );
+  });
 
 const mapRawContentTypeToFileMode = (
   rawType?: string | null,
@@ -147,25 +192,6 @@ interface UploadedFile {
   type: string;
   role: "primary" | "supporting";
 }
-interface ReadinessAxis {
-  axis: string;
-  score: number;
-  label: string;
-  note: string;
-}
-interface CoachingPhase {
-  phase?: number;
-  title: string;
-  timeframe?: string;
-  timeEstimate?: string;
-  actions: string[];
-}
-interface PricingTier {
-  tier: string;
-  range: string;
-  justification: string;
-  upgradeAction?: string;
-}
 interface AnalysisApiKey {
   label: string;
   masked: string;
@@ -190,337 +216,6 @@ const UPLOAD_LIMITS = {
   maxSupportingAssets: 3,
   maxTotalAssets: 4,
 } as const;
-// Phase 2 Evaluation — unified for image and video
-interface Evaluation {
-  decision: "yes" | "not-yet" | "no";
-  title: string;
-  honestAssessment: string;
-  evidenceUsed?: string | string[];
-  worthIt: {
-    verdict: "yes" | "maybe" | "no";
-    explanation: string;
-  };
-  // NEW: 6-axis readiness
-  readinessScores: ReadinessAxis[];
-  overallReadiness: number;
-  alignmentVerdict: string;
-  // NEW: Coaching roadmap
-  coachingRoadmap: CoachingPhase[];
-  // NEW: Tiered pricing
-  pricingGuidance: {
-    tiers: PricingTier[];
-    currentTier: string;
-    currentRange: string;
-    potentialRange: string;
-    rationale: string;
-    // Legacy fields
-    range?: string;
-    pricingTips?: string;
-    licenseOptions?: { type: string; price: string }[];
-  };
-  // NEW: Pain point
-  topPainPoint: string;
-  // Existing fields
-  whereToStart: { priority: string; steps: string[] };
-  contentCritique: {
-    strengths: string[];
-    weaknesses: string[];
-    improvements: string[];
-  };
-  nextSteps: string[];
-  realTalk: string;
-  KAIZORAStrategy?: {
-    strategyType: string;
-    features: string[];
-    rationale: string;
-  };
-  marketReality?: { demand: string; competition: string; analysis: string };
-  // ─── NEW Phase 3 fields ────────────────────────────
-  whatISaw?: {
-    subjects: string;
-    lighting: string;
-    color: string;
-    composition: string;
-    mood: string;
-  };
-  whatYouToldMe?: {
-    goal: string;
-    pain: string;
-    constraints: string;
-    buyerType: string;
-  };
-  realAlignment?: {
-    score: number;
-    gapSummary: string;
-    blindSpots: string[];
-  };
-  myRecommendation?: {
-    verdict: "Ready" | "Refine" | "Explore" | "Flag";
-    reasoning: string;
-  };
-  exactEdits?: Array<{
-    edit: string;
-    why: string;
-    effort: "Quick" | "Medium" | "Deep";
-  }>;
-  honestPricing?: {
-    low: number;
-    high: number;
-    currency: string;
-    reasoning: string;
-    comparable: string;
-  };
-  fastestPath?: Array<{
-    step: string;
-    timeEstimate: string;
-  }>;
-  evidenceDetails?: {
-    fileCount: number;
-    resolution: string;
-    framesAnalyzed: number;
-    modelUsed: string;
-    analysisTimestamp: string;
-    signalsSummary: string;
-    statusLog?: string[];
-  };
-  analysisStatusLog?: string[];
-  // Text Intelligence (Phase 3 — text-specific)
-  whatIRead?: {
-    contentType: string;
-    tone: string;
-    structure: string;
-    keyTopics: string;
-    mood: string;
-  };
-  // Audio Intelligence (Phase 3 — audio-specific)
-  whatIHeard?: {
-    instruments: string;
-    rhythm: string;
-    tonality: string;
-    production: string;
-    mood: string;
-  };
-  audioIntelligence?: {
-    genres: { genre: string; confidence: number }[];
-    moods: { mood: string; confidence: number }[];
-    instruments: string[];
-    isVocal: boolean;
-    vocalGender: string;
-    danceability: number;
-    engagement: number;
-    approachability: number;
-    bpm: number;
-    key: string;
-    structure: { section: string; startTime: number; endTime: number }[];
-    hasSpeech: boolean;
-    transcript: string;
-  };
-  // Video-specific legacy
-  scores?: {
-    overall: number;
-    technical: number;
-    commercial: number;
-    narrative: number;
-    confidence: number;
-  };
-  videoMetadata?: {
-    duration: string;
-    resolution: string;
-    fileSize: string;
-    format: string;
-    framesAnalyzed: number;
-  };
-  technicalBreakdown?: {
-    composition: string;
-    technicalAssessment: string;
-    visualDescription: string;
-  };
-  marketAnalysis?: {
-    commercialPotential: string;
-    targetAudience: string;
-    bestPlatforms: string[];
-    demandLevel: string;
-  };
-}
-// ─── 6-Axis Radar Component ─────────────────────────────────────────────
-const ReadinessRadar = ({ scores }: { scores: ReadinessAxis[] }) => {
-  if (!scores || scores.length === 0) return null;
-  const size = 240;
-  const center = size / 2;
-  const maxRadius = 80;
-  const levels = 5;
-  const angleStep = (2 * Math.PI) / scores.length;
-  const getPoint = (index: number, value: number) => {
-    const angle = angleStep * index - Math.PI / 2;
-    const radius = (value / 100) * maxRadius;
-    return {
-      x: center + radius * Math.cos(angle),
-      y: center + radius * Math.sin(angle),
-    };
-  };
-  // Grid lines
-  const gridLines = Array.from({ length: levels }, (_, i) => {
-    const r = ((i + 1) / levels) * maxRadius;
-    const points = scores.map((_, j) => {
-      const angle = angleStep * j - Math.PI / 2;
-      return `${center + r * Math.cos(angle)},${center + r * Math.sin(angle)}`;
-    });
-    return points.join(" ");
-  });
-  // Data polygon
-  const dataPoints = scores.map((s, i) => {
-    const pt = getPoint(i, s.score);
-    return `${pt.x},${pt.y}`;
-  });
-  // Axis labels
-  const labels = scores.map((s, i) => {
-    const pt = getPoint(i, 116);
-    return { ...s, x: pt.x, y: pt.y };
-  });
-  const scoreColor = (score: number) => {
-    if (score >= 80) return "text-green-400";
-    if (score >= 60) return "text-yellow-400";
-    return "text-red-400";
-  };
-  return (
-    <div className="flex flex-col items-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {/* Grid */}
-        {gridLines.map((points, i) => (
-          <polygon
-            key={i}
-            points={points}
-            fill="none"
-            stroke="#27272a"
-            strokeWidth="0.5"
-          />
-        ))}
-        {/* Axis lines */}
-        {scores.map((_, i) => {
-          const pt = getPoint(i, 100);
-          return (
-            <line
-              key={i}
-              x1={center}
-              y1={center}
-              x2={pt.x}
-              y2={pt.y}
-              stroke="#27272a"
-              strokeWidth="0.5"
-            />
-          );
-        })}
-        {/* Data area */}
-        <polygon
-          points={dataPoints.join(" ")}
-          fill="rgba(239, 68, 68, 0.15)"
-          stroke="#ef4444"
-          strokeWidth="1.5"
-        />
-        {/* Data dots */}
-        {scores.map((s, i) => {
-          const pt = getPoint(i, s.score);
-          return <circle key={i} cx={pt.x} cy={pt.y} r="3" fill="#ef4444" />;
-        })}
-        {/* Axis labels on SVG */}
-        {labels.map((l, i) => (
-          <text
-            key={i}
-            x={l.x}
-            y={l.y}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fill="#71717a"
-            fontSize="8"
-          >
-            {l.axis.length > 12 ? l.axis.slice(0, 11) + "…" : l.axis}
-          </text>
-        ))}
-      </svg>
-      {/* Labels below radar */}
-      <div className="grid grid-cols-3 gap-2 mt-3 w-full">
-        {scores.map((s, i) => (
-          <div key={i} className="text-center">
-            <p className="text-zinc-500 text-[10px] leading-tight">{s.axis}</p>
-            <p className={`text-xs font-medium ${scoreColor(s.score)}`}>
-              {s.score}%
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-// ─── Coaching Roadmap Component ──────────────────────────────────────────
-const CoachingRoadmapDisplay = ({ roadmap }: { roadmap: CoachingPhase[] }) => {
-  if (!roadmap || roadmap.length === 0) return null;
-  const phaseColors = [
-    "border-red-500",
-    "border-yellow-500",
-    "border-green-500",
-  ];
-  const phaseIcons = ["⚡", "📈", "🚀"];
-  return (
-    <div className="space-y-3">
-      {roadmap.map((phase, i) => (
-        <div
-          key={i}
-          className={`border-l-2 ${phaseColors[i] || "border-zinc-600"} pl-4`}
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-sm">{phaseIcons[i]}</span>
-            <p className="text-white text-xs font-medium">{phase.title}</p>
-            <span className="text-zinc-600 text-[10px]">
-              {phase.timeframe || phase.timeEstimate}
-            </span>
-          </div>
-          <div className="space-y-1">
-            {phase.actions.map((action, j) => (
-              <div key={j} className="flex items-start gap-2">
-                <span className="text-zinc-700 text-xs mt-0.5">→</span>
-                <p className="text-zinc-400 text-xs leading-relaxed">
-                  {action}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
-// ─── Tiered Pricing Component ────────────────────────────────────────────
-const PricingTiersDisplay = ({ tiers }: { tiers: PricingTier[] }) => {
-  if (!tiers || tiers.length === 0) return null;
-  const tierColors = [
-    "border-zinc-700 bg-zinc-900/30",
-    "border-yellow-500/30 bg-yellow-950/10",
-    "border-green-500/30 bg-green-950/10",
-  ];
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      {tiers.map((tier, i) => (
-        <div
-          key={i}
-          className={`border ${tierColors[i] || "border-zinc-700"} p-3`}
-        >
-          <p className="text-zinc-500 text-[10px] uppercase tracking-wider mb-1">
-            {tier.tier}
-          </p>
-          <p className="text-white text-sm font-medium mb-1">{tier.range}</p>
-          <p className="text-zinc-600 text-[10px] leading-relaxed">
-            {tier.justification}
-          </p>
-          {tier.upgradeAction && (
-            <p className="text-red-500/70 text-[10px] mt-2 leading-relaxed">
-              ↑ {tier.upgradeAction}
-            </p>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-};
 // ═══════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1620,7 +1315,15 @@ function DecisionLayerFlowContent() {
             ...prev,
             { role: "agent", content: data.message },
           ]);
-          speakText(data.message);
+          // The notes are long and full of markers now — reading them aloud
+          // verbatim is unusable, so speak the lead-in and let the text carry
+          // the detail (same pattern as the remix plan).
+          const noteCount = evaluation?.frameNotes?.length || 0;
+          speakText(
+            noteCount > 0
+              ? `I've written up ${noteCount} issue${noteCount === 1 ? "" : "s"} with the exact spot each one shows up and how to fix it. They're below.`
+              : "I've written up the full fix notes below.",
+          );
           setShowButtons(true);
           setButtons([
             {
@@ -4007,6 +3710,14 @@ function DecisionLayerFlowContent() {
                     AI AGENT
                   </span>
                 </h3>
+                {/* Past evaluations are kept indefinitely — this is the way in. */}
+                <Link
+                  href="/decision-layer/history"
+                  className="text-[10px] uppercase tracking-wider text-zinc-500 hover:text-white border border-zinc-800 hover:border-zinc-600 px-3 py-1.5 flex items-center gap-1.5 shrink-0"
+                >
+                  <ClockCounterClockwise className="w-3 h-3" />
+                  History
+                </Link>
               </div>
               {/* Messages */}
               <div
@@ -4761,21 +4472,10 @@ function DecisionLayerFlowContent() {
                           {/* Real Alignment */}
                           {evaluation.realAlignment && (
                             <div className="border border-zinc-800 p-5">
-                              <div className="flex items-center justify-between mb-3">
+                              <div className="mb-3">
                                 <p className="text-xs text-zinc-600 uppercase tracking-wider">
                                   Real Alignment
                                 </p>
-                                <span
-                                  className={`text-lg font-medium px-2 py-0.5 ${
-                                    evaluation.realAlignment.score >= 80
-                                      ? "text-green-400 bg-green-950/30"
-                                      : evaluation.realAlignment.score >= 50
-                                        ? "text-yellow-400 bg-yellow-950/30"
-                                        : "text-red-400 bg-red-950/30"
-                                  }`}
-                                >
-                                  {evaluation.realAlignment.score}%
-                                </span>
                               </div>
                               <p className="text-zinc-400 text-xs leading-relaxed mb-3">
                                 {evaluation.realAlignment.gapSummary}
