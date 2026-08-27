@@ -31,6 +31,12 @@ import {
   MagicWand,
 } from "phosphor-react";
 
+const LICENSE_RANK: Record<string, number> = {
+  personal: 0,
+  commercial: 1,
+  "royalty-free": 2,
+};
+
 declare global {
   interface Window {
     __kaizoraDecisionLayerDrafts?: Record<string, any>;
@@ -154,6 +160,140 @@ export default function CreateAssetPage() {
 
     const commercialOnlySelection = buildSingleLicenseSelection("commercial");
     return commercialOnlySelection || selectedLicenses;
+  }
+
+  async function recomputeRemixLineageForSubmit() {
+    const remixMetadata = remixListingRef.current;
+    const originalAssetId = remixMetadata?.remixData?.originalAssetId;
+    if (!user || !remixMetadata?.isRemix || !originalAssetId) {
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    const { data: originalAsset, error: assetError } = await supabase
+      .from("assets")
+      .select("id, owner_id, origin_creator_id, origin_license")
+      .eq("id", originalAssetId)
+      .maybeSingle();
+
+    if (assetError) {
+      logCreateAsset("submit.lineage_asset_lookup_failed", {
+        userId: user.id,
+        originalAssetId,
+        message: assetError.message,
+      });
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    if (!originalAsset) {
+      logCreateAsset("submit.lineage_asset_missing", {
+        userId: user.id,
+        originalAssetId,
+      });
+      return normalizeLineagePayload(lineageRef.current);
+    }
+
+    if (originalAsset.owner_id === user.id) {
+      return {
+        originCreatorId: originalAsset.origin_creator_id || user.id,
+        originLicense: normalizeLicenseSlug(originalAsset.origin_license || null),
+      };
+    }
+
+    let purchasedLicenses: any[] | null = null;
+    const preferredPurchasedLicensesQuery = await supabase
+      .from("purchased_licenses")
+      .select("license_slug, license_type_id")
+      .eq("buyer_id", user.id)
+      .eq("asset_id", originalAssetId);
+
+    purchasedLicenses = preferredPurchasedLicensesQuery.data;
+
+    if (
+      preferredPurchasedLicensesQuery.error &&
+      /license_slug/i.test(preferredPurchasedLicensesQuery.error.message || "")
+    ) {
+      const fallbackPurchasedLicensesQuery = await supabase
+        .from("purchased_licenses")
+        .select("license_type_id")
+        .eq("buyer_id", user.id)
+        .eq("asset_id", originalAssetId);
+
+      purchasedLicenses = fallbackPurchasedLicensesQuery.data;
+
+      logCreateAsset("submit.lineage_purchased_licenses_fallback", {
+        userId: user.id,
+        originalAssetId,
+        initialMessage: preferredPurchasedLicensesQuery.error.message,
+        fallbackMessage: fallbackPurchasedLicensesQuery.error?.message || null,
+      });
+    } else if (preferredPurchasedLicensesQuery.error) {
+      logCreateAsset("submit.lineage_purchased_licenses_failed", {
+        userId: user.id,
+        originalAssetId,
+        message: preferredPurchasedLicensesQuery.error.message,
+      });
+    }
+
+    const licenseTypeIds = Array.from(
+      new Set(
+        (purchasedLicenses || [])
+          .map((row: any) => row?.license_type_id)
+          .filter(Boolean),
+      ),
+    );
+
+    const { data: licenseTypeRows, error: licenseTypeRowsError } =
+      licenseTypeIds.length > 0
+        ? await supabase
+            .from("license_types")
+            .select("id, slug")
+            .in("id", licenseTypeIds)
+        : { data: [], error: null as any };
+
+    if (licenseTypeRowsError) {
+      logCreateAsset("submit.lineage_license_types_failed", {
+        userId: user.id,
+        originalAssetId,
+        message: licenseTypeRowsError.message,
+        licenseTypeIds,
+      });
+    }
+
+    const slugByLicenseTypeId = new Map(
+      (licenseTypeRows || []).map((row: any) => [
+        row.id,
+        normalizeLicenseSlug(row.slug),
+      ]),
+    );
+
+    let strongestHeldLicense: string | null = null;
+    for (const licenseRow of purchasedLicenses || []) {
+      const directSlug = normalizeLicenseSlug((licenseRow as any)?.license_slug);
+      const joinedSlug = slugByLicenseTypeId.get(
+        (licenseRow as any)?.license_type_id,
+      );
+      const slug = directSlug || joinedSlug;
+      if (
+        slug &&
+        (strongestHeldLicense === null ||
+          LICENSE_RANK[slug] > LICENSE_RANK[strongestHeldLicense])
+      ) {
+        strongestHeldLicense = slug;
+      }
+    }
+
+    if (strongestHeldLicense === "commercial") {
+      return {
+        originCreatorId:
+          originalAsset.origin_creator_id || originalAsset.owner_id || user.id,
+        originLicense: "commercial",
+      };
+    }
+
+    return {
+      originCreatorId: user.id,
+      originLicense: null,
+    };
   }
 
   useEffect(() => {
@@ -329,26 +469,27 @@ export default function CreateAssetPage() {
     }
 
     setLoading(true);
-    const resolvedLineage = normalizeLineagePayload(lineageRef.current);
-    const finalOriginCreatorId = resolvedLineage?.originCreatorId || user.id;
-    const finalOriginLicense =
-      resolvedLineage?.originLicense || getOriginalAssetOriginLicense();
-    const licensesForInsert = Object.values(getMarketplaceRemixSelection());
-
-    logCreateAsset("submit.clicked", {
-      userId: user?.id ?? null,
-      title,
-      contentType,
-      lineage: lineageRef.current,
-      resolvedLineage,
-      remixMetadata: remixListingRef.current,
-      selectedCategory,
-      selectedSubcategory,
-      finalOriginCreatorId,
-      finalOriginLicense,
-    });
 
     try {
+      const resolvedLineage = await recomputeRemixLineageForSubmit();
+      const finalOriginCreatorId = resolvedLineage?.originCreatorId || user.id;
+      const finalOriginLicense =
+        resolvedLineage?.originLicense || getOriginalAssetOriginLicense();
+      const licensesForInsert = Object.values(getMarketplaceRemixSelection());
+
+      logCreateAsset("submit.clicked", {
+        userId: user?.id ?? null,
+        title,
+        contentType,
+        lineage: lineageRef.current,
+        resolvedLineage,
+        remixMetadata: remixListingRef.current,
+        selectedCategory,
+        selectedSubcategory,
+        finalOriginCreatorId,
+        finalOriginLicense,
+      });
+
       const fileExt = file.name.split(".").pop();
       const fileName = `${user.id}/${Date.now()}.${fileExt}`;
 
@@ -489,19 +630,36 @@ export default function CreateAssetPage() {
         null;
 
       if (persistedAssetRow.is_remix && originalAssetId) {
-        const { error: remixRelationError } = await supabase
-          .from("remix_relations")
-          .insert({
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        const remixRelationResponse = await fetch("/api/remix-relations", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(session?.access_token
+              ? { Authorization: `Bearer ${session.access_token}` }
+              : {}),
+          },
+          body: JSON.stringify({
             original_asset_id: originalAssetId,
             derived_asset_id: persistedAssetRow.id,
-          });
+          }),
+        });
 
-        if (remixRelationError) {
+        const remixRelationPayload = await remixRelationResponse
+          .json()
+          .catch(() => null);
+
+        if (!remixRelationResponse.ok) {
           logCreateAsset("submit.remix_relation_failed", {
             userId: user.id,
             assetId: persistedAssetRow.id,
             originalAssetId,
-            message: remixRelationError.message,
+            message:
+              remixRelationPayload?.error ||
+              `HTTP ${remixRelationResponse.status}`,
           });
         } else {
           logCreateAsset("submit.remix_relation_inserted", {
