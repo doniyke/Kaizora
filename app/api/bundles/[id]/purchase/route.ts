@@ -49,16 +49,20 @@ export async function POST(
       return NextResponse.json({ error: "Already purchased this bundle" }, { status: 400 });
     }
 
+    const transferGroup = `bundle_purchase_${crypto.randomUUID()}`;
+
     // Create Stripe payment intent
     const paymentIntent = await stripe.paymentIntents.create({
       amount: bundle.total_price_cents,
       currency: "usd",
       automatic_payment_methods: { enabled: true },
+      transfer_group: transferGroup,
       receipt_email: buyerEmail,
       metadata: {
         type: "bundle",
         bundle_id: id,
         buyer_id: userId,
+        transfer_group: transferGroup,
       },
     });
 

@@ -14,9 +14,23 @@ import {
   Clock,
   Ratio,
   Zap,
+  Loader2,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { normalizeLicenseSlug } from "@/lib/licenses";
+import { normalizeLicenseSlug, type LicenseSlug } from "@/lib/licenses";
+import { showGlobalToast } from "@/lib/globalToast";
+
+const LICENSE_RANK: Record<LicenseSlug, number> = {
+  personal: 0,
+  commercial: 1,
+  "royalty-free": 2,
+};
+
+declare global {
+  interface Window {
+    __kaizoraDecisionLayerDrafts?: Record<string, any>;
+  }
+}
 
 export default function ReviewPage() {
   const router = useRouter();
@@ -26,7 +40,58 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(true);
   const [asset, setAsset] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [listingToMarketplace, setListingToMarketplace] = useState(false);
   const [remixData, setRemixData] = useState<any>(null);
+
+  async function ensureAssetLicense(
+    assetIdToUpdate: string,
+    licenseSlug: LicenseSlug,
+  ) {
+    const { data: licenseType, error: licenseTypeError } = await supabase
+      .from("license_types")
+      .select("id")
+      .eq("slug", licenseSlug)
+      .eq("is_active", true)
+      .single();
+
+    if (licenseTypeError || !licenseType?.id) {
+      throw licenseTypeError || new Error(`Missing ${licenseSlug} license type`);
+    }
+
+    const { error: deleteError } = await supabase
+      .from("asset_licenses")
+      .delete()
+      .eq("asset_id", assetIdToUpdate);
+
+    if (deleteError) {
+      throw deleteError;
+    }
+
+    const { error: insertError } = await supabase.from("asset_licenses").insert({
+      asset_id: assetIdToUpdate,
+      license_type_id: licenseType.id,
+      price_override: null,
+      is_available: true,
+    });
+
+    if (insertError) {
+      throw insertError;
+    }
+  }
+
+  function logRemixMarketplace(tag: string, data?: any) {
+    try {
+      console.info(`[remix review] ${tag}`, data ?? {});
+      fetch("/api/debug/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag: `[remix review] ${tag}`, data }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // Ignore logging failures so the UX path never breaks on diagnostics.
+    }
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -157,26 +222,138 @@ export default function ReviewPage() {
       if (asset.owner_id === userId) {
         originCreatorId = asset.origin_creator_id || userId;
         originLicense = asset.origin_license || null;
+        logRemixMarketplace("compute_lineage.owner_asset", {
+          assetId: asset.id,
+          userId,
+          originCreatorId,
+          originLicense,
+        });
       } else {
-        const { data: pl } = await supabase
-          .from("purchased_licenses")
-          .select("license_type:license_types(slug)")
-          .eq("buyer_id", userId)
-          .eq("asset_id", asset.id)
-          .limit(1)
-          .maybeSingle();
-        const rawSlug = Array.isArray((pl as any)?.license_type)
-          ? (pl as any)?.license_type[0]?.slug
-          : (pl as any)?.license_type?.slug;
-        const slug = normalizeLicenseSlug(rawSlug);
+        let purchasedLicenses: any[] | null = null;
+        let purchasedLicensesError: any = null;
 
-        if (slug === "commercial") {
+        const preferredPurchasedLicensesQuery = await supabase
+          .from("purchased_licenses")
+          .select("license_slug, license_type_id")
+          .eq("buyer_id", userId)
+          .eq("asset_id", asset.id);
+
+        purchasedLicenses = preferredPurchasedLicensesQuery.data;
+        purchasedLicensesError = preferredPurchasedLicensesQuery.error;
+
+        if (
+          preferredPurchasedLicensesQuery.error &&
+          /license_slug/i.test(preferredPurchasedLicensesQuery.error.message || "")
+        ) {
+          const fallbackPurchasedLicensesQuery = await supabase
+            .from("purchased_licenses")
+            .select("license_type_id")
+            .eq("buyer_id", userId)
+            .eq("asset_id", asset.id);
+
+          purchasedLicenses = fallbackPurchasedLicensesQuery.data;
+          purchasedLicensesError = fallbackPurchasedLicensesQuery.error;
+
+          logRemixMarketplace("compute_lineage.purchased_licenses_fallback", {
+            assetId: asset.id,
+            userId,
+            fallback: "license_type_id_only",
+            initialMessage: preferredPurchasedLicensesQuery.error.message,
+            fallbackMessage:
+              fallbackPurchasedLicensesQuery.error?.message || null,
+          });
+        }
+
+        if (purchasedLicensesError) {
+          logRemixMarketplace("compute_lineage.purchased_licenses_error", {
+            assetId: asset.id,
+            userId,
+            message: purchasedLicensesError.message,
+          });
+        }
+
+        const normalizedPurchasedSlugs = Array.from(
+          new Set(
+            (purchasedLicenses || [])
+              .map((row: any) => normalizeLicenseSlug(row?.license_slug))
+              .filter(Boolean),
+          ),
+        ) as LicenseSlug[];
+
+        const licenseTypeIds = Array.from(
+          new Set(
+            (purchasedLicenses || [])
+              .map((row: any) => row?.license_type_id)
+              .filter(Boolean),
+          ),
+        );
+
+        const { data: licenseTypeRows, error: licenseTypesError } =
+          licenseTypeIds.length > 0
+            ? await supabase
+                .from("license_types")
+                .select("id, slug")
+                .in("id", licenseTypeIds)
+            : { data: [], error: null as any };
+
+        if (licenseTypesError) {
+          logRemixMarketplace("compute_lineage.license_types_error", {
+            assetId: asset.id,
+            userId,
+            licenseTypeIds,
+            message: licenseTypesError.message,
+          });
+        }
+
+        const slugByLicenseTypeId = new Map(
+          (licenseTypeRows || []).map((row: any) => [
+            row.id,
+            normalizeLicenseSlug(row.slug),
+          ]),
+        );
+
+        let strongestHeldLicense: LicenseSlug | null = null;
+        for (const licenseRow of purchasedLicenses || []) {
+          const directSlug = normalizeLicenseSlug(
+            (licenseRow as any)?.license_slug,
+          ) as LicenseSlug | undefined;
+          const joinedSlug = slugByLicenseTypeId.get(
+            (licenseRow as any)?.license_type_id,
+          ) as LicenseSlug | undefined;
+          const slug = directSlug || joinedSlug;
+          if (
+            slug &&
+            (strongestHeldLicense === null ||
+              LICENSE_RANK[slug] > LICENSE_RANK[strongestHeldLicense])
+          ) {
+            strongestHeldLicense = slug;
+          }
+        }
+
+        if (strongestHeldLicense === "commercial") {
           originCreatorId = asset.origin_creator_id || asset.owner_id;
           originLicense = "commercial";
         } else {
           originCreatorId = userId;
           originLicense = null;
         }
+
+        logRemixMarketplace("compute_lineage.foreign_asset", {
+          assetId: asset.id,
+          userId,
+          assetOwnerId: asset.owner_id,
+          assetOriginCreatorId: asset.origin_creator_id || null,
+          assetOriginLicense: asset.origin_license || null,
+          purchasedLicenseSlugsDirect: normalizedPurchasedSlugs,
+          purchasedLicenseTypeIds: licenseTypeIds,
+          purchasedLicenseSlugs: (licenseTypeRows || []).map((row: any) => ({
+            id: row.id,
+            slug: row.slug,
+          })),
+          strongestHeldLicense,
+          originCreatorId,
+          originLicense,
+        });
       }
     }
 
@@ -185,6 +362,12 @@ export default function ReviewPage() {
 
   const handleSaveToLibrary = async () => {
     setSaving(true);
+    logRemixMarketplace("save_to_library.clicked", {
+      assetId,
+      sourceAssetId: asset?.id ?? null,
+      sourceAssetTitle: asset?.title ?? null,
+      hasGeneratedUrl: !!remixData?.generatedUrl,
+    });
     try {
       const {
         data: { user },
@@ -216,7 +399,9 @@ export default function ReviewPage() {
       // Lineage tags — who the remix's origin creator is + whether it's license-locked.
       const { originCreatorId, originLicense } = await computeLineage(user.id);
 
-      const { error } = await supabase.from("assets").insert({
+      const { data: insertedAsset, error } = await supabase
+        .from("assets")
+        .insert({
         owner_id: user.id,
         title: `${asset.title} (Remixed)`,
         description: `Remixed with ${remixData?.modeLabel || "AI"} — ${remixData?.modelLabel || ""}`,
@@ -232,35 +417,212 @@ export default function ReviewPage() {
         },
         origin_creator_id: originCreatorId,
         origin_license: originLicense,
-      });
+        })
+        .select("id")
+        .single();
 
       if (error) {
+        logRemixMarketplace("save_to_library.insert_failed", {
+          assetId,
+          sourceAssetId: asset?.id ?? null,
+          userId: user.id,
+          message: error.message,
+        });
         alert("Failed to save");
         setSaving(false);
         return;
       }
+
+      if (insertedAsset?.id && originLicense === "commercial") {
+        await ensureAssetLicense(insertedAsset.id, "commercial");
+      }
+
+      logRemixMarketplace("save_to_library.inserted", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+        derivedAssetId: insertedAsset?.id ?? null,
+        userId: user.id,
+        originCreatorId,
+        originLicense,
+      });
 
       if (assetId !== "new") {
         await supabase
           .from("remix_relations")
           .insert({
             original_asset_id: asset.id,
-            derived_asset_id: (
-              await supabase
-                .from("assets")
-                .select("id")
-                .eq("storage_path", uploadedPath)
-                .single()
-            ).data?.id,
+            derived_asset_id: insertedAsset?.id,
           })
           .then(() => {});
+
+        logRemixMarketplace("save_to_library.relation_inserted", {
+          assetId,
+          sourceAssetId: asset.id,
+          derivedAssetId: insertedAsset?.id ?? null,
+        });
       }
 
       sessionStorage.removeItem(`remix_${assetId}`);
       router.push("/library");
     } catch {
+      logRemixMarketplace("save_to_library.failed", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+      });
       alert("Failed to save");
       setSaving(false);
+    }
+  };
+
+  const handleListOnMarketplace = async () => {
+    if (saving || listingToMarketplace) return;
+
+    setListingToMarketplace(true);
+    showGlobalToast("success", "Preparing your marketplace draft...");
+    logRemixMarketplace("list_on_marketplace.clicked", {
+      assetId,
+      sourceAssetId: asset?.id ?? null,
+      sourceAssetTitle: asset?.title ?? null,
+      hasGeneratedUrl: !!remixData?.generatedUrl,
+      aiMode: remixData?.aiMode ?? null,
+      modelLabel: remixData?.modelLabel ?? null,
+    });
+
+    try {
+      if (!asset) {
+        throw new Error("Source asset is still loading.");
+      }
+
+      const generatedUrl = remixData?.generatedUrl;
+      if (!generatedUrl) {
+        throw new Error("Missing generated remix output. Generate the remix again and retry.");
+      }
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        throw new Error("Your session expired. Please sign in again.");
+      }
+
+      const contentType = detectContentType(
+        generatedUrl,
+        asset.content_type,
+        remixData?.aiMode,
+      );
+
+      let lineage: {
+        originCreatorId: string;
+        originLicense: string | null;
+      } | null = null;
+
+      try {
+        lineage = await computeLineage(user.id);
+      } catch (error) {
+        logRemixMarketplace("list_on_marketplace.lineage_failed", {
+          assetId,
+          sourceAssetId: asset.id,
+          userId: user.id,
+          message: error instanceof Error ? error.message : "Unknown lineage error",
+        });
+      }
+
+      const draftId = `remix-marketplace-${Date.now()}`;
+      const draftExt =
+        contentType === "video" ? "mp4" : contentType === "audio" ? "mp3" : "png";
+      const draftMime =
+        contentType === "video"
+          ? "video/mp4"
+          : contentType === "audio"
+            ? "audio/mpeg"
+            : "image/png";
+
+      if (typeof window !== "undefined") {
+        if (!window.__kaizoraDecisionLayerDrafts) {
+          window.__kaizoraDecisionLayerDrafts = {};
+        }
+
+        window.__kaizoraDecisionLayerDrafts[draftId] = {
+          uploadedFiles: [
+            {
+              name: `remixed_${asset.title}.${draftExt}`,
+              type: draftMime,
+              url: generatedUrl,
+            },
+          ],
+        };
+      }
+
+      const decisionLayerData = {
+        draftId,
+        evaluation: {
+          title: `${asset.title} (Remixed)`,
+          reason: `Remixed with ${remixData?.modeLabel || "AI"} using ${remixData?.modelLabel || ""}${remixData?.prompt ? ". Prompt: " + remixData.prompt : ""}`,
+          honestPricing: {
+            low: remixData?.price || 2.99,
+          },
+          suggestions: [],
+        },
+        context: {
+          contentType,
+          targetAudience: "",
+          qualityLevel: remixData?.quality || "balanced",
+        },
+        uploadedFiles: [
+          {
+            name: `remixed_${asset.title}.${draftExt}`,
+            type: draftMime,
+          },
+        ],
+        lineage,
+        remixMetadata: {
+          isRemix: assetId !== "new",
+          remixType: assetId !== "new" ? "ai_regenerate" : null,
+          remixData:
+            assetId !== "new"
+              ? {
+                  originalAssetId: asset.id,
+                  originalAssetTitle: asset.title,
+                  sourceContentType: asset.content_type,
+                  ...remixData,
+                }
+              : null,
+        },
+      };
+
+      sessionStorage.removeItem("decisionLayerData");
+      sessionStorage.setItem(
+        "decisionLayerData",
+        JSON.stringify(decisionLayerData),
+      );
+
+      logRemixMarketplace("list_on_marketplace.session_stored", {
+        assetId,
+        sourceAssetId: asset.id,
+        userId: user.id,
+        contentType,
+        lineage,
+        draftId: decisionLayerData.draftId,
+      });
+
+      showGlobalToast("success", "Opening marketplace draft...");
+      router.push("/creator/assets/create");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not open the marketplace draft.";
+
+      console.error("[remix review] list_on_marketplace failed", error);
+      logRemixMarketplace("list_on_marketplace.failed", {
+        assetId,
+        sourceAssetId: asset?.id ?? null,
+        message,
+      });
+      showGlobalToast("error", message);
+    } finally {
+      setListingToMarketplace(false);
     }
   };
 
@@ -535,67 +897,29 @@ export default function ReviewPage() {
               </button>
 
               <button
-                onClick={async () => {
-                  // Carry the lineage tags through to the create page so a
-                  // Commercial remix keeps its royalty link to the original creator.
-                  let lineage: {
-                    originCreatorId: string;
-                    originLicense: string | null;
-                  } | null = null;
-                  try {
-                    const {
-                      data: { user },
-                    } = await supabase.auth.getUser();
-                    if (user) lineage = await computeLineage(user.id);
-                  } catch {
-                    /* ignore — create page falls back to fresh-original tagging */
-                  }
-                  sessionStorage.setItem(
-                    "decisionLayerData",
-                    JSON.stringify({
-                      evaluation: {
-                        title: `${asset.title} (Remixed)`,
-                        reason: `Remixed with ${remixData?.modeLabel || "AI"} using ${remixData?.modelLabel || ""}${remixData?.prompt ? ". Prompt: " + remixData.prompt : ""}`,
-                        honestPricing: {
-                          low: remixData?.price || 2.99,
-                        },
-                        suggestions: [],
-                      },
-                      context: {
-                        contentType: contentType,
-                        targetAudience: "",
-                        qualityLevel: remixData?.quality || "balanced",
-                      },
-                      uploadedFiles: generatedUrl
-                        ? [
-                            {
-                              name: `remixed_${asset.title}.${contentType === "video" ? "mp4" : contentType === "audio" ? "mp3" : "png"}`,
-                              type:
-                                contentType === "video"
-                                  ? "video/mp4"
-                                  : contentType === "audio"
-                                    ? "audio/mpeg"
-                                    : "image/png",
-                              base64: generatedUrl,
-                            },
-                          ]
-                        : [],
-                      // Lineage tags for the create page (null = fresh original)
-                      lineage,
-                    }),
-                  );
-                  router.push("/creator/assets/create");
-                }}
-                disabled={saving}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-white/5 border border-white/10 hover:border-amber-500/40 hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
+                onClick={handleListOnMarketplace}
+                disabled={saving || listingToMarketplace}
+                className={`w-full flex items-center gap-3 px-4 py-3 border transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                  listingToMarketplace
+                    ? "bg-amber-500/10 border-amber-500/40"
+                    : "bg-white/5 border-white/10 hover:border-amber-500/40 hover:bg-white/10"
+                }`}
               >
-                <Store className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                {listingToMarketplace ? (
+                  <Loader2 className="w-4 h-4 text-amber-400 flex-shrink-0 animate-spin" />
+                ) : (
+                  <Store className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                )}
                 <div className="flex-1 text-left">
                   <div className="text-xs font-medium text-white">
-                    List on Marketplace
+                    {listingToMarketplace
+                      ? "Opening Marketplace Draft..."
+                      : "List on Marketplace"}
                   </div>
                   <div className="text-[10px] text-gray-500 mt-0.5">
-                    Sell your AI asset
+                    {listingToMarketplace
+                      ? "Saving remix details and carrying lineage..."
+                      : "Sell your AI asset"}
                   </div>
                 </div>
               </button>

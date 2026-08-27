@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Heart,
+  Info,
   X,
   Sparkles,
   Users,
@@ -28,11 +29,16 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import MarketplaceAssistant from "@/app/components/MarketplaceAssistant";
-import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import CategoryPicker from "@/app/components/CategoryPicker";
 import { showGlobalToast } from "@/lib/globalToast";
 import { IMAGE_UPLOAD_RULES, validateImageFile } from "@/lib/imageValidation";
-import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import {
+  beginStripePayoutOnboarding,
+  ensureStripePayoutReady,
+  getStripePayoutStatus,
+  type StripePayoutStatus,
+} from "@/lib/stripePayout";
+import { normalizeLicenseSlug as normalizePlatformLicenseSlug } from "@/lib/licenses";
 import {
   categoryLabel,
   searchCategories,
@@ -309,6 +315,34 @@ function formatMarketplaceContentTypeLabel(value?: string | null) {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
+async function fetchMarketplacePricing(assetIds: string[]) {
+  const uniqueAssetIds = Array.from(
+    new Set(assetIds.filter((assetId) => typeof assetId === "string" && assetId)),
+  );
+  if (uniqueAssetIds.length === 0) return {};
+
+  try {
+    const response = await fetch("/api/assets/licenses/batch", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ assetIds: uniqueAssetIds }),
+    });
+
+    if (!response.ok) {
+      return {};
+    }
+
+    const payload = await response.json().catch(() => null);
+    return payload?.pricing && typeof payload.pricing === "object"
+      ? payload.pricing
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 function upsertRowById<T extends { id: string }>(rows: T[], nextRow: T) {
   const next = [nextRow, ...rows.filter((row) => row.id !== nextRow.id)];
   next.sort((a: any, b: any) => {
@@ -425,6 +459,12 @@ export default function MarketplacePage() {
   const [uploadTagInput, setUploadTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [uploadPayoutStatus, setUploadPayoutStatus] =
+    useState<StripePayoutStatus | null>(null);
+  const [uploadPayoutLoading, setUploadPayoutLoading] = useState(false);
+  const [uploadPayoutError, setUploadPayoutError] = useState("");
+  const [uploadPayoutConnecting, setUploadPayoutConnecting] = useState(false);
+  const [showUploadPayoutInfo, setShowUploadPayoutInfo] = useState(false);
   // Background analysis flow
   const [pendingAnalyses, setPendingAnalyses] = useState<
     Record<string, CommercePendingEntry>
@@ -452,6 +492,27 @@ export default function MarketplacePage() {
   const wasAnalyzingRef = useRef<Set<string>>(new Set());
   // IDs whose modal has already been auto-shown (prevent re-triggering)
   const autoShownRef = useRef<Set<string>>(new Set());
+  // Prevent double-submits before React finishes disabling publish buttons.
+  const publishLocksRef = useRef<Set<string>>(new Set());
+
+  function beginPublishingAsset(assetId: string) {
+    if (publishLocksRef.current.has(assetId)) {
+      return false;
+    }
+
+    publishLocksRef.current.add(assetId);
+    setPublishingIds((prev) => new Set([...prev, assetId]));
+    return true;
+  }
+
+  function finishPublishingAsset(assetId: string) {
+    publishLocksRef.current.delete(assetId);
+    setPublishingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(assetId);
+      return next;
+    });
+  }
 
   // ── Load auth + public listings ────────────────────────────────────────────
   useEffect(() => {
@@ -493,6 +554,41 @@ export default function MarketplacePage() {
 
     void loadLicenseTypes();
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadUploadPayoutStatus() {
+      if (!uploadOpen || !user) return;
+
+      setUploadPayoutLoading(true);
+      setUploadPayoutError("");
+
+      try {
+        const nextStatus = await getStripePayoutStatus();
+        if (mounted) {
+          setUploadPayoutStatus(nextStatus);
+        }
+      } catch (error: any) {
+        if (mounted) {
+          setUploadPayoutStatus(null);
+          setUploadPayoutError(
+            error?.message || "We could not verify your Stripe payout setup.",
+          );
+        }
+      } finally {
+        if (mounted) {
+          setUploadPayoutLoading(false);
+        }
+      }
+    }
+
+    void loadUploadPayoutStatus();
+
+    return () => {
+      mounted = false;
+    };
+  }, [uploadOpen, user]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -550,6 +646,7 @@ export default function MarketplacePage() {
         ),
       ];
       const assetIds = data.map((a: any) => a.id);
+      const pricingByAssetId = await fetchMarketplacePricing(assetIds);
 
       const [
         { data: profiles },
@@ -596,6 +693,7 @@ export default function MarketplacePage() {
       setListings(
         data.map((a: any) => {
           const cp = commerceProfiles?.find((c: any) => c.asset_id === a.id);
+          const listingPricing = pricingByAssetId[a.id] ?? {};
           return {
             id: a.id,
             creator_id: a.owner_id,
@@ -604,9 +702,9 @@ export default function MarketplacePage() {
             description: a.description,
             ai_model: a.ai_model,
             tags: a.tags,
-            price_cents: a.price_cents,
+            price_cents: listingPricing.price_cents ?? a.price_cents,
             category: a.category,
-            license_type: null,
+            license_type: listingPricing.license_type ?? null,
             status: "public",
             created_at: a.created_at,
             views_count: a.views_count ?? 0,
@@ -649,23 +747,31 @@ export default function MarketplacePage() {
             return;
           }
 
-          setListings((prev) =>
-            prev.map((listing) =>
-              listing.id === asset.id
-                ? {
-                    ...listing,
-                    title: asset.title,
-                    description: asset.description,
-                    ai_model: asset.ai_model,
-                    tags: asset.tags,
-                    price_cents: asset.price_cents,
-                    category: (asset as any).category,
-                    created_at: (asset as any).created_at,
-                    _asset: { ...listing._asset, ...asset },
-                  }
-                : listing,
-            ),
-          );
+          void (async () => {
+            const pricingByAssetId = await fetchMarketplacePricing([asset.id]);
+            const listingPricing = pricingByAssetId[asset.id] ?? {};
+
+            setListings((prev) =>
+              prev.map((listing) =>
+                listing.id === asset.id
+                  ? {
+                      ...listing,
+                      title: asset.title,
+                      description: asset.description,
+                      ai_model: asset.ai_model,
+                      tags: asset.tags,
+                      price_cents:
+                        listingPricing.price_cents ?? asset.price_cents,
+                      license_type:
+                        listingPricing.license_type ?? listing.license_type,
+                      category: (asset as any).category,
+                      created_at: (asset as any).created_at,
+                      _asset: { ...listing._asset, ...asset },
+                    }
+                  : listing,
+              ),
+            );
+          })();
         },
       )
       .subscribe();
@@ -1430,11 +1536,27 @@ export default function MarketplacePage() {
   }
 
   function normalizeLicenseSlug(licenseSlug: string | null | undefined) {
-    const normalized = licenseSlug?.toLowerCase()?.trim();
+    const normalized =
+      normalizePlatformLicenseSlug(licenseSlug) ||
+      licenseSlug?.toLowerCase()?.trim();
     const options = getLicenseOptions();
     return options.some((license) => license.value === normalized)
       ? normalized!
       : getDefaultLicenseSlug();
+  }
+
+  function resolvePreferredLicenseSlug(...candidates: (string | null | undefined)[]) {
+    const options = getLicenseOptions();
+
+    for (const candidate of candidates) {
+      const normalized =
+        normalizePlatformLicenseSlug(candidate) || candidate?.toLowerCase()?.trim();
+      if (normalized && options.some((license) => license.value === normalized)) {
+        return normalized;
+      }
+    }
+
+    return getDefaultLicenseSlug();
   }
 
   async function validatePaidPublishLicense(
@@ -1457,7 +1579,7 @@ export default function MarketplacePage() {
     try {
       const payout = await ensureStripePayoutReady({
         priceCents,
-        redirectOnIncomplete: true,
+        redirectOnIncomplete: false,
       });
 
       if (!payout.ready) {
@@ -1472,6 +1594,31 @@ export default function MarketplacePage() {
     }
 
     return true;
+  }
+
+  const uploadPriceCents = uploadFree
+    ? 0
+    : Math.round(parseFloat(uploadPrice || "0") * 100);
+  const uploadNeedsPayoutSetup = uploadPriceCents > 0;
+  const uploadPayoutReady =
+    !uploadNeedsPayoutSetup || uploadPayoutStatus === "completed";
+  const uploadSubmitDisabled =
+    uploading ||
+    uploadPayoutLoading ||
+    uploadPayoutConnecting ||
+    !uploadPayoutReady;
+
+  async function handleUploadPayoutConnect() {
+    try {
+      setUploadPayoutConnecting(true);
+      setUploadPayoutError("");
+      await beginStripePayoutOnboarding();
+    } catch (error: any) {
+      setUploadPayoutError(
+        error?.message || "Failed to start Stripe payout setup.",
+      );
+      setUploadPayoutConnecting(false);
+    }
   }
 
   async function ensurePaidAssetLicense(
@@ -1755,6 +1902,9 @@ export default function MarketplacePage() {
     setUploadSubcategory("");
     setUploadTagInput("");
     setUploadError("");
+    setUploadPayoutError("");
+    setUploadPayoutConnecting(false);
+    setShowUploadPayoutInfo(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -1779,6 +1929,8 @@ export default function MarketplacePage() {
       .eq("is_public", true)
       .order("created_at", { ascending: false });
     if (publicAssets) {
+      const assetIds = publicAssets.map((a: any) => a.id);
+      const pricingByAssetId = await fetchMarketplacePricing(assetIds);
       const creatorIds = [
         ...new Set(
           publicAssets
@@ -1786,35 +1938,37 @@ export default function MarketplacePage() {
             .filter(Boolean),
         ),
       ];
-      const { data: profiles } = creatorIds.length
-        ? await supabase
-            .from("profiles")
-            .select("id, display_name")
-            .in("id", creatorIds)
-        : { data: [] as any[] };
+      const [{ data: profiles }] = await Promise.all([
+        creatorIds.length
+          ? supabase.from("profiles").select("id, display_name").in("id", creatorIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
       // Shape as listing-like so existing browse-tab render code keeps working
       setListings(
-        publicAssets.map((a: any) => ({
-          id: a.id,
-          creator_id: a.owner_id,
-          cover_asset_id: a.id,
-          title: a.title,
-          description: a.description,
-          ai_model: a.ai_model,
-          tags: a.tags,
-          price_cents: a.price_cents,
-          category: a.category,
-          license_type: null,
-          status: "public",
-          created_at: a.created_at,
-          _profile: profiles?.find((p: any) => p.id === a.owner_id) ?? null,
-          _origin_profile:
-            a.origin_creator_id && a.origin_creator_id !== a.owner_id
-              ? profiles?.find((p: any) => p.id === a.origin_creator_id) ?? null
-              : null,
-          _asset: a,
-          _rand: Math.random(),
-        })),
+        publicAssets.map((a: any) => {
+          const listingPricing = pricingByAssetId[a.id] ?? {};
+          return {
+            id: a.id,
+            creator_id: a.owner_id,
+            cover_asset_id: a.id,
+            title: a.title,
+            description: a.description,
+            ai_model: a.ai_model,
+            tags: a.tags,
+            price_cents: listingPricing.price_cents ?? a.price_cents,
+            category: a.category,
+            license_type: listingPricing.license_type ?? null,
+            status: "public",
+            created_at: a.created_at,
+            _profile: profiles?.find((p: any) => p.id === a.owner_id) ?? null,
+            _origin_profile:
+              a.origin_creator_id && a.origin_creator_id !== a.owner_id
+                ? profiles?.find((p: any) => p.id === a.origin_creator_id) ?? null
+                : null,
+            _asset: a,
+            _rand: Math.random(),
+          };
+        }),
       );
     }
   }
@@ -1847,6 +2001,14 @@ export default function MarketplacePage() {
     }
     if (!uploadAiModel) {
       setUploadError("Please select an AI model.");
+      return;
+    }
+    if (uploadNeedsPayoutSetup && !uploadPayoutReady) {
+      setUploadError(
+        uploadPayoutStatus === "pending"
+          ? "Complete your Stripe payout setup before uploading paid content."
+          : "Connect Stripe payouts before uploading paid content.",
+      );
       return;
     }
 
@@ -2190,13 +2352,22 @@ export default function MarketplacePage() {
       ? meta.priceCents
       : (previewSuggestedPriceBand && previewPriceBandMap[previewSuggestedPriceBand]) || 0;
     const previewLicenseChoice = useAiPrice
-      ? normalizeLicenseSlug(profile?.suggested_license_type || meta.license)
-      : normalizeLicenseSlug(meta.license || profile?.suggested_license_type);
+      ? resolvePreferredLicenseSlug(
+          profile?.suggested_license_type,
+          meta.license,
+        )
+      : resolvePreferredLicenseSlug(
+          meta.license,
+          profile?.suggested_license_type,
+        );
     if (!(await validatePaidPublishLicense(previewLicenseChoice, previewPriceCents))) {
       return false;
     }
 
-    setPublishingIds((prev) => new Set([...prev, assetId]));
+    if (!beginPublishingAsset(assetId)) {
+      logServer("quickPublish:abort", { reason: "already_publishing", assetId });
+      return false;
+    }
     setUploadError("");
     try {
       const tempAsset = tempAssets.find((asset) => asset.id === assetId);
@@ -2255,8 +2426,14 @@ export default function MarketplacePage() {
           : (suggestedPriceBand && priceBandMap[suggestedPriceBand]) || 0;
       }
       const licenseChoice = useAiPrice
-        ? normalizeLicenseSlug(profile?.suggested_license_type || meta.license)
-        : normalizeLicenseSlug(meta.license || profile?.suggested_license_type);
+        ? resolvePreferredLicenseSlug(
+            profile?.suggested_license_type,
+            meta.license,
+          )
+        : resolvePreferredLicenseSlug(
+            meta.license,
+            profile?.suggested_license_type,
+          );
       if (priceCents > 0 && !licenseChoice) {
         throw new Error("Select a license before publishing a paid asset.");
       }
@@ -2328,11 +2505,7 @@ export default function MarketplacePage() {
       setUploadError(err?.message ?? "Publish failed.");
       return false;
     } finally {
-      setPublishingIds((prev) => {
-        const n = new Set(prev);
-        n.delete(assetId);
-        return n;
-      });
+      finishPublishingAsset(assetId);
     }
   }
 
@@ -2350,7 +2523,9 @@ export default function MarketplacePage() {
       return false;
     }
 
-    setPublishingIds((prev) => new Set([...prev, assetId]));
+    if (!beginPublishingAsset(assetId)) {
+      return false;
+    }
     setUploadError("");
     try {
       const tempAsset = tempAssets.find((asset) => asset.id === assetId);
@@ -2414,11 +2589,7 @@ export default function MarketplacePage() {
       setUploadError(err?.message ?? "Publish failed.");
       return false;
     } finally {
-      setPublishingIds((prev) => {
-        const n = new Set(prev);
-        n.delete(assetId);
-        return n;
-      });
+      finishPublishingAsset(assetId);
     }
   }
 
@@ -2732,10 +2903,6 @@ export default function MarketplacePage() {
             Upload your original content that you own, get AI-powered commerce
             intelligence, and publish optimized drops — all in one flow.
           </p>
-
-          {activeTab === "commerce" && user ? (
-            <PayoutSetupBanner className="mb-6 max-w-3xl" />
-          ) : null}
 
           {/* ── Tab bar ── */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] w-fit mb-6">
@@ -3844,6 +4011,96 @@ export default function MarketplacePage() {
                     </FieldGroup>
                   </div>
 
+                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-semibold text-gray-300">
+                          Stripe payout status
+                        </p>
+                        <p className="text-[11px] text-gray-600 mt-1">
+                          {uploadNeedsPayoutSetup
+                            ? "Connect Stripe in order to receive payouts."
+                            : "Free uploads can continue without Stripe. Connect it if you plan to sell paid content."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowUploadPayoutInfo((previous) => !previous)
+                        }
+                        className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/[0.1] bg-white/[0.04] text-gray-400 hover:text-white hover:border-white/[0.16] transition-all"
+                        aria-label="Why Stripe payout setup is required"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {showUploadPayoutInfo && (
+                      <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5">
+                        <p className="text-[11px] text-sky-100 leading-5">
+                          Connect Stripe before listing paid content so we can
+                          send your payout automatically after each sale.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex h-2.5 w-2.5 rounded-full ${
+                            uploadPayoutLoading
+                              ? "bg-amber-400"
+                              : uploadPayoutStatus === "completed"
+                                ? "bg-emerald-400"
+                                : uploadPayoutStatus === "pending"
+                                  ? "bg-amber-400"
+                                  : "bg-red-400"
+                          }`}
+                        />
+                        <div className="text-[12px]">
+                          <p className="font-medium text-white">
+                            {uploadPayoutLoading
+                              ? "Checking Stripe payout status..."
+                              : uploadPayoutStatus === "completed"
+                                ? "Stripe payouts connected"
+                                : uploadPayoutStatus === "pending"
+                                  ? "Stripe setup still needs completion"
+                                  : "Stripe payouts not connected"}
+                          </p>
+                          <p className="text-gray-500 mt-0.5">
+                            {uploadPayoutLoading
+                              ? "Please wait while we verify your account."
+                              : uploadPayoutStatus === "completed"
+                                ? "Paid uploads are enabled for this account."
+                                : uploadPayoutStatus === "pending"
+                                  ? "Finish the missing Stripe details to enable paid uploads."
+                                  : "Connect Stripe in order to receive payouts."}
+                          </p>
+                        </div>
+                      </div>
+
+                      {uploadPayoutStatus !== "completed" && (
+                        <button
+                          type="button"
+                          onClick={handleUploadPayoutConnect}
+                          disabled={uploadPayoutLoading || uploadPayoutConnecting}
+                          className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-white/[0.12] bg-white/[0.05] text-[12px] font-semibold text-white hover:bg-white/[0.1] hover:border-white/[0.2] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                        >
+                          {uploadPayoutConnecting ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : null}
+                          {uploadPayoutStatus === "pending"
+                            ? "Finish Stripe payout setup"
+                            : "Connect Stripe payout"}
+                        </button>
+                      )}
+                    </div>
+
+                    {uploadPayoutError && (
+                      <p className="text-[11px] text-red-300">{uploadPayoutError}</p>
+                    )}
+                  </div>
+
                   {/* Year */}
                   <FieldGroup label="Year Created (Optional)">
                     <input
@@ -3880,13 +4137,22 @@ export default function MarketplacePage() {
               <div className="pt-5 mt-5 border-t border-white/[0.06]">
                 <button
                   type="submit"
-                  disabled={uploading}
-                  className="w-full py-3 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-lg shadow-red-600/20 flex items-center justify-center gap-2"
+                  disabled={uploadSubmitDisabled}
+                  className={`w-full py-3 rounded-xl text-[13px] font-semibold active:scale-[0.99] transition-all flex items-center justify-center gap-2 ${
+                    uploadSubmitDisabled
+                      ? "bg-white/[0.08] border border-white/[0.08] text-gray-500 cursor-not-allowed shadow-none"
+                      : "bg-gradient-to-b from-red-500 to-red-600 text-white hover:from-red-400 hover:to-red-500 shadow-lg shadow-red-600/20"
+                  }`}
                 >
                   {uploading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       Uploading...
+                    </>
+                  ) : uploadNeedsPayoutSetup && !uploadPayoutReady ? (
+                    <>
+                      <Upload className="w-4 h-4" />
+                      Connect Stripe To Enable Upload
                     </>
                   ) : (
                     <>
@@ -4006,9 +4272,11 @@ export default function MarketplacePage() {
           // License: validate AI suggestion against real active licenses.
           const licenseOptions = getLicenseOptions();
           const defaultLicense = getDefaultLicenseSlug();
-          const validLicenses = licenseOptions.map((l) => l.value);
-          const aiLicenseRaw = profile?.suggested_license_type?.toLowerCase()?.trim() ?? "";
-          const aiLicense = validLicenses.includes(aiLicenseRaw) ? aiLicenseRaw : defaultLicense;
+          const aiLicense = resolvePreferredLicenseSlug(
+            profile?.suggested_license_type,
+            meta.license,
+            defaultLicense,
+          );
           const aiLicenseLabel =
             licenseOptions.find((l) => l.value === aiLicense)?.label ?? aiLicense;
           const myLicenseLabel =

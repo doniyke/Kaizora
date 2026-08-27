@@ -151,11 +151,27 @@ async function sendSellerSaleEmail(params: {
 export async function paySellersForAssetPurchase(
   paymentIntentId: string,
   sourceTransactionId?: string | null,
+  transferGroup?: string | null,
   stripeProcessingFeeCents?: number | null,
 ) {
   const txns = await loadTransactionsForPaymentIntent(paymentIntentId);
   const eligible = txns.filter((txn) => txn.status === "paid");
-  if (eligible.length === 0) return { paidOut: 0, skipped: true };
+  console.log("[marketplace payout] paySellersForAssetPurchase.start", {
+    paymentIntentId,
+    sourceTransactionId,
+    transferGroup,
+    stripeProcessingFeeCents,
+    transactionCount: txns.length,
+    eligibleCount: eligible.length,
+    eligibleTransactionIds: eligible.map((txn) => txn.id),
+  });
+  if (eligible.length === 0) {
+    console.log("[marketplace payout] paySellersForAssetPurchase.no_eligible_transactions", {
+      paymentIntentId,
+      transactionIds: txns.map((txn) => txn.id),
+    });
+    return { paidOut: 0, skipped: true };
+  }
 
   const transactionIds = eligible.map((txn) => txn.id);
   const { data: payoutRows } = transactionIds.length
@@ -171,7 +187,14 @@ export async function paySellersForAssetPurchase(
 
   const bySeller = new Map<string, any[]>();
   for (const txn of eligible) {
-    if (!txn.creator_id) continue;
+    if (!txn.creator_id) {
+      console.warn("[marketplace payout] paySellersForAssetPurchase.missing_creator_id", {
+        paymentIntentId,
+        transactionId: txn.id,
+        assetId: txn.asset_id,
+      });
+      continue;
+    }
     if (!bySeller.has(txn.creator_id)) bySeller.set(txn.creator_id, []);
     bySeller.get(txn.creator_id)!.push(txn);
   }
@@ -183,35 +206,70 @@ export async function paySellersForAssetPurchase(
       0,
     ),
   );
-  const sellerFeeShares = allocateProportionalTotal(
-    sellerTotals,
-    Math.max(0, stripeProcessingFeeCents || 0),
-  );
+  const hasActualStripeFee =
+    typeof stripeProcessingFeeCents === "number" &&
+    Number.isFinite(stripeProcessingFeeCents);
+  const sellerFeeShares = hasActualStripeFee
+    ? allocateProportionalTotal(
+        sellerTotals,
+        Math.max(0, stripeProcessingFeeCents || 0),
+      )
+    : [];
 
   let paidOut = 0;
 
   for (const [sellerIndex, sellerId] of sellerIds.entries()) {
     const sellerTxns = bySeller.get(sellerId) || [];
+    console.log("[marketplace payout] paySellersForAssetPurchase.seller_group", {
+      paymentIntentId,
+      sellerId,
+      transactionIds: sellerTxns.map((txn) => txn.id),
+      amountCents: sellerTxns.reduce((sum, txn) => sum + (txn.amount_cents || 0), 0),
+      stripeProcessingFeeShareCents: sellerFeeShares[sellerIndex] || 0,
+    });
     if (
       sellerTxns.length > 0 &&
       sellerTxns.every((txn) => payoutStatusByTransactionId.get(txn.id) === "paid")
     ) {
+      console.log("[marketplace payout] paySellersForAssetPurchase.already_paid", {
+        paymentIntentId,
+        sellerId,
+        transactionIds: sellerTxns.map((txn) => txn.id),
+      });
       continue;
     }
 
     const amount = sellerTxns.reduce((sum, txn) => sum + (txn.amount_cents || 0), 0);
     try {
-      await transferToSeller({
+      const transferResult = await transferToSeller({
         seller_id: sellerId,
         amount_cents: amount,
         asset_id: sellerTxns[0]?.asset_id,
         source_transaction_id: sourceTransactionId,
-        stripe_processing_fee_cents: sellerFeeShares[sellerIndex] || 0,
+        transfer_group: transferGroup,
+        stripe_processing_fee_cents: hasActualStripeFee
+          ? (sellerFeeShares[sellerIndex] || 0)
+          : undefined,
         items: sellerTxns.map((txn) => ({
           transaction_id: txn.id,
           asset_id: txn.asset_id,
           price_cents: txn.amount_cents,
         })),
+      });
+      if (!transferResult.success) {
+        console.error(
+          "❌ transferToSeller did not create a transfer for",
+          sellerId,
+          transferResult.error || "Unknown payout error",
+        );
+        continue;
+      }
+      console.log("[marketplace payout] paySellersForAssetPurchase.transfer_created", {
+        paymentIntentId,
+        sellerId,
+        transactionIds: sellerTxns.map((txn) => txn.id),
+        transferId: transferResult.transfer_id || null,
+        amountTransferred: transferResult.amount_transferred || null,
       });
       paidOut += 1;
     } catch (error) {
@@ -219,6 +277,11 @@ export async function paySellersForAssetPurchase(
     }
   }
 
+  console.log("[marketplace payout] paySellersForAssetPurchase.complete", {
+    paymentIntentId,
+    paidOut,
+    sellerCount: sellerIds.length,
+  });
   return { paidOut, skipped: false };
 }
 
@@ -240,6 +303,7 @@ export async function fulfillAssetPurchase(
   sourceTransactionId?: string | null,
   options?: {
     skipSellerPayout?: boolean;
+    transferGroup?: string | null;
     stripeProcessingFeeCents?: number | null;
   },
 ): Promise<{ fulfilled: number; skipped: boolean }> {
@@ -250,6 +314,7 @@ export async function fulfillAssetPurchase(
       await paySellersForAssetPurchase(
         paymentIntentId,
         sourceTransactionId,
+        options?.transferGroup,
         options?.stripeProcessingFeeCents,
       );
     }
@@ -401,6 +466,7 @@ export async function fulfillAssetPurchase(
     await paySellersForAssetPurchase(
       paymentIntentId,
       sourceTransactionId,
+      options?.transferGroup,
       options?.stripeProcessingFeeCents,
     );
   }
