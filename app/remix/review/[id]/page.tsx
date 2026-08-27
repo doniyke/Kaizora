@@ -37,6 +37,42 @@ export default function ReviewPage() {
   const [listingToMarketplace, setListingToMarketplace] = useState(false);
   const [remixData, setRemixData] = useState<any>(null);
 
+  async function ensureAssetLicense(
+    assetIdToUpdate: string,
+    licenseSlug: LicenseSlug,
+  ) {
+    const { data: licenseType, error: licenseTypeError } = await supabase
+      .from("license_types")
+      .select("id")
+      .eq("slug", licenseSlug)
+      .eq("is_active", true)
+      .single();
+
+    if (licenseTypeError || !licenseType?.id) {
+      throw licenseTypeError || new Error(`Missing ${licenseSlug} license type`);
+    }
+
+    const { error: deleteError } = await supabase
+      .from("asset_licenses")
+      .delete()
+      .eq("asset_id", assetIdToUpdate);
+
+    if (deleteError) {
+      throw deleteError;
+    }
+
+    const { error: insertError } = await supabase.from("asset_licenses").insert({
+      asset_id: assetIdToUpdate,
+      license_type_id: licenseType.id,
+      price_override: null,
+      is_available: true,
+    });
+
+    if (insertError) {
+      throw insertError;
+    }
+  }
+
   function logRemixMarketplace(tag: string, data?: any) {
     try {
       fetch("/api/debug/log", {
@@ -188,10 +224,10 @@ export default function ReviewPage() {
       } else {
         const { data: purchasedLicenses, error: purchasedLicensesError } =
           await supabase
-          .from("purchased_licenses")
-          .select("license_type_id")
-          .eq("buyer_id", userId)
-          .eq("asset_id", asset.id);
+            .from("purchased_licenses")
+            .select("license_slug, license_type_id")
+            .eq("buyer_id", userId)
+            .eq("asset_id", asset.id);
 
         if (purchasedLicensesError) {
           logRemixMarketplace("compute_lineage.purchased_licenses_error", {
@@ -200,6 +236,14 @@ export default function ReviewPage() {
             message: purchasedLicensesError.message,
           });
         }
+
+        const normalizedPurchasedSlugs = Array.from(
+          new Set(
+            (purchasedLicenses || [])
+              .map((row: any) => normalizeLicenseSlug(row?.license_slug))
+              .filter(Boolean),
+          ),
+        ) as LicenseSlug[];
 
         const licenseTypeIds = Array.from(
           new Set(
@@ -235,9 +279,13 @@ export default function ReviewPage() {
 
         let strongestHeldLicense: LicenseSlug | null = null;
         for (const licenseRow of purchasedLicenses || []) {
-          const slug = slugByLicenseTypeId.get(
+          const directSlug = normalizeLicenseSlug(
+            (licenseRow as any)?.license_slug,
+          ) as LicenseSlug | undefined;
+          const joinedSlug = slugByLicenseTypeId.get(
             (licenseRow as any)?.license_type_id,
           ) as LicenseSlug | undefined;
+          const slug = directSlug || joinedSlug;
           if (
             slug &&
             (strongestHeldLicense === null ||
@@ -261,6 +309,7 @@ export default function ReviewPage() {
           assetOwnerId: asset.owner_id,
           assetOriginCreatorId: asset.origin_creator_id || null,
           assetOriginLicense: asset.origin_license || null,
+          purchasedLicenseSlugsDirect: normalizedPurchasedSlugs,
           purchasedLicenseTypeIds: licenseTypeIds,
           purchasedLicenseSlugs: (licenseTypeRows || []).map((row: any) => ({
             id: row.id,
@@ -309,7 +358,9 @@ export default function ReviewPage() {
       // Lineage tags — who the remix's origin creator is + whether it's license-locked.
       const { originCreatorId, originLicense } = await computeLineage(user.id);
 
-      const { error } = await supabase.from("assets").insert({
+      const { data: insertedAsset, error } = await supabase
+        .from("assets")
+        .insert({
         owner_id: user.id,
         title: `${asset.title} (Remixed)`,
         description: `Remixed with ${remixData?.modeLabel || "AI"} — ${remixData?.modelLabel || ""}`,
@@ -325,7 +376,9 @@ export default function ReviewPage() {
         },
         origin_creator_id: originCreatorId,
         origin_license: originLicense,
-      });
+        })
+        .select("id")
+        .single();
 
       if (error) {
         alert("Failed to save");
@@ -333,18 +386,16 @@ export default function ReviewPage() {
         return;
       }
 
+      if (insertedAsset?.id && originLicense === "commercial") {
+        await ensureAssetLicense(insertedAsset.id, "commercial");
+      }
+
       if (assetId !== "new") {
         await supabase
           .from("remix_relations")
           .insert({
             original_asset_id: asset.id,
-            derived_asset_id: (
-              await supabase
-                .from("assets")
-                .select("id")
-                .eq("storage_path", uploadedPath)
-                .single()
-            ).data?.id,
+            derived_asset_id: insertedAsset?.id,
           })
           .then(() => {});
       }

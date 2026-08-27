@@ -86,6 +86,23 @@ export default function CreateAssetPage() {
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
   const [categoryError, setCategoryError] = useState(false);
 
+  function buildSingleLicenseSelection(licenseSlug: string) {
+    const normalizedTarget = normalizeLicenseSlug(licenseSlug);
+    const matchingLicense = licenseTypes.find(
+      (license) => normalizeLicenseSlug(license.slug) === normalizedTarget,
+    );
+
+    if (!matchingLicense) return null;
+
+    return {
+      [matchingLicense.id]: {
+        license_type_id: matchingLicense.id,
+        price_override: null,
+        is_available: true,
+      },
+    };
+  }
+
   useEffect(() => {
     async function loadUser() {
       const { data } = await supabase.auth.getUser();
@@ -761,6 +778,17 @@ export default function CreateAssetPage() {
     return selectedSlugs.includes("commercial") ? "commercial" : null;
   }
 
+  function applyLineageLicenseDefaults(originLicense: string | null) {
+    if (!originLicense) return;
+
+    if (normalizeLicenseSlug(originLicense) === "commercial") {
+      const commercialSelection = buildSingleLicenseSelection("commercial");
+      if (commercialSelection) {
+        setSelectedLicenses(commercialSelection);
+      }
+    }
+  }
+
   // ADD THIS FUNCTION
   function loadDecisionLayerData() {
     const storedData = sessionStorage.getItem("decisionLayerData");
@@ -786,6 +814,8 @@ export default function CreateAssetPage() {
               remixData: remixMetadata.remixData || null,
             }
           : null;
+
+      applyLineageLicenseDefaults(lineage?.originLicense || null);
 
       // Pre-populate with evaluation data (initial suggestions from Decision Layer)
       setAiSuggestions({
