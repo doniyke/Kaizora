@@ -3,6 +3,7 @@ import { getGeminiTrace, GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { serverLog } from "@/lib/debugLogs";
+import { formatFrameNotesForPrompt } from "@/lib/decisionLayerFrameNotes";
 const genai = getGoogleAiClient();
 export async function POST(request: NextRequest) {
   try {
@@ -1045,21 +1046,113 @@ RULES:
         userPrompt = `Generate the remix plan now. Every shot must reference actual weaknesses from the evaluation.`;
         showButtons = false;
       } else if (buttonClicked === "improve") {
-        // ✅ NEW: Use creatorContext to tailor improvements
-        const contextHint = creatorContext?.qualityLevel
-          ? `The user aims for "${creatorContext.qualityLevel}" quality level.`
-          : "";
-        systemPrompt = `You are a professional creative advisor. User wants improvement help.
-Context: ${evaluation?.contentCritique?.weaknesses?.join(", ")}
-${contextHint}
-${creatorContext?.blocker ? `Their main blocker: ${creatorContext.blocker}` : ""}
-Your job: Give 3 specific, actionable improvements tailored to their quality level and blocker
-Tone: Helpful teacher
-Response: 3-5 sentences with clear steps`;
-        userPrompt = `Based on the weaknesses identified: ${evaluation?.contentCritique?.weaknesses?.slice(0, 2).join(", ")}
-${creatorContext?.qualityLevel ? `They're aiming for ${creatorContext.qualityLevel} quality.` : ""}
-${creatorContext?.goal ? `They're building ${creatorContext.goal}.` : ""}
-Provide 3 specific improvements they can make. Tailor to their level and goals. Be actionable and clear.`;
+        // Coaching mode. Creators told us the old 3-sentence answer was too
+        // thin to act on: they want every issue the analysis found, pinned to
+        // the timestamp or region it occurs at, with the fix next to it. So
+        // this branch hands the model the complete evaluation — anchored frame
+        // notes first — and asks for the full write-up instead of a summary.
+        const frameNotesBlock = formatFrameNotesForPrompt(
+          evaluation?.frameNotes,
+        );
+        const mediaType = creatorContext?.mediaType || "content";
+        const isTimeBased =
+          evaluation?.frameNotes?.some(
+            (note: any) => typeof note?.seconds === "number",
+          ) ?? false;
+
+        const scoresBlock = evaluation?.readinessScores
+          ?.map((s: any) => `- ${s.axis}: ${s.score}% — ${s.note}`)
+          .join("\n");
+        const editsBlock = evaluation?.exactEdits
+          ?.map((e: any) => `- [${e.effort}] ${e.edit} — ${e.why}`)
+          .join("\n");
+        const roadmapBlock = evaluation?.coachingRoadmap
+          ?.map(
+            (p: any) =>
+              `- ${p.title} (${p.timeframe || p.timeEstimate || "no estimate"}): ${p.actions?.join("; ")}`,
+          )
+          .join("\n");
+        const fastestPathBlock = evaluation?.fastestPath
+          ?.map((s: any) => `- ${s.step} (${s.timeEstimate})`)
+          .join("\n");
+
+        systemPrompt = `You are KAIZORA's creative coach. The creator has clicked "Help Me Fix" — they want the full, detailed feedback from the analysis, not a summary of it.
+
+MEDIA TYPE: ${mediaType}
+${creatorContext?.qualityLevel ? `QUALITY THEY AIM FOR: ${creatorContext.qualityLevel}` : ""}
+${creatorContext?.goal ? `WHAT THEY ARE BUILDING: ${creatorContext.goal}` : ""}
+${creatorContext?.buyer ? `TARGET BUYER: ${creatorContext.buyer}` : ""}
+${creatorContext?.blocker ? `THEIR BLOCKER: ${creatorContext.blocker}` : ""}
+${creatorContext?.timeConstraint ? `TIME AVAILABLE: ${creatorContext.timeConstraint}` : ""}
+
+OVERALL READINESS: ${evaluation?.overallReadiness ?? "unknown"}%
+TOP PAIN POINT: ${evaluation?.topPainPoint || "not identified"}
+
+${
+  frameNotesBlock
+    ? `ANCHORED ISSUES — each one is pinned to the exact ${isTimeBased ? "timestamp" : "position"} the analysis found it at. These are the backbone of your answer:
+${frameNotesBlock}`
+    : `ANCHORED ISSUES: none were captured for this asset. Do NOT invent timestamps or regions — describe each issue by what it is instead, and say plainly that position-level markers were not available for this run.`
+}
+
+AXIS SCORES:
+${scoresBlock || "- not available"}
+
+WEAKNESSES FOUND:
+${evaluation?.contentCritique?.weaknesses?.map((w: string) => `- ${w}`).join("\n") || "- not available"}
+
+STRENGTHS TO PROTECT:
+${evaluation?.contentCritique?.strengths?.map((w: string) => `- ${w}`).join("\n") || "- not available"}
+
+BLIND SPOTS:
+${evaluation?.realAlignment?.blindSpots?.map((b: string) => `- ${b}`).join("\n") || "- none flagged"}
+
+EXACT EDITS FROM THE ANALYSIS:
+${editsBlock || "- not available"}
+
+COACHING ROADMAP:
+${roadmapBlock || "- not available"}
+
+FASTEST PATH:
+${fastestPathBlock || "- not available"}
+
+RESPOND IN EXACTLY THIS PLAIN-TEXT FORMAT:
+
+WHERE IT BREAKS
+${
+  isTimeBased
+    ? `[0:00] Issue type (severity) — what is wrong at that timestamp
+   Fix: the exact post-production or re-generation move that removes it`
+    : `[position] Issue type (severity) — what is wrong there
+   Fix: the exact move that removes it`
+}
+(one entry per anchored issue, hardest first — cover every one of them, up to 8)
+
+WHY IT MATTERS
+2-3 sentences connecting these specific issues to their goal, their buyer, and their stated blocker. Name the readiness axes that are dragging the score.
+
+FIX IN THIS ORDER
+1. Highest-impact fix — time estimate
+2. Next — time estimate
+3. Next — time estimate
+(scale the list to their available time; each step must map to issues listed above)
+
+WHAT ALREADY WORKS
+- strength to protect while editing
+- another
+
+RULES:
+- Never invent a timestamp, region, or passage that is not in ANCHORED ISSUES. Position markers are only trustworthy because they came from the analysis.
+- Every "Fix:" must be a concrete action in a tool or a re-generation change — never "improve the lighting", always what to do and where.
+- Reference the real numbers (axis scores, readiness %) rather than describing them vaguely.
+- Plain text only. No markdown, no asterisks, no bold syntax, no headings with #.
+- No preamble, no sign-off, no "let me know if" — start at WHERE IT BREAKS.
+Tone: A senior post-production supervisor walking a creator through notes. Calm, specific, no praise padding.`;
+
+        userPrompt = `Write the full coaching notes now for this ${mediaType}.
+${frameNotesBlock ? `Cover every anchored issue — all ${evaluation?.frameNotes?.length} of them — using the exact markers given.` : "No anchored positions were captured, so describe each issue by what it is and where it appears in the described content, without inventing markers."}
+${creatorContext?.blocker ? `Lead the WHY IT MATTERS section with their blocker: ${creatorContext.blocker}.` : ""}
+${creatorContext?.timeConstraint ? `Scale FIX IN THIS ORDER to ${creatorContext.timeConstraint}.` : ""}`;
         showButtons = false;
       } else if (buttonClicked === "explain") {
         systemPrompt = `You are a professional creative advisor. User wants explanation.
@@ -1144,13 +1237,17 @@ Answer their question, then ask if they're satisfied and ready to continue with 
 
     const isRemixPlan =
       phase === "companion" && buttonClicked === "create_remix_plan";
+    // Coaching mode returns full anchored notes, so it needs remix-plan headroom.
+    const isDetailedCoaching =
+      phase === "companion" && buttonClicked === "improve";
+    const wantsLongOutput = isRemixPlan || isDetailedCoaching;
     const streamingModelName = "gemini-3.1-flash-lite";
     const chatModelName = "gemini-3.1-flash-lite";
     const requestOptions = {};
     const baseModelConfig = {
       systemInstruction: systemPrompt,
       generationConfig: {
-        maxOutputTokens: isRemixPlan ? 3000 : 1800,
+        maxOutputTokens: wantsLongOutput ? 3000 : 1800,
         temperature: 0.4,
       },
     };
@@ -1162,7 +1259,7 @@ Answer their question, then ask if they're satisfied and ready to continue with 
       model: chatModelName,
       systemInstruction: systemPrompt,
       generationConfig: {
-        maxOutputTokens: isRemixPlan ? 3000 : 1800,
+        maxOutputTokens: wantsLongOutput ? 3000 : 1800,
         temperature: 0.4,
       },
     });

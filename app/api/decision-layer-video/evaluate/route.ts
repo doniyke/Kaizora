@@ -21,6 +21,8 @@ import {
 import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { maskSecret } from "@/lib/replicateDebug";
+import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 const GOOGLE_AI_DEBUG_LABEL = getGoogleAiProviderDebugLabel();
@@ -109,7 +111,7 @@ export async function POST(request: NextRequest) {
     );
     const frames = extraction.frames.map((f) => ({
       base64: f.base64,
-      timestamp: parseFloat(f.timestamp.replace(":", "")),
+      timestamp: parseMarkerSeconds(f.timestamp) ?? 0,
     }));
     const durationSeconds = extraction.duration;
     console.log(
@@ -288,6 +290,8 @@ demandLevel:
       whatISaw: videoAnalysis.whatISaw,
       whatYouToldMe: videoAnalysis.whatYouToldMe,
       realAlignment: videoAnalysis.realAlignment,
+      // ─── TIMESTAMPED FRAME ISSUES (from Call 1) ───────────
+      frameNotes: videoAnalysis.frameNotes,
       myRecommendation: videoAnalysis.myRecommendation,
       exactEdits: videoAnalysis.exactEdits,
       honestPricing: videoAnalysis.honestPricing,
@@ -368,9 +372,22 @@ demandLevel:
       });
     }
 
+    // Saving to history is a side effect of the evaluation, never a gate on
+    // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
+    // a history outage can't turn a paid-for analysis into an error.
+    const historyId = await recordDecisionLayerEvaluation({
+      userId,
+      mediaType: "video",
+      files,
+      evaluation,
+      creatorContext,
+      creditCost,
+    });
+
     return NextResponse.json({
       success: true,
       evaluation,
+      historyId,
       ...(exposeDebugUi
         ? {
             debug: {

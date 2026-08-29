@@ -16,6 +16,8 @@ import {
 } from "@/lib/decisionLayerAnalysisLogs";
 import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
+import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { MAX_FRAME_NOTES } from "@/lib/decisionLayerFrameNotes";
 
 const maskSecret = (value?: string | null) => {
   if (!value) return "Not configured";
@@ -168,6 +170,16 @@ export async function POST(request: NextRequest) {
             0,
           ) / imageAnalysis.readinessScores.length,
         );
+        // Anchored notes stay usable across a batch only if each one still says
+        // which image it belongs to.
+        imageAnalysis.frameNotes = allResults
+          .flatMap((r, idx) =>
+            (r.frameNotes || []).map((note) => ({
+              ...note,
+              marker: `Image ${idx + 1} · ${note.marker}`,
+            })),
+          )
+          .slice(0, MAX_FRAME_NOTES);
         console.log(`  ✓ Merged results from ${allResults.length} images`);
       }
       console.log(`  ✓ Image analysis complete!`);
@@ -303,6 +315,8 @@ export async function POST(request: NextRequest) {
       whatISaw: imageAnalysis.whatISaw,
       whatYouToldMe: imageAnalysis.whatYouToldMe,
       realAlignment: imageAnalysis.realAlignment,
+      // ─── REGION-ANCHORED ISSUES (from Call 1) ─────────────
+      frameNotes: imageAnalysis.frameNotes,
       myRecommendation: imageAnalysis.myRecommendation,
       exactEdits: imageAnalysis.exactEdits,
       honestPricing: imageAnalysis.honestPricing,
@@ -349,9 +363,22 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Saving to history is a side effect of the evaluation, never a gate on
+    // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
+    // a history outage can't turn a paid-for analysis into an error.
+    const historyId = await recordDecisionLayerEvaluation({
+      userId,
+      mediaType: "image",
+      files,
+      evaluation,
+      creatorContext,
+      creditCost,
+    });
+
     return NextResponse.json({
       success: true,
       evaluation,
+      historyId,
       ...(exposeDebugUi
         ? {
             debug: {

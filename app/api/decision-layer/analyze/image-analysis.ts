@@ -3,6 +3,8 @@ import { disableGeminiFallback, GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import type { FrameNote } from "@/lib/decisionLayerEvaluation";
+import { normalizeFrameNotes } from "@/lib/decisionLayerFrameNotes";
 const genai = getGoogleAiClient();
 const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
 const DECISION_LAYER_FAST_MODEL = "gemini-3.1-flash-lite";
@@ -184,6 +186,7 @@ function recoverImageAnalysisFromText(text: string) {
     strengths: extractJsonArrayField(text, "strengths"),
     weaknesses: extractJsonArrayField(text, "weaknesses"),
     improvements: extractJsonArrayField(text, "improvements"),
+    pinpoint_notes: extractJsonArrayField(text, "pinpoint_notes"),
   };
 }
 
@@ -556,6 +559,7 @@ function buildImageAnalysisResult({
       gapSummary: "Unable to assess alignment gap.",
       blindSpots: [],
     },
+    frameNotes: normalizeFrameNotes(geminiAnalysis.pinpoint_notes),
     myRecommendation: {
       verdict:
         alignmentVerdict === "monetize-now"
@@ -753,6 +757,7 @@ export interface ImageAnalysisResult {
     strengths: string[];
     weaknesses: string[];
     improvements: string[];
+    pinpoint_notes?: unknown[];
   };
   // ✅ NEW: 6-axis readiness scoring (structured)
   readinessScore: ReadinessScore;
@@ -791,6 +796,8 @@ export interface ImageAnalysisResult {
     buyerType: string;
   };
   realAlignment: RealAlignment;
+  // Region-anchored issues — coaching mode quotes these positions back
+  frameNotes: FrameNote[];
   myRecommendation: {
     verdict: "Ready" | "Refine" | "Explore" | "Flag";
     reasoning: string;
@@ -883,6 +890,9 @@ Respond in this EXACT JSON:
   "strengths": ["<specific strength referencing actual elements>", "<another>", "<another>", "<another>"],
   "weaknesses": ["<specific weakness about actual image>", "<another>", "<another>"],
 "improvements": ["<actionable improvement for THIS image>", "<another>", "<another>", "<another>"],
+  "pinpoint_notes": [
+    { "marker": "<exact place in the frame the problem sits — 'upper-left quadrant', 'the subject's left hand', 'background behind the chair'. Never a timestamp: this is a still image.>", "issueType": "<AI artifact | Lighting | Color | Composition | Detail | Text/Logo | Anatomy | Noise>", "severity": "<critical | moderate | minor>", "observation": "<what is actually wrong at that spot, described from the pixels>", "fix": "<the exact retouch, mask, re-render or prompt change that removes it>" }
+  ],
   "whatISaw": {
     "subjects": "<Every subject/object visible — people, animals, text, shapes, products. Be exhaustive.>",
     "lighting": "<Light direction, quality (hard/soft), color temperature, shadows, highlights, time of day feel.>",
@@ -892,7 +902,9 @@ Respond in this EXACT JSON:
   }
   
 }
-Write like a professional visual consultant advising a client. Stay objective, do not default to agreeing with the user, and provide balanced positives and negatives based only on what is visible in the image. Be specific about what you ACTUALLY see.`;
+Write like a professional visual consultant advising a client. Stay objective, do not default to agreeing with the user, and provide balanced positives and negatives based only on what is visible in the image. Be specific about what you ACTUALLY see.
+
+PINPOINT NOTES RULES: give 3-6 entries, hardest problems first. Lead with AI artifacts (warped hands, extra fingers, melting text, impossible reflections, smeared detail) wherever they exist — those are what a buyer spots first. Every marker must name a real region of THIS image so the creator can go straight to it. If the image genuinely has no visible defect, return an empty array rather than inventing one.`;
   const {
     analysis: geminiAnalysis,
     statusLog,
@@ -900,7 +912,7 @@ Write like a professional visual consultant advising a client. Stay objective, d
   } = await generateVerifiedVisionAnalysis({
     descriptionPrompt,
     inlineData: { mimeType: imageFile.type as any, data: base64 },
-    maxOutputTokens: analysisMode === "fast" ? 1800 : 3200,
+    maxOutputTokens: analysisMode === "fast" ? 2200 : 3600,
     maxAttempts: analysisMode === "fast" ? 2 : 3,
   });
   console.log("  ✓ Call 1 complete — visual description done");
@@ -1595,6 +1607,7 @@ const pricingTiers = shouldShowPricing ? [
       gapSummary: "Unable to assess alignment gap.",
       blindSpots: [],
     },
+    frameNotes: normalizeFrameNotes(geminiAnalysis.pinpoint_notes),
     myRecommendation: {
      verdict:
   alignmentVerdict === "monetize-now" ? "Ready"
