@@ -2,6 +2,16 @@
 
 KAIZORA is a Next.js marketplace and creator platform for AI-assisted digital assets. The app combines creator tooling, asset remix/generation flows, marketplace commerce, credit/subscription billing, moderation, and a large "Decision Layer" analysis experience.
 
+## Commercial License Invariant
+
+A Commercial-derived asset can never be downgraded to a license that removes its upstream royalty obligation.
+
+- Immediate parent ancestry remains stored in `remix_relations`.
+- Root commercial lineage remains stored on `assets` through `root_asset_id`, `root_creator_id`, and `upstream_royalty_required`.
+- When `upstream_royalty_required = true`, only license types marked as preserving upstream royalty may be assigned, purchased, or fulfilled.
+- Royalty settlement continues to use the same order:
+  customer payment -> Stripe processing fee -> upstream royalty -> KAIZORA commission -> seller payout.
+
 This README is meant to help a new developer understand how the repo is organized and where to start.
 
 ## Stack

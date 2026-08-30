@@ -7,6 +7,7 @@ import { trackUpload } from "@/lib/usageTracking";
 import { getLicenseRule, normalizeLicenseSlug } from "@/lib/licenses";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
+import { COMMERCIAL_DERIVATIVE_ERROR } from "@/lib/licenseEnforcement";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { createVideoThumbnailFromFile } from "@/lib/videoThumbnail";
 import CategoryPicker from "@/app/components/CategoryPicker";
@@ -1004,6 +1005,15 @@ export default function CreateAssetPage() {
   }
   //
   function toggleLicense(licenseTypeId: string) {
+    const lockedToCommercial =
+      normalizeLineagePayload(lineageRef.current)?.originLicense === "commercial";
+    const clickedLicense = licenseTypes.find((license) => license.id === licenseTypeId);
+
+    if (lockedToCommercial && normalizeLicenseSlug(clickedLicense?.slug) !== "commercial") {
+      showGlobalToast("error", COMMERCIAL_DERIVATIVE_ERROR);
+      return;
+    }
+
     setSelectedLicenses((prev) => {
       const newState = { ...prev };
       if (newState[licenseTypeId]) {
@@ -1670,8 +1680,22 @@ export default function CreateAssetPage() {
                     </div>
                   ) : (
                     <div className="space-y-2">
+                      {normalizeLineagePayload(lineageRef.current)?.originLicense ===
+                        "commercial" && (
+                        <p className="rounded border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                          This remix inherits a Commercial downstream royalty
+                          obligation and can only be published with a Commercial
+                          license.
+                        </p>
+                      )}
                       {licenseTypes.map((license) => {
                         const isSelected = !!selectedLicenses[license.id];
+                        const commercialLocked =
+                          normalizeLineagePayload(lineageRef.current)?.originLicense ===
+                          "commercial";
+                        const isDisabled =
+                          commercialLocked &&
+                          normalizeLicenseSlug(license.slug) !== "commercial";
                         const basePrice = price ? parseFloat(price) : 0;
                         const calculatedPrice =
                           basePrice * parseFloat(license.price_multiplier);
@@ -1683,8 +1707,14 @@ export default function CreateAssetPage() {
                         return (
                           <div
                             key={license.id}
-                            onClick={() => toggleLicense(license.id)}
-                            className={`p-3 border transition-all cursor-pointer ${
+                            onClick={() => {
+                              if (!isDisabled) toggleLicense(license.id);
+                            }}
+                            className={`p-3 border transition-all ${
+                              isDisabled
+                                ? "bg-white/[0.02] border-white/5 opacity-45 cursor-not-allowed"
+                                : "cursor-pointer"
+                            } ${
                               isSelected
                                 ? "bg-red-500/5 border-red-500/20"
                                 : "bg-white/[0.02] border-white/5 hover:border-white/10"
@@ -1696,7 +1726,8 @@ export default function CreateAssetPage() {
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={() => {}}
-                                  className="w-3.5 h-3.5 accent-red-500 cursor-pointer"
+                                  disabled={isDisabled}
+                                  className="w-3.5 h-3.5 accent-red-500 cursor-pointer disabled:cursor-not-allowed"
                                 />
                                 <span className="text-xs font-medium">
                                   {license.name}
@@ -1704,6 +1735,11 @@ export default function CreateAssetPage() {
                                 <span className="text-[10px] text-gray-600">
                                   ×{license.price_multiplier}
                                 </span>
+                                {isDisabled && (
+                                  <span className="text-[10px] uppercase tracking-wider text-amber-300">
+                                    Disabled
+                                  </span>
+                                )}
                                 {isSelected && (
                                   <span className="text-xs text-red-400 ml-auto">
                                     $

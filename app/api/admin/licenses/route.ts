@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { SUPERADMIN_EMAIL } from "@/lib/superadmin";
+import { normalizeLicenseSlug } from "@/lib/licenses";
 
 async function requireAdmin(req: NextRequest) {
   const token = req.headers.get("authorization")?.replace("Bearer ", "");
@@ -18,6 +19,10 @@ function slugify(s: string) {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function defaultPreservesUpstreamRoyalty(slug: string) {
+  return normalizeLicenseSlug(slug) === "commercial";
 }
 
 // GET — list all license types
@@ -51,6 +56,12 @@ export async function POST(req: NextRequest) {
     description: body.description?.trim() || null,
     price_multiplier: Number(body.price_multiplier) || 1,
     is_active: body.is_active !== false,
+    preserves_upstream_royalty:
+      body.preserves_upstream_royalty !== undefined
+        ? !!body.preserves_upstream_royalty
+        : defaultPreservesUpstreamRoyalty(
+            body.slug?.trim() ? slugify(body.slug) : slugify(body.name),
+          ),
   };
 
   const { data, error } = await supabaseAdmin
@@ -81,6 +92,13 @@ export async function PATCH(req: NextRequest) {
   if (body.price_multiplier !== undefined)
     updates.price_multiplier = Number(body.price_multiplier) || 1;
   if (body.is_active !== undefined) updates.is_active = !!body.is_active;
+  if (body.preserves_upstream_royalty !== undefined) {
+    updates.preserves_upstream_royalty = !!body.preserves_upstream_royalty;
+  } else if (body.slug !== undefined) {
+    updates.preserves_upstream_royalty = defaultPreservesUpstreamRoyalty(
+      slugify(body.slug),
+    );
+  }
 
   const { data, error } = await supabaseAdmin
     .from("license_types")

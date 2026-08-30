@@ -4,6 +4,13 @@ import { getLicenseRule } from "@/lib/licenses";
 import { transferToSeller } from "@/lib/transferToSeller";
 import { createNotification } from "@/lib/notifications";
 import {
+  buildTransactionRoyaltySnapshot,
+  validateAssetLicenseChange,
+  type AssetLineageRecord,
+  type LicenseTypeRecord,
+} from "@/lib/licenseEnforcement";
+import { getRoyaltyPercent } from "@/app/api/admin/royalty/route";
+import {
   sendBuyerPurchaseInvoiceEmail,
   sendKaizoraMarketplaceInvoiceEmail,
   sendNewSaleEmail,
@@ -60,6 +67,16 @@ async function loadTransactionsForPaymentIntent(paymentIntentId: string) {
     .eq("stripe_payment_intent_id", paymentIntentId);
 
   return txns || [];
+}
+
+async function getCommercialLicenseTypeId() {
+  const { data } = await supabaseAdmin
+    .from("license_types")
+    .select("id, slug, preserves_upstream_royalty")
+    .eq("slug", "commercial")
+    .maybeSingle();
+
+  return data?.id || null;
 }
 
 async function loadSellerInvoiceBreakdown(transactionId: string) {
@@ -332,6 +349,8 @@ export async function fulfillAssetPurchase(
     purchaseDate: string;
     licenseNumber: string;
   }> = [];
+  const royaltyPercent = await getRoyaltyPercent();
+  const commercialLicenseTypeId = await getCommercialLicenseTypeId();
 
   for (const txn of pending) {
     if (!txn.asset_id) {
@@ -352,15 +371,83 @@ export async function fulfillAssetPurchase(
       { onConflict: "buyer_id,asset_id", ignoreDuplicates: true },
     );
 
+    const { data: assetLineage } = await supabaseAdmin
+      .from("assets")
+      .select(
+        "id, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required, title, content_type",
+      )
+      .eq("id", txn.asset_id)
+      .maybeSingle();
+
+    if (!assetLineage) {
+      console.error("⚠️ missing asset lineage for transaction:", txn.id);
+      continue;
+    }
+
     let invoiceLicenseNumber = generateLicenseNumber(txn);
     let invoicePurchaseDate = new Date().toISOString();
     let invoiceLicenseTypeName = "License pending";
+    let resolvedLicenseTypeId = txn.license_type_id;
+    let resolvedLicenseType:
+      | (LicenseTypeRecord & { description?: string | null })
+      | null = null;
 
-    if (txn.license_type_id) {
+    if (resolvedLicenseTypeId) {
+      const { data: licenseType } = await supabaseAdmin
+        .from("license_types")
+        .select("id, slug, name, description, preserves_upstream_royalty")
+        .eq("id", resolvedLicenseTypeId)
+        .maybeSingle();
+      resolvedLicenseType =
+        (licenseType as LicenseTypeRecord & { description?: string | null }) || null;
+    }
+
+    const validation = validateAssetLicenseChange({
+      asset: assetLineage as AssetLineageRecord,
+      requestedLicense: resolvedLicenseType,
+    });
+
+    if (!validation.allowed) {
+      if (!commercialLicenseTypeId) {
+        throw new Error(
+          "Commercial-derived purchase could not be repaired because the Commercial license type is missing.",
+        );
+      }
+
+      const { data: fallbackLicenseType } = await supabaseAdmin
+        .from("license_types")
+        .select("id, slug, name, description, preserves_upstream_royalty")
+        .eq("id", commercialLicenseTypeId)
+        .maybeSingle();
+
+      if (!fallbackLicenseType) {
+        throw new Error(
+          "Commercial-derived purchase could not be repaired because the Commercial license type is unavailable.",
+        );
+      }
+
+      resolvedLicenseTypeId = fallbackLicenseType.id;
+      resolvedLicenseType = fallbackLicenseType as LicenseTypeRecord & {
+        description?: string | null;
+      };
+
+      await supabaseAdmin
+        .from("transactions")
+        .update({
+          license_type_id: resolvedLicenseTypeId,
+          ...buildTransactionRoyaltySnapshot({
+            asset: assetLineage as AssetLineageRecord,
+            royaltyPercent,
+          }),
+        })
+        .eq("id", txn.id);
+    }
+
+    if (resolvedLicenseTypeId) {
       const { data: licenseType } = await supabaseAdmin
         .from("license_types")
         .select("name")
-        .eq("id", txn.license_type_id)
+        .eq("id", resolvedLicenseTypeId)
         .maybeSingle();
       if (licenseType?.name) {
         invoiceLicenseTypeName = licenseType.name;
@@ -368,13 +455,13 @@ export async function fulfillAssetPurchase(
     }
 
     // 2. License — insert only if not already recorded (idempotency).
-    if (txn.license_type_id) {
+    if (resolvedLicenseTypeId) {
       const { data: existing } = await supabaseAdmin
         .from("purchased_licenses")
         .select("id")
         .eq("buyer_id", txn.buyer_id)
         .eq("asset_id", txn.asset_id)
-        .eq("license_type_id", txn.license_type_id)
+        .eq("license_type_id", resolvedLicenseTypeId)
         .maybeSingle();
 
       if (!existing) {
@@ -385,7 +472,7 @@ export async function fulfillAssetPurchase(
             buyer_id: txn.buyer_id,
             asset_id: txn.asset_id,
             seller_id: txn.creator_id || null,
-            license_type_id: txn.license_type_id,
+            license_type_id: resolvedLicenseTypeId,
             purchase_price: txn.amount_cents,
             purchased_at: new Date().toISOString(),
           })
@@ -411,7 +498,13 @@ export async function fulfillAssetPurchase(
     // 3. Mark the transaction paid.
     await supabaseAdmin
       .from("transactions")
-      .update({ status: "paid" })
+      .update({
+        status: "paid",
+        ...buildTransactionRoyaltySnapshot({
+          asset: assetLineage as AssetLineageRecord,
+          royaltyPercent,
+        }),
+      })
       .eq("id", txn.id);
 
     // 4. In-app notifications — buyer + seller.
@@ -420,7 +513,7 @@ export async function fulfillAssetPurchase(
       .select("title")
       .eq("id", txn.asset_id)
       .single();
-    const assetTitle = assetRow?.title || "an asset";
+    const assetTitle = assetRow?.title || assetLineage.title || "an asset";
 
     createNotification({
       user_id: txn.buyer_id,

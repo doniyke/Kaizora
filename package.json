@@ -9,7 +9,8 @@
     "production": "node scripts/with-env.mjs .env.production next dev",
     "production:build": "node scripts/with-env.mjs .env.production next build",
     "production:start": "node scripts/with-env.mjs .env.production next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test --experimental-strip-types tests/**/*.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -5,6 +5,10 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRouter, useParams } from "next/navigation";
 import { getLicenseRule } from "@/lib/licenses";
 import { ensureStripePayoutReady } from "@/lib/stripePayout";
+import {
+  assetHasUpstreamCommercialObligation,
+  COMMERCIAL_DERIVATIVE_ERROR,
+} from "@/lib/licenseEnforcement";
 import { createVideoThumbnailFromUrl } from "@/lib/videoThumbnail";
 import {
   Trash2,
@@ -446,6 +450,17 @@ export default function AssetDetailPage() {
     }
   }
   async function handleToggleLicense(licenseTypeId: string) {
+    const selectedLicenseType = licenseTypes.find((l) => l.id === licenseTypeId);
+    const assetLockedToCommercial = assetHasUpstreamCommercialObligation(asset);
+
+    if (
+      assetLockedToCommercial &&
+      selectedLicenseType?.slug !== "commercial"
+    ) {
+      showGlobalToast("error", COMMERCIAL_DERIVATIVE_ERROR);
+      return;
+    }
+
     const alreadyActive = assetLicenses.find(
       (l) => l.license_type_id === licenseTypeId,
     );
@@ -857,11 +872,23 @@ export default function AssetDetailPage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
+                    {assetHasUpstreamCommercialObligation(asset) && (
+                      <p className="rounded border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                        This asset is derived from a Commercial licensed asset
+                        and must retain the Commercial license to preserve the
+                        original creator&apos;s royalty.
+                      </p>
+                    )}
                     {licenseTypes.map((licenseType) => {
                       const existingLicense = assetLicenses.find(
                         (l) => l.license_type_id === licenseType.id,
                       );
                       const isActive = !!existingLicense;
+                      const assetLockedToCommercial =
+                        assetHasUpstreamCommercialObligation(asset);
+                      const isDisabled =
+                        assetLockedToCommercial &&
+                        licenseType.slug !== "commercial";
                       const basePrice = newPrice ? parseFloat(newPrice) : 0;
                       const calculatedPrice =
                         basePrice *
@@ -874,7 +901,9 @@ export default function AssetDetailPage() {
                         <div
                           key={licenseType.id}
                           className={`p-3 border transition-all ${
-                            isActive
+                            isDisabled
+                              ? "bg-white/5 border-white/10 opacity-45"
+                              : isActive
                               ? "bg-red-500/10 border-red-500/30"
                               : "bg-white/5 border-white/10"
                           }`}
@@ -885,7 +914,8 @@ export default function AssetDetailPage() {
                                 type="radio"
                                 checked={isActive}
                                 onChange={() => handleToggleLicense(licenseType.id)}
-                                className="mt-1 w-4 h-4 accent-red-500 cursor-pointer"
+                                disabled={isDisabled}
+                                className="mt-1 w-4 h-4 accent-red-500 cursor-pointer disabled:cursor-not-allowed"
                               />
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-1">
@@ -895,6 +925,11 @@ export default function AssetDetailPage() {
                                   <span className="text-xs text-gray-500">
                                     ×{licenseType.price_multiplier}
                                   </span>
+                                  {isDisabled && (
+                                    <span className="text-[10px] uppercase tracking-wider text-amber-300">
+                                      Disabled
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="text-xs text-gray-400 font-light mb-1">
                                   {licenseType.description}
