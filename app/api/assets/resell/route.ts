@@ -5,6 +5,11 @@ import {
   getLicenseRule,
   type LicenseSlug,
 } from "@/lib/licenses";
+import {
+  assetHasUpstreamCommercialObligation,
+  deriveLineageFromParent,
+  type AssetLineageRecord,
+} from "@/lib/licenseEnforcement";
 
 // Permissiveness ranking — used to pick a buyer's strongest license on an asset.
 const RANK: Record<LicenseSlug, number> = {
@@ -77,7 +82,7 @@ export async function POST(req: NextRequest) {
     const { data: src, error: srcErr } = await supabaseAdmin
       .from("assets")
       .select(
-        "id, owner_id, title, description, content_type, storage_path, thumbnail_path, ai_model, tags, origin_creator_id, origin_license",
+        "id, owner_id, title, description, content_type, storage_path, thumbnail_path, ai_model, tags, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
       )
       .eq("id", asset_id)
       .single();
@@ -88,18 +93,34 @@ export async function POST(req: NextRequest) {
     let originCreatorId: string;
     let originLicense: string | null;
     let listingLicense: LicenseSlug;
+    let rootAssetId: string | null = null;
+    let rootCreatorId: string;
+    let upstreamRoyaltyRequired = false;
 
-    if (held === "commercial") {
+    if (
+      held === "commercial" ||
+      assetHasUpstreamCommercialObligation(src as AssetLineageRecord)
+    ) {
       // Commercial — license is LOCKED, royalty stays with the original creator.
-      originCreatorId = src.origin_creator_id || src.owner_id;
+      const derivedLineage = deriveLineageFromParent({
+        parent: src as AssetLineageRecord,
+        newOwnerId: userId,
+      });
+      originCreatorId =
+        derivedLineage.origin_creator_id || src.origin_creator_id || src.owner_id;
       originLicense = "commercial";
       listingLicense = "commercial";
+      rootAssetId = derivedLineage.root_asset_id || src.root_asset_id || src.id;
+      rootCreatorId =
+        derivedLineage.root_creator_id || src.root_creator_id || originCreatorId;
+      upstreamRoyaltyRequired = true;
     } else {
       // Royalty-Free — full rights. Reseller becomes the new origin and may
       // list under any license they choose.
       originCreatorId = userId;
       originLicense = null;
       listingLicense = normalizeLicenseSlug(license_slug) || "royalty-free";
+      rootCreatorId = userId;
     }
 
     // ── Resolve the license_type id for the listing license ──
@@ -133,6 +154,9 @@ export async function POST(req: NextRequest) {
         moderation_status: "approved",
         origin_creator_id: originCreatorId,
         origin_license: originLicense,
+        root_asset_id: rootAssetId,
+        root_creator_id: rootCreatorId,
+        upstream_royalty_required: upstreamRoyaltyRequired,
       })
       .select("id")
       .single();

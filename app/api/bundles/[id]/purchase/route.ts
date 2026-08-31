@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import Stripe from "stripe";
+import {
+  pickCompliantAssetLicense,
+  type AssetLineageRecord,
+} from "@/lib/licenseEnforcement";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2025-12-15.clover" as any,
@@ -47,6 +51,68 @@ export async function POST(
 
     if (existing) {
       return NextResponse.json({ error: "Already purchased this bundle" }, { status: 400 });
+    }
+
+    const { data: assets, error: assetsError } = await supabaseAdmin
+      .from("assets")
+      .select(
+        "id, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
+      )
+      .in("id", bundle.asset_ids);
+
+    if (assetsError || !assets || assets.length === 0) {
+      return NextResponse.json(
+        { error: "Bundle assets could not be loaded." },
+        { status: 409 },
+      );
+    }
+
+    const { data: bundleLicenses, error: bundleLicensesError } = await supabaseAdmin
+      .from("asset_licenses")
+      .select(
+        "asset_id, is_available, price_override, license_type:license_types(id, slug, preserves_upstream_royalty)",
+      )
+      .in("asset_id", bundle.asset_ids)
+      .eq("is_available", true);
+
+    if (bundleLicensesError) {
+      return NextResponse.json(
+        { error: "Bundle license data could not be loaded." },
+        { status: 409 },
+      );
+    }
+
+    const licensesByAssetId = new Map<string, any[]>();
+    for (const row of bundleLicenses || []) {
+      const licenseType = Array.isArray((row as any).license_type)
+        ? (row as any).license_type[0]
+        : (row as any).license_type;
+      const current = licensesByAssetId.get((row as any).asset_id) || [];
+      current.push({
+        id: licenseType?.id,
+        slug: licenseType?.slug,
+        preserves_upstream_royalty: licenseType?.preserves_upstream_royalty,
+        price_override: (row as any).price_override,
+        is_available: (row as any).is_available,
+      });
+      licensesByAssetId.set((row as any).asset_id, current);
+    }
+
+    for (const asset of assets) {
+      const chosenLicense = pickCompliantAssetLicense({
+        asset: asset as AssetLineageRecord,
+        licenses: licensesByAssetId.get(asset.id) || [],
+      });
+
+      if (!chosenLicense?.id) {
+        return NextResponse.json(
+          {
+            error:
+              "One or more bundle assets do not have a valid license available for sale.",
+          },
+          { status: 409 },
+        );
+      }
     }
 
     const transferGroup = `bundle_purchase_${crypto.randomUUID()}`;

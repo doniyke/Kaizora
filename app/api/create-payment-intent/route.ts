@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
+import { getRoyaltyPercent } from "@/app/api/admin/royalty/route";
+import {
+  buildTransactionRoyaltySnapshot,
+  validateAssetLicenseChange,
+  type AssetLineageRecord,
+  type LicenseTypeRecord,
+} from "@/lib/licenseEnforcement";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -73,6 +80,82 @@ export async function POST(req: Request) {
       );
     }
 
+    const royaltyPercent = await getRoyaltyPercent();
+    const validatedItems: Array<Record<string, any>> = [];
+
+    for (const item of resolvedItems) {
+      const assetId = item?.asset_id;
+      const licenseTypeId = item?.resolved_license_type_id;
+
+      if (!assetId || !licenseTypeId) {
+        return NextResponse.json(
+          { error: "Each checkout item must include an asset and license." },
+          { status: 400 },
+        );
+      }
+
+      const { data: asset, error: assetError } = await supabase
+        .from("assets")
+        .select(
+          "id, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
+        )
+        .eq("id", assetId)
+        .maybeSingle();
+
+      if (assetError || !asset) {
+        return NextResponse.json(
+          { error: "One or more checkout assets no longer exist." },
+          { status: 404 },
+        );
+      }
+
+      const { data: assetLicense, error: assetLicenseError } = await supabase
+        .from("asset_licenses")
+        .select(
+          "id, asset_id, is_available, license_type:license_types(id, slug, preserves_upstream_royalty)",
+        )
+        .eq("id", licenseTypeId)
+        .eq("asset_id", assetId)
+        .maybeSingle();
+
+      const licenseType = Array.isArray((assetLicense as any)?.license_type)
+        ? (assetLicense as any)?.license_type?.[0]
+        : (assetLicense as any)?.license_type;
+
+      if (
+        assetLicenseError ||
+        !assetLicense ||
+        assetLicense.is_available !== true ||
+        !licenseType?.id
+      ) {
+        return NextResponse.json(
+          { error: "One or more selected licenses are no longer available." },
+          { status: 409 },
+        );
+      }
+
+      const validation = validateAssetLicenseChange({
+        asset: asset as AssetLineageRecord,
+        requestedLicense: licenseType as LicenseTypeRecord,
+      });
+
+      if (!validation.allowed) {
+        return NextResponse.json(
+          { error: validation.error },
+          { status: 409 },
+        );
+      }
+
+      validatedItems.push({
+        ...item,
+        resolved_license_type_id: licenseType.id,
+        royaltySnapshot: buildTransactionRoyaltySnapshot({
+          asset: asset as AssetLineageRecord,
+          royaltyPercent,
+        }),
+      });
+    }
+
     const buyerEmail = userId
       ? (await supabase.auth.admin.getUserById(userId)).data?.user?.email || null
       : null;
@@ -104,8 +187,8 @@ export async function POST(req: Request) {
     console.log("SUCCESS: Payment intent created");
 
     // 🚀 Store transactions in database — use dynamic platform fee
-    if (resolvedItems.length > 0 && userId) {
-      for (const item of resolvedItems) {
+    if (validatedItems.length > 0 && userId) {
+      for (const item of validatedItems) {
         const { error: txError } = await supabase.from("transactions").insert({
           buyer_id: userId,
           creator_id: item.seller_id,
@@ -120,6 +203,11 @@ export async function POST(req: Request) {
           platform_fee_cents: Math.floor((item.price_cents * feePercent) / 100),
           currency: "usd",
           status: "pending",
+          root_asset_id: item.royaltySnapshot.root_asset_id,
+          root_creator_id: item.royaltySnapshot.root_creator_id,
+          upstream_royalty_required: item.royaltySnapshot.upstream_royalty_required,
+          royalty_recipient_id: item.royaltySnapshot.royalty_recipient_id,
+          royalty_percent_snapshot: item.royaltySnapshot.royalty_percent_snapshot,
         });
 
         if (txError) {

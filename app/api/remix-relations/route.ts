@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import {
+  deriveLineageFromParent,
+  type AssetLineageRecord,
+} from "@/lib/licenseEnforcement";
 
 export async function POST(req: NextRequest) {
   try {
@@ -81,6 +85,39 @@ export async function POST(req: NextRequest) {
         { error: relationError.message },
         { status: 500 },
       );
+    }
+
+    const [{ data: originalAsset }, { data: derivedAssetRow }] = await Promise.all([
+      supabaseAdmin
+        .from("assets")
+        .select(
+          "id, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
+        )
+        .eq("id", original_asset_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("assets")
+        .select("id, owner_id")
+        .eq("id", derived_asset_id)
+        .maybeSingle(),
+    ]);
+
+    if (originalAsset && derivedAssetRow) {
+      const lineage = deriveLineageFromParent({
+        parent: originalAsset as AssetLineageRecord,
+        newOwnerId: derivedAssetRow.owner_id,
+      });
+
+      await supabaseAdmin
+        .from("assets")
+        .update({
+          origin_creator_id: lineage.origin_creator_id,
+          origin_license: lineage.origin_license,
+          root_asset_id: lineage.root_asset_id,
+          root_creator_id: lineage.root_creator_id,
+          upstream_royalty_required: lineage.upstream_royalty_required,
+        })
+        .eq("id", derived_asset_id);
     }
 
     return NextResponse.json({ success: true });

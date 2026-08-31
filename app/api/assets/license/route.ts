@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { normalizeLicenseSlug } from "@/lib/licenses";
+import {
+  validateAssetLicenseChange,
+  type AssetLineageRecord,
+  type LicenseTypeRecord,
+} from "@/lib/licenseEnforcement";
 
 async function syncOriginalAssetLineageLicense(args: {
   assetId: string;
@@ -47,7 +52,9 @@ export async function POST(req: NextRequest) {
 
     const { data: asset } = await supabaseAdmin
       .from("assets")
-      .select("id, owner_id, origin_creator_id")
+      .select(
+        "id, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
+      )
       .eq("id", asset_id)
       .maybeSingle();
 
@@ -64,7 +71,7 @@ export async function POST(req: NextRequest) {
 
     const { data: licenseType } = await supabaseAdmin
       .from("license_types")
-      .select("id")
+      .select("id, slug, preserves_upstream_royalty")
       .eq("slug", String(license_slug).toLowerCase().trim())
       .maybeSingle();
 
@@ -72,6 +79,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Selected license is not available. Choose another license." },
         { status: 400 },
+      );
+    }
+
+    const validation = validateAssetLicenseChange({
+      asset: asset as AssetLineageRecord,
+      requestedLicense: licenseType as LicenseTypeRecord,
+    });
+
+    if (!validation.allowed) {
+      return NextResponse.json(
+        { error: validation.error },
+        { status: 409 },
       );
     }
 

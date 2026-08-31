@@ -4,6 +4,11 @@ import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
 import { getRoyaltyPercent } from "@/app/api/admin/royalty/route";
 import { createNotification } from "@/lib/notifications";
 import { sendSellerPayoutEmail } from "@/lib/email";
+import {
+  assetHasUpstreamCommercialObligation,
+  getUpstreamRoyaltyRecipientId,
+  type AssetLineageRecord,
+} from "@/lib/licenseEnforcement";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2025-12-15.clover" as any,
@@ -241,7 +246,9 @@ export async function transferToSeller(
     assetIds.length > 0
       ? await supabaseAdmin
           .from("assets")
-          .select("id, title, origin_creator_id, origin_license")
+          .select(
+            "id, title, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
+          )
           .in("id", assetIds)
       : { data: [] as any[] };
   const assetMap = new Map((assetRows || []).map((a: any) => [a.id, a]));
@@ -255,19 +262,22 @@ export async function transferToSeller(
 
     const asset = assetMap.get(item.asset_id);
     let itemRoyaltyCents = 0;
+    const royaltyRecipientId = getUpstreamRoyaltyRecipientId(
+      asset as AssetLineageRecord,
+    );
 
     if (
       !skip_fee &&
-      asset?.origin_license === "commercial" &&
-      asset.origin_creator_id &&
-      asset.origin_creator_id !== seller_id
+      assetHasUpstreamCommercialObligation(asset as AssetLineageRecord) &&
+      royaltyRecipientId &&
+      royaltyRecipientId !== seller_id
     ) {
       itemRoyaltyCents = Math.floor(
         (itemNetAfterStripeCents * royaltyPercent) / 100,
       );
       if (itemRoyaltyCents > 0) {
         royalties.push({
-          creatorId: asset.origin_creator_id,
+          creatorId: royaltyRecipientId,
           assetId: item.asset_id,
           assetTitle: asset.title || "your asset",
           salePrice: item.price_cents,
@@ -329,7 +339,14 @@ export async function transferToSeller(
     if (!lineItem.transaction_id) continue;
     const { error: txUpdateError } = await supabaseAdmin
       .from("transactions")
-      .update({ platform_fee_cents: lineItem.platform_fee_cents || 0 })
+      .update({
+        platform_fee_cents: lineItem.platform_fee_cents || 0,
+        royalty_basis_cents: Math.max(
+          0,
+          (lineItem.price_cents || 0) - (lineItem.stripe_processing_fee_cents || 0),
+        ),
+        royalty_cents: lineItem.royalty_cents || 0,
+      })
       .eq("id", lineItem.transaction_id);
     if (txUpdateError) {
       console.error("❌ Failed to sync transaction fee:", txUpdateError);

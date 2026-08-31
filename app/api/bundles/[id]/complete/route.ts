@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
+import { getRoyaltyPercent } from "@/app/api/admin/royalty/route";
 import { stripe } from "@/lib/stripe";
 import { transferToSeller } from "@/lib/transferToSeller";
+import {
+  buildTransactionRoyaltySnapshot,
+  pickCompliantAssetLicense,
+  type AssetLineageRecord,
+} from "@/lib/licenseEnforcement";
 
 function allocateProportionalTotal(weights: number[], total: number) {
   if (weights.length === 0) return [];
@@ -65,10 +71,44 @@ export async function POST(
     // Fetch asset details for purchased_assets inserts
     const { data: assets } = await supabaseAdmin
       .from("assets")
-      .select("id, price_cents, owner_id")
+      .select(
+        "id, title, price_cents, owner_id, origin_creator_id, origin_license, root_asset_id, root_creator_id, upstream_royalty_required",
+      )
       .in("id", bundle.asset_ids);
 
     if (assets && assets.length > 0) {
+      const { data: assetLicenses, error: assetLicensesError } = await supabaseAdmin
+        .from("asset_licenses")
+        .select(
+          "id, asset_id, price_override, is_available, license_type:license_types(id, slug, name, preserves_upstream_royalty)",
+        )
+        .in("asset_id", bundle.asset_ids)
+        .eq("is_available", true);
+
+      if (assetLicensesError) {
+        return NextResponse.json(
+          { error: assetLicensesError.message },
+          { status: 409 },
+        );
+      }
+
+      const licensesByAssetId = new Map<string, any[]>();
+      for (const row of assetLicenses || []) {
+        const licenseType = Array.isArray((row as any).license_type)
+          ? (row as any).license_type[0]
+          : (row as any).license_type;
+        const current = licensesByAssetId.get((row as any).asset_id) || [];
+        current.push({
+          id: licenseType?.id,
+          price_override: (row as any).price_override,
+          is_available: (row as any).is_available,
+          slug: licenseType?.slug,
+          name: licenseType?.name,
+          preserves_upstream_royalty: licenseType?.preserves_upstream_royalty,
+        });
+        licensesByAssetId.set((row as any).asset_id, current);
+      }
+
       // Insert each asset into purchased_assets (ownership)
       const purchasedRows = assets.map((asset) => ({
         buyer_id: userId,
@@ -102,21 +142,85 @@ export async function POST(
         bundle.total_price_cents,
       );
       const feePercent = await getPlatformFeePercent();
+      const royaltyPercent = await getRoyaltyPercent();
       const platformFeeCents = Math.floor(
         (bundle.total_price_cents * feePercent) / 100,
       );
 
-      // Log transaction
-      await supabaseAdmin.from("transactions").insert({
-        buyer_id: userId,
-        creator_id: bundle.creator_id,
-        listing_id: null,
-        stripe_payment_intent_id: stripe_payment_intent_id || null,
-        amount_cents: bundle.total_price_cents,
-        platform_fee_cents: platformFeeCents,
-        currency: "usd",
-        status: "paid",
+      const transactionRows = assets.map((asset, index) => {
+        const bundleLicense = pickCompliantAssetLicense({
+          asset: asset as AssetLineageRecord,
+          licenses: licensesByAssetId.get(asset.id) || [],
+        });
+
+        if (!bundleLicense?.id) {
+          throw new Error(
+            `Bundle asset ${asset.id} is missing a compliant marketplace license.`,
+          );
+        }
+
+        return {
+          buyer_id: userId,
+          creator_id: asset.owner_id,
+          asset_id: asset.id,
+          license_type_id: bundleLicense.id,
+          listing_id: null,
+          stripe_payment_intent_id: stripe_payment_intent_id || null,
+          amount_cents: allocatedBundleAmounts[index] || 0,
+          platform_fee_cents: Math.floor(
+            ((allocatedBundleAmounts[index] || 0) * feePercent) / 100,
+          ),
+          currency: "usd",
+          status: "paid",
+          ...buildTransactionRoyaltySnapshot({
+            asset: asset as AssetLineageRecord,
+            royaltyPercent,
+          }),
+        };
       });
+
+      const { data: insertedTransactions, error: transactionError } =
+        await supabaseAdmin
+          .from("transactions")
+          .insert(transactionRows)
+          .select("id, asset_id, license_type_id, amount_cents");
+
+      if (transactionError) {
+        return NextResponse.json(
+          { error: transactionError.message },
+          { status: 500 },
+        );
+      }
+
+      const purchasedLicenseRows = (insertedTransactions || []).map((txn) => {
+        const licenseNumber = `KZR-BUNDLE-${txn.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+        return {
+          license_number: licenseNumber,
+          buyer_id: userId,
+          asset_id: txn.asset_id,
+          seller_id:
+            assets.find((asset) => asset.id === txn.asset_id)?.owner_id || bundle.creator_id,
+          license_type_id: txn.license_type_id,
+          purchase_price: txn.amount_cents,
+          purchased_at: new Date().toISOString(),
+        };
+      });
+
+      if (purchasedLicenseRows.length > 0) {
+        const { error: purchasedLicensesInsertError } = await supabaseAdmin
+          .from("purchased_licenses")
+          .upsert(purchasedLicenseRows, {
+            onConflict: "buyer_id,asset_id,license_type_id",
+            ignoreDuplicates: true,
+          });
+
+        if (purchasedLicensesInsertError) {
+          return NextResponse.json(
+            { error: purchasedLicensesInsertError.message },
+            { status: 500 },
+          );
+        }
+      }
 
       // Transfer seller and royalty payouts from the original platform charge.
       try {
@@ -138,6 +242,8 @@ export async function POST(
           source_transaction_id: latestCharge?.id || null,
           transfer_group: paymentIntent?.transfer_group || null,
           items: assets.map((asset, index) => ({
+            transaction_id:
+              insertedTransactions?.find((txn) => txn.asset_id === asset.id)?.id,
             asset_id: asset.id,
             price_cents: allocatedBundleAmounts[index] || 0,
           })),
