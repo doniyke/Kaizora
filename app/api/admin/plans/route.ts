@@ -7,6 +7,19 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2024-06-20" as any,
 });
 
+function isMissingStripeResourceError(error: unknown): boolean {
+  if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) {
+    return false;
+  }
+
+  if (error.code === "resource_missing") {
+    return true;
+  }
+
+  const message = error.message?.toLowerCase() || "";
+  return message.includes("no such product") || message.includes("no such price");
+}
+
 // True if an existing Stripe price still matches the desired amount + interval.
 async function priceMatches(
   priceId: string,
@@ -18,7 +31,10 @@ async function priceMatches(
     return (
       p.active && p.unit_amount === cents && p.recurring?.interval === interval
     );
-  } catch {
+  } catch (error) {
+    if (isMissingStripeResourceError(error)) {
+      return false;
+    }
     return false;
   }
 }
@@ -40,15 +56,28 @@ async function syncPlanToStripe(plan: {
   // ── Product ──
   let productId = plan.stripe_product_id || null;
   if (productId) {
-    await stripe.products.update(productId, {
-      name: plan.name,
-      description: plan.description || undefined,
-      active: plan.active,
-    });
-  } else {
+    try {
+      await stripe.products.update(productId, {
+        name: plan.name,
+        description: plan.description || undefined,
+        active: plan.active,
+      });
+    } catch (error) {
+      if (!isMissingStripeResourceError(error)) {
+        throw error;
+      }
+      productId = null;
+    }
+  }
+
+  if (!productId) {
     const product = await stripe.products.create({
       name: plan.name,
       description: plan.description || undefined,
+      active: plan.active,
+      metadata: {
+        billing_interval: interval,
+      },
     });
     productId = product.id;
   }
@@ -59,13 +88,20 @@ async function syncPlanToStripe(plan: {
     if (priceId) {
       try {
         await stripe.prices.update(priceId, { active: false });
-      } catch {}
+      } catch (error) {
+        if (!isMissingStripeResourceError(error)) {
+          throw error;
+        }
+      }
     }
     const p = await stripe.prices.create({
       product: productId,
       unit_amount: cents,
       currency: "usd",
       recurring: { interval },
+      metadata: {
+        billing_interval: interval,
+      },
     });
     priceId = p.id;
   }
@@ -233,7 +269,11 @@ export async function DELETE(req: NextRequest) {
         await stripe.products.update(existing.stripe_product_id, {
           active: false,
         });
-      } catch {}
+      } catch (error) {
+        if (!isMissingStripeResourceError(error)) {
+          throw error;
+        }
+      }
     }
 
     await supabaseAdmin.from("credit_plans").delete().eq("id", id);
