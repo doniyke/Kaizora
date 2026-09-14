@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { Loader2, LogIn, KeyRound } from "lucide-react";
 import { SUPERADMIN_EMAIL } from "@/lib/superadmin";
 import { setBetaEmailCookie } from "@/lib/betaAccess";
+import { claimWelcomeCredits } from "@/lib/claimWelcomeCredits";
 import AuthLayout from "@/app/components/kaizora/AuthLayout";
 import PasswordInput from "@/app/components/kaizora/PasswordInput";
 import {
@@ -181,6 +182,10 @@ export default function LoginPage() {
 
         const userEmail = data.session.user.email;
         setBetaEmailCookie(userEmail);
+
+        // Safety net for the signup welcome credits — a no-op once the DB
+        // trigger has already granted them.
+        void claimWelcomeCredits();
 
         // Remember me logic
         if (rememberMe) {

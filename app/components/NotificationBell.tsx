@@ -15,6 +15,7 @@ import {
   Lightning,
   ArrowsClockwise,
   XCircle,
+  Gift,
 } from "phosphor-react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -85,6 +86,8 @@ function IconFor({ type }: { type: string }) {
       return <Sparkle className={`${cls} text-violet-400`} weight="fill" />;
     case "credits_purchased":
       return <Lightning className={`${cls} text-emerald-400`} weight="fill" />;
+    case "welcome_credits":
+      return <Gift className={`${cls} text-emerald-400`} weight="fill" />;
     case "credits_topped_up":
       return <ArrowsClockwise className={`${cls} text-emerald-400`} weight="bold" />;
     case "low_balance":

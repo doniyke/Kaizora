@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { setBetaEmailCookie } from "@/lib/betaAccess";
+import { claimWelcomeCredits } from "@/lib/claimWelcomeCredits";
 
 export default function AuthCallback() {
   const router = useRouter();
@@ -18,6 +19,10 @@ export default function AuthCallback() {
       const user = session.user;
       const metadataDob = user.user_metadata?.date_of_birth || null;
       setBetaEmailCookie(user.email);
+
+      // Safety net for the signup welcome credits — a no-op once the DB
+      // trigger has already granted them.
+      void claimWelcomeCredits();
 
       const { data: existingProfile } = await supabase
         .from("profiles")
