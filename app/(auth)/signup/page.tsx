@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { Loader2, ChevronDown, UserPlus } from "lucide-react";
+import { Loader2, ChevronDown, UserPlus, Gift } from "lucide-react";
 import AuthLayout from "@/app/components/kaizora/AuthLayout";
 import PasswordInput from "@/app/components/kaizora/PasswordInput";
 import {
@@ -56,6 +56,8 @@ export default function SignupPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
+  const [welcomeCredits, setWelcomeCredits] = useState<number | null>(null);
+  const [welcomeExpiryDays, setWelcomeExpiryDays] = useState<number | null>(null);
 
   React.useEffect(() => {
     const checkUser = async () => {
@@ -63,6 +65,23 @@ export default function SignupPage() {
       if (session) { router.push("/"); router.refresh(); }
     };
     checkUser();
+  }, []);
+
+  // Advertise the signup grant, when there is one to advertise.
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/credits/welcome")
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data?.enabled) {
+          setWelcomeCredits(data.credits);
+          setWelcomeExpiryDays(data.expiryDays ?? null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleChange = (field: keyof typeof formData, value: string) => {
@@ -158,6 +177,19 @@ export default function SignupPage() {
       }
     >
       {error && <AuthError>{error}</AuthError>}
+
+      {welcomeCredits !== null && (
+        <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3">
+          <Gift className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+          <p className="text-sm text-emerald-200">
+            <span className="font-semibold">
+              {welcomeCredits.toLocaleString()} free credits
+            </span>{" "}
+            land in your account as soon as you sign up
+            {welcomeExpiryDays ? ` — use them within ${welcomeExpiryDays} days` : ""}.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-3">
         <GoogleButton onClick={handleGoogleLogin} loading={googleLoading} disabled={isLoading} />

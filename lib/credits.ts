@@ -9,7 +9,11 @@ import {
   packExpiryDays,
 } from "@/lib/creditExpiry";
 import { getFallbackCreditCost } from "@/lib/creditPricing";
-import { buildCreditUpdate, getCreditBuckets } from "@/lib/creditBuckets";
+import {
+  applyCreditSpend,
+  buildCreditUpdate,
+  getCreditBuckets,
+} from "@/lib/creditBuckets";
 
 export type CreditResult =
   | { success: true; remaining: number }
@@ -196,7 +200,9 @@ export async function autoTopUpIfNeeded(
     // 6. Add credits to the permanent purchased bucket.
     const { data: currentCredits } = await supabaseAdmin
       .from("user_credits")
-      .select("balance, total_purchased, subscription_credits, purchased_credits")
+      .select(
+      "balance, total_purchased, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+    )
       .eq("user_id", userId)
       .single();
 
@@ -211,6 +217,8 @@ export async function autoTopUpIfNeeded(
         ...buildCreditUpdate(
           buckets.subscriptionCredits,
           nextPurchasedCredits,
+          buckets.bonusCredits,
+          buckets.bonusExpiresAt,
         ),
         total_purchased: (currentCredits.total_purchased || 0) + pack.credits,
       })
@@ -323,7 +331,7 @@ export async function getBalance(userId: string): Promise<number> {
 
   const { data } = await supabaseAdmin
     .from("user_credits")
-    .select("balance, subscription_credits, purchased_credits")
+    .select("balance, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at")
     .eq("user_id", userId)
     .single();
 
@@ -355,7 +363,9 @@ export async function deductCredits(
   // Get current balance
   const { data: credits, error: fetchError } = await supabaseAdmin
     .from("user_credits")
-    .select("balance, total_spent, subscription_credits, purchased_credits")
+    .select(
+      "balance, total_spent, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+    )
     .eq("user_id", userId)
     .single();
 
@@ -378,17 +388,19 @@ export async function deductCredits(
     };
   }
 
-  const subscriptionDebit = Math.min(buckets.subscriptionCredits, cost);
-  const purchasedDebit = cost - subscriptionDebit;
-  const nextSubscriptionCredits = buckets.subscriptionCredits - subscriptionDebit;
-  const nextPurchasedCredits = buckets.purchasedCredits - purchasedDebit;
-  const newBalance = nextSubscriptionCredits + nextPurchasedCredits;
+  const spend = applyCreditSpend(buckets, cost);
+  const newBalance = spend.newBalance;
   const newTotalSpent = (credits.total_spent || 0) + cost;
 
   const { error: updateError } = await supabaseAdmin
     .from("user_credits")
     .update({
-      ...buildCreditUpdate(nextSubscriptionCredits, nextPurchasedCredits),
+      ...buildCreditUpdate(
+        spend.nextSubscriptionCredits,
+        spend.nextPurchasedCredits,
+        spend.nextBonusCredits,
+        buckets.bonusExpiresAt,
+      ),
       total_spent: newTotalSpent,
     })
     .eq("user_id", userId);
@@ -465,7 +477,9 @@ export async function forceDeduct(
 
   const { data: credits, error: fetchError } = await supabaseAdmin
     .from("user_credits")
-    .select("balance, total_spent, subscription_credits, purchased_credits")
+    .select(
+      "balance, total_spent, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+    )
     .eq("user_id", userId)
     .single();
 
@@ -478,17 +492,19 @@ export async function forceDeduct(
     return { success: false, error: "Insufficient credits." };
   }
 
-  const subscriptionDebit = Math.min(buckets.subscriptionCredits, cost);
-  const purchasedDebit = cost - subscriptionDebit;
-  const nextSubscriptionCredits = buckets.subscriptionCredits - subscriptionDebit;
-  const nextPurchasedCredits = buckets.purchasedCredits - purchasedDebit;
-  const newBalance = nextSubscriptionCredits + nextPurchasedCredits;
+  const spend = applyCreditSpend(buckets, cost);
+  const newBalance = spend.newBalance;
   const newTotalSpent = (credits.total_spent || 0) + cost;
 
   const { error: updateError } = await supabaseAdmin
     .from("user_credits")
     .update({
-      ...buildCreditUpdate(nextSubscriptionCredits, nextPurchasedCredits),
+      ...buildCreditUpdate(
+        spend.nextSubscriptionCredits,
+        spend.nextPurchasedCredits,
+        spend.nextBonusCredits,
+        buckets.bonusExpiresAt,
+      ),
       total_spent: newTotalSpent,
     })
     .eq("user_id", userId);
