@@ -29,6 +29,7 @@ export type NotificationType =
   | "royalty_earned"
   | "asset_published"
   | "credits_purchased"
+  | "welcome_credits"
   | "credits_topped_up"
   | "low_balance"
   | "topup_failed"

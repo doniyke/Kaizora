@@ -23,6 +23,7 @@ import {
   Copyright,
   CurrencyDollar,
   Brain,
+  Gift,
 } from "phosphor-react";
 
 export default function SuperAdminLayout({
@@ -153,6 +154,18 @@ export default function SuperAdminLayout({
           >
             <Percent size={20} weight="duotone" />
             Platform Fee
+          </a>
+          {/* Welcome Credits */}
+          <a
+            href="/superadmin/welcome-credits"
+            className={`flex items-center gap-3 px-4 py-2 rounded-md transition-all ${
+              pathname?.startsWith("/superadmin/welcome-credits")
+                ? "bg-white/10 text-white"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Gift size={20} weight="duotone" />
+            Welcome Credits
           </a>
           {/* Transactions */}
           <a
