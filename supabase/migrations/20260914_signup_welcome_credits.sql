@@ -31,6 +31,14 @@ create table if not exists public.platform_settings (
   updated_at timestamptz default now()
 );
 
+-- Lock the table down. Every reader and writer of platform_settings is a
+-- server route holding the service role key, which bypasses RLS, so no policy
+-- is needed. Without this, a table created here would be readable *and
+-- writable* by anyone holding the public anon key — who could then rewrite the
+-- platform fee, the royalty split, or this credit amount. Enabling RLS on a
+-- table that already has it is a no-op.
+alter table public.platform_settings enable row level security;
+
 insert into public.platform_settings (key, value_number)
 values ('signup_welcome_credits', 50)
 on conflict (key) do nothing;
