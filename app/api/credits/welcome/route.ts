@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import {
   getSignupWelcomeCredits,
+  getWelcomeCreditsExpiryDays,
   grantWelcomeCredits,
 } from "@/lib/welcomeCredits";
 
@@ -9,8 +10,11 @@ import {
  * GET — the current welcome amount. Public: the signup page advertises it.
  */
 export async function GET() {
-  const credits = await getSignupWelcomeCredits();
-  return NextResponse.json({ credits, enabled: credits > 0 });
+  const [credits, expiryDays] = await Promise.all([
+    getSignupWelcomeCredits(),
+    getWelcomeCreditsExpiryDays(),
+  ]);
+  return NextResponse.json({ credits, expiryDays, enabled: credits > 0 });
 }
 
 /**
