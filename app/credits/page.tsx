@@ -13,11 +13,13 @@ import {
   CreditCard,
   Bell,
   ShieldCheck,
+  Gift,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import LegacyCreditsNotice from "@/app/components/LegacyCreditsNotice";
 import { getCreditBuckets } from "@/lib/creditBuckets";
+import { daysUntilExpiry } from "@/lib/creditExpiry";
 
 interface CreditPack {
   id: string;
@@ -56,6 +58,8 @@ function CreditsPageInner() {
   const [balance, setBalance] = useState<number | null>(null);
   const [subscriptionBalance, setSubscriptionBalance] = useState(0);
   const [purchasedBalance, setPurchasedBalance] = useState(0);
+  const [bonusBalance, setBonusBalance] = useState(0);
+  const [bonusExpiresAt, setBonusExpiresAt] = useState<string | null>(null);
   const [totalSpent, setTotalSpent] = useState(0);
   const [totalPurchased, setTotalPurchased] = useState(0);
   const [packs, setPacks] = useState<CreditPack[]>([]);
@@ -238,7 +242,7 @@ function CreditsPageInner() {
     const { data } = await supabase
       .from("user_credits")
       .select(
-        "balance, total_spent, total_purchased, subscription_credits, purchased_credits",
+        "balance, total_spent, total_purchased, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
       )
       .eq("user_id", userId)
       .maybeSingle();
@@ -248,12 +252,16 @@ function CreditsPageInner() {
       setBalance(buckets.totalBalance);
       setSubscriptionBalance(buckets.subscriptionCredits);
       setPurchasedBalance(buckets.purchasedCredits);
+      setBonusBalance(buckets.bonusCredits);
+      setBonusExpiresAt(buckets.bonusExpiresAt);
       setTotalSpent(data.total_spent ?? 0);
       setTotalPurchased(data.total_purchased ?? 0);
     } else {
       setBalance(0);
       setSubscriptionBalance(0);
       setPurchasedBalance(0);
+      setBonusBalance(0);
+      setBonusExpiresAt(null);
     }
   };
 
@@ -671,6 +679,31 @@ function CreditsPageInner() {
           </div>
         ) : null}
 
+        {bonusBalance > 0 && bonusExpiresAt && (
+          <div className="border border-emerald-400/25 bg-emerald-400/5 p-3 md:p-4 mb-4 md:mb-5 flex items-start gap-2.5">
+            <Gift className="h-4 w-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs md:text-sm text-emerald-200">
+                <span className="font-semibold">
+                  {bonusBalance.toLocaleString()} free credits
+                </span>{" "}
+                {(() => {
+                  const days = daysUntilExpiry(bonusExpiresAt);
+                  if (days === null) return "in your account";
+                  if (days === 0) return "expire today";
+                  if (days === 1) return "expire tomorrow";
+                  return `expire in ${days} days`;
+                })()}
+              </p>
+              <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">
+                These are spent first, before your subscription and purchased
+                credits. Anything left on{" "}
+                {new Date(bonusExpiresAt).toLocaleDateString()} is forfeited.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-3 gap-2 md:gap-3 mb-4 md:mb-5">
           <div className="border border-white/10 p-3 md:p-4">
             <p className="text-[9px] md:text-[11px] text-gray-500 mb-0.5">
@@ -683,6 +716,7 @@ function CreditsPageInner() {
             <p className="text-[8px] md:text-[10px] text-gray-500 mt-0.5">
               Sub {subscriptionBalance.toLocaleString()} · Top-up{" "}
               {purchasedBalance.toLocaleString()}
+              {bonusBalance > 0 && ` · Free ${bonusBalance.toLocaleString()}`}
             </p>
           </div>
           <div className="border border-white/10 p-3 md:p-4">

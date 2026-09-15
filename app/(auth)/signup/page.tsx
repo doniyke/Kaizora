@@ -57,6 +57,7 @@ export default function SignupPage() {
   const [appleLoading, setAppleLoading] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [welcomeCredits, setWelcomeCredits] = useState<number | null>(null);
+  const [welcomeExpiryDays, setWelcomeExpiryDays] = useState<number | null>(null);
 
   React.useEffect(() => {
     const checkUser = async () => {
@@ -72,7 +73,10 @@ export default function SignupPage() {
     fetch("/api/credits/welcome")
       .then((res) => res.json())
       .then((data) => {
-        if (active && data?.enabled) setWelcomeCredits(data.credits);
+        if (active && data?.enabled) {
+          setWelcomeCredits(data.credits);
+          setWelcomeExpiryDays(data.expiryDays ?? null);
+        }
       })
       .catch(() => {});
     return () => {
@@ -181,7 +185,8 @@ export default function SignupPage() {
             <span className="font-semibold">
               {welcomeCredits.toLocaleString()} free credits
             </span>{" "}
-            land in your account as soon as you sign up.
+            land in your account as soon as you sign up
+            {welcomeExpiryDays ? ` — use them within ${welcomeExpiryDays} days` : ""}.
           </p>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { buildCreditUpdate, getCreditBuckets } from "@/lib/creditBuckets";
+import { CREDIT_EXPIRY_DAYS, newCreditExpiry } from "@/lib/creditExpiry";
 import { createNotification } from "@/lib/notifications";
 
 /**
@@ -19,6 +20,10 @@ import { createNotification } from "@/lib/notifications";
 export const SIGNUP_WELCOME_CREDITS_KEY = "signup_welcome_credits";
 export const DEFAULT_SIGNUP_WELCOME_CREDITS = 50;
 export const SIGNUP_BONUS_ACTION = "signup_bonus";
+export const SIGNUP_WELCOME_EXPIRY_DAYS_KEY = "signup_welcome_credits_expiry_days";
+
+/** Welcome credits are use-it-or-lose-it. Default window, in days. */
+export const DEFAULT_WELCOME_CREDITS_EXPIRY_DAYS = CREDIT_EXPIRY_DAYS;
 
 /**
  * How new an account has to be for the fallback to grant it credits.
@@ -43,6 +48,7 @@ export type WelcomeGrantResult = {
     | "unknown_user"
     | "error";
   balance?: number;
+  expiresAt?: string;
 };
 
 /**
@@ -66,6 +72,30 @@ export async function getSignupWelcomeCredits(): Promise<number> {
     return value;
   } catch {
     return DEFAULT_SIGNUP_WELCOME_CREDITS;
+  }
+}
+
+/**
+ * How long a welcome grant stays spendable. Mirrors
+ * kaizora_signup_welcome_credits_expiry_days() in the database.
+ */
+export async function getWelcomeCreditsExpiryDays(): Promise<number> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("platform_settings")
+      .select("value_number")
+      .eq("key", SIGNUP_WELCOME_EXPIRY_DAYS_KEY)
+      .maybeSingle();
+
+    if (error || !data) return DEFAULT_WELCOME_CREDITS_EXPIRY_DAYS;
+
+    const value = Math.floor(Number(data.value_number));
+    if (!Number.isFinite(value) || value < 1) {
+      return DEFAULT_WELCOME_CREDITS_EXPIRY_DAYS;
+    }
+    return value;
+  } catch {
+    return DEFAULT_WELCOME_CREDITS_EXPIRY_DAYS;
   }
 }
 
@@ -96,6 +126,8 @@ export async function grantWelcomeCredits(
       return { granted: false, credits: 0, reason: "disabled" };
     }
 
+    const expiryDays = await getWelcomeCreditsExpiryDays();
+
     if (await hasWelcomeCredits(userId)) {
       return { granted: false, credits, reason: "already_granted" };
     }
@@ -124,7 +156,7 @@ export async function grantWelcomeCredits(
         amount: credits,
         type: "bonus",
         action: SIGNUP_BONUS_ACTION,
-        description: `Welcome credits — ${credits} free credits for joining KAIZORA`,
+        description: `Welcome credits — ${credits} free credits, valid for ${expiryDays} days`,
       });
 
     if (claimError) {
@@ -136,18 +168,22 @@ export async function grantWelcomeCredits(
 
     const { data: existing } = await supabaseAdmin
       .from("user_credits")
-      .select("balance, subscription_credits, purchased_credits")
+      .select(
+        "balance, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+      )
       .eq("user_id", userId)
       .maybeSingle();
 
     const buckets = getCreditBuckets(existing);
-    // Welcome credits go in the purchased bucket: the subscription bucket is
-    // replaced wholesale on every billing refresh. `total_purchased` is left
-    // untouched — a free grant is not revenue.
-    const nextPurchasedCredits = buckets.purchasedCredits + credits;
+    // Welcome credits live in their own bucket so they can carry an expiry the
+    // other two do not. `total_purchased` is left untouched — a free grant is
+    // not revenue.
+    const expiresAt = newCreditExpiry(expiryDays);
     const update = buildCreditUpdate(
       buckets.subscriptionCredits,
-      nextPurchasedCredits,
+      buckets.purchasedCredits,
+      buckets.bonusCredits + credits,
+      expiresAt,
     );
 
     if (existing) {
@@ -170,9 +206,9 @@ export async function grantWelcomeCredits(
       user_id: userId,
       type: "welcome_credits",
       title: "Welcome to KAIZORA",
-      body: `${credits.toLocaleString()} free credits have been added to your account`,
+      body: `${credits.toLocaleString()} free credits have been added to your account — use them within ${expiryDays} days`,
       link: "/credits",
-      metadata: { credits },
+      metadata: { credits, expiresAt },
     });
 
     return {
@@ -180,6 +216,7 @@ export async function grantWelcomeCredits(
       credits,
       reason: "granted",
       balance: update.balance,
+      expiresAt,
     };
   } catch (error) {
     console.error("[welcome-credits] grant failed", error);

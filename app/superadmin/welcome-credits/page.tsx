@@ -19,6 +19,8 @@ export default function WelcomeCreditsPage() {
   const [saving, setSaving] = useState(false);
   const [currentCredits, setCurrentCredits] = useState<number>(50);
   const [inputCredits, setInputCredits] = useState<string>("50");
+  const [currentDays, setCurrentDays] = useState<number>(30);
+  const [inputDays, setInputDays] = useState<string>("30");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [isDefault, setIsDefault] = useState(false);
   const [grantedCount, setGrantedCount] = useState(0);
@@ -36,6 +38,8 @@ export default function WelcomeCreditsPage() {
       const data = await res.json();
       setCurrentCredits(data.welcome_credits ?? 50);
       setInputCredits(String(data.welcome_credits ?? 50));
+      setCurrentDays(data.expiry_days ?? 30);
+      setInputDays(String(data.expiry_days ?? 30));
       setUpdatedAt(data.updated_at || null);
       setIsDefault(!!data.is_default);
       setGrantedCount(data.granted_count ?? 0);
@@ -64,6 +68,11 @@ export default function WelcomeCreditsPage() {
       setErrorMsg("Enter a whole number of credits (0 or more)");
       return;
     }
+    const days = Math.floor(Number(inputDays));
+    if (!Number.isFinite(days) || days < 1) {
+      setErrorMsg("The expiry window must be at least 1 day");
+      return;
+    }
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -73,11 +82,12 @@ export default function WelcomeCreditsPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ welcome_credits: num }),
+        body: JSON.stringify({ welcome_credits: num, expiry_days: days }),
       });
       const data = await res.json();
       if (data.success) {
         setCurrentCredits(num);
+        setCurrentDays(days);
         setUpdatedAt(new Date().toISOString());
         setIsDefault(false);
         setDbError(null);
@@ -160,7 +170,9 @@ export default function WelcomeCreditsPage() {
               </span>
             )}
           </div>
-          <p className="text-xs text-gray-500">Credits per new signup</p>
+          <p className="text-xs text-gray-500">
+            Credits per new signup · expire after {currentDays} days
+          </p>
           {updatedAt && (
             <p className="text-[10px] text-gray-600 mt-2">
               Last updated: {new Date(updatedAt).toLocaleString()}
@@ -210,7 +222,11 @@ export default function WelcomeCreditsPage() {
             />
             <button
               onClick={handleSave}
-              disabled={saving || Math.floor(Number(inputCredits)) === currentCredits}
+              disabled={
+                saving ||
+                (Math.floor(Number(inputCredits)) === currentCredits &&
+                  Math.floor(Number(inputDays)) === currentDays)
+              }
               className="flex items-center gap-2 px-5 py-3 bg-red-500 hover:bg-red-600 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors"
             >
               {saving ? (
@@ -233,6 +249,31 @@ export default function WelcomeCreditsPage() {
               <AlertTriangle className="w-3 h-3" /> {errorMsg}
             </p>
           )}
+        </div>
+
+        <div>
+          <label className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
+            Expires After
+          </label>
+          <div className="flex items-center gap-3">
+            <div className="relative w-full max-w-xs">
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={inputDays}
+                onChange={(e) => setInputDays(e.target.value)}
+                className="w-full bg-black border border-white/15 px-4 py-3 pr-16 text-2xl font-light tabular-nums focus:outline-none focus:border-red-500/50"
+              />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-gray-500 uppercase tracking-wider">
+                days
+              </span>
+            </div>
+          </div>
+          <p className="text-[11px] text-gray-500 mt-2">
+            Counted from signup. Unspent welcome credits are gone at the
+            deadline; purchased and subscription credits are untouched.
+          </p>
         </div>
 
         {/* Presets */}
@@ -311,7 +352,16 @@ export default function WelcomeCreditsPage() {
             transaction and excluded from purchase revenue totals.
           </li>
           <li>
-            Changing the amount only affects signups from that point on.
+            Unspent welcome credits expire {currentDays} days after signup, and
+            are spent before subscription or purchased credits so a user burns
+            the free ones first.
+          </li>
+          <li>
+            Expiry is enforced when a balance is read, so it holds whether or
+            not the nightly sweep has run.
+          </li>
+          <li>
+            Changing either value only affects signups from that point on.
           </li>
         </ul>
       </div>
