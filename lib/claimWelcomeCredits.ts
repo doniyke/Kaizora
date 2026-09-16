@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { notifyCreditsChanged } from "@/lib/creditEvents";
 
 /**
  * Ask the server to make sure this account has its signup welcome credits.
@@ -21,6 +22,8 @@ export async function claimWelcomeCredits() {
         Authorization: `Bearer ${token}`,
       },
     });
+    // A grant made here lands after the navbar's first load on login.
+    notifyCreditsChanged();
   } catch {
     // Best-effort only.
   }

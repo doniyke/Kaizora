@@ -16,6 +16,7 @@ import {
   Gift,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { notifyCreditsChanged } from "@/lib/creditEvents";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import LegacyCreditsNotice from "@/app/components/LegacyCreditsNotice";
 import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
@@ -381,7 +382,7 @@ function CreditsPageInner() {
         { body: { sessionId } },
       );
       if (error) throw error;
-      window.dispatchEvent(new CustomEvent("credits-updated"));
+      notifyCreditsChanged();
       if (user) fetchCreditData(user.id);
       router.replace("/credits");
     } catch (err) {
