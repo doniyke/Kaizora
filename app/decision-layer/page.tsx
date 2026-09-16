@@ -17,6 +17,7 @@ import {
 } from "phosphor-react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { notifyCreditsChanged } from "@/lib/creditEvents";
 import { useDecisionLayerTour } from "../hooks/useDecisionLayerTour";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import InsufficientCreditsBadge from "@/app/components/InsufficientCreditsBadge";
@@ -2698,6 +2699,8 @@ function DecisionLayerFlowContent() {
 
         const formData = await buildFormData();
         const response = await fetchWithTimeout(apiUrl, formData);
+        // The route charges before it responds, so the balance is already final.
+        notifyCreditsChanged();
         const data = await response.json();
 
         if (!response.ok) {

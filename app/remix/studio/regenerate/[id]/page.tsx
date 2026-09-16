@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { notifyCreditsChanged } from "@/lib/creditEvents";
 import {
   ArrowLeft,
   AlertCircle,
@@ -408,6 +409,8 @@ export default function RegenerateStudio() {
         }),
       });
 
+      // The route charges before it responds, so the balance is already final.
+      notifyCreditsChanged();
       const result = await response.json();
       console.log("🔵 API Response:", result);
       setGenerationStage("finalizing");
