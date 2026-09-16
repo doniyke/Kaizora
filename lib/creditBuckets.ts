@@ -8,6 +8,14 @@ export const PLAN_MONTHLY_CREDITS: Record<string, number> = {
   pro: 1300,
 };
 
+/**
+ * Every column getCreditBuckets() reads. Select this instead of listing the
+ * columns by hand: a query that leaves a bucket out does not fail, it just
+ * computes a smaller balance.
+ */
+export const CREDIT_BUCKET_COLUMNS =
+  "balance, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at";
+
 export type CreditBuckets = {
   subscriptionCredits: number;
   purchasedCredits: number;

@@ -20,6 +20,7 @@ import {
 } from "@/lib/creditSubscriptionSync";
 import {
   buildCreditUpdate,
+  CREDIT_BUCKET_COLUMNS,
   getCreditBuckets,
   getPlanMonthlyCredits,
 } from "@/lib/creditBuckets";
@@ -338,7 +339,7 @@ async function grantImmediateUpgradeCredits(params: {
 
   const { data: creditsRow } = await supabaseAdmin
     .from("user_credits")
-    .select("subscription_credits, purchased_credits, balance")
+    .select(CREDIT_BUCKET_COLUMNS)
     .eq("user_id", params.userId)
     .maybeSingle();
 
@@ -507,7 +508,7 @@ async function grantCreditsForSubscriptionInvoice(invoice: any, subscription: an
 
   const { data: existingCredits } = await supabaseAdmin
     .from("user_credits")
-    .select("balance, total_purchased, subscription_credits, purchased_credits")
+    .select(`${CREDIT_BUCKET_COLUMNS}, total_purchased`)
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -652,7 +653,7 @@ export async function POST(req: NextRequest) {
             const { data: existing } = await supabaseAdmin
               .from("user_credits")
               .select(
-                "balance, total_purchased, subscription_credits, purchased_credits",
+                `${CREDIT_BUCKET_COLUMNS}, total_purchased`,
               )
               .eq("user_id", userId)
               .maybeSingle();

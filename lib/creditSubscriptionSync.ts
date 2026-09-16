@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import {
   buildCreditUpdate,
+  CREDIT_BUCKET_COLUMNS,
   getCreditBuckets,
   getPlanMonthlyCredits,
 } from "@/lib/creditBuckets";
@@ -112,7 +113,7 @@ async function syncAnnualCreditsForRow(subscription: CreditSubscriptionRow) {
   const { data: creditsRow } = await supabaseAdmin
     .from("user_credits")
     .select(
-      "balance, total_purchased, total_spent, subscription_credits, purchased_credits",
+      `${CREDIT_BUCKET_COLUMNS}, total_purchased, total_spent`,
     )
     .eq("user_id", subscription.user_id)
     .maybeSingle();
@@ -173,7 +174,7 @@ export async function applyPendingPlanChangeIfDue(
   );
   const { data: creditsRow } = await supabaseAdmin
     .from("user_credits")
-    .select("subscription_credits, purchased_credits, balance")
+    .select(CREDIT_BUCKET_COLUMNS)
     .eq("user_id", subscription.user_id)
     .maybeSingle();
 

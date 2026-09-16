@@ -12,6 +12,7 @@ import { getFallbackCreditCost } from "@/lib/creditPricing";
 import {
   applyCreditSpend,
   buildCreditUpdate,
+  CREDIT_BUCKET_COLUMNS,
   getCreditBuckets,
 } from "@/lib/creditBuckets";
 
@@ -201,7 +202,7 @@ export async function autoTopUpIfNeeded(
     const { data: currentCredits } = await supabaseAdmin
       .from("user_credits")
       .select(
-      "balance, total_purchased, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+      `${CREDIT_BUCKET_COLUMNS}, total_purchased`,
     )
       .eq("user_id", userId)
       .single();
@@ -331,7 +332,7 @@ export async function getBalance(userId: string): Promise<number> {
 
   const { data } = await supabaseAdmin
     .from("user_credits")
-    .select("balance, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at")
+    .select(CREDIT_BUCKET_COLUMNS)
     .eq("user_id", userId)
     .single();
 
@@ -364,7 +365,7 @@ export async function deductCredits(
   const { data: credits, error: fetchError } = await supabaseAdmin
     .from("user_credits")
     .select(
-      "balance, total_spent, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+      `${CREDIT_BUCKET_COLUMNS}, total_spent`,
     )
     .eq("user_id", userId)
     .single();
@@ -478,7 +479,7 @@ export async function forceDeduct(
   const { data: credits, error: fetchError } = await supabaseAdmin
     .from("user_credits")
     .select(
-      "balance, total_spent, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+      `${CREDIT_BUCKET_COLUMNS}, total_spent`,
     )
     .eq("user_id", userId)
     .single();

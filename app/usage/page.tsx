@@ -23,7 +23,7 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import LegacyCreditsNotice from "@/app/components/LegacyCreditsNotice";
-import { getCreditBuckets } from "@/lib/creditBuckets";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 
 type Transaction = {
   id: string;
@@ -127,7 +127,7 @@ export default function UsagePage() {
     const { data } = await supabase
       .from("user_credits")
       .select(
-        "balance, total_spent, total_purchased, subscription_credits, purchased_credits",
+        `${CREDIT_BUCKET_COLUMNS}, total_spent, total_purchased`,
       )
       .eq("user_id", userId)
       .maybeSingle();
