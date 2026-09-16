@@ -100,6 +100,7 @@ export default function UsagePage() {
   const [balance, setBalance] = useState<number>(0);
   const [subscriptionBalance, setSubscriptionBalance] = useState(0);
   const [purchasedBalance, setPurchasedBalance] = useState(0);
+  const [bonusBalance, setBonusBalance] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
   const [totalPurchased, setTotalPurchased] = useState(0);
 
@@ -137,6 +138,7 @@ export default function UsagePage() {
       setBalance(buckets.totalBalance);
       setSubscriptionBalance(buckets.subscriptionCredits);
       setPurchasedBalance(buckets.purchasedCredits);
+      setBonusBalance(buckets.bonusCredits);
       setTotalSpent(data.total_spent ?? 0);
       setTotalPurchased(data.total_purchased ?? 0);
     }
@@ -370,6 +372,7 @@ export default function UsagePage() {
             <p className="text-[8px] md:text-[10px] text-gray-500 mt-0.5">
               Sub {subscriptionBalance.toLocaleString()} · Top-up{" "}
               {purchasedBalance.toLocaleString()}
+              {bonusBalance > 0 && ` · Free ${bonusBalance.toLocaleString()}`}
             </p>
           </div>
           <div className="border border-white/10 p-2.5 md:p-3.5">
