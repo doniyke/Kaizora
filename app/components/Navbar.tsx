@@ -13,6 +13,7 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { clearBetaEmailCookie, setBetaEmailCookie } from "@/lib/betaAccess";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 import NotificationBell from "./NotificationBell";
 import MusicControl from "./kaizora/MusicControl";
 import MagneticNavLink from "./kaizora/MagneticNavLink";
@@ -94,20 +95,11 @@ export default function Navbar() {
 
     const { data } = await supabase
       .from("user_credits")
-      .select("balance, subscription_credits, purchased_credits")
+      .select(CREDIT_BUCKET_COLUMNS)
       .eq("user_id", user.id)
       .maybeSingle();
 
-    const subscriptionCredits = Math.max(
-      0,
-      Number((data as any)?.subscription_credits || 0),
-    );
-    const purchasedCredits =
-      (data as any)?.purchased_credits != null
-        ? Math.max(0, Number((data as any)?.purchased_credits || 0))
-        : Math.max(0, Number(data?.balance || 0));
-
-    setCreditBalance(subscriptionCredits + purchasedCredits);
+    setCreditBalance(getCreditBuckets(data).totalBalance);
   }
 
   useEffect(() => {

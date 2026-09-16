@@ -1,5 +1,9 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { buildCreditUpdate, getCreditBuckets } from "@/lib/creditBuckets";
+import {
+  buildCreditUpdate,
+  CREDIT_BUCKET_COLUMNS,
+  getCreditBuckets,
+} from "@/lib/creditBuckets";
 import { CREDIT_EXPIRY_DAYS, newCreditExpiry } from "@/lib/creditExpiry";
 import { createNotification } from "@/lib/notifications";
 
@@ -169,7 +173,7 @@ export async function grantWelcomeCredits(
     const { data: existing } = await supabaseAdmin
       .from("user_credits")
       .select(
-        "balance, subscription_credits, purchased_credits, bonus_credits, bonus_expires_at",
+        CREDIT_BUCKET_COLUMNS,
       )
       .eq("user_id", userId)
       .maybeSingle();

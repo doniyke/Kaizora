@@ -7,7 +7,7 @@ import { X, Zap, RefreshCw, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import { handleClientAuthFailure } from "@/lib/clientAuthFailure";
-import { getCreditBuckets } from "@/lib/creditBuckets";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 import { isSuperadminEmail, isSuperadminRole } from "@/lib/superadmin";
 
 // Don't nag the user on pages where they'd already be topping up / subscribing.
@@ -63,7 +63,7 @@ export default function CreditsExhaustedModal() {
       const { data, error: creditsError } = await supabase
         .from("user_credits")
         .select(
-          "balance, total_purchased, subscription_credits, purchased_credits",
+          `${CREDIT_BUCKET_COLUMNS}, total_purchased`,
         )
         .eq("user_id", user.id)
         .maybeSingle();

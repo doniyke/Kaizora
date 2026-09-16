@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { getFallbackCreditCost } from "@/lib/creditPricing";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
-import { getCreditBuckets } from "@/lib/creditBuckets";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 import { isSuperadminEmail, isSuperadminRole } from "@/lib/superadmin";
 
 /**
@@ -42,7 +42,7 @@ export function useCreditBalance(): number | null {
       await syncSubscriptionCredits();
       const { data } = await supabase
         .from("user_credits")
-        .select("balance, subscription_credits, purchased_credits")
+        .select(CREDIT_BUCKET_COLUMNS)
         .eq("user_id", user.id)
         .maybeSingle();
       if (active) setBalance(getCreditBuckets(data).totalBalance);
