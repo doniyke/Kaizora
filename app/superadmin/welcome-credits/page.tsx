@@ -19,8 +19,8 @@ export default function WelcomeCreditsPage() {
   const [saving, setSaving] = useState(false);
   const [currentCredits, setCurrentCredits] = useState<number>(50);
   const [inputCredits, setInputCredits] = useState<string>("50");
-  const [currentDays, setCurrentDays] = useState<number>(30);
-  const [inputDays, setInputDays] = useState<string>("30");
+  const [currentDays, setCurrentDays] = useState<number>(14);
+  const [inputDays, setInputDays] = useState<string>("14");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [isDefault, setIsDefault] = useState(false);
   const [grantedCount, setGrantedCount] = useState(0);
@@ -38,8 +38,8 @@ export default function WelcomeCreditsPage() {
       const data = await res.json();
       setCurrentCredits(data.welcome_credits ?? 50);
       setInputCredits(String(data.welcome_credits ?? 50));
-      setCurrentDays(data.expiry_days ?? 30);
-      setInputDays(String(data.expiry_days ?? 30));
+      setCurrentDays(data.expiry_days ?? 14);
+      setInputDays(String(data.expiry_days ?? 14));
       setUpdatedAt(data.updated_at || null);
       setIsDefault(!!data.is_default);
       setGrantedCount(data.granted_count ?? 0);
