@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { buildCreditUpdate, getCreditBuckets } from "@/lib/creditBuckets";
+import {
+  buildCreditUpdate,
+  CREDIT_BUCKET_COLUMNS,
+  getCreditBuckets,
+} from "@/lib/creditBuckets";
 import { isSuperadminUserId } from "@/lib/superadminServer";
 
 type GrantRequestBody = {
@@ -69,7 +73,7 @@ export async function POST(req: NextRequest) {
     const { data: existingCredits, error: creditsError } = await supabaseAdmin
       .from("user_credits")
       .select(
-        "user_id, balance, total_purchased, subscription_credits, purchased_credits",
+        `user_id, total_purchased, ${CREDIT_BUCKET_COLUMNS}`,
       )
       .in("user_id", eligibleUserIds);
 
