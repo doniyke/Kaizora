@@ -103,20 +103,41 @@ export async function POST(req: Request) {
         .maybeSingle();
 
       if (assetError || !asset) {
+        // Distinguish a genuinely missing asset from a failed query — a schema
+        // the code has outrun reads as "asset not found" otherwise.
+        console.error("Marketplace checkout blocked: asset lookup failed", {
+          assetId,
+          dbError: assetError?.message || null,
+        });
         return NextResponse.json(
           { error: "One or more checkout assets no longer exist." },
           { status: 404 },
         );
       }
 
-      const { data: assetLicense, error: assetLicenseError } = await supabase
+      // `licenseTypeId` is a license_types id: it comes from
+      // item.license.license_type.id, and transactions.license_type_id stores
+      // it. The listing row in asset_licenses therefore has to be found by its
+      // license_type_id, not by its own id.
+      const assetLicenseColumns =
+        "id, asset_id, is_available, license_type:license_types(id, slug, preserves_upstream_royalty)";
+
+      let { data: assetLicense, error: assetLicenseError } = await supabase
         .from("asset_licenses")
-        .select(
-          "id, asset_id, is_available, license_type:license_types(id, slug, preserves_upstream_royalty)",
-        )
-        .eq("id", licenseTypeId)
+        .select(assetLicenseColumns)
         .eq("asset_id", assetId)
+        .eq("license_type_id", licenseTypeId)
         .maybeSingle();
+
+      // A caller that sent the asset_licenses row id instead still resolves.
+      if (!assetLicenseError && !assetLicense) {
+        ({ data: assetLicense, error: assetLicenseError } = await supabase
+          .from("asset_licenses")
+          .select(assetLicenseColumns)
+          .eq("asset_id", assetId)
+          .eq("id", licenseTypeId)
+          .maybeSingle());
+      }
 
       const licenseType = Array.isArray((assetLicense as any)?.license_type)
         ? (assetLicense as any)?.license_type?.[0]
@@ -128,6 +149,13 @@ export async function POST(req: Request) {
         assetLicense.is_available !== true ||
         !licenseType?.id
       ) {
+        console.error("Marketplace checkout blocked: license unavailable", {
+          assetId,
+          licenseTypeId,
+          dbError: assetLicenseError?.message || null,
+          found: Boolean(assetLicense),
+          isAvailable: assetLicense?.is_available ?? null,
+        });
         return NextResponse.json(
           { error: "One or more selected licenses are no longer available." },
           { status: 409 },
