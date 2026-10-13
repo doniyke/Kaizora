@@ -80,10 +80,16 @@ const ffprobeResolvedPath = pickExistingPath([
 ffmpeg.setFfmpegPath(ffmpegResolvedPath);
 ffmpeg.setFfprobePath(ffprobeResolvedPath);
 
+/** The binaries resolved above, for callers that spawn ffmpeg/ffprobe directly. */
+export const MEDIA_TOOL_PATHS = {
+  ffmpeg: ffmpegResolvedPath,
+  ffprobe: ffprobeResolvedPath,
+};
+
 console.log("FFmpeg path selected:", ffmpegResolvedPath);
 console.log("FFprobe path selected:", ffprobeResolvedPath);
 
-function ensureMediaTooling() {
+export function ensureMediaTooling() {
   if (!isUsableExecutable(ffmpegResolvedPath) && ffmpegResolvedPath === "ffmpeg") {
     throw createMediaToolError("ffmpeg", ffmpegResolvedPath);
   }

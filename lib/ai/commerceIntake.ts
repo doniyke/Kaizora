@@ -22,9 +22,13 @@ export interface CommerceIntakeResult {
   commerce_readiness_score: number;
   recommended_next_commerce_action: string;
   profile_confidence: number;
+  // Listing mode only (the agency auto-list agent):
+  listing_title?: string;
+  listing_description?: string;
+  suggested_price_cents?: number;
 }
 
-export async function runCommerceIntake(asset: {
+export interface CommerceIntakeAsset {
   title?: string;
   description?: string;
   category?: string;
@@ -32,14 +36,29 @@ export async function runCommerceIntake(asset: {
   file_type?: string;
   price_cents?: number;
   existing_categories?: string[];
-}): Promise<CommerceIntakeResult | null> {
+}
+
+/**
+ * Listing mode asks the agent to also write the marketplace listing itself —
+ * a buyer-facing title and description and an exact price — for assets the
+ * agency auto-list agent publishes without a person writing the copy.
+ */
+const LISTING_MODE_FIELDS = `,
+  "listing_title": "marketplace title, max 70 chars, specific and searchable, no file names or version numbers",
+  "listing_description": "2-4 sentences for buyers: what it is, what it is good for, what makes it stand out",
+  "suggested_price_cents": "exact list price in US cents (integer) within your suggested_price_band"`;
+
+export function buildCommerceIntakePrompt(
+  asset: CommerceIntakeAsset,
+  options: { listingMode?: boolean } = {},
+): string {
   const existingCats = (asset.existing_categories || []).filter(Boolean);
   const categoryConstraint = existingCats.length > 0
     ? `\n\nEXISTING CATEGORIES IN THE MARKETPLACE (you MUST pick suggested_categories ONLY from this list — do not invent new ones):
 ${existingCats.map((c) => `- ${c}`).join("\n")}`
     : "";
 
-  const prompt = `You are KAIZORA's Commerce Intake Agent. Analyze this creative AI-generated asset and produce commerce intelligence.
+  return `You are KAIZORA's Commerce Intake Agent. Analyze this creative AI-generated asset and produce commerce intelligence.
 
 Asset Info:
 - Title: ${asset.title || "untitled"}
@@ -66,7 +85,7 @@ Return ONLY valid JSON:
   "suggested_license_type": "cc|personal|commercial|extended",
   "preview_strength": "strong|moderate|weak",
   "thumbnail_notes": "brief note on thumbnail optimization",
-  "recommended_next_commerce_action": "one clear actionable sentence for the creator"
+  "recommended_next_commerce_action": "one clear actionable sentence for the creator"${options.listingMode ? LISTING_MODE_FIELDS : ""}
 }
 
 Rules:
@@ -75,6 +94,12 @@ Rules:
 - For beginners lean toward actionable suggestions. For polished assets suggest premium positioning.
 - Always include "single" in suggested_product_shapes.
 - suggested_categories MUST be chosen from the EXISTING CATEGORIES list above (if provided). Pick the 1-2 best fits. If nothing fits, return an empty array — do NOT invent new categories.`;
+}
+
+export async function runCommerceIntake(
+  asset: CommerceIntakeAsset,
+): Promise<CommerceIntakeResult | null> {
+  const prompt = buildCommerceIntakePrompt(asset);
 
   try {
     const res = await model.generateContent({
