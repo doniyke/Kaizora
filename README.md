@@ -186,6 +186,8 @@ Project-specific reference docs.
   Route inventory and service usage
 - `docs/commerce-ai-reference.md`
   Commerce intelligence behavior and debugging notes
+- `docs/enterprise-agency-setup.md`
+  Enterprise & agency library: setup, connectors, MCP, test plan
 
 ## API Areas
 

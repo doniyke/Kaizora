@@ -42,6 +42,14 @@ export default function Footer() {
                   Contact
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/enterprise"
+                  className="hover:text-red-500 transition-colors"
+                >
+                  Enterprise
+                </Link>
+              </li>
             </ul>
           </div>
           <div>

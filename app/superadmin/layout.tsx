@@ -24,6 +24,7 @@ import {
   CurrencyDollar,
   Brain,
   Gift,
+  Buildings,
 } from "phosphor-react";
 
 export default function SuperAdminLayout({
@@ -166,6 +167,18 @@ export default function SuperAdminLayout({
           >
             <Gift size={20} weight="duotone" />
             Welcome Credits
+          </a>
+          {/* Enterprise */}
+          <a
+            href="/superadmin/enterprise"
+            className={`flex items-center gap-3 px-4 py-2 rounded-md transition-all ${
+              pathname?.startsWith("/superadmin/enterprise")
+                ? "bg-white/10 text-white"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Buildings size={20} weight="duotone" />
+            Enterprise
           </a>
           {/* Transactions */}
           <a
