@@ -45,6 +45,10 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
   { label: "Remix Studio", href: "/remix", gated: true },
 ];
 
+// Agency and Enterprise accounts are already customers: where everyone else
+// sees the Enterprise sales page, they get their library.
+const AGENCY_NAV_ITEM: PrimaryNavItem = { label: "Agency Library", href: "/agency", gated: true };
+
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -59,6 +63,9 @@ export default function Navbar() {
   // never shows someone else's library link.
   const [agencyUserId, setAgencyUserId] = useState<string | null>(null);
   const hasAgencyLibrary = Boolean(user?.id && agencyUserId === user.id);
+  const navItems = hasAgencyLibrary
+    ? PRIMARY_NAV_ITEMS.map((item) => (item.label === "Enterprise" ? AGENCY_NAV_ITEM : item))
+    : PRIMARY_NAV_ITEMS;
 
   const [cartCount, setCartCount] = useState(0);
   const [creditBalance, setCreditBalance] = useState<number>(0);
@@ -364,10 +371,18 @@ export default function Navbar() {
                 >
                   Admin Dashboard
                 </button>
+                {hasAgencyLibrary && (
+                  <button
+                    onClick={() => router.push("/agency")}
+                    className="text-sm text-gray-400 hover:text-white cursor-pointer transition-colors duration-300"
+                  >
+                    Agency Library
+                  </button>
+                )}
               </>
             ) : (
               <>
-                {PRIMARY_NAV_ITEMS.map((item) => (
+                {navItems.map((item) => (
                   <MagneticNavLink
                     key={item.label}
                     label={item.label}
@@ -627,18 +642,31 @@ export default function Navbar() {
           data-lenis-prevent
         >
           {userRole === "superadmin" ? (
-            <button
-              onClick={() => {
-                setIsMenuOpen(false);
-                router.push("/superadmin");
-              }}
-              className="block w-full text-left text-sm text-gray-400 hover:text-white py-2 transition-colors duration-200 font-light"
-            >
-              Admin Dashboard
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  router.push("/superadmin");
+                }}
+                className="block w-full text-left text-sm text-gray-400 hover:text-white py-2 transition-colors duration-200 font-light"
+              >
+                Admin Dashboard
+              </button>
+              {hasAgencyLibrary && (
+                <button
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    router.push("/agency");
+                  }}
+                  className="block w-full text-left text-sm text-gray-400 hover:text-white py-2 transition-colors duration-200 font-light"
+                >
+                  Agency Library
+                </button>
+              )}
+            </>
           ) : (
             <>
-              {PRIMARY_NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.label}
                   onClick={() => {
