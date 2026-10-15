@@ -40,8 +40,9 @@ run-library-worker (Supabase cron, every minute)
 
 ## Switching it on (per environment)
 
-1. **Database.** Run `supabase/migrations/20261002_enterprise_agency_library.sql`
-   in the SQL editor. It is idempotent.
+1. **Database.** Run `supabase/migrations/20261002_enterprise_agency_library.sql`,
+   then `supabase/migrations/20261015_enterprise_grant_profile_fix.sql`, in the
+   SQL editor. Both are idempotent.
 2. **Storage limit.** Storage → Settings → raise the upload file size limit
    above the largest archive an agency will send (Pro plan: up to 500 GB). The
    `agency-library` bucket inherits it.

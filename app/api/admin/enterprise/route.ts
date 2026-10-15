@@ -22,6 +22,37 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * Library assets and marketplace listings hang off a profile, which the app
+ * creates when someone first signs in. Accounts that never went through that
+ * step — the superadmin login skips it — get the same minimal profile the
+ * sign-in pages would create. Returns a problem message, or null when fine.
+ */
+async function ensureProfile(userId: string): Promise<string | null> {
+  const { data: existing } = await supabaseAdmin
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+  if (existing) return null;
+
+  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const user = data?.user;
+  if (!user) return "No KAIZORA account with that id.";
+
+  const { error } = await supabaseAdmin.from("profiles").upsert(
+    {
+      id: userId,
+      display_name: user.user_metadata?.full_name || user.email,
+      avatar_url: user.user_metadata?.avatar_url || "",
+      date_of_birth: user.user_metadata?.date_of_birth || null,
+      role: "user",
+    },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  return error ? `Couldn't set up a profile for this account: ${error.message}` : null;
+}
+
 /** GET /api/admin/enterprise — the lead pipeline and every agency account. */
 export async function GET(req: NextRequest) {
   if (!(await requireSuperadmin(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -74,6 +105,9 @@ export async function POST(req: NextRequest) {
       { status: 404 },
     );
   }
+
+  const profileProblem = await ensureProfile(userId);
+  if (profileProblem) return NextResponse.json({ error: profileProblem }, { status: 500 });
 
   const { data, error } = await supabaseAdmin
     .from("agency_accounts")
