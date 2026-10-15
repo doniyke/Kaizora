@@ -1,4 +1,4 @@
-// Phase 2: organise, tag, score, classify.
+// Phase 2: organize, tag, score, classify.
 //
 // Every library asset goes through one `analyze` job:
 //   1. probe it (dimensions, codecs, duration, perceptual hash)

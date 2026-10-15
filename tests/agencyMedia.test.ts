@@ -32,7 +32,7 @@ test("a specific MIME type wins, a generic one falls back to the extension", () 
   assert.equal(mimeTypeFor("unknown.xyz"), "application/octet-stream");
 });
 
-test("zip archives are recognised by name or type", () => {
+test("zip archives are recognized by name or type", () => {
   assert.equal(isArchive("Campaign.ZIP"), true);
   assert.equal(isArchive("upload", "application/x-zip-compressed"), true);
   assert.equal(isArchive("clip.mp4", "video/mp4"), false);
@@ -47,7 +47,7 @@ test("archive junk is skipped and real files are kept", () => {
   assert.equal(shouldSkipEntry("Summer/hero.jpg"), false);
 });
 
-test("folders become normalised, de-duplicated tags", () => {
+test("folders become normalized, de-duplicated tags", () => {
   assert.equal(folderPathOf("Client A/2025/Summer/hero.jpg"), "Client A/2025/Summer");
   assert.equal(joinFolderPath("Campaign.zip", "Client A/Summer"), "Campaign.zip/Client A/Summer");
   assert.deepEqual(

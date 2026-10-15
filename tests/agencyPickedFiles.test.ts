@@ -37,7 +37,7 @@ test("one import carries at most the limit", () => {
   assert.equal(normalizePickedFiles(many).length, MAX_PICKED_FILES);
 });
 
-test("Google Docs, Sheets and Slides are recognised", () => {
+test("Google Docs, Sheets and Slides are recognized", () => {
   assert.equal(isGoogleWorkspaceFile("application/vnd.google-apps.document"), true);
   assert.equal(isGoogleWorkspaceFile("image/png"), false);
   assert.equal(isGoogleWorkspaceFile(null), false);

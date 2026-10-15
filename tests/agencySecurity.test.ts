@@ -43,7 +43,7 @@ test("secrets are masked for display", () => {
   assert.equal(maskSecret("short"), "••••");
 });
 
-test("API keys are recognisable, hashed, and read from either header", () => {
+test("API keys are recognizable, hashed, and read from either header", () => {
   const { key: apiKey, prefix, hash } = generateApiKey();
   assert.ok(looksLikeApiKey(apiKey));
   assert.ok(apiKey.startsWith(prefix));

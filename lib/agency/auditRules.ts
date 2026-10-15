@@ -280,7 +280,7 @@ export function hammingDistanceHex(a: string, b: string): number {
 
 /**
  * Difference hash from a 9×8 greyscale thumbnail (72 bytes, row-major):
- * each bit says whether a pixel is brighter than its right-hand neighbour.
+ * each bit says whether a pixel is brighter than its right-hand neighbor.
  */
 export function differenceHash(pixels: Uint8Array | number[]): string {
   if (pixels.length !== 72) {

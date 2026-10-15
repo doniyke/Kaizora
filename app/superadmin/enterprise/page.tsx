@@ -142,7 +142,7 @@ export default function SuperadminEnterprisePage() {
             className="min-w-64 flex-1 rounded-md border border-white/10 bg-black px-3 py-2 text-sm"
           />
           <input
-            placeholder="Organisation name"
+            placeholder="Organization name"
             value={grant.organization_name}
             onChange={(e) => setGrant({ ...grant, organization_name: e.target.value })}
             className="min-w-48 flex-1 rounded-md border border-white/10 bg-black px-3 py-2 text-sm"
@@ -167,7 +167,7 @@ export default function SuperadminEnterprisePage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-white/5 text-xs text-gray-400">
               <tr>
-                <th className={cell}>Organisation</th>
+                <th className={cell}>Organization</th>
                 <th className={cell}>Tier</th>
                 <th className={cell}>Library</th>
                 <th className={cell}>Auto-list</th>
@@ -302,7 +302,7 @@ export default function SuperadminEnterprisePage() {
               {!loading && leads.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-3 py-6 text-center text-xs text-gray-500">
-                    No enquiries yet.
+                    No inquiries yet.
                   </td>
                 </tr>
               )}

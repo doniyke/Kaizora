@@ -76,7 +76,7 @@ function AccountSettings() {
     <Panel title="Library settings">
       <form onSubmit={save} className="space-y-5">
         <label className="block text-xs text-gray-400">
-          Organisation name
+          Organization name
           <input
             className={`${inputClass} mt-1`}
             value={form.organization_name}

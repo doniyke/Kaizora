@@ -75,7 +75,7 @@ All of this lives in one Google Cloud project:
    Publish the app (status "In production") so connections don't expire after
    7 days, and complete the basic verification Google asks for (app name,
    logo, privacy policy and home page on our domain).
-3. Credentials → OAuth client (Web). Authorised JavaScript origin: the app URL.
+3. Credentials → OAuth client (Web). Authorized JavaScript origins: the app URL.
    Redirect URI: `{NEXT_PUBLIC_APP_URL}/api/agency/connectors/google/callback`.
 4. Credentials → API key, restricted to the Google Picker API and to the app's
    domain as HTTP referrer (also allow `https://docs.google.com/*`, which the
@@ -123,7 +123,7 @@ transport "Streamable HTTP", the URL above, and the bearer header.
 6. Auto-list: turn it on at 80 → an 80+ clean asset is listed and moderated;
    an 80+ asset with a rights flag is held; `/creator/commerce` shows the `auto_list` decision.
 7. Connectors: S3 prefix import; Dropbox folder import; Drive — pick files (including from a shared drive) and confirm only those are imported.
-8. Own model: connect an OpenAI or Anthropic key → Re-analyse an asset →
+8. Own model: connect an OpenAI or Anthropic key → Re-analyze an asset →
    "Scored by" shows the provider.
 9. MCP: create a key → Inspector → `search_library`, `get_asset`, `get_audit_report`.
 

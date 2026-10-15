@@ -89,7 +89,7 @@ export default function AgencyOverviewPage() {
     <div className="space-y-4 md:space-y-6">
       {(stats.queued ?? 0) > 0 && (
         <Notice>
-          {compactNumber(stats.queued)} {stats.queued === 1 ? "asset is" : "assets are"} still being analysed. These
+          {compactNumber(stats.queued)} {stats.queued === 1 ? "asset is" : "assets are"} still being analyzed. These
           numbers update on their own.
         </Notice>
       )}

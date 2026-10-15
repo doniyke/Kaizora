@@ -2,7 +2,7 @@
 // marketplace without a person in the loop, and what to charge.
 //
 // The score threshold is the headline rule (80+ by default), but it is not
-// the only one. A high-scoring asset with a recognisable face and no release,
+// the only one. A high-scoring asset with a recognizable face and no release,
 // or a file the audit agent could not fix, is exactly the kind of thing a
 // brand's legal team would not want published automatically — those are
 // blocked and left for a person.
