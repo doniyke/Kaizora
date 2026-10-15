@@ -240,7 +240,7 @@ function LibraryBrowser() {
                 )}
                 {asset.status !== "ready" && (
                   <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-gray-300">
-                    {asset.status === "failed" ? "Failed" : "Analysing…"}
+                    {asset.status === "failed" ? "Failed" : "Analyzing…"}
                   </span>
                 )}
                 {asset.listing_status === "listed" && (

@@ -12,7 +12,7 @@ import { userIdFromAuthHeader } from "@/lib/decisionLayerHistory";
  */
 
 const INTERESTS: Record<string, string> = {
-  bulk_library: "Bulk library import & organisation",
+  bulk_library: "Bulk library import & organization",
   ai_audit: "24/7 audit & repair",
   decision_layer: "Decision Layer scoring at scale",
   auto_listing: "Auto-listing & licensing revenue",
@@ -107,9 +107,9 @@ export async function POST(req: NextRequest) {
       from: `"KAIZORA Enterprise" <${process.env.SMTP_USER}>`,
       to: process.env.ENTERPRISE_LEADS_EMAIL || process.env.SMTP_USER,
       replyTo: email,
-      subject: `Enterprise enquiry: ${company}`,
+      subject: `Enterprise inquiry: ${company}`,
       html: `
-        <h2>New enterprise enquiry</h2>
+        <h2>New enterprise inquiry</h2>
         <table cellpadding="6" style="border-collapse: collapse;">
           ${rows.map(([label, value]) => `<tr><td><strong>${label}</strong></td><td>${escapeHtml(value)}</td></tr>`).join("")}
         </table>
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h2 style="color: #ef4444;">Thanks for reaching out, ${escapeHtml(name)}</h2>
-          <p>We've received your enquiry for ${escapeHtml(company)}. Someone from our team will get back to you within one business day to set up a walkthrough.</p>
+          <p>We've received your inquiry for ${escapeHtml(company)}. Someone from our team will get back to you within one business day to set up a walkthrough.</p>
           <p style="color: #6b7280; font-size: 14px;">The KAIZORA Team</p>
         </div>
       `,
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
 
   if (insertError && !emailed) {
     return NextResponse.json(
-      { error: "We couldn't send your enquiry. Please try again or email us directly." },
+      { error: "We couldn't send your inquiry. Please try again or email us directly." },
       { status: 500 },
     );
   }

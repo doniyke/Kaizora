@@ -216,7 +216,7 @@ export function joinFolderPath(...parts: Array<string | null | undefined>): stri
 const MAX_FOLDER_TAG_LENGTH = 60;
 
 /**
- * Folders become metadata: every folder segment is a tag, normalised so
+ * Folders become metadata: every folder segment is a tag, normalized so
  * "Summer  Campaign" and "summer campaign" filter together.
  */
 export function folderTagsFor(folderPath: string): string[] {

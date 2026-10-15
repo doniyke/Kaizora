@@ -119,7 +119,7 @@ export async function runAudit(job: LibraryJob): Promise<Record<string, unknown>
   const asset = await loadLibraryAsset(job.library_asset_id);
   if (!asset) return { skipped: "asset deleted" };
   if (asset.status === "queued" || asset.status === "processing") {
-    return { skipped: "still being analysed" };
+    return { skipped: "still being analyzed" };
   }
 
   const probe = await probeLibraryFile(asset);

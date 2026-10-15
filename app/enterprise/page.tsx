@@ -19,7 +19,7 @@ const FEATURES = [
   },
   {
     title: "Usage-rights checks",
-    body: "Recognisable faces, minors, third-party logos, commercial music, watermarks and personal data are flagged before anything goes public.",
+    body: "Recognizable faces, minors, third-party logos, commercial music, watermarks and personal data are flagged before anything goes public.",
   },
   {
     title: "24/7 audit and repair",
@@ -33,13 +33,13 @@ const FEATURES = [
 
 const STEPS = [
   { title: "Import", body: "Upload archives or connect your storage. Every file is fingerprinted once." },
-  { title: "Organise & score", body: "AI tags, rights checks and Decision Layer scores, asset by asset." },
+  { title: "Organize & score", body: "AI tags, rights checks and Decision Layer scores, asset by asset." },
   { title: "Audit & fix", body: "Broken files are repaired or flagged — continuously, not once." },
   { title: "List & earn", body: "Ready assets go to market; the rest wait for your team." },
 ];
 
 const INTERESTS: Array<[string, string]> = [
-  ["bulk_library", "Bulk library import & organisation"],
+  ["bulk_library", "Bulk library import & organization"],
   ["ai_audit", "24/7 audit & repair"],
   ["decision_layer", "Decision Layer scoring at scale"],
   ["auto_listing", "Auto-listing & licensing revenue"],
@@ -118,7 +118,7 @@ export default function EnterprisePage() {
         <div className="relative mx-auto max-w-5xl text-center">
           <p className="text-xs uppercase tracking-[0.25em] text-red-400">KAIZORA Enterprise</p>
           <h1 className="mt-4 text-3xl font-light leading-tight md:text-6xl">
-            Your whole content library — organised, audited and earning.
+            Your whole content library — organized, audited and earning.
           </h1>
           <p className="mx-auto mt-4 max-w-3xl text-sm font-light text-gray-400 md:mt-6 md:text-lg">
             For agencies and brands with more content than anyone can review. Bring in every file you own; KAIZORA

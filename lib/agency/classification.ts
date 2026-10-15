@@ -1,5 +1,5 @@
 // Phase 2 classification: the prompt every library asset is classified with,
-// and the normaliser that turns whatever the model returned into something
+// and the normalizer that turns whatever the model returned into something
 // the library can filter on.
 //
 // Pure — the node:test suite loads this file directly.
@@ -12,11 +12,11 @@ import type { LibraryModality } from "./media.ts";
  * flag means "a person should check the paperwork", not "this is infringing".
  */
 export const USAGE_RIGHTS_FLAGS = {
-  identifiable_person: "Recognisable person — needs a model release",
+  identifiable_person: "Recognizable person — needs a model release",
   minor: "Child or minor visible",
   third_party_logo: "Third-party logo or trademark",
   copyrighted_character: "Copyrighted character or franchise",
-  copyrighted_music: "Recognisable commercial music",
+  copyrighted_music: "Recognizable commercial music",
   watermark: "Watermark or stock overlay",
   stock_content: "Looks like licensed stock",
   private_property: "Identifiable artwork, landmark or private property",
@@ -92,7 +92,7 @@ ${flags}
 
 Rules:
 - Use only the flag keys listed. Do not invent new ones. An empty array is the right answer when nothing applies.
-- Flag "identifiable_person" whenever a real person's face is clearly recognisable, even if they look like a model.
+- Flag "identifiable_person" whenever a real person's face is clearly recognizable, even if they look like a model.
 - Do not guess about things you cannot see or hear.`;
 }
 

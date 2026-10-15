@@ -65,7 +65,7 @@ export async function fetchRange(url: string, start: number, endInclusive: numbe
   return response.status === 200 ? body.subarray(0, endInclusive - start + 1) : body;
 }
 
-/** Total size from a one-byte range read — works on any URL that honours Range. */
+/** Total size from a one-byte range read — works on any URL that honors Range. */
 export async function remoteSize(url: string): Promise<number> {
   const response = await fetch(url, { headers: { Range: "bytes=0-0" } });
   if (response.status === 404 || response.status === 400) {

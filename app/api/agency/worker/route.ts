@@ -7,7 +7,7 @@ import { runLibraryWorker } from "@/lib/agency/worker";
 // where this one stopped claiming.
 const CLAIM_BUDGET_MS = 55_000;
 
-function authorised(req: Request): boolean {
+function authorized(req: Request): boolean {
   const expected = process.env.KAIZORA_WORKER_SECRET;
   const given = req.headers.get("x-kaizora-worker-secret") ?? "";
   if (!expected) return false;
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!process.env.KAIZORA_WORKER_SECRET) {
     return Response.json({ error: "KAIZORA_WORKER_SECRET is not set" }, { status: 503 });
   }
-  if (!authorised(req)) {
+  if (!authorized(req)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 

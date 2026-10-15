@@ -9,7 +9,7 @@ const MAX_FILES_PER_CALL = 1000;
  *
  * The browser has finished uploading these files (over TUS) into the
  * import's folder; queue them for ingest. Archives are unpacked, everything
- * else is fingerprinted, de-duplicated and analysed.
+ * else is fingerprinted, de-duplicated and analyzed.
  */
 export async function POST(
   req: NextRequest,

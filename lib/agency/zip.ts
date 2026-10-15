@@ -88,7 +88,7 @@ export async function openRemoteZip(url: string): Promise<{ zipfile: ZipFile; si
     autoClose: false,
     decodeStrings: true,
     validateEntrySizes: true,
-    // Windows-made archives use backslashes; let yauzl normalise them.
+    // Windows-made archives use backslashes; let yauzl normalize them.
     strictFileNames: false,
   });
   return { zipfile, size };

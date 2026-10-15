@@ -47,7 +47,7 @@ export function encryptSecret(plain: string, key: Buffer = secretsKey()): string
 export function decryptSecret(blob: string, key: Buffer = secretsKey()): string {
   const [version, iv, tag, ciphertext] = blob.split(".");
   if (version !== VERSION || !iv || !tag || ciphertext === undefined) {
-    throw new Error("Unrecognised secret format.");
+    throw new Error("Unrecognized secret format.");
   }
   const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
@@ -70,7 +70,7 @@ export function derivedSigningKey(label: string, key: Buffer = secretsKey()): Bu
   return createHash("sha256").update(key).update(`kaizora:${label}`).digest();
 }
 
-/** Show enough of a secret to recognise it, never enough to use it. */
+/** Show enough of a secret to recognize it, never enough to use it. */
 export function maskSecret(value: string): string {
   if (value.length <= 8) return "••••";
   return `${value.slice(0, 4)}••••${value.slice(-4)}`;

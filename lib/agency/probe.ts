@@ -158,7 +158,7 @@ function numberOrNull(value: unknown): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-/** Probe audio or video at a URL (signed storage URL, or any URL that honours Range). */
+/** Probe audio or video at a URL (signed storage URL, or any URL that honors Range). */
 export async function probeMediaUrl(
   url: string,
   size: number,

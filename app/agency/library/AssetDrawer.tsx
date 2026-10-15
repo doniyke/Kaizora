@@ -241,7 +241,7 @@ export function AssetDrawer({
             </div>
 
             {asset.status === "failed" && <Notice tone="error">Analysis failed: {asset.status_detail}</Notice>}
-            {asset.status !== "ready" && asset.status !== "failed" && <Notice>Still being analysed…</Notice>}
+            {asset.status !== "ready" && asset.status !== "failed" && <Notice>Still being analyzed…</Notice>}
 
             {asset.description && <p className="text-sm text-gray-300">{asset.description}</p>}
 
@@ -404,7 +404,7 @@ export function AssetDrawer({
                 </button>
               )}
               <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => act("reanalyze", "Queued for re-analysis.")}>
-                Re-analyse
+                Re-analyze
               </button>
               <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => act("audit", "Queued for an audit.")}>
                 Audit now
