@@ -31,7 +31,8 @@ type NotificationType =
   | "credits_purchased"
   | "credits_topped_up"
   | "low_balance"
-  | "topup_failed";
+  | "topup_failed"
+  | "agency_access_granted";
 
 interface NotificationRow {
   id: string;
@@ -94,6 +95,8 @@ function IconFor({ type }: { type: string }) {
       return <Warning className={`${cls} text-amber-400`} weight="fill" />;
     case "topup_failed":
       return <XCircle className={`${cls} text-red-400`} weight="fill" />;
+    case "agency_access_granted":
+      return <Sparkle className={`${cls} text-emerald-400`} weight="fill" />;
     default:
       return <Info className={`${cls} text-gray-400`} weight="fill" />;
   }

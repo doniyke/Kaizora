@@ -12,7 +12,7 @@ import {
   type LibraryJob,
   type NewJob,
 } from "@/lib/agency/jobs";
-import { ingestStream, queueArchive, remoteObjectPath } from "@/lib/agency/ingest";
+import { importKeepsPrivate, ingestStream, queueArchive, remoteObjectPath } from "@/lib/agency/ingest";
 import { isArchive, joinFolderPath, shouldSkipEntry } from "@/lib/agency/media";
 import { uploadStream } from "@/lib/agency/storage";
 import { dropboxConnector } from "@/lib/agency/connectors/dropbox";
@@ -152,6 +152,7 @@ export async function runIngestRemote(job: LibraryJob): Promise<Record<string, u
     ownerId: job.owner_id,
     importId: job.import_id,
     source: row.provider,
+    isPrivate: await importKeepsPrivate(job.import_id),
     sourceRef: file.ref,
     folderPath: file.folderPath,
     fileName: file.name,

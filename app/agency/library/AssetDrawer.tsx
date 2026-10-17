@@ -15,6 +15,8 @@ import {
   ScoreBadge,
   secondaryButtonClass,
 } from "../ui";
+import { AddToCollectionDialog } from "../collections/AddToCollection";
+import { useAgency } from "../context";
 
 interface AuditIssue {
   issue: string;
@@ -63,6 +65,7 @@ interface AssetDetail {
     listing_status: string;
     listing_note: string | null;
     listed_asset_id: string | null;
+    is_private: boolean;
     created_at: string;
   };
   download_url: string | null;
@@ -113,6 +116,8 @@ export function AssetDrawer({
 }) {
   // The library mounts one drawer per asset (keyed by id), so state starts
   // fresh for each asset.
+  const { account } = useAgency();
+  const [collecting, setCollecting] = useState(false);
   const [detail, setDetail] = useState<AssetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -139,11 +144,16 @@ export function AssetDrawer({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
+    // The collection dialog handles its own Escape.
+    if (collecting) return;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, collecting]);
 
-  const act = async (action: "reanalyze" | "audit" | "list" | "acknowledge", done: string) => {
+  const act = async (
+    action: "reanalyze" | "audit" | "list" | "unlist" | "private" | "listable" | "acknowledge",
+    done: string,
+  ) => {
     setBusy(true);
     try {
       await postJson(`/api/agency/library/${assetId}`, { action });
@@ -175,7 +185,7 @@ export function AssetDrawer({
   const listDecision = asset
     ? decideAutoList(
         { ...asset, modality: asset.modality as LibraryModality },
-        { auto_list_enabled: true, auto_list_threshold: 0 },
+        { auto_list_enabled: true, auto_list_threshold: 0, vault_mode: account.vault_mode, manual: true },
       )
     : null;
   const listBlocked = listDecision && listDecision.action !== "list" ? listDecision.reason : null;
@@ -371,15 +381,51 @@ export function AssetDrawer({
             </section>
 
             <section>
+              <h3 className="text-xs uppercase tracking-wider text-gray-500">Privacy</h3>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-gray-300">
+                  {asset.is_private ? (
+                    <>
+                      <span aria-hidden>🔒 </span>Private: client work, never listed on the marketplace.
+                    </>
+                  ) : account.vault_mode ? (
+                    "Private Vault is on, so nothing on this account is listed."
+                  ) : (
+                    "Listable: follows your auto-list rules."
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  disabled={busy}
+                  onClick={() =>
+                    asset.is_private
+                      ? act("listable", "No longer private. It follows your auto-list rules again.")
+                      : act(
+                          "private",
+                          asset.listing_status === "listed"
+                            ? "Marked private and taken off the marketplace."
+                            : "Marked private. It will never be listed.",
+                        )
+                  }
+                >
+                  {asset.is_private ? "Make listable" : "Mark private"}
+                </button>
+              </div>
+            </section>
+
+            <section>
               <h3 className="text-xs uppercase tracking-wider text-gray-500">Marketplace</h3>
               <p className="mt-1 text-sm text-gray-300">
                 {asset.listing_status === "listed"
                   ? "Listed"
-                  : asset.listing_status === "blocked"
-                    ? "Held for review"
-                    : asset.listing_status === "failed"
-                      ? "Listing failed"
-                      : "Not listed"}
+                  : asset.listing_status === "unlisted"
+                    ? "Unlisted"
+                    : asset.listing_status === "blocked"
+                      ? "Held for review"
+                      : asset.listing_status === "failed"
+                        ? "Listing failed"
+                        : "Not listed"}
                 {asset.listing_note && <span className="text-gray-500"> — {asset.listing_note}</span>}
               </p>
               {asset.listed_asset_id && (
@@ -392,17 +438,36 @@ export function AssetDrawer({
             {notice && <Notice>{notice}</Notice>}
 
             <div className="flex flex-wrap gap-2 border-t border-white/10 pt-4">
-              {asset.listing_status !== "listed" && (
+              {asset.listing_status === "listed" ? (
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  disabled={busy}
+                  onClick={() => act("unlist", "Taken off the marketplace. List it again any time.")}
+                >
+                  Unlist
+                </button>
+              ) : (
                 <button
                   type="button"
                   className={primaryButtonClass}
                   disabled={busy || Boolean(listBlocked)}
                   title={listBlocked ?? undefined}
-                  onClick={() => act("list", "Listing queued — the Commerce Intake Agent is writing it now.")}
+                  onClick={() =>
+                    act(
+                      "list",
+                      asset.listed_asset_id
+                        ? "Putting it back on the marketplace now."
+                        : "Listing queued. The Commerce Intake Agent is writing it now.",
+                    )
+                  }
                 >
-                  List on marketplace
+                  {asset.listing_status === "unlisted" ? "List again" : "List on marketplace"}
                 </button>
               )}
+              <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => setCollecting(true)}>
+                Add to collection
+              </button>
               <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => act("reanalyze", "Queued for re-analysis.")}>
                 Re-analyze
               </button>
@@ -432,6 +497,9 @@ export function AssetDrawer({
           </div>
         )}
       </aside>
+      {collecting && (
+        <AddToCollectionDialog assetIds={[assetId]} onClose={() => setCollecting(false)} onDone={setNotice} />
+      )}
     </div>
   );
 }

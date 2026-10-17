@@ -112,7 +112,21 @@ async function runJob(job: LibraryJob, summary: WorkerSummary): Promise<void> {
   }
 }
 
-export async function runLibraryWorker(options: { budgetMs: number }): Promise<WorkerSummary> {
+/** Touched on every wake-up, so the Agents view can spot a scheduler that stopped. */
+async function recordHeartbeat(summary: Partial<WorkerSummary> = {}) {
+  await supabaseAdmin
+    .from("library_worker_heartbeat")
+    .upsert({ id: 1, last_run_at: new Date().toISOString(), last_summary: summary }, { onConflict: "id" })
+    .then(({ error }) => {
+      if (error) console.error("[agency/worker] heartbeat failed", error.message);
+    });
+}
+
+export async function runLibraryWorker(options: {
+  budgetMs: number;
+  /** The scheduled run queues the audit sweep; an on-demand kick skips it. */
+  sweep?: boolean;
+}): Promise<WorkerSummary> {
   const summary: WorkerSummary = {
     worker: `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`,
     auditsQueued: 0,
@@ -122,11 +136,14 @@ export async function runLibraryWorker(options: { budgetMs: number }): Promise<W
     failed: 0,
   };
   const deadline = Date.now() + options.budgetMs;
+  await recordHeartbeat();
 
-  summary.auditsQueued = await scheduleAuditSweep().catch((error) => {
-    console.error("[agency/worker] audit sweep failed", error);
-    return 0;
-  });
+  if (options.sweep !== false) {
+    summary.auditsQueued = await scheduleAuditSweep().catch((error) => {
+      console.error("[agency/worker] audit sweep failed", error);
+      return 0;
+    });
+  }
 
   const lane = async () => {
     while (Date.now() < deadline && activeJobs < MAX_ACTIVE_JOBS) {

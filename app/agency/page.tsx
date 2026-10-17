@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch } from "@/lib/agency/client";
 import { formatBytes } from "@/lib/agency/media";
-import { useAgency } from "./context";
+import { AgentCard, StalledNotice, useAgents } from "./agents/useAgents";
+import { useAgency, type AgencyAccountView } from "./context";
 import { importIsActive, ImportProgressRow, type ImportRow } from "./ImportProgress";
 import { compactNumber, EmptyState, Notice, Panel, primaryButtonClass, secondaryButtonClass, StatTile } from "./ui";
 
@@ -13,6 +14,111 @@ interface Overview {
   stats: Record<string, number>;
   imports: ImportRow[];
   audit_events_last_7_days: number;
+  collections: number;
+  api_keys: number;
+}
+
+const CHECKLIST_KEY = "kaizora.agency.checklist.dismissed";
+
+function readDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(CHECKLIST_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** The first few things a new agency does, ticked off from real data. */
+function GettingStarted({ overview, account }: { overview: Overview; account: AgencyAccountView }) {
+  const [dismissed, setDismissed] = useState(() => (typeof window === "undefined" ? false : readDismissed()));
+  const stats = overview.stats;
+  const steps = [
+    {
+      done: (stats.total ?? 0) > 0 || overview.imports.length > 0,
+      title: "Import your library",
+      text: "Upload folders or zip archives, or connect Google Drive, Dropbox or S3.",
+      href: "/agency/import",
+      cta: "Import files",
+    },
+    {
+      done: (stats.scored ?? 0) > 0,
+      title: "Let the agents analyze it",
+      text: "Each file is tagged, checked for usage-rights risks, scored out of 100 and audited.",
+      href: "/agency/agents",
+      cta: "Watch the agents",
+    },
+    {
+      done: account.auto_list_enabled || account.vault_mode,
+      title: "Choose what goes public",
+      text: "Turn on auto-list for files that score high enough, or Private Vault to keep everything off the marketplace.",
+      href: "/agency/settings",
+      cta: "Open settings",
+    },
+    {
+      done: overview.collections > 0,
+      title: "Share files with a client",
+      text: "Put files in a collection and send a private link. No marketplace, no client account needed.",
+      href: "/agency/collections",
+      cta: "Create a client link",
+    },
+    {
+      done: overview.api_keys > 0,
+      title: "Connect your own agents (optional)",
+      text: "Give Claude, ChatGPT or your in-house agents access to the library over MCP.",
+      href: "/agency/settings#api",
+      cta: "Create an API key",
+    },
+  ];
+  const remaining = steps.filter((step) => !step.done).length;
+  if (dismissed || remaining === 0) return null;
+
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(CHECKLIST_KEY, "1");
+    } catch {
+      // Private mode: it just comes back next visit.
+    }
+  };
+
+  return (
+    <Panel
+      title="Getting started"
+      description={`${steps.length - remaining} of ${steps.length} done`}
+      actions={
+        <button type="button" onClick={dismiss} className="text-xs text-gray-500 hover:text-white">
+          Hide
+        </button>
+      }
+    >
+      <ol className="space-y-3">
+        {steps.map((step, index) => (
+          <li key={step.title} className="flex flex-wrap items-start gap-3">
+            <span
+              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${
+                step.done ? "border-emerald-400/60 bg-emerald-400/15 text-emerald-200" : "border-white/15 text-gray-400"
+              }`}
+              aria-hidden
+            >
+              {step.done ? "✓" : index + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm ${step.done ? "text-gray-400 line-through decoration-white/20" : "text-white"}`}>
+                {step.title}
+                {step.done && <span className="sr-only"> (done)</span>}
+              </p>
+              {!step.done && <p className="mt-0.5 text-xs text-gray-500">{step.text}</p>}
+            </div>
+            {!step.done && (
+              <Link href={step.href} className={`${secondaryButtonClass} px-3 py-1 text-xs`}>
+                {step.cta}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
 }
 
 const TYPE_ROWS: Array<{ key: string; label: string }> = [
@@ -25,6 +131,7 @@ const TYPE_ROWS: Array<{ key: string; label: string }> = [
 
 export default function AgencyOverviewPage() {
   const { account } = useAgency();
+  const agents = useAgents();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -71,22 +178,27 @@ export default function AgencyOverviewPage() {
 
   if (total === 0 && overview.imports.length === 0) {
     return (
-      <Panel title="Start by bringing your library in">
-        <EmptyState title="Your library is empty">
-          Upload archives or connect Google Drive, Dropbox or S3. Every file is de-duplicated, tagged, scored by the
-          Decision Layer and checked by the audit agent.
-        </EmptyState>
-        <div className="mt-4 flex justify-center">
-          <Link href="/agency/import" className={primaryButtonClass}>
-            Import your library
-          </Link>
-        </div>
-      </Panel>
+      <div className="space-y-4 md:space-y-6">
+        <Panel title="Welcome to your Agency Library">
+          <EmptyState title="Your library is empty">
+            Upload archives or connect Google Drive, Dropbox or S3. Every file is de-duplicated, tagged, scored by the
+            Decision Layer and checked by the audit agent. Nothing goes on the marketplace unless you say so.
+          </EmptyState>
+          <div className="mt-4 flex justify-center">
+            <Link href="/agency/import" className={primaryButtonClass}>
+              Import your library
+            </Link>
+          </div>
+        </Panel>
+        <GettingStarted overview={overview} account={account} />
+      </div>
     );
   }
 
   return (
     <div className="space-y-4 md:space-y-6">
+      {agents.data && <StalledNotice overview={agents.data} onWoken={agents.refresh} />}
+      <GettingStarted overview={overview} account={account} />
       {(stats.queued ?? 0) > 0 && (
         <Notice>
           {compactNumber(stats.queued)} {stats.queued === 1 ? "asset is" : "assets are"} still being analyzed. These
@@ -105,17 +217,44 @@ export default function AgencyOverviewPage() {
           label="Scored 80+"
           value={compactNumber(stats.score_80_plus)}
           note={
-            account.auto_list_enabled
-              ? `Auto-list is on at ${account.auto_list_threshold}+`
-              : "Auto-list is off"
+            account.vault_mode
+              ? "Private Vault: nothing is listed"
+              : account.auto_list_enabled
+                ? `Auto-list is on at ${account.auto_list_threshold}+`
+                : "Auto-list is off"
           }
         />
-        <StatTile label="Listed on marketplace" value={compactNumber(stats.listed)} note={`${compactNumber(stats.listing_blocked)} held for review`} />
+        {account.vault_mode ? (
+          <StatTile label="Private files" value={compactNumber(total)} note="Private Vault is on" />
+        ) : (
+          <StatTile
+            label="Listed on marketplace"
+            value={compactNumber(stats.listed)}
+            note={`${compactNumber(stats.listing_blocked)} held for review · ${compactNumber(stats.private)} private`}
+          />
+        )}
         <StatTile label="Usage rights to check" value={compactNumber(stats.rights_flagged)} note="Faces, logos, music, watermarks…" />
         <StatTile label="Need attention" value={compactNumber(stats.health_flagged)} note="Problems the audit agent can't fix" />
         <StatTile label="Repaired automatically" value={compactNumber(stats.health_repaired)} note={`${compactNumber(overview.audit_events_last_7_days)} audit events this week`} />
         <StatTile label="Healthy" value={compactNumber(stats.health_ok)} note={`${compactNumber(stats.health_unchecked)} not audited yet`} />
       </div>
+
+      {agents.data && (
+        <Panel
+          title="Agents"
+          actions={
+            <Link href="/agency/agents" className={secondaryButtonClass}>
+              See activity
+            </Link>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {agents.data.agents.map((agent) => (
+              <AgentCard key={agent.key} agent={agent} compact />
+            ))}
+          </div>
+        </Panel>
+      )}
 
       <div className="grid gap-4 md:grid-cols-[1fr_2fr] md:gap-6">
         <Panel title="By type">

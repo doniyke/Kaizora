@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
+import { kickWorker } from "@/lib/agency/kick";
 import {
   acknowledgeAudit,
   deleteLibraryAsset,
@@ -7,6 +8,8 @@ import {
   requestAnalysis,
   requestAudit,
   requestListing,
+  setPrivacy,
+  unlistAssets,
 } from "@/lib/agency/library";
 
 type Params = { params: Promise<{ id: string }> };
@@ -28,7 +31,10 @@ export async function GET(req: NextRequest, { params }: Params) {
  * POST /api/agency/library/:id — { action }:
  *   reanalyze   re-classify and re-score
  *   audit       run the audit agent on it now
- *   list        list it on the marketplace now (rights/audit blocks still apply)
+ *   list        list it on the marketplace now (vault, privacy, rights and audit blocks still apply)
+ *   unlist      take it off the marketplace (the listing is kept, hidden)
+ *   private     client work: never listed, and unlisted if it is listed now
+ *   listable    back to the normal auto-list rules
  *   acknowledge accept its audit flags so they stop needing attention
  */
 export async function POST(req: NextRequest, { params }: Params) {
@@ -38,16 +44,39 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!isUuid(id)) return notFound();
 
   const { action } = await req.json().catch(() => ({ action: null }));
+
+  if (action === "list") {
+    const outcome = await requestListing(auth.userId, id);
+    if (!outcome.ok) {
+      return outcome.reason === "not_found"
+        ? notFound()
+        : NextResponse.json({ error: outcome.error, code: "NOT_LISTABLE" }, { status: 409 });
+    }
+    kickWorker();
+    return NextResponse.json({ ok: true, action });
+  }
+  if (action === "unlist") {
+    const count = await unlistAssets(auth.userId, [id]);
+    return count > 0
+      ? NextResponse.json({ ok: true, action })
+      : NextResponse.json({ error: "That file isn't listed." }, { status: 409 });
+  }
+  if (action === "private" || action === "listable") {
+    const count = await setPrivacy(auth.userId, [id], action === "private");
+    if (count > 0 && action === "listable") kickWorker();
+    return count > 0 ? NextResponse.json({ ok: true, action }) : notFound();
+  }
+
   const handlers: Record<string, (owner: string, asset: string) => Promise<boolean>> = {
     reanalyze: requestAnalysis,
     audit: requestAudit,
-    list: requestListing,
     acknowledge: acknowledgeAudit,
   };
   const handler = handlers[action as string];
   if (!handler) return NextResponse.json({ error: "Unknown action." }, { status: 400 });
 
   const done = await handler(auth.userId, id);
+  if (done && action !== "acknowledge") kickWorker();
   return done ? NextResponse.json({ ok: true, action }) : notFound();
 }
 

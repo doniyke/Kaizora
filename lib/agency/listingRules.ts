@@ -21,11 +21,17 @@ export interface ListingCandidate {
   listing_status: string;
   /** A person looked at the audit flags and accepted them. */
   audit_acknowledged_at?: string | null;
+  /** Client or NDA work: never listed, whatever else is true. */
+  is_private?: boolean;
 }
 
 export interface AutoListSettings {
   auto_list_enabled: boolean;
   auto_list_threshold: number;
+  /** Private Vault: nothing on this account is ever listed. */
+  vault_mode?: boolean;
+  /** A person asked for this listing ("List on marketplace"), not the agent. */
+  manual?: boolean;
 }
 
 export type AutoListDecision =
@@ -45,11 +51,22 @@ export function decideAutoList(
   asset: ListingCandidate,
   settings: AutoListSettings,
 ): AutoListDecision {
+  // Confidentiality first: these hold whoever is asking, a person included.
+  if (settings.vault_mode) {
+    return { action: "skip", reason: "Private Vault is on, so nothing is listed on the marketplace." };
+  }
+  if (asset.is_private) {
+    return { action: "skip", reason: "Marked private, so it won't be listed." };
+  }
   if (!settings.auto_list_enabled) {
     return { action: "skip", reason: "Auto-list is turned off for this account." };
   }
   if (asset.listing_status === "listed") {
     return { action: "skip", reason: "Already listed." };
+  }
+  // Someone pulled this listing back; only they put it up again.
+  if (asset.listing_status === "unlisted" && !settings.manual) {
+    return { action: "skip", reason: "You unlisted it. List it again by hand if you want it back." };
   }
   if (asset.status !== "ready") {
     return { action: "skip", reason: "Still being processed." };

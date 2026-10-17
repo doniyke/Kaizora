@@ -1063,3 +1063,35 @@ export async function sendPaymentFailedEmail(params: {
     from: BILLING_FROM,
   });
 }
+
+// ─────────────────────────────────────────────────────────────
+// Agency Library access granted
+// ─────────────────────────────────────────────────────────────
+
+export async function sendAgencyAccessGrantedEmail(params: {
+  to: string;
+  organizationName: string | null;
+}): Promise<void> {
+  const { to, organizationName } = params;
+  const greeting = organizationName ? `${escapeHtml(organizationName)}'s` : "Your";
+
+  const body = `
+    <h2 style="font-weight:400;font-size:20px;margin-bottom:8px;">${greeting} Agency Library is ready</h2>
+    <p style="color:#666;font-size:14px;">Your KAIZORA account now has the Agency Library. Sign in with this email address and open it from the main menu.</p>
+
+    <div class="info">
+      <p style="margin:0 0 8px;font-size:14px;"><strong>1. Import your files.</strong> Upload folders or zip archives, or connect Google Drive, Dropbox or S3.</p>
+      <p style="margin:0 0 8px;font-size:14px;"><strong>2. The agents get to work.</strong> Every file is tagged, checked for usage-rights risks, scored out of 100 and audited around the clock.</p>
+      <p style="margin:0;font-size:14px;"><strong>3. You decide what's public.</strong> List the best on the marketplace, or turn on Private Vault and share files with clients through private links instead.</p>
+    </div>
+
+    <a class="btn" href="${SITE_URL}/agency">Open your Agency Library</a>
+    <p style="font-size:13px;color:#666;margin-top:24px;">Nothing is listed on the marketplace until you turn auto-list on or list a file yourself.</p>
+  `;
+
+  await safeSend({
+    to,
+    subject: "Your KAIZORA Agency Library is ready",
+    html: layout({ subtitle: "Agency Library", bodyHtml: body }),
+  });
+}

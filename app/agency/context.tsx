@@ -10,6 +10,7 @@ export interface AgencyAccountView {
   auto_list_enabled: boolean;
   auto_list_threshold: number;
   audit_interval_hours: number;
+  vault_mode: boolean;
 }
 
 export interface AgencyContextValue {

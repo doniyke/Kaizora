@@ -6,12 +6,8 @@ import { supabase } from "@/lib/supabaseClient";
 
 const FEATURES = [
   {
-    title: "Bulk import at any size",
-    body: "Resumable uploads for multi-GB archives, plus Google Drive, Dropbox and S3. Zips are unpacked on our side and duplicates are dropped automatically.",
-  },
-  {
-    title: "Folders become search",
-    body: "Every asset is tagged by content type, style and subject. Your folder names become filters, so ten years of client folders turn into one searchable library.",
+    title: "Bulk import, organized for you",
+    body: "Resumable uploads for multi-GB archives, plus Google Drive, Dropbox and S3. Duplicates are dropped, every asset is tagged by type, style and subject, and folder names become filters.",
   },
   {
     title: "The Decision Layer, at scale",
@@ -26,8 +22,12 @@ const FEATURES = [
     body: "An agent re-checks the library around the clock: corrupt, truncated and unplayable files are found, codecs and previews are fixed automatically, originals are always kept.",
   },
   {
-    title: "Auto-listing and licensing revenue",
-    body: "Assets above your score threshold are listed on the KAIZORA marketplace with generated titles, descriptions and pricing — turning an archive into revenue.",
+    title: "Publish only what you choose",
+    body: "Auto-list assets above your score threshold, or turn on Private Vault to keep client work off the marketplace and share it through private, password-protected client links.",
+  },
+  {
+    title: "Your agents, your model",
+    body: "Connect Claude, ChatGPT or in-house agents to the library over MCP, and run tagging and scoring on your own frontier model if you prefer.",
   },
 ];
 
@@ -35,7 +35,7 @@ const STEPS = [
   { title: "Import", body: "Upload archives or connect your storage. Every file is fingerprinted once." },
   { title: "Organize & score", body: "AI tags, rights checks and Decision Layer scores, asset by asset." },
   { title: "Audit & fix", body: "Broken files are repaired or flagged — continuously, not once." },
-  { title: "List & earn", body: "Ready assets go to market; the rest wait for your team." },
+  { title: "List or share", body: "Ready assets go to market, or to clients through private links. You decide." },
 ];
 
 const INTERESTS: Array<[string, string]> = [
@@ -45,6 +45,7 @@ const INTERESTS: Array<[string, string]> = [
   ["auto_listing", "Auto-listing & licensing revenue"],
   ["mcp", "MCP / API access for our agents"],
   ["own_model", "Using our own AI model"],
+  ["private_vault", "Private Vault & client links"],
 ];
 
 const fieldClass =
@@ -53,6 +54,7 @@ const labelClass = "block text-xs md:text-sm text-gray-300 mb-1 md:mb-2";
 
 export default function EnterprisePage() {
   const [hasLibrary, setHasLibrary] = useState(false);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -71,6 +73,7 @@ export default function EnterprisePage() {
     (async () => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return;
+      setSignedInEmail(data.user.email ?? null);
       setForm((current) => ({ ...current, email: current.email || data.user!.email || "" }));
       // RLS lets an account read its own agency row.
       const { data: account } = await supabase
@@ -204,10 +207,51 @@ export default function EnterprisePage() {
 
           {status === "sent" ? (
             <div className="mt-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-6">
-              <p className="text-base text-emerald-100">Thanks — we&apos;ve got it.</p>
-              <p className="mt-1 text-sm text-gray-300">
-                A confirmation is on its way to {form.email}. We&apos;ll be in touch shortly.
-              </p>
+              <p className="text-base text-emerald-100">Thanks, we&apos;ve got it.</p>
+              <p className="mt-1 text-sm text-gray-300">A confirmation is on its way to {form.email}.</p>
+
+              <p className="mt-5 text-xs uppercase tracking-[0.2em] text-gray-400">What happens next</p>
+              <ol className="mt-3 space-y-3 text-sm text-gray-200">
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 text-xs">1</span>
+                  We reply within one business day to set up a walkthrough on your own content.
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 text-xs">2</span>
+                  We switch on the Agency Library for the KAIZORA account that uses {form.email}.
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 text-xs">3</span>
+                  You get an email, and the Agency Library appears in your menu, ready for your first import.
+                </li>
+              </ol>
+
+              {signedInEmail && signedInEmail.toLowerCase() === form.email.trim().toLowerCase() ? (
+                <p className="mt-5 text-xs text-gray-400">
+                  You&apos;re signed in with this email, so there&apos;s nothing else to do. You can check on your
+                  request any time in your{" "}
+                  <Link href="/agency" className="text-red-300 hover:text-red-200">
+                    Agency Library
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-4">
+                  <p className="min-w-0 flex-1 text-xs text-gray-300">
+                    {signedInEmail
+                      ? `You're signed in as ${signedInEmail}. Access goes to the account that uses ${form.email}, so sign in with that one when it's ready.`
+                      : `No KAIZORA account yet? Create one with ${form.email} now, so it's ready the moment we switch it on.`}
+                  </p>
+                  {!signedInEmail && (
+                    <Link
+                      href="/signup"
+                      className="rounded-full bg-red-500 px-4 py-2 text-xs font-medium text-white hover:bg-red-600"
+                    >
+                      Create your account
+                    </Link>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <form onSubmit={submit} className="mt-6 space-y-3 md:space-y-4">

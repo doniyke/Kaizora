@@ -16,12 +16,14 @@ export interface AgencyAccount {
   auto_list_enabled: boolean;
   auto_list_threshold: number;
   audit_interval_hours: number;
+  /** Private Vault: nothing on this account is ever listed on the marketplace. */
+  vault_mode: boolean;
   created_at: string;
   updated_at: string;
 }
 
 export const AGENCY_ACCOUNT_COLUMNS =
-  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, created_at, updated_at";
+  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, created_at, updated_at";
 
 export async function loadAgencyAccount(userId: string): Promise<AgencyAccount | null> {
   const { data } = await supabaseAdmin

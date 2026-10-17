@@ -53,7 +53,7 @@ import {
 } from "@/lib/agency/storage";
 
 export const LIBRARY_ASSET_COLUMNS =
-  "id, owner_id, import_id, storage_bucket, storage_path, original_storage_path, thumbnail_path, source, source_ref, source_path, file_name, file_ext, mime_type, size_bytes, sha256, modality, width, height, duration_seconds, media_info, perceptual_hash, status, status_detail, title, description, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, classification, classified_at, classified_by_model, score, score_verdict, score_details, scored_at, scored_by_model, health, audit_issues, last_audited_at, audit_acknowledged_at, duplicate_of, listing_status, listing_note, listed_asset_id, listed_at, created_at, updated_at";
+  "id, owner_id, import_id, storage_bucket, storage_path, original_storage_path, thumbnail_path, source, source_ref, source_path, file_name, file_ext, mime_type, size_bytes, sha256, modality, width, height, duration_seconds, media_info, perceptual_hash, status, status_detail, title, description, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, classification, classified_at, classified_by_model, score, score_verdict, score_details, scored_at, scored_by_model, health, audit_issues, last_audited_at, audit_acknowledged_at, duplicate_of, listing_status, listing_note, listed_asset_id, listed_at, is_private, created_at, updated_at";
 
 export interface LibraryAssetRow {
   id: string;
@@ -103,6 +103,7 @@ export interface LibraryAssetRow {
   listing_note: string | null;
   listed_asset_id: string | null;
   listed_at: string | null;
+  is_private: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -322,12 +323,17 @@ async function scoreWithDecisionLayer(
   return null;
 }
 
-/** Scoring through the enterprise's own model: same axes, same verdicts. */
-async function scoreWithOwnModel(
+/**
+ * Scoring in one model call, through the gateway: the enterprise's own model
+ * when it has connected one, otherwise Gemini. Same axes, same verdicts as
+ * the Decision Layer. Private Vault uses it for audio and video too, because
+ * the full analyzers for those also send the soundtrack to Replicate.
+ */
+async function scoreThroughGateway(
   asset: LibraryAssetRow,
   probe: MediaProbe & { imageBuffer: Buffer | null },
   classification: LibraryClassification,
-  connection: ModelConnection,
+  connection: ModelConnection | null,
 ): Promise<ScoreOutcome | null> {
   if (asset.modality === "other") return null;
   const { media } = await classificationMedia(asset, probe);
@@ -353,7 +359,7 @@ async function scoreWithOwnModel(
     score: score.score,
     verdict: score.verdict,
     details: {
-      engine: "own_model",
+      engine: connection ? "own_model" : "single_provider",
       axes: score.axes,
       verdict: score.verdict,
       top_pain_point: score.topPainPoint,
@@ -405,15 +411,21 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
     })
     .eq("id", asset.id);
 
-  const connection = await loadModelConnection(asset.owner_id);
+  const [connection, account] = await Promise.all([
+    loadModelConnection(asset.owner_id),
+    loadAgencyAccount(asset.owner_id),
+  ]);
   const classification = await classify(asset, probe, connection);
+  // Private Vault keeps every file with one AI provider.
+  const singleProvider =
+    Boolean(account?.vault_mode) && (asset.modality === "audio" || asset.modality === "video");
 
   // A broken file still gets classified (so it can be found), but scoring it
   // would only score the damage. The audit agent flags it instead.
   const scorable = probe.facts.parsed && probe.facts.tailDecodes !== false;
   const scored = scorable
-    ? connection
-      ? await scoreWithOwnModel(asset, probe, classification, connection)
+    ? connection || singleProvider
+      ? await scoreThroughGateway(asset, probe, classification, connection)
       : await scoreWithDecisionLayer(asset, probe)
     : null;
 

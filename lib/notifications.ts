@@ -36,7 +36,8 @@ export type NotificationType =
   | "subscription_started"
   | "subscription_renewed"
   | "subscription_cancelled"
-  | "payment_failed";
+  | "payment_failed"
+  | "agency_access_granted";
 
 export interface NotificationInput {
   user_id: string;

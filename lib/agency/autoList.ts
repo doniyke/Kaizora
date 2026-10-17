@@ -162,6 +162,38 @@ async function completeListing(
   });
 }
 
+/**
+ * An asset that was unlisted still has its marketplace listing, just hidden.
+ * Show that one again (re-moderating it if it never passed) rather than
+ * creating a second listing. Returns null when the listing is gone.
+ */
+async function relist(asset: LibraryAssetRow): Promise<Record<string, unknown> | null> {
+  const { data: listing } = await supabaseAdmin
+    .from("assets")
+    .select("id, owner_id, content_type, storage_path, thumbnail_path, title, description, moderation_status, price_cents")
+    .eq("id", asset.listed_asset_id ?? "")
+    .eq("owner_id", asset.owner_id)
+    .maybeSingle();
+  if (!listing) return null;
+
+  const price = `$${(Number(listing.price_cents ?? 0) / 100).toFixed(2)}`;
+  let published = listing.moderation_status === "approved";
+  let note = `Live on the marketplace again at ${price}.`;
+  if (published) {
+    await supabaseAdmin.from("assets").update({ is_public: true }).eq("id", listing.id);
+  } else {
+    const moderation = await moderateAndPublish(listing, asset.owner_id);
+    published = moderation.safe;
+    if (!published) note = `Listed again at ${price} but held by moderation (${moderation.severity}).`;
+  }
+
+  await supabaseAdmin
+    .from("library_assets")
+    .update({ listing_status: "listed", listed_at: new Date().toISOString(), listing_note: note })
+    .eq("id", asset.id);
+  return { relisted: true, listed_asset_id: listing.id, published };
+}
+
 export async function runAutoList(job: LibraryJob): Promise<Record<string, unknown>> {
   if (!job.library_asset_id) throw new PermanentJobError("Auto-list job has no asset.");
   const [asset, account] = await Promise.all([
@@ -171,10 +203,11 @@ export async function runAutoList(job: LibraryJob): Promise<Record<string, unkno
   if (!asset || !account) return { skipped: "asset or account gone" };
 
   // A manual "list now" (from the library or over MCP) skips the toggle and
-  // the threshold, but never the rights, audit and duplicate blocks.
+  // the threshold, but never Private Vault or the rights, audit and
+  // duplicate blocks.
   const manual = job.payload.manual === true;
   const settings = manual
-    ? { auto_list_enabled: true, auto_list_threshold: 0 }
+    ? { auto_list_enabled: true, auto_list_threshold: 0, vault_mode: account.vault_mode, manual: true }
     : account;
 
   // Re-check: the asset or the settings may have changed since it was queued.
@@ -187,6 +220,11 @@ export async function runAutoList(job: LibraryJob): Promise<Record<string, unkno
         .eq("id", asset.id);
     }
     return { skipped: decision.reason };
+  }
+
+  if (asset.listed_asset_id) {
+    const relisted = await relist(asset);
+    if (relisted) return relisted;
   }
 
   const intake = await writeListingCopy(asset);

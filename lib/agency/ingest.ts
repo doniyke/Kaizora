@@ -52,6 +52,8 @@ export interface RegisterInput {
   sha256: string;
   bytes: number;
   storagePath: string;
+  /** Client work: never listed (the import was marked "keep private"). */
+  isPrivate?: boolean;
 }
 
 export type IngestOutcome =
@@ -95,6 +97,7 @@ export async function registerLibraryFile(input: RegisterInput): Promise<IngestO
       modality: modalityFor(input.fileName, mimeType),
       title: titleFromFileName(input.fileName),
       status: "queued",
+      is_private: input.isPrivate ?? false,
     })
     .select("id")
     .single();
@@ -129,6 +132,7 @@ export async function ingestStream(input: {
   size: number | null;
   stream: Readable;
   objectPath: string;
+  isPrivate?: boolean;
 }): Promise<IngestOutcome> {
   const { tap, result } = hashingTap();
   input.stream.on("error", (error) => tap.destroy(error));
@@ -184,6 +188,23 @@ export async function queueArchive(options: {
   ]);
 }
 
+const keepPrivateCache = new Map<string, { value: boolean; at: number }>();
+
+/** Was this import marked "keep private"? Cached briefly: an archive asks once per entry. */
+export async function importKeepsPrivate(importId: string | null): Promise<boolean> {
+  if (!importId) return false;
+  const cached = keepPrivateCache.get(importId);
+  if (cached && Date.now() - cached.at < 60_000) return cached.value;
+  const { data } = await supabaseAdmin
+    .from("library_imports")
+    .select("keep_private")
+    .eq("id", importId)
+    .maybeSingle();
+  const value = Boolean(data?.keep_private);
+  keepPrivateCache.set(importId, { value, at: Date.now() });
+  return value;
+}
+
 // ── Jobs ────────────────────────────────────────────────────────────────────
 
 /** A file the browser uploaded straight into the bucket. */
@@ -215,6 +236,7 @@ export async function runIngestUpload(job: LibraryJob): Promise<Record<string, u
     folderPath,
     fileName,
     mimeType: (job.payload.mime_type as string | null) ?? null,
+    isPrivate: await importKeepsPrivate(job.import_id),
     sha256,
     bytes,
     storagePath: objectPath,
@@ -242,6 +264,7 @@ export async function runUnpackArchive(job: LibraryJob): Promise<Record<string, 
   const folderPrefix = String(job.payload.folder_prefix ?? "");
   const depth = Number(job.payload.depth ?? 0);
   const resumeFrom = Number(job.result?.entries_done ?? 0);
+  const isPrivate = await importKeepsPrivate(job.import_id);
 
   const url = await signedUrl(objectPath, WORKER_URL_TTL_SECONDS);
   const { zipfile } = await openRemoteZip(url).catch((error) => {
@@ -303,6 +326,7 @@ export async function runUnpackArchive(job: LibraryJob): Promise<Record<string, 
             ownerId: job.owner_id,
             importId: job.import_id,
             source: "archive",
+            isPrivate,
             sourceRef: `${String(job.payload.archive_name ?? "")}:${entryPath}`,
             folderPath,
             fileName,
