@@ -6,6 +6,7 @@ import { MAX_PICKED_FILES, type PickedDriveFile } from "@/lib/agency/connectors/
 import { formatBytes } from "@/lib/agency/media";
 import { inputClass, Notice, Panel, primaryButtonClass, relativeTime, secondaryButtonClass, dangerButtonClass } from "../ui";
 import { pickDriveFiles } from "./googlePicker";
+import { KeepPrivate } from "./KeepPrivate";
 
 export interface Connector {
   id: string;
@@ -59,6 +60,7 @@ export function ConnectionsPanel({
   const [showS3, setShowS3] = useState(false);
   const [s3, setS3] = useState({ bucket: "", region: "us-east-1", endpoint: "", access_key_id: "", secret_access_key: "" });
   const [importForm, setImportForm] = useState({ connector_id: "", location: "", label: "" });
+  const [keepPrivate, setKeepPrivate] = useState(false);
   // Files chosen in Google's Picker for the selected Drive connection.
   const [picked, setPicked] = useState<PickedDriveFile[]>([]);
   const [version, setVersion] = useState(0);
@@ -170,10 +172,15 @@ export function ConnectionsPanel({
         connector_id: connector.id,
         ...(connector.provider === "google_drive" ? { files: picked } : { location: importForm.location }),
         label: importForm.label || null,
+        keep_private: keepPrivate,
       });
       setImportForm((current) => ({ ...current, location: "", label: "" }));
       setPicked([]);
-      setMessage({ tone: "success", text: "Import started. Files are copied in the background." });
+      setKeepPrivate(false);
+      setMessage({
+        tone: "success",
+        text: "Import started. The import agent is copying the files in now; follow along below or on the Agents tab.",
+      });
       onImportChanged();
     } catch (err) {
       setMessage({ tone: "error", text: (err as Error).message });
@@ -328,6 +335,7 @@ export function ConnectionsPanel({
               value={importForm.label}
               onChange={(e) => setImportForm({ ...importForm, label: e.target.value })}
             />
+            <KeepPrivate checked={keepPrivate} onChange={setKeepPrivate} />
             <div className="md:col-span-2">
               <button
                 type="submit"

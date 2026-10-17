@@ -18,6 +18,7 @@ const INTERESTS: Record<string, string> = {
   auto_listing: "Auto-listing & licensing revenue",
   mcp: "MCP / API access for our agents",
   own_model: "Using our own AI model",
+  private_vault: "Private Vault & client links",
 };
 
 const COMPANY_SIZES = new Set(["1-49", "50-249", "250-999", "1000-4999", "5000+"]);

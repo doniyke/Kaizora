@@ -52,6 +52,23 @@ test("nothing is listed before its first audit", () => {
   assert.match(decision.reason, /audit/);
 });
 
+test("Private Vault and private files are never listed, even by hand", () => {
+  const manual = { auto_list_enabled: true, auto_list_threshold: 0, manual: true };
+  const vault = decideAutoList(strong, { ...manual, vault_mode: true });
+  assert.equal(vault.action, "skip");
+  assert.match(vault.reason, /Vault/);
+  const hidden = decideAutoList({ ...strong, is_private: true }, manual);
+  assert.equal(hidden.action, "skip");
+  assert.match(hidden.reason, /private/);
+  assert.equal(decideAutoList(strong, { ...on, vault_mode: true }).action, "skip");
+});
+
+test("an unlisted asset comes back only by hand", () => {
+  const unlisted = { ...strong, listing_status: "unlisted" };
+  assert.equal(decideAutoList(unlisted, on).action, "skip");
+  assert.equal(decideAutoList(unlisted, { ...on, manual: true }).action, "list");
+});
+
 test("accepted audit flags stop blocking, rights flags never do", () => {
   const accepted = { ...strong, audit_acknowledged_at: "2026-10-06T00:00:00Z" };
   assert.equal(decideAutoList({ ...accepted, health: "flagged" }, on).action, "list");

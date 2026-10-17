@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
+import { kickWorker } from "@/lib/agency/kick";
 import { registerUploads, type UploadedFile } from "@/lib/agency/library";
 
 const MAX_FILES_PER_CALL = 1000;
@@ -27,6 +28,7 @@ export async function POST(
 
   try {
     const queued = await registerUploads(auth.userId, id, files);
+    if (queued > 0) kickWorker();
     return NextResponse.json({ queued });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 404 });

@@ -1,5 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { sendAgencyAccessGrantedEmail } from "@/lib/email";
+import { createNotification } from "@/lib/notifications";
 import { isSuperadminUserId } from "@/lib/superadminServer";
 import { userIdFromAuthHeader } from "@/lib/decisionLayerHistory";
 import { AGENCY_ACCOUNT_COLUMNS, isUuid } from "@/lib/agency/access";
@@ -7,6 +9,22 @@ import { AGENCY_ACCOUNT_COLUMNS, isUuid } from "@/lib/agency/access";
 async function requireSuperadmin(req: NextRequest): Promise<string | null> {
   const userId = await userIdFromAuthHeader(req.headers.get("authorization"));
   return userId && (await isSuperadminUserId(userId)) ? userId : null;
+}
+
+/** Tell someone their Agency Library is ready: an email and an in-app notification. */
+function welcomeToAgency(userId: string, organizationName: string | null) {
+  after(async () => {
+    await createNotification({
+      user_id: userId,
+      type: "agency_access_granted",
+      title: "Your Agency Library is ready",
+      body: "Import your files and the agents will tag, score and audit them.",
+      link: "/agency",
+    });
+    const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const email = data?.user?.email;
+    if (email) await sendAgencyAccessGrantedEmail({ to: email, organizationName });
+  });
 }
 
 /** Auth has no lookup by email; page through users. Fine for a rare admin action. */
@@ -109,6 +127,12 @@ export async function POST(req: NextRequest) {
   const profileProblem = await ensureProfile(userId);
   if (profileProblem) return NextResponse.json({ error: profileProblem }, { status: 500 });
 
+  const { data: before } = await supabaseAdmin
+    .from("agency_accounts")
+    .select("status")
+    .eq("user_id", userId)
+    .maybeSingle();
+
   const { data, error } = await supabaseAdmin
     .from("agency_accounts")
     .upsert(
@@ -129,6 +153,8 @@ export async function POST(req: NextRequest) {
   if (lead) {
     await supabaseAdmin.from("enterprise_leads").update({ status: "won", user_id: userId }).eq("id", lead.id);
   }
+  // Only the first grant (or a reactivation) gets the welcome, not every re-save.
+  if (before?.status !== "active") welcomeToAgency(userId, data.organization_name ?? null);
   return NextResponse.json({ account: data });
 }
 
@@ -155,8 +181,17 @@ export async function PATCH(req: NextRequest) {
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
     }
+    const { data: before } = await supabaseAdmin
+      .from("agency_accounts")
+      .select("status, organization_name")
+      .eq("user_id", body.user_id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("agency_accounts").update(updates).eq("user_id", body.user_id);
-    return error ? NextResponse.json({ error: error.message }, { status: 500 }) : NextResponse.json({ ok: true });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (before && before.status !== "active" && updates.status === "active") {
+      welcomeToAgency(body.user_id, before.organization_name ?? null);
+    }
+    return NextResponse.json({ ok: true });
   }
 
   return NextResponse.json({ error: "Unknown change." }, { status: 400 });

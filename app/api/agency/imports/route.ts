@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
 import { normalizePickedFiles } from "@/lib/agency/connectors/pickedFiles";
+import { kickWorker } from "@/lib/agency/kick";
 import { createImport, listImports } from "@/lib/agency/library";
 
 /** GET /api/agency/imports — recent imports with progress counters. */
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
  *   key prefix; listing starts in the background straight away.
  * { source: "google_drive", connector_id, files } — the files the client
  *   chose in Google's Picker (drive.file can't reach inside a folder).
+ *
+ * Any of them can carry keep_private: client or NDA work, never listed.
  */
 export async function POST(req: NextRequest) {
   const auth = await requireAgencyAccount(req);
@@ -59,7 +62,9 @@ export async function POST(req: NextRequest) {
       connectorId: source === "upload" ? null : body.connector_id,
       sourceConfig,
       label: label || null,
+      keepPrivate: body.keep_private === true,
     });
+    if (source !== "upload") kickWorker();
     return NextResponse.json({ import: created });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 400 });

@@ -3,9 +3,20 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { agencyFetch } from "@/lib/agency/client";
+import { agencyFetch, postJson } from "@/lib/agency/client";
 import { USAGE_RIGHTS_FLAGS } from "@/lib/agency/classification";
-import { EmptyState, HealthBadge, inputClass, Notice, ScoreBadge, secondaryButtonClass } from "../ui";
+import { AddToCollectionDialog } from "../collections/AddToCollection";
+import { useAgency } from "../context";
+import {
+  dangerButtonClass,
+  EmptyState,
+  HealthBadge,
+  inputClass,
+  Notice,
+  primaryButtonClass,
+  ScoreBadge,
+  secondaryButtonClass,
+} from "../ui";
 import { AssetDrawer } from "./AssetDrawer";
 
 interface LibraryCard {
@@ -18,6 +29,7 @@ interface LibraryCard {
   score: number | null;
   health: string;
   listing_status: string;
+  is_private: boolean;
   status: string;
   thumbnail_url: string | null;
   source_path: string;
@@ -31,7 +43,44 @@ interface LibraryPage {
 }
 
 const PAGE_SIZE = 48;
-const FILTER_KEYS = ["q", "modality", "rights", "health", "listing", "min_score", "sort", "tag", "folder", "status"] as const;
+const FILTER_KEYS = [
+  "q",
+  "modality",
+  "rights",
+  "health",
+  "listing",
+  "visibility",
+  "min_score",
+  "sort",
+  "tag",
+  "folder",
+  "status",
+  "import",
+] as const;
+
+const CHIP_LABELS: Record<string, (value: string) => string> = {
+  tag: (value) => `Tag: ${value}`,
+  folder: (value) => `Folder: ${value}`,
+  status: (value) => `Status: ${value}`,
+  import: () => "From one import",
+};
+
+type BulkAction = "private" | "listable" | "list" | "unlist" | "reanalyze" | "delete";
+
+interface BulkResult {
+  done: number;
+  skipped: number;
+  reasons: string[];
+}
+
+const BULK_DONE: Record<BulkAction, (count: number) => string> = {
+  private: (n) => `Marked ${n} private. Any that were listed are off the marketplace.`,
+  listable: (n) => `${n} no longer private.`,
+  list: (n) => `Queued ${n} for listing.`,
+  unlist: (n) => `Took ${n} off the marketplace.`,
+  reanalyze: (n) => `Queued ${n} for re-analysis.`,
+  delete: (n) => `Deleted ${n}.`,
+};
 
 const MODALITY_ICONS: Record<string, string> = {
   image: "🖼",
@@ -46,11 +95,18 @@ function LibraryBrowser() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { account } = useAgency();
   const [assets, setAssets] = useState<LibraryCard[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  // ?asset=<id> (from the Agents feed) opens that file straight away.
+  const [selected, setSelected] = useState<string | null>(searchParams.get("asset"));
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
+  const [collecting, setCollecting] = useState(false);
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
 
   const filters = useMemo(() => {
@@ -137,7 +193,48 @@ function LibraryBrowser() {
     </label>
   );
 
-  const activeChips = (["tag", "folder", "status"] as const).filter((key) => filters[key]);
+  const activeChips = (["tag", "folder", "status", "import"] as const).filter((key) => filters[key]);
+
+  const togglePicked = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
+
+  const runBulk = async (action: BulkAction) => {
+    const ids = Array.from(picked);
+    if (
+      action === "delete" &&
+      !window.confirm(`Delete ${ids.length} ${ids.length === 1 ? "file" : "files"} and their stored copies? This can't be undone.`)
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    setBulkNotice(null);
+    try {
+      const result = await postJson<BulkResult>("/api/agency/library/bulk", { action, ids });
+      const skipped =
+        result.skipped > 0
+          ? ` ${result.skipped} skipped${result.reasons.length ? `: ${result.reasons.join(" ")}` : "."}`
+          : "";
+      setBulkNotice({
+        tone: result.done > 0 ? "success" : "info",
+        text: `${result.done > 0 ? BULK_DONE[action](result.done) : "Nothing changed."}${skipped}`,
+      });
+      setPicked(new Set());
+      await reload();
+    } catch (err) {
+      setBulkNotice({ tone: "error", text: (err as Error).message });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -182,7 +279,13 @@ function LibraryBrowser() {
           ["", "Listed or not"],
           ["listed", "Listed"],
           ["not_listed", "Not listed"],
+          ["unlisted", "Unlisted"],
           ["blocked", "Held for review"],
+        ])}
+        {select("visibility", "Privacy", [
+          ["", "Private or not"],
+          ["private", "Private only"],
+          ["listable", "Not private"],
         ])}
         {select("sort", "Sort", [
           ["", "Newest"],
@@ -200,17 +303,45 @@ function LibraryBrowser() {
               onClick={() => setFilter(key, null)}
               className="rounded-full border border-red-500/40 px-3 py-1 text-xs text-red-200 hover:bg-red-500/10"
             >
-              {key}: {filters[key]} ✕
+              {CHIP_LABELS[key](filters[key])} <span aria-hidden>✕</span>
+              <span className="sr-only">(remove filter)</span>
             </button>
           ))}
         </div>
       )}
 
-      <p className="text-xs text-gray-500" aria-live="polite">
-        {loading && assets.length === 0 ? "Loading…" : `${total.toLocaleString()} ${total === 1 ? "asset" : "assets"}`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-gray-500" aria-live="polite">
+          {loading && assets.length === 0 ? "Loading…" : `${total.toLocaleString("en-US")} ${total === 1 ? "asset" : "assets"}`}
+          {selecting && ` · ${picked.size.toLocaleString("en-US")} selected`}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {selecting && assets.length > 0 && (
+            <button
+              type="button"
+              className="text-xs text-gray-400 hover:text-white"
+              onClick={() =>
+                setPicked((current) =>
+                  current.size === assets.length ? new Set() : new Set(assets.map((asset) => asset.id)),
+                )
+              }
+            >
+              {picked.size === assets.length ? "Clear selection" : `Select all ${assets.length.toLocaleString("en-US")} shown`}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`${secondaryButtonClass} px-3 py-1 text-xs`}
+            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            aria-pressed={selecting}
+          >
+            {selecting ? "Done selecting" : "Select"}
+          </button>
+        </div>
+      </div>
 
       {error && <Notice tone="error">{error}</Notice>}
+      {bulkNotice && <Notice tone={bulkNotice.tone}>{bulkNotice.text}</Notice>}
 
       {loading && assets.length === 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -222,12 +353,17 @@ function LibraryBrowser() {
         <EmptyState title="No assets match">Try clearing a filter, or import more of your library.</EmptyState>
       ) : (
         <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 ${loading ? "opacity-60" : ""}`}>
-          {assets.map((asset) => (
+          {assets.map((asset) => {
+            const isPicked = picked.has(asset.id);
+            return (
             <button
               key={asset.id}
               type="button"
-              onClick={() => setSelected(asset.id)}
-              className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-left transition-colors hover:border-red-500/50 focus:border-red-500 focus:outline-none"
+              onClick={() => (selecting ? togglePicked(asset.id) : setSelected(asset.id))}
+              aria-pressed={selecting ? isPicked : undefined}
+              className={`group overflow-hidden rounded-2xl border bg-white/[0.03] text-left transition-colors focus:border-red-500 focus:outline-none ${
+                isPicked ? "border-red-500 ring-1 ring-red-500" : "border-white/10 hover:border-red-500/50"
+              }`}
             >
               <div className="relative flex aspect-square items-center justify-center bg-black/50">
                 {asset.thumbnail_url ? (
@@ -243,9 +379,26 @@ function LibraryBrowser() {
                     {asset.status === "failed" ? "Failed" : "Analyzing…"}
                   </span>
                 )}
-                {asset.listing_status === "listed" && (
-                  <span className="absolute right-2 top-2 rounded-full bg-red-500/90 px-2 py-0.5 text-[10px] text-white">Listed</span>
+                {selecting && (
+                  <span
+                    className={`absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-md border text-[11px] ${
+                      isPicked ? "border-red-500 bg-red-500 text-white" : "border-white/40 bg-black/60 text-transparent"
+                    }`}
+                    aria-hidden
+                  >
+                    ✓
+                  </span>
                 )}
+                <span className="absolute right-2 top-2 flex flex-col items-end gap-1">
+                  {asset.listing_status === "listed" && (
+                    <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-[10px] text-white">Listed</span>
+                  )}
+                  {asset.is_private && (
+                    <span className="rounded-full bg-sky-950/90 px-2 py-0.5 text-[10px] text-sky-100" title="Client work: never listed">
+                      <span aria-hidden>🔒 </span>Private
+                    </span>
+                  )}
+                </span>
               </div>
               <div className="space-y-1.5 p-2.5">
                 <p className="truncate text-xs text-white">{asset.title || asset.file_name}</p>
@@ -261,7 +414,8 @@ function LibraryBrowser() {
                 {asset.health !== "ok" && <HealthBadge health={asset.health} />}
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -273,11 +427,57 @@ function LibraryBrowser() {
         </div>
       )}
 
+      {selecting && picked.size > 0 && (
+        <div className="sticky bottom-3 z-40 flex flex-wrap items-center gap-2 rounded-2xl border border-white/15 bg-[#0b0f17]/95 p-3 shadow-[0_10px_40px_rgba(0,0,0,0.5)] backdrop-blur">
+          <p className="mr-auto text-sm text-white">
+            {picked.size.toLocaleString("en-US")} selected
+          </p>
+          <button type="button" className={primaryButtonClass} disabled={bulkBusy} onClick={() => setCollecting(true)}>
+            Add to collection
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("private")}>
+            Mark private
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("listable")}>
+            Make listable
+          </button>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            disabled={bulkBusy || account.vault_mode}
+            title={account.vault_mode ? "Private Vault is on, so nothing is listed." : undefined}
+            onClick={() => runBulk("list")}
+          >
+            List
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("unlist")}>
+            Unlist
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("reanalyze")}>
+            Re-analyze
+          </button>
+          <button type="button" className={dangerButtonClass} disabled={bulkBusy} onClick={() => runBulk("delete")}>
+            Delete
+          </button>
+        </div>
+      )}
+
+      {collecting && (
+        <AddToCollectionDialog
+          assetIds={Array.from(picked)}
+          onClose={() => setCollecting(false)}
+          onDone={(message) => setBulkNotice({ tone: "success", text: message })}
+        />
+      )}
+
       {selected && (
         <AssetDrawer
           key={selected}
           assetId={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            if (searchParams.get("asset")) setFilter("asset", null);
+          }}
           onChanged={reload}
           onFilterTag={(tag) => {
             setSelected(null);

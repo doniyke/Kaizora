@@ -12,7 +12,9 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { loadAgencyAccount } from "@/lib/agency/access";
 import { apiKeyFromHeaders, hashApiKey, type ApiKeyScope } from "@/lib/agency/apiKeys";
+import { agentsOverview } from "@/lib/agency/agents";
 import { USAGE_RIGHTS_FLAGS } from "@/lib/agency/classification";
+import { kickWorker } from "@/lib/agency/kick";
 import {
   auditReport,
   createImport,
@@ -22,6 +24,8 @@ import {
   requestAnalysis,
   requestListing,
   searchLibrary,
+  setPrivacy,
+  unlistAssets,
 } from "@/lib/agency/library";
 
 interface McpAuth {
@@ -75,7 +79,7 @@ function buildServer(auth: McpAuth): McpServer {
     {
       title: "Search the asset library",
       description:
-        "Search the agency's asset library by text and filters. Returns assets with their Decision Layer score (0-100), content type, tags, usage-rights flags, audit health and listing status.",
+        "Search the agency's asset library by text and filters. Returns assets with their Decision Layer score (0-100), content type, tags, usage-rights flags, audit health, listing status and whether they are private (client work, never listed).",
       inputSchema: {
         query: z.string().optional().describe("Free text: title, description, tags, folder names"),
         modality: z.enum(["image", "video", "audio", "text", "document", "other"]).optional(),
@@ -88,6 +92,11 @@ function buildServer(auth: McpAuth): McpServer {
         folder: z.string().optional().describe("A folder name from the original archive or drive"),
         min_score: z.number().min(0).max(100).optional(),
         health: z.enum(["unchecked", "ok", "repaired", "flagged"]).optional(),
+        listing: z.enum(["not_listed", "listed", "unlisted", "blocked", "failed"]).optional(),
+        visibility: z
+          .enum(["private", "listable"])
+          .optional()
+          .describe("'private' for client work that is never listed, 'listable' for the rest"),
         sort: z.enum(["newest", "score", "name"]).optional(),
         limit: z.number().int().min(1).max(100).optional(),
         offset: z.number().int().min(0).optional(),
@@ -105,6 +114,8 @@ function buildServer(auth: McpAuth): McpServer {
         folder: args.folder,
         minScore: args.min_score,
         health: args.health,
+        listingStatus: args.listing,
+        visibility: args.visibility,
         sort: args.sort,
         limit: args.limit ?? 25,
         offset: args.offset,
@@ -186,9 +197,13 @@ function buildServer(auth: McpAuth): McpServer {
           .optional()
           .describe("Dropbox folder path or S3 key prefix. Empty for everything."),
         label: z.string().max(120).optional(),
+        keep_private: z
+          .boolean()
+          .optional()
+          .describe("Client or NDA work: every file from this import is private and never listed"),
       },
     },
-    async ({ connector_id, provider, location, label }) => {
+    async ({ connector_id, provider, location, label, keep_private }) => {
       if (!allowed("library:write")) return denied("library:write");
       const sourceConfig = provider === "dropbox" ? { path: location ?? "" } : { prefix: location ?? "" };
       try {
@@ -197,7 +212,9 @@ function buildServer(auth: McpAuth): McpServer {
           connectorId: connector_id,
           sourceConfig,
           label: label ?? null,
+          keepPrivate: keep_private ?? false,
         });
+        kickWorker();
         return json({ import: created, next: "Poll list_imports for progress." });
       } catch (error) {
         return failure((error as Error).message);
@@ -216,6 +233,7 @@ function buildServer(auth: McpAuth): McpServer {
     async ({ asset_id }) => {
       if (!allowed("decision:run")) return denied("decision:run");
       const queued = await requestAnalysis(auth.ownerId, asset_id);
+      if (queued) kickWorker();
       return queued
         ? json({ queued: true, asset_id, next: "Call get_asset in a minute or two for the new score." })
         : failure("No asset with that id in this library.");
@@ -227,15 +245,63 @@ function buildServer(auth: McpAuth): McpServer {
     {
       title: "List an asset on the marketplace",
       description:
-        "Create a marketplace listing for a library asset: the Commerce Intake Agent writes the title, description and price, then it goes through moderation. Assets with usage-rights flags, unresolved audit problems or duplicates are refused.",
+        "Create a marketplace listing for a library asset: the Commerce Intake Agent writes the title, description and price, then it goes through moderation. An asset that was unlisted is shown again instead. Refused, with the reason, for private assets, when Private Vault is on, and for assets with usage-rights flags, unresolved audit problems or duplicates.",
       inputSchema: { asset_id: z.string().uuid() },
     },
     async ({ asset_id }) => {
       if (!allowed("listings:write")) return denied("listings:write");
-      const queued = await requestListing(auth.ownerId, asset_id);
-      return queued
-        ? json({ queued: true, asset_id, next: "Call get_asset shortly; listing_status and listing_note show the outcome." })
-        : failure("No asset with that id in this library.");
+      const outcome = await requestListing(auth.ownerId, asset_id);
+      if (!outcome.ok) return failure(outcome.error);
+      kickWorker();
+      return json({ queued: true, asset_id, next: "Call get_asset shortly; listing_status and listing_note show the outcome." });
+    },
+  );
+
+  server.registerTool(
+    "unlist_asset",
+    {
+      title: "Take an asset off the marketplace",
+      description:
+        "Hide an asset's marketplace listing. The listing is kept, so list_asset_on_marketplace shows it again later. The auto-list agent won't relist it on its own.",
+      inputSchema: { asset_id: z.string().uuid() },
+    },
+    async ({ asset_id }) => {
+      if (!allowed("listings:write")) return denied("listings:write");
+      const count = await unlistAssets(auth.ownerId, [asset_id]);
+      return count > 0 ? json({ unlisted: true, asset_id }) : failure("That asset isn't listed.");
+    },
+  );
+
+  server.registerTool(
+    "set_asset_privacy",
+    {
+      title: "Mark assets private or listable",
+      description:
+        "Private assets are client or NDA work: never listed, and taken off the marketplace if they are listed now. Listable assets go back to the normal auto-list rules.",
+      inputSchema: {
+        asset_ids: z.array(z.string().uuid()).min(1).max(500),
+        private: z.boolean(),
+      },
+    },
+    async ({ asset_ids, private: isPrivate }) => {
+      if (!allowed("library:write")) return denied("library:write");
+      const updated = await setPrivacy(auth.ownerId, asset_ids, isPrivate);
+      return json({ updated, private: isPrivate });
+    },
+  );
+
+  server.registerTool(
+    "get_agent_activity",
+    {
+      title: "What the agents are doing",
+      description:
+        "Status of the library's agents (import, Decision Layer, audit, listing): what is running and queued now, what finished in the last 24 hours, and a feed of recent results and failures.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      if (!allowed("library:read")) return denied("library:read");
+      return json(await agentsOverview(auth.ownerId));
     },
   );
 

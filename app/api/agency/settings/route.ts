@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { AGENCY_ACCOUNT_COLUMNS, requireAgencyAccount } from "@/lib/agency/access";
+import { kickWorker } from "@/lib/agency/kick";
+import { queueAutoListBacklog, unlistAssets } from "@/lib/agency/library";
 
-/** PATCH /api/agency/settings — auto-list and audit settings for this account. */
+/**
+ * PATCH /api/agency/settings — auto-list, audit and Private Vault settings.
+ *
+ * Turning Private Vault on also turns auto-list off and takes everything
+ * already listed off the marketplace. Turning auto-list on (or lowering the
+ * threshold) queues the files already in the library that now qualify.
+ */
 export async function PATCH(req: NextRequest) {
   const auth = await requireAgencyAccount(req);
   if (!auth.ok) return auth.response;
@@ -10,7 +18,21 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const updates: Record<string, unknown> = {};
 
-  if (typeof body.auto_list_enabled === "boolean") updates.auto_list_enabled = body.auto_list_enabled;
+  const vaultOn = body.vault_mode === true && !auth.account.vault_mode;
+  if (typeof body.vault_mode === "boolean") updates.vault_mode = body.vault_mode;
+  const vaultAfter = typeof body.vault_mode === "boolean" ? body.vault_mode : auth.account.vault_mode;
+
+  if (typeof body.auto_list_enabled === "boolean") {
+    if (body.auto_list_enabled && vaultAfter) {
+      return NextResponse.json(
+        { error: "Private Vault is on, so nothing can be listed. Turn it off first." },
+        { status: 409 },
+      );
+    }
+    updates.auto_list_enabled = body.auto_list_enabled;
+  }
+  if (vaultOn) updates.auto_list_enabled = false;
+
   if (body.auto_list_threshold !== undefined) {
     const threshold = Math.trunc(Number(body.auto_list_threshold));
     // Below 50 the Decision Layer itself says "not market ready".
@@ -41,5 +63,29 @@ export async function PATCH(req: NextRequest) {
     .select(AGENCY_ACCOUNT_COLUMNS)
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ account: data });
+
+  let unlisted = 0;
+  let queued = 0;
+  try {
+    if (vaultOn) {
+      unlisted = await unlistAssets(auth.userId, "all", "Private Vault is on, so it was taken off the marketplace.");
+    }
+    const autoListTurnedOn = updates.auto_list_enabled === true && !auth.account.auto_list_enabled;
+    const thresholdLowered =
+      typeof updates.auto_list_threshold === "number" && updates.auto_list_threshold < auth.account.auto_list_threshold;
+    if (data.auto_list_enabled && !data.vault_mode && (autoListTurnedOn || thresholdLowered)) {
+      queued = await queueAutoListBacklog(auth.userId);
+      if (queued > 0) kickWorker();
+    }
+  } catch (followUpError) {
+    // The setting is saved; say what didn't follow from it.
+    return NextResponse.json({
+      account: data,
+      unlisted,
+      queued_for_listing: queued,
+      warning: `Saved, but ${(followUpError as Error).message}`,
+    });
+  }
+
+  return NextResponse.json({ account: data, unlisted, queued_for_listing: queued });
 }

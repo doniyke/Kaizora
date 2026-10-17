@@ -2,13 +2,15 @@
 // MCP server so an enterprise's agents see exactly what its people see.
 
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { loadAgencyAccount } from "@/lib/agency/access";
 import { USAGE_RIGHTS_FLAGS } from "@/lib/agency/classification";
-import { enqueueJobs, JOB_PRIORITY } from "@/lib/agency/jobs";
+import { enqueueJobs, JOB_PRIORITY, type NewJob } from "@/lib/agency/jobs";
+import { decideAutoList } from "@/lib/agency/listingRules";
 import { LIBRARY_ASSET_COLUMNS, routeToAutoList, type LibraryAssetRow } from "@/lib/agency/analyze";
 import { removeObjects, signedUrl, signedUrls } from "@/lib/agency/storage";
 
 export const LIBRARY_LIST_COLUMNS =
-  "id, title, file_name, modality, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, score, score_verdict, health, listing_status, listing_note, listed_asset_id, status, status_detail, thumbnail_path, size_bytes, width, height, duration_seconds, source, source_path, import_id, audit_acknowledged_at, created_at";
+  "id, title, file_name, modality, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, score, score_verdict, health, listing_status, listing_note, listed_asset_id, is_private, status, status_detail, thumbnail_path, size_bytes, width, height, duration_seconds, source, source_path, import_id, audit_acknowledged_at, created_at";
 
 export interface LibraryFilters {
   q?: string | null;
@@ -23,6 +25,8 @@ export interface LibraryFilters {
   listingStatus?: string | null;
   status?: string | null;
   importId?: string | null;
+  /** private: client work only; listable: everything else. */
+  visibility?: "private" | "listable" | null;
   sort?: "newest" | "score" | "name" | null;
   limit?: number | null;
   offset?: number | null;
@@ -30,7 +34,7 @@ export interface LibraryFilters {
 
 const MODALITIES = new Set(["image", "video", "audio", "text", "document", "other"]);
 const HEALTH = new Set(["unchecked", "ok", "repaired", "flagged"]);
-const LISTING = new Set(["not_listed", "listed", "blocked", "failed"]);
+const LISTING = new Set(["not_listed", "listed", "unlisted", "blocked", "failed"]);
 const STATUS = new Set(["queued", "processing", "ready", "failed"]);
 
 /** PostgREST array literals need quoting when a value has commas, braces or quotes. */
@@ -71,6 +75,8 @@ export async function searchLibrary(ownerId: string, filters: LibraryFilters) {
   if (filters.listingStatus && LISTING.has(filters.listingStatus)) query = query.eq("listing_status", filters.listingStatus);
   if (filters.status && STATUS.has(filters.status)) query = query.eq("status", filters.status);
   if (filters.importId) query = query.eq("import_id", filters.importId);
+  if (filters.visibility === "private") query = query.eq("is_private", true);
+  else if (filters.visibility === "listable") query = query.eq("is_private", false);
 
   if (filters.sort === "score") query = query.order("score", { ascending: false, nullsFirst: false }).order("id");
   else if (filters.sort === "name") query = query.order("title", { ascending: true }).order("id");
@@ -126,7 +132,7 @@ export async function getLibraryAsset(ownerId: string, assetId: string) {
 }
 
 export async function libraryOverview(ownerId: string) {
-  const [stats, imports, recentEvents] = await Promise.all([
+  const [stats, imports, recentEvents, collections, apiKeys] = await Promise.all([
     supabaseAdmin.rpc("agency_library_stats", { p_owner: ownerId }).then(({ data }) => data ?? {}),
     listImports(ownerId, 5),
     supabaseAdmin
@@ -135,18 +141,66 @@ export async function libraryOverview(ownerId: string) {
       .eq("owner_id", ownerId)
       .gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
       .then(({ count }) => count ?? 0),
+    supabaseAdmin
+      .from("library_collections")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", ownerId)
+      .then(({ count }) => count ?? 0),
+    supabaseAdmin
+      .from("enterprise_api_keys")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", ownerId)
+      .is("revoked_at", null)
+      .then(({ count }) => count ?? 0),
   ]);
-  return { stats, imports, audit_events_last_7_days: recentEvents };
+  return {
+    stats,
+    imports,
+    audit_events_last_7_days: recentEvents,
+    collections,
+    api_keys: apiKeys,
+  };
 }
 
+export interface ImportProgress {
+  total: number;
+  ready: number;
+  in_progress: number;
+  failed: number;
+  audited: number;
+}
+
+/** Recent imports, each with how far its files have got: analyzed, audited. */
 export async function listImports(ownerId: string, limit = 20) {
   const { data } = await supabaseAdmin
     .from("library_imports")
-    .select("id, source, label, status, files_discovered, files_ingested, files_duplicate, files_skipped, files_failed, bytes_ingested, error, created_at, completed_at, connector_id, source_config")
+    .select("id, source, label, status, keep_private, files_discovered, files_ingested, files_duplicate, files_skipped, files_failed, bytes_ingested, error, created_at, completed_at, connector_id, source_config")
     .eq("owner_id", ownerId)
     .order("created_at", { ascending: false })
     .limit(Math.min(Math.max(limit, 1), 100));
-  return data ?? [];
+  const imports = data ?? [];
+  if (imports.length === 0) return [];
+
+  const { data: counts } = await supabaseAdmin.rpc("library_import_asset_counts", {
+    p_owner: ownerId,
+    p_import_ids: imports.map((row) => row.id),
+  });
+  const byImport = new Map<string, ImportProgress>(
+    ((counts ?? []) as Array<ImportProgress & { import_id: string }>).map((row) => [
+      row.import_id,
+      {
+        total: Number(row.total),
+        ready: Number(row.ready),
+        in_progress: Number(row.in_progress),
+        failed: Number(row.failed),
+        audited: Number(row.audited),
+      },
+    ]),
+  );
+  return imports.map((row) => ({
+    ...row,
+    progress: byImport.get(row.id) ?? { total: 0, ready: 0, in_progress: 0, failed: 0, audited: 0 },
+  }));
 }
 
 const REPORT_EVENT_LIMIT = 5000;
@@ -233,12 +287,147 @@ export async function requestAudit(ownerId: string, assetId: string): Promise<bo
   return true;
 }
 
-export async function requestListing(ownerId: string, assetId: string): Promise<boolean> {
-  if (!(await ownsAsset(ownerId, assetId))) return false;
-  await enqueueJobs([
-    { owner_id: ownerId, kind: "auto_list", library_asset_id: assetId, payload: { manual: true } },
+export type ListingRequest =
+  | { ok: true; queued: true }
+  | { ok: false; reason: "not_found" | "not_allowed"; error: string };
+
+/**
+ * "List on marketplace", asked for by a person or their agent. Private Vault
+ * and private files are refused here, with the reason, rather than queued
+ * and quietly skipped.
+ */
+export async function requestListing(ownerId: string, assetId: string): Promise<ListingRequest> {
+  const [{ data }, account] = await Promise.all([
+    supabaseAdmin
+      .from("library_assets")
+      .select(LIBRARY_ASSET_COLUMNS)
+      .eq("id", assetId)
+      .eq("owner_id", ownerId)
+      .maybeSingle(),
+    loadAgencyAccount(ownerId),
   ]);
-  return true;
+  if (!data || !account) return { ok: false, reason: "not_found", error: "Asset not found." };
+
+  const asset = data as unknown as LibraryAssetRow;
+  const decision = decideAutoList(asset, {
+    auto_list_enabled: true,
+    auto_list_threshold: 0,
+    vault_mode: account.vault_mode,
+    manual: true,
+  });
+  if (decision.action !== "list") return { ok: false, reason: "not_allowed", error: decision.reason };
+
+  await enqueueJobs([
+    { owner_id: ownerId, kind: "auto_list", library_asset_id: assetId, payload: { manual: true }, priority: JOB_PRIORITY.auto_list - 10 },
+  ]);
+  return { ok: true, queued: true };
+}
+
+/**
+ * Take listings off the marketplace. The listing itself is kept (hidden),
+ * so listing again later shows it again rather than creating a second one.
+ */
+export async function unlistAssets(
+  ownerId: string,
+  assetIds: string[] | "all",
+  note = "Unlisted. It's off the marketplace; list it again any time.",
+): Promise<number> {
+  if (assetIds !== "all" && assetIds.length === 0) return 0;
+  const listed = () => {
+    const query = supabaseAdmin
+      .from("library_assets")
+      .select("id, listed_asset_id")
+      .eq("owner_id", ownerId)
+      .eq("listing_status", "listed");
+    return (assetIds === "all" ? query : query.in("id", assetIds)).limit(500);
+  };
+
+  let unlisted = 0;
+  for (;;) {
+    const { data, error } = await listed();
+    if (error) throw new Error(error.message);
+    const rows = data ?? [];
+    if (rows.length === 0) break;
+
+    const listingIds = rows.map((row) => row.listed_asset_id).filter((id): id is string => Boolean(id));
+    if (listingIds.length > 0) {
+      const { error: hideError } = await supabaseAdmin
+        .from("assets")
+        .update({ is_public: false })
+        .eq("owner_id", ownerId)
+        .in("id", listingIds);
+      if (hideError) throw new Error(`Could not hide the listings: ${hideError.message}`);
+    }
+    await supabaseAdmin
+      .from("library_assets")
+      .update({ listing_status: "unlisted", listing_note: note })
+      .eq("owner_id", ownerId)
+      .in("id", rows.map((row) => row.id));
+    unlisted += rows.length;
+    // The query keeps matching "listed" rows, so the next round gets the next 500.
+    if (assetIds !== "all" || rows.length < 500) break;
+  }
+  return unlisted;
+}
+
+/** Mark files private (client work: never listed) or listable again. */
+export async function setPrivacy(ownerId: string, assetIds: string[], isPrivate: boolean): Promise<number> {
+  if (assetIds.length === 0) return 0;
+  const { data, error } = await supabaseAdmin
+    .from("library_assets")
+    .update({ is_private: isPrivate })
+    .eq("owner_id", ownerId)
+    .in("id", assetIds)
+    .select(LIBRARY_ASSET_COLUMNS);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as unknown as LibraryAssetRow[];
+
+  if (isPrivate) {
+    // Private means off the marketplace too, not only "don't list it again".
+    await unlistAssets(
+      ownerId,
+      rows.filter((row) => row.listing_status === "listed").map((row) => row.id),
+      "Marked private, so it was taken off the marketplace.",
+    );
+  } else {
+    // Listable again: auto-list may now pick up the ones that qualify.
+    for (const row of rows.filter((asset) => asset.status === "ready")) await routeToAutoList(row);
+  }
+  return rows.length;
+}
+
+const BACKLOG_PAGE = 500;
+
+/**
+ * Auto-list was just turned on, or its threshold lowered: queue everything
+ * already in the library that now qualifies, not only new files.
+ */
+export async function queueAutoListBacklog(ownerId: string): Promise<number> {
+  const account = await loadAgencyAccount(ownerId);
+  if (!account || !account.auto_list_enabled || account.vault_mode) return 0;
+
+  let queued = 0;
+  for (let offset = 0; ; offset += BACKLOG_PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from("library_assets")
+      .select("id, status, modality, score, usage_rights_flags, health, duplicate_of, listing_status, audit_acknowledged_at, is_private")
+      .eq("owner_id", ownerId)
+      .eq("status", "ready")
+      .eq("is_private", false)
+      .in("listing_status", ["not_listed", "failed"])
+      .gte("score", account.auto_list_threshold)
+      .order("id")
+      .range(offset, offset + BACKLOG_PAGE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Array<Parameters<typeof decideAutoList>[0] & { id: string }>;
+
+    const jobs: NewJob[] = rows
+      .filter((row) => decideAutoList(row, account).action === "list")
+      .map((row) => ({ owner_id: ownerId, kind: "auto_list" as const, library_asset_id: row.id }));
+    if (jobs.length > 0) queued += await enqueueJobs(jobs);
+    if (rows.length < BACKLOG_PAGE) break;
+  }
+  return queued;
 }
 
 export async function acknowledgeAudit(ownerId: string, assetId: string): Promise<boolean> {
@@ -278,6 +467,8 @@ export async function deleteLibraryAsset(ownerId: string, assetId: string): Prom
 export interface NewImport {
   source: "upload" | "google_drive" | "dropbox" | "s3";
   label?: string | null;
+  /** Client work: every file from this import is private. */
+  keepPrivate?: boolean;
   connectorId?: string | null;
   sourceConfig?: Record<string, unknown>;
 }
@@ -306,10 +497,11 @@ export async function createImport(ownerId: string, input: NewImport) {
       source: input.source,
       connector_id: input.source === "upload" ? null : input.connectorId,
       label: input.label?.trim() || null,
+      keep_private: input.keepPrivate ?? false,
       source_config: input.sourceConfig ?? {},
       status: input.source === "upload" ? "pending" : "processing",
     })
-    .select("id, source, label, status, created_at")
+    .select("id, source, label, status, keep_private, created_at")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Could not create the import.");
 
@@ -369,4 +561,63 @@ export async function registerUploads(ownerId: string, importId: string, files: 
     .eq("id", importId)
     .in("status", ["pending", "processing", "completed", "completed_with_errors"]);
   return valid.length;
+}
+
+// ── Bulk actions ────────────────────────────────────────────────────────────
+
+export const BULK_ACTIONS = ["private", "listable", "reanalyze", "list", "unlist", "delete"] as const;
+export type BulkAction = (typeof BULK_ACTIONS)[number];
+
+export const BULK_LIMIT = 500;
+
+export interface BulkResult {
+  action: BulkAction;
+  /** How many of the chosen files it applied to. */
+  done: number;
+  /** Chosen files it didn't apply to, with why (at most a few reasons). */
+  skipped: number;
+  reasons: string[];
+}
+
+/** One action over many files, from the library's select mode or an agent. */
+export async function bulkAction(ownerId: string, action: BulkAction, assetIds: string[]): Promise<BulkResult> {
+  const ids = Array.from(new Set(assetIds)).slice(0, BULK_LIMIT);
+  const result: BulkResult = { action, done: 0, skipped: 0, reasons: [] };
+  const skip = (reason: string) => {
+    result.skipped += 1;
+    if (!result.reasons.includes(reason) && result.reasons.length < 3) result.reasons.push(reason);
+  };
+
+  switch (action) {
+    case "private":
+    case "listable":
+      result.done = await setPrivacy(ownerId, ids, action === "private");
+      result.skipped = ids.length - result.done;
+      break;
+    case "unlist":
+      result.done = await unlistAssets(ownerId, ids);
+      result.skipped = ids.length - result.done;
+      if (result.skipped > 0) result.reasons.push("Only listed files can be unlisted.");
+      break;
+    case "list":
+      for (const id of ids) {
+        const outcome = await requestListing(ownerId, id);
+        if (outcome.ok) result.done += 1;
+        else skip(outcome.error);
+      }
+      break;
+    case "reanalyze":
+      for (const id of ids) {
+        if (await requestAnalysis(ownerId, id)) result.done += 1;
+        else skip("Asset not found.");
+      }
+      break;
+    case "delete":
+      for (const id of ids) {
+        if (await deleteLibraryAsset(ownerId, id)) result.done += 1;
+        else skip("Asset not found.");
+      }
+      break;
+  }
+  return result;
 }

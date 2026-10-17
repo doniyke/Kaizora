@@ -62,9 +62,24 @@ function AccountSettings() {
     setSaving(true);
     setMessage(null);
     try {
-      const { account: updated } = await postJson<{ account: AgencyAccountView }>("/api/agency/settings", form, "PATCH");
-      setAccount(updated);
-      setMessage({ tone: "success", text: "Saved." });
+      const result = await postJson<{ account: AgencyAccountView; queued_for_listing?: number; warning?: string }>(
+        "/api/agency/settings",
+        form,
+        "PATCH",
+      );
+      setAccount(result.account);
+      const queued = result.queued_for_listing ?? 0;
+      setMessage(
+        result.warning
+          ? { tone: "error", text: result.warning }
+          : {
+              tone: "success",
+              text:
+                queued > 0
+                  ? `Saved. ${queued.toLocaleString("en-US")} ${queued === 1 ? "file" : "files"} already in your library qualify and are being listed now.`
+                  : "Saved.",
+            },
+      );
     } catch (err) {
       setMessage({ tone: "error", text: (err as Error).message });
     } finally {
@@ -85,12 +100,18 @@ function AccountSettings() {
           />
         </label>
 
-        <div className="rounded-2xl border border-white/10 p-4">
+        <div className={`rounded-2xl border border-white/10 p-4 ${account.vault_mode ? "opacity-60" : ""}`}>
+          {account.vault_mode && (
+            <p className="mb-3 text-xs text-sky-200">
+              <span aria-hidden>🔒 </span>Private Vault is on, so auto-list is off. Turn the vault off to use it.
+            </p>
+          )}
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
               className="mt-1 h-4 w-4 accent-red-500"
               checked={form.auto_list_enabled}
+              disabled={account.vault_mode}
               onChange={(e) => setForm({ ...form, auto_list_enabled: e.target.checked })}
             />
             <span>
@@ -98,7 +119,8 @@ function AccountSettings() {
               <span className="mt-1 block text-xs text-gray-400">
                 The Commerce Intake Agent writes the title, description and price, and the listing goes through
                 moderation like any upload. Assets with usage-rights flags, unresolved audit problems or likely
-                duplicates are never auto-listed — they wait for you.
+                duplicates are never auto-listed — they wait for you. Turning it on also lists the files already in
+                your library that qualify.
               </span>
             </span>
           </label>
@@ -110,7 +132,7 @@ function AccountSettings() {
               max={100}
               step={1}
               value={form.auto_list_threshold}
-              disabled={!form.auto_list_enabled}
+              disabled={!form.auto_list_enabled || account.vault_mode}
               onChange={(e) => setForm({ ...form, auto_list_threshold: Number(e.target.value) })}
               className="mt-2 w-full accent-red-500 disabled:opacity-40"
             />
@@ -138,6 +160,105 @@ function AccountSettings() {
         </button>
       </form>
     </Panel>
+  );
+}
+
+function VaultSettings() {
+  const { account, setAccount } = useAgency();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  const toggle = async () => {
+    const turningOn = !account.vault_mode;
+    if (
+      turningOn &&
+      !window.confirm(
+        "Turn on Private Vault?\n\nAuto-list turns off, and anything you've listed is taken off the marketplace. The listings are kept hidden, so you can bring them back later.",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await postJson<{ account: AgencyAccountView; unlisted?: number; warning?: string }>(
+        "/api/agency/settings",
+        { vault_mode: turningOn },
+        "PATCH",
+      );
+      setAccount(result.account);
+      const unlisted = result.unlisted ?? 0;
+      setMessage(
+        result.warning
+          ? { tone: "error", text: result.warning }
+          : {
+              tone: "success",
+              text: turningOn
+                ? `Private Vault is on.${unlisted > 0 ? ` ${unlisted.toLocaleString("en-US")} ${unlisted === 1 ? "listing was" : "listings were"} taken off the marketplace.` : ""}`
+                : "Private Vault is off. Nothing is listed until you turn auto-list on or list a file yourself.",
+            },
+      );
+    } catch (err) {
+      setMessage({ tone: "error", text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div id="vault" className="scroll-mt-24">
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            Private Vault
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                account.vault_mode ? "border-sky-400/50 text-sky-100" : "border-white/15 text-gray-400"
+              }`}
+            >
+              {account.vault_mode ? "On" : "Off"}
+            </span>
+          </span>
+        }
+        description="For confidential client work: evaluate and manage the whole library without anything appearing on the marketplace."
+      >
+        <ul className="space-y-2 text-sm text-gray-300">
+          <li className="flex gap-2">
+            <span className="text-sky-300" aria-hidden>✓</span>
+            Nothing on this account is listed, by the agents or by hand. Anything listed now comes off.
+          </li>
+          <li className="flex gap-2">
+            <span className="text-sky-300" aria-hidden>✓</span>
+            Files are still tagged, scored and audited around the clock.
+          </li>
+          <li className="flex gap-2">
+            <span className="text-sky-300" aria-hidden>✓</span>
+            Audio and video are scored by one AI provider (your own model if you&apos;ve connected one, otherwise
+            Gemini) rather than also going to the specialist audio tools.
+          </li>
+          <li className="flex gap-2">
+            <span className="text-sky-300" aria-hidden>✓</span>
+            Share selected files with clients through private links instead.
+          </li>
+        </ul>
+        <p className="mt-3 text-xs text-gray-500">
+          Only some files are confidential? Leave the vault off and mark those files (or a whole import) private instead.
+        </p>
+        {message && (
+          <div className="mt-3">
+            <Notice tone={message.tone}>{message.text}</Notice>
+          </div>
+        )}
+        <button
+          type="button"
+          className={`${account.vault_mode ? secondaryButtonClass : primaryButtonClass} mt-4`}
+          disabled={busy}
+          onClick={toggle}
+        >
+          {busy ? "Saving…" : account.vault_mode ? "Turn off Private Vault" : "Turn on Private Vault"}
+        </button>
+      </Panel>
+    </div>
   );
 }
 
@@ -468,11 +589,16 @@ function McpSettings() {
 }
 
 export default function AgencySettingsPage() {
+  const { account } = useAgency();
   return (
     <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
       <div className="space-y-4 lg:space-y-6">
-        <AccountSettings />
-        <McpSettings />
+        <VaultSettings />
+        {/* Remounts when the vault changes auto-list underneath it. */}
+        <AccountSettings key={String(account.vault_mode)} />
+        <div id="api" className="scroll-mt-24">
+          <McpSettings />
+        </div>
       </div>
       <ModelSettings />
     </div>

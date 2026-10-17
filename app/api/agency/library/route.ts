@@ -12,8 +12,8 @@ function numberParam(value: string | null): number | null {
  * GET /api/agency/library
  *
  * q, modality, content_type, tag, rights (any|none|<flag>), folder,
- * min_score, max_score, health, listing, status, import, sort
- * (newest|score|name), limit, offset.
+ * min_score, max_score, health, listing, status, import, visibility
+ * (private|listable), sort (newest|score|name), limit, offset.
  */
 export async function GET(req: NextRequest) {
   const auth = await requireAgencyAccount(req);
@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   const params = new URL(req.url).searchParams;
   const sort = params.get("sort");
   const importId = params.get("import");
+  const visibility = params.get("visibility");
 
   try {
     const result = await searchLibrary(auth.userId, {
@@ -37,6 +38,7 @@ export async function GET(req: NextRequest) {
       listingStatus: params.get("listing"),
       status: params.get("status"),
       importId: isUuid(importId) ? importId : null,
+      visibility: visibility === "private" || visibility === "listable" ? visibility : null,
       sort: sort === "score" || sort === "name" ? sort : "newest",
       limit: numberParam(params.get("limit")),
       offset: numberParam(params.get("offset")),
