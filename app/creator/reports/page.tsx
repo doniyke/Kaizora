@@ -41,6 +41,7 @@ const CATS: Record<string, string> = {
   explicit_content: "Explicit",
   hate_speech: "Hate Speech",
   celebrity_likeness: "Celebrity",
+  brand_ip: "Brand / IP",
 };
 
 export default function CreatorReportsPage() {

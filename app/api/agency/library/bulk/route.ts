@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
+import { kickWorker } from "@/lib/agency/kick";
+import { BULK_ACTIONS, BULK_LIMIT, bulkAction, type BulkAction } from "@/lib/agency/library";
+
+/**
+ * POST /api/agency/library/bulk — { action, ids }, up to 500 files:
+ *   private | listable   mark them client-only, or back to the normal rules
+ *   list | unlist        put them on, or take them off, the marketplace
+ *   reanalyze            re-classify and re-score
+ *   delete               remove them and their stored files
+ */
+export async function POST(req: NextRequest) {
+  const auth = await requireAgencyAccount(req);
+  if (!auth.ok) return auth.response;
+
+  const body = await req.json().catch(() => ({}));
+  const action = body.action as BulkAction;
+  if (!BULK_ACTIONS.includes(action)) return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).filter((id): id is string => isUuid(id as string)) : [];
+  if (ids.length === 0) return NextResponse.json({ error: "Choose some files first." }, { status: 400 });
+  if (ids.length > BULK_LIMIT) {
+    return NextResponse.json({ error: `Choose up to ${BULK_LIMIT} files at a time.` }, { status: 400 });
+  }
+
+  try {
+    const result = await bulkAction(auth.userId, action, ids);
+    if (result.done > 0 && (action === "list" || action === "reanalyze" || action === "listable")) kickWorker();
+    return NextResponse.json(result);
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
+}

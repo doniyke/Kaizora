@@ -1,0 +1,165 @@
+// The agency library worker: claims queued jobs and runs them.
+//
+// The run-library-worker edge function calls /api/agency/worker every minute
+// (the same pattern as run-agents → /api/run-agent/cron). Each call queues
+// the audit sweep, then claims jobs until its time budget runs out. A job
+// that outlives the call keeps running in the background and heartbeats, so
+// a multi-hour archive unpack is fine.
+
+import { randomUUID } from "node:crypto";
+import { hostname } from "node:os";
+import { supabaseAdmin } from "@/lib/supabaseServer";
+import { runAnalyze } from "@/lib/agency/analyze";
+import { runAudit, scheduleAuditSweep } from "@/lib/agency/audit";
+import { runAutoList } from "@/lib/agency/autoList";
+import { runConnectorSync, runIngestRemote } from "@/lib/agency/connectors";
+import { runIngestUpload, runUnpackArchive } from "@/lib/agency/ingest";
+import {
+  bumpImport,
+  claimJobs,
+  completeJob,
+  failJob,
+  finalizeImport,
+  heartbeatJob,
+  INGEST_KINDS,
+  type LibraryJob,
+  type LibraryJobKind,
+} from "@/lib/agency/jobs";
+
+const HANDLERS: Record<LibraryJobKind, (job: LibraryJob) => Promise<Record<string, unknown>>> = {
+  ingest_upload: runIngestUpload,
+  unpack_archive: runUnpackArchive,
+  connector_sync: runConnectorSync,
+  ingest_remote: runIngestRemote,
+  analyze: runAnalyze,
+  audit: runAudit,
+  auto_list: runAutoList,
+};
+
+// One server process runs at most this many jobs at once, however many
+// worker calls overlap — ffmpeg and model calls are heavy.
+const MAX_ACTIVE_JOBS = Math.max(1, Number(process.env.KAIZORA_LIBRARY_MAX_JOBS ?? 4));
+let activeJobs = 0;
+
+const HEARTBEAT_MS = 30_000;
+
+export interface WorkerSummary {
+  worker: string;
+  auditsQueued: number;
+  claimed: number;
+  done: number;
+  retrying: number;
+  failed: number;
+}
+
+/** Leave a failed job's trace where people will look for it. */
+async function recordFinalFailure(job: LibraryJob, error: unknown): Promise<void> {
+  const message = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+  switch (job.kind) {
+    case "analyze":
+      await supabaseAdmin
+        .from("library_assets")
+        .update({ status: "failed", status_detail: message })
+        .eq("id", job.library_asset_id ?? "");
+      break;
+    case "auto_list":
+      await supabaseAdmin
+        .from("library_assets")
+        .update({ listing_status: "failed", listing_note: message })
+        .eq("id", job.library_asset_id ?? "");
+      break;
+    case "ingest_upload":
+      await bumpImport(job.import_id, { discovered: 1, failed: 1 });
+      break;
+    case "ingest_remote":
+    case "unpack_archive":
+      await bumpImport(job.import_id, { failed: 1 });
+      break;
+    case "connector_sync":
+      await supabaseAdmin
+        .from("library_imports")
+        .update({ status: "failed", error: message, completed_at: new Date().toISOString() })
+        .eq("id", job.import_id ?? "");
+      break;
+    case "audit":
+      break;
+  }
+}
+
+async function runJob(job: LibraryJob, summary: WorkerSummary): Promise<void> {
+  const beat = setInterval(() => {
+    heartbeatJob(job.id).catch(() => undefined);
+  }, HEARTBEAT_MS);
+
+  try {
+    const result = await HANDLERS[job.kind](job);
+    await completeJob(job, result);
+    summary.done += 1;
+  } catch (error) {
+    console.error(`[agency/worker] ${job.kind} job ${job.id} failed`, error);
+    const outcome = await failJob(job, error);
+    if (outcome === "failed") {
+      summary.failed += 1;
+      await recordFinalFailure(job, error).catch(() => undefined);
+    } else {
+      summary.retrying += 1;
+    }
+  } finally {
+    clearInterval(beat);
+    if (INGEST_KINDS.has(job.kind)) {
+      await finalizeImport(job.import_id).catch(() => undefined);
+    }
+  }
+}
+
+/** Touched on every wake-up, so the Agents view can spot a scheduler that stopped. */
+async function recordHeartbeat(summary: Partial<WorkerSummary> = {}) {
+  await supabaseAdmin
+    .from("library_worker_heartbeat")
+    .upsert({ id: 1, last_run_at: new Date().toISOString(), last_summary: summary }, { onConflict: "id" })
+    .then(({ error }) => {
+      if (error) console.error("[agency/worker] heartbeat failed", error.message);
+    });
+}
+
+export async function runLibraryWorker(options: {
+  budgetMs: number;
+  /** The scheduled run queues the audit sweep; an on-demand kick skips it. */
+  sweep?: boolean;
+}): Promise<WorkerSummary> {
+  const summary: WorkerSummary = {
+    worker: `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`,
+    auditsQueued: 0,
+    claimed: 0,
+    done: 0,
+    retrying: 0,
+    failed: 0,
+  };
+  const deadline = Date.now() + options.budgetMs;
+  await recordHeartbeat();
+
+  if (options.sweep !== false) {
+    summary.auditsQueued = await scheduleAuditSweep().catch((error) => {
+      console.error("[agency/worker] audit sweep failed", error);
+      return 0;
+    });
+  }
+
+  const lane = async () => {
+    while (Date.now() < deadline && activeJobs < MAX_ACTIVE_JOBS) {
+      activeJobs += 1;
+      try {
+        const [job] = await claimJobs(summary.worker, 1);
+        if (!job) return;
+        summary.claimed += 1;
+        await runJob(job, summary);
+      } finally {
+        activeJobs -= 1;
+      }
+    }
+  };
+
+  const lanes = Math.max(0, MAX_ACTIVE_JOBS - activeJobs);
+  await Promise.all(Array.from({ length: lanes }, lane));
+  return summary;
+}

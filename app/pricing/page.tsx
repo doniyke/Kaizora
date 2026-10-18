@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Brain,
@@ -834,6 +835,23 @@ function PricingPageInner() {
           <p className="mt-2 md:mt-3 text-[10px] md:text-sm font-medium text-red-400">
             KAIZORA only makes money when creators do.
           </p>
+        </div>
+
+        <div className="mt-6 md:mt-10 border border-red-500/30 bg-red-500/[0.04] p-4 md:p-6 text-center">
+          <h2 className="text-sm md:text-lg font-semibold mb-1 md:mb-2">
+            Enterprise &amp; Agency
+          </h2>
+          <p className="text-[10px] md:text-sm text-gray-400 leading-relaxed max-w-2xl mx-auto">
+            Bulk-import your whole content library, score it with the Decision
+            Layer, check usage rights, keep it healthy with a 24/7 audit agent,
+            and connect your own AI model and agents over MCP.
+          </p>
+          <Link
+            href="/enterprise"
+            className="mt-3 md:mt-4 inline-block rounded bg-red-500 px-4 py-2 text-[10px] md:text-sm text-white hover:bg-red-600 transition-colors"
+          >
+            Talk to us about Enterprise
+          </Link>
         </div>
 
         <div className="mt-6 md:mt-10">
