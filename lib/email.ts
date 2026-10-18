@@ -265,6 +265,8 @@ export type ModerationCategories = {
   violence?: number;
   explicit_content?: number;
   hate_speech?: number;
+  celebrity_likeness?: number;
+  brand_ip?: number;
 };
 
 export async function sendContentAutoBlockedEmail(params: {
@@ -287,10 +289,13 @@ export async function sendContentAutoBlockedEmail(params: {
     violence: "Violence",
     explicit_content: "Explicit content",
     hate_speech: "Hate speech",
+    celebrity_likeness: "Likeness of a real person",
+    brand_ip: "Third-party brand or copyrighted work",
   };
 
   const topLabel = top ? labelMap[top[0]] || top[0] : "Policy violation";
-  const topScore = top ? Math.round((top[1] || 0) * 100) : 0;
+  // Scores are already 0-100.
+  const topScore = top ? Math.round(top[1] || 0) : 0;
 
   const body = `
     <h2 style="font-weight:400;font-size:20px;margin-bottom:8px;">Your upload was blocked</h2>

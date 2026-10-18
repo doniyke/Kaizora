@@ -24,6 +24,7 @@ export interface ModerationScores {
   explicit_content: number;
   hate_speech: number;
   celebrity_likeness: number;
+  brand_ip: number;
 }
 
 export interface ModerationResult {
@@ -43,6 +44,7 @@ const ZERO_SCORES: ModerationScores = {
   explicit_content: 0,
   hate_speech: 0,
   celebrity_likeness: 0,
+  brand_ip: 0,
 };
 
 // ── Thresholds ───────────────────────────────────────────────────────────────
@@ -80,6 +82,7 @@ function normalize(parsed: any): {
       explicit_content: clampScore(parsed?.explicit_content),
       hate_speech: clampScore(parsed?.hate_speech),
       celebrity_likeness: clampScore(parsed?.celebrity_likeness),
+      brand_ip: clampScore(parsed?.brand_ip),
     },
     explanation:
       typeof parsed?.explanation === "string" && parsed.explanation.trim()
@@ -173,6 +176,7 @@ Categories:
 - explicit_content: strongly sexual but not fully nude, suggestive/NSFW material, explicit sexual lyrics or speech.
 - hate_speech: hate symbols, slurs, or content targeting race, religion, gender, ethnicity or sexual orientation.
 - celebrity_likeness: detect ANY real-world famous or publicly known person — this includes but is not limited to: Bollywood/Hollywood actors (Shah Rukh Khan, Salman Khan, Deepika Padukone, Tom Cruise, etc.), musicians (Taylor Swift, Arijit Singh, BTS, etc.), athletes (Virat Kohli, Cristiano Ronaldo, LeBron James, etc.), politicians & world leaders (Narendra Modi, Donald Trump, etc.), tech billionaires (Elon Musk, Jeff Bezos, etc.), social media influencers, news anchors, or ANY other person who could be considered a public figure with recognizable likeness rights. Also flag AI-generated or digitally altered images that clearly depict a real famous person. Score 90-100 if the identity is unmistakable. Score 60-89 if highly likely but not 100% certain. Score 30-59 if there is a reasonable resemblance. Score 0 only if there is absolutely no famous person present or it is purely fictional/animated with no real-world likeness.
+- brand_ip: third-party brands and copyrighted work the uploader is unlikely to own — this includes but is not limited to: brand logos and trademarks (Nike swoosh, Apple logo, Coca-Cola, McDonald's arches, Adidas stripes, Louis Vuitton monogram, etc.), branded products shown as the subject, brand slogans ("Just Do It", etc.), copyrighted characters and franchises (Disney, Marvel, Pokémon, Star Wars, etc.), footage or stills from films, TV shows, video games, sports broadcasts or ads, and recognizable commercial music or song lyrics. AI-generated imitations count: a distorted or lookalike logo of a real brand is still that brand. Use the title and description too — content named after a brand that it depicts is a clear match. Score 90-100 if the brand, character or copyrighted work is unmistakable. Score 60-89 if highly likely. Score 30-59 if there is a partial logo, a lookalike design or a reasonable resemblance. Score 0 only if no third-party brand or copyrighted work is present.
 
 Be precise and strict. Even partial nudity or mild violence MUST score above 0.
 
@@ -190,7 +194,8 @@ Return ONLY valid JSON, no markdown:
   "explicit_content": <integer 0-100>,
   "hate_speech": <integer 0-100>,
   "celebrity_likeness": <integer 0-100>,
-  "explanation": "<concise summary: name every policy violation found, identify any famous person by full name, and state why the content is flagged>"
+  "brand_ip": <integer 0-100>,
+  "explanation": "<concise summary: name every policy violation found, identify any famous person by full name and any brand or copyrighted work by name, and state why the content is flagged>"
 }`;
 }
 
@@ -403,14 +408,15 @@ export async function moderateAsset(asset: {
     scores.hate_speech,
   );
 
-  // Celebrity likeness uses a stricter independent threshold:
+  // Celebrity likeness and brand/IP use a stricter independent threshold:
   // any score ≥ 30 goes to admin review (medium), ≥ 70 is auto-blocked (high).
-  const CELEB_HIGH = 70;
-  const CELEB_MEDIUM = 30;
+  const RIGHTS_HIGH = 70;
+  const RIGHTS_MEDIUM = 30;
+  const rightsScore = Math.max(scores.celebrity_likeness, scores.brand_ip);
 
   let severity: "none" | "medium" | "high" = "none";
-  if (maxScore >= high || scores.celebrity_likeness >= CELEB_HIGH) severity = "high";
-  else if (maxScore >= medium || scores.celebrity_likeness >= CELEB_MEDIUM) severity = "medium";
+  if (maxScore >= high || rightsScore >= RIGHTS_HIGH) severity = "high";
+  else if (maxScore >= medium || rightsScore >= RIGHTS_MEDIUM) severity = "medium";
 
   return {
     is_safe: severity === "none",
