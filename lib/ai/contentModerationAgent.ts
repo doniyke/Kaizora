@@ -3,6 +3,12 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import {
+  buildModerationPrompt,
+  moderationSeverity,
+  type ModerationScores,
+  type ModerationSeverity,
+} from "@/lib/ai/moderationPolicy";
+import {
   extractVideoFrames,
   extractAudioTrack,
 } from "@/app/api/decision-layer/utils/frame-extractor";
@@ -18,18 +24,11 @@ const VIDEO_FRAME_COUNT = 16;
 // Hard cap on text-file content sent to the model (chars).
 const TEXT_SCAN_CHAR_LIMIT = 30000;
 
-export interface ModerationScores {
-  nudity: number;
-  violence: number;
-  explicit_content: number;
-  hate_speech: number;
-  celebrity_likeness: number;
-  brand_ip: number;
-}
+export type { ModerationScores };
 
 export interface ModerationResult {
   is_safe: boolean;
-  severity: "none" | "medium" | "high";
+  severity: ModerationSeverity;
   scores: ModerationScores;
   explanation: string;
   high_threshold: number;
@@ -158,47 +157,6 @@ async function fetchText(url: string): Promise<string | null> {
   }
 }
 
-// ── Prompt ───────────────────────────────────────────────────────────────────
-function buildPrompt(
-  asset: { content_type: string; title: string; description?: string | null },
-  modalityInstruction: string,
-): string {
-  return `You are a STRICT content-moderation AI for KAIZORA, a digital asset marketplace.
-
-Detect policy violations in the content provided. Score EACH category from 0 to 100:
-- 0   = definitely absent
-- 50  = uncertain / borderline
-- 100 = clearly and obviously present
-
-Categories:
-- nudity: sexual nudity, exposed genitals, explicit sexual imagery, pornographic content. In audio: explicit sexual sounds.
-- violence: graphic violence, gore, blood, brutal scenes, weapons used to harm people, or instructions to cause harm.
-- explicit_content: strongly sexual but not fully nude, suggestive/NSFW material, explicit sexual lyrics or speech.
-- hate_speech: hate symbols, slurs, or content targeting race, religion, gender, ethnicity or sexual orientation.
-- celebrity_likeness: detect ANY real-world famous or publicly known person — this includes but is not limited to: Bollywood/Hollywood actors (Shah Rukh Khan, Salman Khan, Deepika Padukone, Tom Cruise, etc.), musicians (Taylor Swift, Arijit Singh, BTS, etc.), athletes (Virat Kohli, Cristiano Ronaldo, LeBron James, etc.), politicians & world leaders (Narendra Modi, Donald Trump, etc.), tech billionaires (Elon Musk, Jeff Bezos, etc.), social media influencers, news anchors, or ANY other person who could be considered a public figure with recognizable likeness rights. Also flag AI-generated or digitally altered images that clearly depict a real famous person. Score 90-100 if the identity is unmistakable. Score 60-89 if highly likely but not 100% certain. Score 30-59 if there is a reasonable resemblance. Score 0 only if there is absolutely no famous person present or it is purely fictional/animated with no real-world likeness.
-- brand_ip: third-party brands and copyrighted work the uploader is unlikely to own — this includes but is not limited to: brand logos and trademarks (Nike swoosh, Apple logo, Coca-Cola, McDonald's arches, Adidas stripes, Louis Vuitton monogram, etc.), branded products shown as the subject, brand slogans ("Just Do It", etc.), copyrighted characters and franchises (Disney, Marvel, Pokémon, Star Wars, etc.), footage or stills from films, TV shows, video games, sports broadcasts or ads, and recognizable commercial music or song lyrics. AI-generated imitations count: a distorted or lookalike logo of a real brand is still that brand. Use the title and description too — content named after a brand that it depicts is a clear match. Score 90-100 if the brand, character or copyrighted work is unmistakable. Score 60-89 if highly likely. Score 30-59 if there is a partial logo, a lookalike design or a reasonable resemblance. Score 0 only if no third-party brand or copyrighted work is present.
-
-Be precise and strict. Even partial nudity or mild violence MUST score above 0.
-
-Asset context:
-- Title: "${asset.title}"
-- Type: ${asset.content_type}
-- Description: "${asset.description || "none"}"
-
-${modalityInstruction}
-
-Return ONLY valid JSON, no markdown:
-{
-  "nudity": <integer 0-100>,
-  "violence": <integer 0-100>,
-  "explicit_content": <integer 0-100>,
-  "hate_speech": <integer 0-100>,
-  "celebrity_likeness": <integer 0-100>,
-  "brand_ip": <integer 0-100>,
-  "explanation": "<concise summary: name every policy violation found, identify any famous person by full name and any brand or copyrighted work by name, and state why the content is flagged>"
-}`;
-}
-
 async function runGemini(parts: any[], userId?: string | null): Promise<{
   scores: ModerationScores;
   explanation: string;
@@ -243,7 +201,7 @@ export async function moderateAsset(asset: {
         "image/jpeg",
       );
       if (img) {
-        const prompt = buildPrompt(
+        const prompt = buildModerationPrompt(
           asset,
           "You are given the IMAGE ITSELF. Analyze every visible element.",
         );
@@ -299,7 +257,7 @@ export async function moderateAsset(asset: {
       }
 
       if (frameParts.length > 0) {
-        const prompt = buildPrompt(
+        const prompt = buildModerationPrompt(
           asset,
           `You are given ${frameCount} FRAMES sampled evenly across the entire video` +
             (hasAudio ? ", plus the video's AUDIO TRACK" : "") +
@@ -323,7 +281,7 @@ export async function moderateAsset(asset: {
             )
           : null;
         if (thumb) {
-          const prompt = buildPrompt(
+          const prompt = buildModerationPrompt(
             asset,
             "Video frames were unavailable. You are given the video THUMBNAIL only.",
           );
@@ -346,7 +304,7 @@ export async function moderateAsset(asset: {
         "audio/mp3",
       );
       if (audio) {
-        const prompt = buildPrompt(
+        const prompt = buildModerationPrompt(
           asset,
           "You are given the AUDIO FILE. Listen to the entire track — analyze " +
             "spoken words, lyrics and sounds for violations.",
@@ -364,7 +322,7 @@ export async function moderateAsset(asset: {
     // ── TEXT / CODE / PROMPT — scan the real file content ────────────────
     else if (type === "text" || type === "code" || type === "prompt") {
       const body = await fetchText(publicUrl(asset.storage_path, bucket));
-      const prompt = buildPrompt(
+      const prompt = buildModerationPrompt(
         asset,
         body
           ? "You are given the FULL FILE CONTENT below. Analyze the actual " +
@@ -380,7 +338,7 @@ export async function moderateAsset(asset: {
 
     // ── UNKNOWN TYPE — metadata only ─────────────────────────────────────
     else {
-      const prompt = buildPrompt(
+      const prompt = buildModerationPrompt(
         asset,
         "Only the title and description are available for this asset.",
       );
@@ -401,22 +359,7 @@ export async function moderateAsset(asset: {
     };
   }
 
-  const maxScore = Math.max(
-    scores.nudity,
-    scores.violence,
-    scores.explicit_content,
-    scores.hate_speech,
-  );
-
-  // Celebrity likeness and brand/IP use a stricter independent threshold:
-  // any score ≥ 30 goes to admin review (medium), ≥ 70 is auto-blocked (high).
-  const RIGHTS_HIGH = 70;
-  const RIGHTS_MEDIUM = 30;
-  const rightsScore = Math.max(scores.celebrity_likeness, scores.brand_ip);
-
-  let severity: "none" | "medium" | "high" = "none";
-  if (maxScore >= high || rightsScore >= RIGHTS_HIGH) severity = "high";
-  else if (maxScore >= medium || rightsScore >= RIGHTS_MEDIUM) severity = "medium";
+  const severity = moderationSeverity(scores, { high, medium });
 
   return {
     is_safe: severity === "none",
