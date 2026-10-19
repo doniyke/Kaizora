@@ -157,7 +157,7 @@ async function generateWithGemini(
   request: GenerateRequest,
   provider: ModelProvider,
 ): Promise<GenerateResult> {
-  const generativeModel = client.getGenerativeModel({ model });
+  const generativeModel = client.getGenerativeModel({ model }, { timeout: REQUEST_TIMEOUT_MS });
 
   // The system text rides in the prompt: the Vertex wrapper and the Gemini
   // SDK both take it that way, where systemInstruction support differs.
