@@ -57,6 +57,15 @@ export interface GeminiTrace {
   attempts: GeminiTraceAttempt[];
 }
 
+/**
+ * Output cap for Decision Layer calls on a thinking model (Gemini 3 Pro).
+ * Its thinking tokens count against maxOutputTokens: at the old 2,000 cap
+ * the model spent ~1,400-1,600 thinking and the JSON answer was cut off,
+ * so the analyzers fell back to generic text. A cap only stops runaway
+ * output — billing follows the tokens actually used.
+ */
+export const THINKING_MODEL_MAX_OUTPUT_TOKENS = 8192;
+
 export function disableGeminiFallback(
   requestOptions: SingleRequestOptions = {},
 ): SingleRequestOptions {
