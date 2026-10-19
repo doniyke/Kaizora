@@ -1,6 +1,6 @@
 // app/api/decision-layer/analyze/text-analysis.ts
 // KAIZORA Text Intelligence — 3-call Google AI pipeline for written content evaluation
-import { disableGeminiFallback, GoogleGenerativeAI } from "@/lib/ai/gemini";
+import { disableGeminiFallback, GoogleGenerativeAI, THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
@@ -392,7 +392,7 @@ PASSAGE NOTES RULES: 3-6 entries, worst first. Each marker must point at a passa
   const call1Model = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 3600,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.3,
       responseMimeType: "application/json",
     },
@@ -457,7 +457,7 @@ Respond in this EXACT JSON:
   const call2Model = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.2,
       responseMimeType: "application/json",
     },
@@ -580,7 +580,7 @@ Respond in this EXACT JSON:
   const call25Model = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.3,
       responseMimeType: "application/json",
     },
@@ -687,7 +687,7 @@ Respond in this EXACT JSON:
   const call3Model = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.3,
       responseMimeType: "application/json",
     },
