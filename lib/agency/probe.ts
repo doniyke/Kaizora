@@ -3,7 +3,8 @@
 // ffmpeg commands the audit agent repairs with.
 //
 // ffmpeg and ffprobe read straight from signed URLs (they use HTTP range
-// requests), so probing a 4 GB video never downloads 4 GB.
+// requests), so probing a 4 GB video never downloads 4 GB. They reach those
+// URLs through a loopback relay — see mediaRelay.ts for why.
 
 import { spawn } from "node:child_process";
 import sharp from "sharp";
@@ -13,6 +14,7 @@ import {
 } from "@/app/api/decision-layer/utils/frame-extractor";
 import { differenceHash, type ProbeFacts } from "@/lib/agency/auditRules";
 import type { LibraryModality } from "@/lib/agency/media";
+import { isRemoteUrl, relayUrl } from "@/lib/agency/mediaRelay";
 import {
   downloadBuffer,
   fetchRange,
@@ -23,6 +25,8 @@ import {
 
 interface RunResult {
   code: number | null;
+  /** Set when the tool was killed — by us on a timeout, or by a crash. */
+  signal: NodeJS.Signals | null;
   stdout: Buffer;
   stderr: string;
   timedOut: boolean;
@@ -30,7 +34,28 @@ interface RunResult {
 
 const MAX_STDERR = 64 * 1024;
 
-function run(
+/** "exited with 1", or "crashed (SIGSEGV)" when there is no exit code. */
+function exitReason(result: RunResult): string {
+  return result.code === null ? `crashed (${result.signal ?? "unknown signal"})` : `exited with ${result.code}`;
+}
+
+/** Runs ffmpeg/ffprobe, reading any storage URL through the loopback relay. */
+async function run(
+  command: string,
+  args: string[],
+  options: { timeoutMs: number; maxStdout?: number },
+): Promise<RunResult> {
+  const relayed = await Promise.all(
+    args.map((arg) => (isRemoteUrl(arg) ? relayUrl(arg) : { url: arg, release: () => undefined })),
+  );
+  try {
+    return await spawnTool(command, relayed.map((entry) => entry.url), options);
+  } finally {
+    for (const entry of relayed) entry.release();
+  }
+}
+
+function spawnTool(
   command: string,
   args: string[],
   options: { timeoutMs: number; maxStdout?: number },
@@ -63,9 +88,9 @@ function run(
       clearTimeout(timer);
       reject(error);
     });
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       clearTimeout(timer);
-      resolve({ code, stdout: Buffer.concat(out), stderr: stderr.trim(), timedOut });
+      resolve({ code, signal, stdout: Buffer.concat(out), stderr: stderr.trim(), timedOut });
     });
   });
 }
@@ -98,7 +123,7 @@ export async function ffprobe(url: string): Promise<FfprobeOutput> {
     { timeoutMs: 120_000 },
   );
   if (result.code !== 0) {
-    throw new Error(result.stderr || `ffprobe exited with ${result.code}`);
+    throw new Error(result.stderr || `ffprobe ${exitReason(result)}`);
   }
   return JSON.parse(result.stdout.toString("utf8")) as FfprobeOutput;
 }
@@ -419,7 +444,7 @@ async function ffmpegToFile(args: string[], timeoutMs: number): Promise<void> {
   ensureMediaTooling();
   const result = await run(MEDIA_TOOL_PATHS.ffmpeg, args, { timeoutMs, maxStdout: 1024 });
   if (result.code !== 0 || result.timedOut) {
-    throw new Error(result.timedOut ? "ffmpeg timed out" : result.stderr || `ffmpeg exited with ${result.code}`);
+    throw new Error(result.timedOut ? "ffmpeg timed out" : result.stderr || `ffmpeg ${exitReason(result)}`);
   }
 }
 

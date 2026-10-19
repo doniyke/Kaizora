@@ -458,7 +458,12 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
     : null;
 
   const now = new Date().toISOString();
-  if (!scorable) console.log(`[agency/analyze] job ${job.id} · ${asset.file_name} · not scored: the file looks damaged`);
+  if (!scorable) {
+    console.log(
+      `[agency/analyze] job ${job.id} · ${asset.file_name} · not scored: the file looks damaged` +
+        (probe.facts.error ? ` (${probe.facts.error})` : ""),
+    );
+  }
   const { data: updated, error } = await supabaseAdmin
     .from("library_assets")
     .update({
