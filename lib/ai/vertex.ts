@@ -338,7 +338,7 @@ export class VertexGenerativeModel {
     return `https://${host}/v1/projects/${this.project}/locations/${this.location}/publishers/google/models/${model}:${action}`;
   }
 
-  private async execute(request: GenerateContentInput) {
+  private async execute(request: GenerateContentInput, timeoutMs?: number) {
     const accessToken = await getVertexAccessToken();
     const contents = normalizeVertexContents(request);
     const generationConfig = {
@@ -370,6 +370,7 @@ export class VertexGenerativeModel {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
+        signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
       });
 
       if (response.ok) break;
@@ -441,9 +442,12 @@ export class VertexGenerativeModel {
 
   async generateContent(
     request: GenerateContentInput,
-    _requestOptions: SingleRequestOptions = {},
+    requestOptions: SingleRequestOptions = {},
   ) {
-    const response = await this.execute(request);
+    const response = await this.execute(
+      request,
+      requestOptions.timeout ?? this._requestOptions?.timeout,
+    );
     return attachVertexMetadata(response, this.model, this.model);
   }
 

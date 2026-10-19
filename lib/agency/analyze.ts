@@ -369,17 +369,39 @@ async function scoreThroughGateway(
   };
 }
 
+/**
+ * Logs each step's start and finish with its duration, so the server logs
+ * show where a file is — and, if one hangs, which step never finished.
+ */
+function stepLogger(job: LibraryJob, asset: LibraryAssetRow) {
+  const label = `[agency/analyze] job ${job.id} · ${asset.file_name} (${asset.modality})`;
+  return async function step<T>(name: string, work: () => Promise<T>): Promise<T> {
+    const started = Date.now();
+    const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
+    console.log(`${label} · ${name}…`);
+    try {
+      const result = await work();
+      console.log(`${label} · ${name} done in ${elapsed()}`);
+      return result;
+    } catch (error) {
+      console.error(`${label} · ${name} failed after ${elapsed()}: ${(error as Error)?.message ?? error}`);
+      throw error;
+    }
+  };
+}
+
 export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknown>> {
   if (!job.library_asset_id) throw new PermanentJobError("Analyze job has no asset.");
   const asset = await loadLibraryAsset(job.library_asset_id);
   if (!asset) return { skipped: "asset deleted" };
+  const step = stepLogger(job, asset);
 
   await supabaseAdmin
     .from("library_assets")
     .update({ status: "processing", status_detail: null })
     .eq("id", asset.id);
 
-  const probe = await probeLibraryFile(asset);
+  const probe = await step("read file", () => probeLibraryFile(asset));
   if (!probe.facts.fetched) {
     throw new PermanentJobError(probe.facts.error || "The stored file could not be read.");
   }
@@ -387,16 +409,18 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
   // Preview first: the library grid needs it even if the models fail.
   let thumbnailPath = asset.thumbnail_path;
   if (!thumbnailPath && probe.facts.parsed) {
-    const thumbnail =
-      asset.modality === "image" && probe.imageBuffer
-        ? await thumbnailFromImage(probe.imageBuffer).catch(() => null)
-        : asset.modality === "video"
-          ? await videoThumbnail(asset.storage_path, probe.durationSeconds).catch(() => null)
-          : null;
-    if (thumbnail) {
-      thumbnailPath = thumbnailPathFor(asset);
-      await uploadBuffer(thumbnailPath, thumbnail, "image/jpeg");
-    }
+    await step("thumbnail", async () => {
+      const thumbnail =
+        asset.modality === "image" && probe.imageBuffer
+          ? await thumbnailFromImage(probe.imageBuffer).catch(() => null)
+          : asset.modality === "video"
+            ? await videoThumbnail(asset.storage_path, probe.durationSeconds).catch(() => null)
+            : null;
+      if (thumbnail) {
+        thumbnailPath = thumbnailPathFor(asset);
+        await uploadBuffer(thumbnailPath, thumbnail, "image/jpeg");
+      }
+    });
   }
 
   await supabaseAdmin
@@ -415,7 +439,9 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
     loadModelConnection(asset.owner_id),
     loadAgencyAccount(asset.owner_id),
   ]);
-  const classification = await classify(asset, probe, connection);
+  const classification = await step(`classify (${describeRoute(connection, "fast")})`, () =>
+    classify(asset, probe, connection),
+  );
   // Private Vault keeps every file with one AI provider.
   const singleProvider =
     Boolean(account?.vault_mode) && (asset.modality === "audio" || asset.modality === "video");
@@ -425,11 +451,14 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
   const scorable = probe.facts.parsed && probe.facts.tailDecodes !== false;
   const scored = scorable
     ? connection || singleProvider
-      ? await scoreThroughGateway(asset, probe, classification, connection)
-      : await scoreWithDecisionLayer(asset, probe)
+      ? await step(`score (${describeRoute(connection, "deep")})`, () =>
+          scoreThroughGateway(asset, probe, classification, connection),
+        )
+      : await step("score (Decision Layer)", () => scoreWithDecisionLayer(asset, probe))
     : null;
 
   const now = new Date().toISOString();
+  if (!scorable) console.log(`[agency/analyze] job ${job.id} · ${asset.file_name} · not scored: the file looks damaged`);
   const { data: updated, error } = await supabaseAdmin
     .from("library_assets")
     .update({

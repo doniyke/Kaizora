@@ -8,11 +8,12 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough, Readable, Transform } from "node:stream";
+import { PassThrough, Readable, Transform, pipeline as connectStreams } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import * as tus from "tus-js-client";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { PermanentJobError } from "@/lib/agency/jobs";
+import { withTimeout } from "@/lib/agency/timeouts";
 import {
   LIBRARY_BUCKET,
   TUS_CHUNK_SIZE,
@@ -24,14 +25,23 @@ export { LIBRARY_BUCKET };
 /** Long enough for a worker to stream a large archive end to end. */
 export const WORKER_URL_TTL_SECONDS = 24 * 60 * 60;
 
+// Storage normally answers in well under a second. A request that hangs
+// fails after these limits and the job retries, instead of waiting forever.
+const STORAGE_ANSWER_TIMEOUT_MS = 60_000;
+const RANGE_READ_TIMEOUT_MS = 120_000;
+// A stream may rightly run for hours; only one that stops sending is cut off.
+const STREAM_STALL_TIMEOUT_MS = 120_000;
+
 export async function signedUrl(
   path: string,
   expiresIn = 3600,
   bucket = LIBRARY_BUCKET,
 ): Promise<string> {
-  const { data, error } = await supabaseAdmin.storage
-    .from(bucket)
-    .createSignedUrl(path, expiresIn);
+  const { data, error } = await withTimeout(
+    supabaseAdmin.storage.from(bucket).createSignedUrl(path, expiresIn),
+    STORAGE_ANSWER_TIMEOUT_MS,
+    "Storage didn't answer when asked for a link to the file.",
+  );
   if (error || !data?.signedUrl) {
     throw new PermanentJobError(`Stored file not found: ${path} (${error?.message ?? "no URL"})`);
   }
@@ -56,7 +66,10 @@ export async function signedUrls(
 }
 
 export async function fetchRange(url: string, start: number, endInclusive: number): Promise<Buffer> {
-  const response = await fetch(url, { headers: { Range: `bytes=${start}-${endInclusive}` } });
+  const response = await fetch(url, {
+    headers: { Range: `bytes=${start}-${endInclusive}` },
+    signal: AbortSignal.timeout(RANGE_READ_TIMEOUT_MS),
+  });
   if (response.status !== 206 && !(response.status === 200 && start === 0)) {
     throw new Error(`Range read failed (${response.status}) for bytes ${start}-${endInclusive}`);
   }
@@ -67,7 +80,10 @@ export async function fetchRange(url: string, start: number, endInclusive: numbe
 
 /** Total size from a one-byte range read — works on any URL that honors Range. */
 export async function remoteSize(url: string): Promise<number> {
-  const response = await fetch(url, { headers: { Range: "bytes=0-0" } });
+  const response = await fetch(url, {
+    headers: { Range: "bytes=0-0" },
+    signal: AbortSignal.timeout(STORAGE_ANSWER_TIMEOUT_MS),
+  });
   if (response.status === 404 || response.status === 400) {
     throw new PermanentJobError(`Stored file not found (${response.status}).`);
   }
@@ -81,7 +97,12 @@ export async function remoteSize(url: string): Promise<number> {
 }
 
 export async function openUrlStream(url: string): Promise<{ stream: Readable; size: number | null; contentType: string | null }> {
-  const response = await fetch(url);
+  const controller = new AbortController();
+  const noAnswer = setTimeout(
+    () => controller.abort(new Error("Storage didn't answer when the file was requested.")),
+    STORAGE_ANSWER_TIMEOUT_MS,
+  );
+  const response = await fetch(url, { signal: controller.signal }).finally(() => clearTimeout(noAnswer));
   if (response.status === 404 || response.status === 400) {
     throw new PermanentJobError(`Stored file not found (${response.status}).`);
   }
@@ -89,8 +110,33 @@ export async function openUrlStream(url: string): Promise<{ stream: Readable; si
     throw new Error(`Could not read the stored file (${response.status}).`);
   }
   const length = Number(response.headers.get("content-length"));
+
+  // Cut the download off if storage stops sending. Data waiting on a slow
+  // reader (an upload, say) is the reader's pace, not a stall.
+  const watched = new Transform({
+    transform(chunk, _encoding, callback) {
+      stall.refresh();
+      callback(null, chunk);
+    },
+  });
+  const stall = setTimeout(() => {
+    if (watched.readableLength > 0 || watched.writableLength > 0) {
+      stall.refresh();
+      return;
+    }
+    controller.abort(new Error("Storage stopped sending the file."));
+  }, STREAM_STALL_TIMEOUT_MS);
+  connectStreams(
+    Readable.fromWeb(response.body as import("node:stream/web").ReadableStream),
+    watched,
+    (error) => {
+      clearTimeout(stall);
+      if (error) controller.abort(error);
+    },
+  );
+
   return {
-    stream: Readable.fromWeb(response.body as import("node:stream/web").ReadableStream),
+    stream: watched,
     size: Number.isFinite(length) && length > 0 ? length : null,
     contentType: response.headers.get("content-type"),
   };

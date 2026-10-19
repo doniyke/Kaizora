@@ -25,6 +25,7 @@ import {
   type LibraryJob,
   type LibraryJobKind,
 } from "@/lib/agency/jobs";
+import { withTimeout } from "@/lib/agency/timeouts";
 
 const HANDLERS: Record<LibraryJobKind, (job: LibraryJob) => Promise<Record<string, unknown>>> = {
   ingest_upload: runIngestUpload,
@@ -42,6 +43,13 @@ const MAX_ACTIVE_JOBS = Math.max(1, Number(process.env.KAIZORA_LIBRARY_MAX_JOBS 
 let activeJobs = 0;
 
 const HEARTBEAT_MS = 30_000;
+
+// A job that hangs keeps heartbeating, so nothing else would ever notice it.
+// Past its limit it fails and the queue retries it. Ingest, unpack and audit
+// jobs can rightly run for hours on a large library, so they have no limit.
+const JOB_TIME_LIMIT_MS: Partial<Record<LibraryJobKind, number>> = {
+  analyze: 20 * 60_000,
+};
 
 export interface WorkerSummary {
   worker: string;
@@ -90,13 +98,22 @@ async function runJob(job: LibraryJob, summary: WorkerSummary): Promise<void> {
   const beat = setInterval(() => {
     heartbeatJob(job.id).catch(() => undefined);
   }, HEARTBEAT_MS);
+  const label = `[agency/worker] ${job.kind} job ${job.id}`;
+  const started = Date.now();
+  const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
+  console.log(`${label} started (attempt ${job.attempts} of ${job.max_attempts})`);
 
   try {
-    const result = await HANDLERS[job.kind](job);
+    const limit = JOB_TIME_LIMIT_MS[job.kind];
+    const work = HANDLERS[job.kind](job);
+    const result = limit
+      ? await withTimeout(work, limit, `Didn't finish within ${limit / 60_000} minutes.`)
+      : await work;
     await completeJob(job, result);
     summary.done += 1;
+    console.log(`${label} done in ${elapsed()}`);
   } catch (error) {
-    console.error(`[agency/worker] ${job.kind} job ${job.id} failed`, error);
+    console.error(`${label} failed after ${elapsed()}`, error);
     const outcome = await failJob(job, error);
     if (outcome === "failed") {
       summary.failed += 1;
