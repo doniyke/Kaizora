@@ -1,5 +1,5 @@
 // app/api/decision-layer/analyze/image-analysis.ts
-import { disableGeminiFallback, GoogleGenerativeAI } from "@/lib/ai/gemini";
+import { disableGeminiFallback, GoogleGenerativeAI, THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
@@ -257,7 +257,7 @@ function getVisionVerificationFailure(whatISee: string | undefined) {
 async function generateVerifiedVisionAnalysis({
   descriptionPrompt,
   inlineData,
-  maxOutputTokens = 3200,
+  maxOutputTokens = THINKING_MODEL_MAX_OUTPUT_TOKENS,
   maxAttempts = 3,
 }: {
   descriptionPrompt: string;
@@ -912,7 +912,7 @@ PINPOINT NOTES RULES: give 3-6 entries, hardest problems first. Lead with AI art
   } = await generateVerifiedVisionAnalysis({
     descriptionPrompt,
     inlineData: { mimeType: imageFile.type as any, data: base64 },
-    maxOutputTokens: analysisMode === "fast" ? 2200 : 3600,
+    maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
     maxAttempts: analysisMode === "fast" ? 2 : 3,
   });
   console.log("  ✓ Call 1 complete — visual description done");
@@ -1141,7 +1141,7 @@ Respond in this EXACT JSON:
   } = await generateContentWithModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.2,
       responseMimeType: "application/json",
     },
@@ -1263,7 +1263,7 @@ Respond in this EXACT JSON:
   const call25Model = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.3,
       responseMimeType: "application/json",
     },
@@ -1375,7 +1375,7 @@ Respond in this EXACT JSON:
   } = await generateContentWithModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.3,
       responseMimeType: "application/json",
     },

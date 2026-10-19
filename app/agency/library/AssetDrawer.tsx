@@ -52,6 +52,7 @@ interface AssetDetail {
       axes?: Array<{ axis: string; score: number; note?: string }>;
       top_pain_point?: string | null;
       recommendation?: string | { verdict?: string; reasoning?: string } | null;
+      exact_edits?: Array<{ edit?: string; why?: string; effort?: string }>;
     } | null;
     scored_by_model: string | null;
     status: string;
@@ -190,8 +191,12 @@ export function AssetDrawer({
     : null;
   const listBlocked = listDecision && listDecision.action !== "list" ? listDecision.reason : null;
   const recommendation = asset?.score_details?.recommendation;
+  // The engine's own edits are concrete; its recommendation often just
+  // restates the biggest issue, so it is only the fallback.
+  const edits = (asset?.score_details?.exact_edits ?? []).filter((edit) => edit?.edit);
   const recommendationText =
-    typeof recommendation === "string" ? recommendation : recommendation?.reasoning ?? null;
+    edits[0]?.edit ??
+    (typeof recommendation === "string" ? recommendation : recommendation?.reasoning ?? null);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Asset details">
@@ -341,6 +346,20 @@ export function AssetDrawer({
                     <span className="text-gray-300">Next step: </span>
                     {recommendationText}
                   </p>
+                )}
+                {edits.length > 1 && (
+                  <div className="mt-3">
+                    <p className="text-xs text-gray-300">Top edits</p>
+                    <ol className="mt-1 list-decimal space-y-1.5 pl-4 text-xs text-gray-400">
+                      {edits.slice(0, 3).map((edit, index) => (
+                        <li key={index}>
+                          {edit.edit}
+                          {edit.effort && <span className="text-gray-500"> · {edit.effort}</span>}
+                          {edit.why && <span className="block text-gray-500">{edit.why}</span>}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 )}
                 <p className="mt-2 text-[11px] text-gray-600">
                   Scored by {asset.scored_by_model ?? "—"} · classified by {asset.classified_by_model ?? "—"}

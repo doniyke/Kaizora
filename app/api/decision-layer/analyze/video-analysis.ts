@@ -1,6 +1,7 @@
 import {
   disableGeminiFallback,
   GoogleGenerativeAI,
+  THINKING_MODEL_MAX_OUTPUT_TOKENS,
   SchemaType,
   type Schema,
 } from "@/lib/ai/gemini";
@@ -328,13 +329,44 @@ function parseStructuredJson(text: string): any | null {
   return tryParseJsonObject(text);
 }
 
+/**
+ * Runs a "Generate now." JSON call and parses the reply, asking once more if
+ * it doesn't parse. A failure is logged with Gemini's finish reason (e.g.
+ * MAX_TOKENS) instead of silently becoming the generic fallback text.
+ */
+interface JsonCallModel {
+  generateContent(
+    parts: Array<{ text: string }>,
+    options: typeof DECISION_LAYER_REQUEST_OPTIONS,
+  ): Promise<{ response: { text(): string; candidates?: Array<{ finishReason?: string }> } }>;
+}
+
+async function generateParsedJson(
+  model: JsonCallModel,
+  stage: string,
+): Promise<ReturnType<typeof parseStructuredJson>> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const result = await model.generateContent([{ text: "Generate now." }], DECISION_LAYER_REQUEST_OPTIONS);
+    logGeminiUsage(result, { feature: "decision_layer_video", model: DECISION_LAYER_PRIMARY_MODEL });
+    const text = result.response.text();
+    const parsed = parseStructuredJson(text);
+    if (parsed) return parsed;
+    console.warn(
+      `[decision-layer/video] ${stage} reply didn't parse (attempt ${attempt} of 2, finish reason ${
+        result.response.candidates?.[0]?.finishReason ?? "unknown"
+      }, ${text.length} chars): ${text.slice(0, 300)}`,
+    );
+  }
+  return null;
+}
+
 async function repairVideoScoresJson(
   brokenText: string,
 ): Promise<any | null> {
   const repairModel = genai.getGenerativeModel({
     model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
-      maxOutputTokens: 2600,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.1,
       responseMimeType: "application/json",
       responseSchema: videoScoresResponseSchema,
@@ -600,7 +632,7 @@ RULES:
 - Every TIMELINE NOTES timestamp must come from the frame labels — a timestamp you did not receive is a fabrication
 - If you cannot see the frames, respond with "NEEDS_REVIEW" and confidence 0
 - NEVER guess or fabricate details`,
-    generationConfig: { maxOutputTokens: 3600 },
+    generationConfig: { maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS },
   });
   const descResult = await descModel.generateContent(
     descParts,
@@ -719,7 +751,7 @@ VERDICT RULES:
 - hold-as-exploration: Average >= 35%
 - not-market-ready: Any score is 1 OR average < 35%`,
     generationConfig: {
-      maxOutputTokens: 1400,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.1,
       responseMimeType: "application/json",
       responseSchema: videoScoresResponseSchema,
@@ -864,20 +896,13 @@ RESPOND WITH VALID JSON ONLY — no markdown, no backticks:
   "closingQuestion": "<One specific question to ask the creator about their next step>"
 }`,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.2,
       responseMimeType: "application/json",
       responseSchema: videoCoachingResponseSchema,
     },
   });
-  const coachResult = await coachModel.generateContent(
-    [{ text: "Generate now." }],
-    DECISION_LAYER_REQUEST_OPTIONS,
-  );
-  logGeminiUsage(coachResult, { feature: "decision_layer_video", model: DECISION_LAYER_PRIMARY_MODEL });
-  const text = coachResult.response.text();
-
-  const parsed: any = parseStructuredJson(text);
+  const parsed: any = await generateParsedJson(coachModel, "coaching + pricing");
   if (!parsed) {
     return {
     roadmap: [
@@ -1010,20 +1035,13 @@ RESPOND WITH VALID JSON ONLY:
   ]
 }`,
     generationConfig: {
-      maxOutputTokens: 2000,
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0.15,
       responseMimeType: "application/json",
       responseSchema: videoAlignmentResponseSchema,
     },
   });
-  const alignResult = await alignModel.generateContent(
-    [{ text: "Generate now." }],
-    DECISION_LAYER_REQUEST_OPTIONS,
-  );
-  logGeminiUsage(alignResult, { feature: "decision_layer_video", model: DECISION_LAYER_PRIMARY_MODEL });
-  const text = alignResult.response.text();
-
-  const parsed: any = parseStructuredJson(text);
+  const parsed: any = await generateParsedJson(alignModel, "alignment + edits");
 
   return {
     realAlignment: parsed?.realAlignment || {
@@ -1273,7 +1291,7 @@ if (description.length < 50) {
       const aqModel = genai.getGenerativeModel({
         model: DECISION_LAYER_PRIMARY_MODEL,
         generationConfig: {
-          maxOutputTokens: 500,
+          maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
           responseMimeType: "application/json",
         },
       });
