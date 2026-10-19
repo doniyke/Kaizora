@@ -93,6 +93,7 @@ ${flags}
 Rules:
 - Use only the flag keys listed. Do not invent new ones. An empty array is the right answer when nothing applies.
 - Flag "identifiable_person" whenever a real person's face is clearly recognizable, even if they look like a model.
+- Flag "copyrighted_character" only for a specific existing character (named, or with that character's signature costume, emblem or markings), not for an original character that shares common traits with a famous one or uses a familiar studio style such as Disney- or Pixar-like 3D, anime or classic cartoon.
 - Do not guess about things you cannot see or hear.`;
 }
 
