@@ -13,13 +13,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { loadAgencyAccount } from "@/lib/agency/access";
 import {
+  ADVISORY_ISSUES,
   evaluateAudit,
   healthAfterRepairs,
   NEAR_DUPLICATE_MAX_DISTANCE,
   type AuditIssue,
 } from "@/lib/agency/auditRules";
 import { enqueueJobs, PermanentJobError, type LibraryJob } from "@/lib/agency/jobs";
+import { evaluateDeliveryFormat, formatTags, type LoudnessMeasurement } from "@/lib/agency/deliveryFormat";
 import { mimeTypeFor } from "@/lib/agency/media";
 import {
   loadLibraryAsset,
@@ -28,6 +31,7 @@ import {
   type LibraryAssetRow,
 } from "@/lib/agency/analyze";
 import {
+  measureLoudness,
   probeLibraryFile,
   reencodeAudio,
   reencodeVideo,
@@ -114,6 +118,18 @@ async function replaceWithRepairedFile(
   }
 }
 
+/**
+ * The file's loudness, measured once per stored version: a repair re-encodes
+ * to a new path, which is measured again. Null if it can't be measured.
+ */
+async function loudnessFor(asset: LibraryAssetRow): Promise<LoudnessMeasurement | null> {
+  const cached = (asset.media_info as { loudness?: LoudnessMeasurement & { path?: string } } | null)?.loudness;
+  if (cached && cached.path === asset.storage_path && Number.isFinite(cached.integrated)) {
+    return { integrated: cached.integrated, truePeak: cached.truePeak ?? null };
+  }
+  return measureLoudness(asset.storage_path).catch(() => null);
+}
+
 export async function runAudit(job: LibraryJob): Promise<Record<string, unknown>> {
   if (!job.library_asset_id) throw new PermanentJobError("Audit job has no asset.");
   const asset = await loadLibraryAsset(job.library_asset_id);
@@ -185,6 +201,35 @@ export async function runAudit(job: LibraryJob): Promise<Record<string, unknown>
     }
   }
 
+  // Delivery format: does the file fit what it's for? Only for files that
+  // play — a broken one has bigger problems.
+  if (!issues.some((issue) => issue.severity === "critical")) {
+    const account = await loadAgencyAccount(asset.owner_id);
+    const width = (updates.width as number | null | undefined) ?? probe.width ?? asset.width;
+    const height = (updates.height as number | null | undefined) ?? probe.height ?? asset.height;
+    const loudness =
+      account && account.loudness_target !== "off" && probe.facts.hasAudioStream
+        ? await loudnessFor(asset)
+        : null;
+    if (loudness) {
+      updates.media_info = {
+        ...asset.media_info,
+        ...((updates.media_info as Record<string, unknown> | undefined) ?? {}),
+        loudness: { ...loudness, path: asset.storage_path },
+      };
+    }
+    updates.format_tags = formatTags({ modality: asset.modality, width, height });
+    issues.push(
+      ...evaluateDeliveryFormat(
+        { modality: asset.modality, width, height, folderPath: asset.source_path, fileName: asset.file_name, loudness },
+        {
+          minResolution: account?.min_resolution ?? "none",
+          loudnessTarget: account?.loudness_target ?? "off",
+        },
+      ),
+    );
+  }
+
   const health = healthAfterRepairs(issues, repaired);
   const stored: StoredIssue[] = issues.map((issue) => ({
     issue: issue.issue,
@@ -215,7 +260,10 @@ export async function runAudit(job: LibraryJob): Promise<Record<string, unknown>
     await supabaseAdmin.from("library_audit_events").insert(events);
   }
 
-  const newFlags = issues.some((issue) => !repaired.has(issue) && !previous.has(issue.issue));
+  // A new format note doesn't undo a person's acknowledgment of real problems.
+  const newFlags = issues.some(
+    (issue) => !repaired.has(issue) && !previous.has(issue.issue) && !ADVISORY_ISSUES.has(issue.issue),
+  );
   await supabaseAdmin
     .from("library_assets")
     .update({

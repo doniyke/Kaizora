@@ -52,6 +52,8 @@ function AccountSettings() {
     auto_list_enabled: account.auto_list_enabled,
     auto_list_threshold: account.auto_list_threshold,
     audit_interval_hours: account.audit_interval_hours,
+    min_resolution: account.min_resolution,
+    loudness_target: account.loudness_target,
   });
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -152,6 +154,41 @@ function AccountSettings() {
             ))}
           </select>
         </label>
+
+        <div className="rounded-2xl border border-white/10 p-4">
+          <p className="text-sm text-white">Delivery specs</p>
+          <p className="mt-1 text-xs text-gray-400">
+            The audit agent checks every file against these, and against what its folder and file names say it&apos;s
+            for: a 16:9 video in a &ldquo;Reels&rdquo; folder, or a 1080p still named &ldquo;4K&rdquo;. These are
+            reported as notes; they never hold a file back from listing.
+          </p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <label className="block text-xs text-gray-400">
+              Minimum resolution
+              <select
+                className={`${inputClass} mt-1`}
+                value={form.min_resolution}
+                onChange={(e) => setForm({ ...form, min_resolution: e.target.value as typeof form.min_resolution })}
+              >
+                <option value="none">No minimum</option>
+                <option value="hd">1080p (1920 px)</option>
+                <option value="4k">4K (3840 px)</option>
+              </select>
+            </label>
+            <label className="block text-xs text-gray-400">
+              Audio loudness
+              <select
+                className={`${inputClass} mt-1`}
+                value={form.loudness_target}
+                onChange={(e) => setForm({ ...form, loudness_target: e.target.value as typeof form.loudness_target })}
+              >
+                <option value="social">Social and streaming (-14 LUFS)</option>
+                <option value="broadcast">Broadcast, EBU R128 (-23 LUFS)</option>
+                <option value="off">Don&apos;t check</option>
+              </select>
+            </label>
+          </div>
+        </div>
 
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
         <button type="submit" className={primaryButtonClass} disabled={saving}>

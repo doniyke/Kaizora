@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { buildClassificationPrompt, normalizeClassification, extractJsonObject, USAGE_RIGHTS_FLAGS } =
+const { buildClassificationPrompt, normalizeClassification, extractJsonObject, groundedName, USAGE_RIGHTS_FLAGS } =
   await import(new URL("../lib/agency/classification.ts", import.meta.url).href);
 
 test("the prompt carries the file, folder and every rights flag key", () => {
@@ -58,4 +58,20 @@ test("JSON is pulled out of fenced or chatty replies", () => {
   assert.deepEqual(extractJsonObject('```json\n{"a":1}\n```'), { a: 1 });
   assert.deepEqual(extractJsonObject('Here you go: {"a": {"b": 2}} done'), { a: { b: 2 } });
   assert.equal(extractJsonObject("no json here"), null);
+});
+
+test("client and campaign come through cleaned, and null when absent", () => {
+  const result = normalizeClassification({ client: "  Acme   Corp ", campaign: "null" }, "x");
+  assert.equal(result.client, "Acme Corp");
+  assert.equal(result.campaign, null);
+  assert.equal(normalizeClassification({}, "x").client, null);
+});
+
+test("groundedName keeps only names that are in the folder or file name", () => {
+  assert.equal(groundedName("Acme Corp", "Clients/acme_corp/Summer-Launch", "hero.mp4"), "Acme Corp");
+  assert.equal(groundedName("Summer Launch", "Clients/acme_corp/Summer-Launch", "hero.mp4"), "Summer Launch");
+  assert.equal(groundedName("Nike", "Clients/acme_corp", "hero.mp4"), null, "seen in the picture, not in the names");
+  assert.equal(groundedName("Café Lumière", "Café-Lumière/Spring", "a.jpg"), "Café Lumière");
+  assert.equal(groundedName("A", "A/B", "a.jpg"), null, "too short to trust");
+  assert.equal(groundedName(null, "Acme", "a.jpg"), null);
 });

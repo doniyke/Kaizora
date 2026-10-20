@@ -47,6 +47,9 @@ const ISSUE_LABELS: Record<string, string> = {
   missing_metadata: "Missing metadata",
   missing_thumbnail: "Missing previews",
   duplicate: "Possible duplicates",
+  wrong_aspect: "Wrong shape for where it's going (note)",
+  low_resolution: "Below the required resolution (note)",
+  loudness: "Audio too loud or quiet (note)",
 };
 
 function csvCell(value: string): string {

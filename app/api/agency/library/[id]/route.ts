@@ -8,6 +8,7 @@ import {
   requestAnalysis,
   requestAudit,
   requestListing,
+  setClientCampaign,
   setPrivacy,
   unlistAssets,
 } from "@/lib/agency/library";
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest, { params }: Params) {
  *   private     client work: never listed, and unlisted if it is listed now
  *   listable    back to the normal auto-list rules
  *   acknowledge accept its audit flags so they stop needing attention
+ *   set_project { client_name?, campaign_name? } — set them, or clear with ""
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const auth = await requireAgencyAccount(req);
@@ -43,7 +45,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   if (!isUuid(id)) return notFound();
 
-  const { action } = await req.json().catch(() => ({ action: null }));
+  const body = await req.json().catch(() => ({}));
+  const action = body.action ?? null;
 
   if (action === "list") {
     const outcome = await requestListing(auth.userId, id);
@@ -60,6 +63,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     return count > 0
       ? NextResponse.json({ ok: true, action })
       : NextResponse.json({ error: "That file isn't listed." }, { status: 409 });
+  }
+  if (action === "set_project") {
+    const count = await setClientCampaign(auth.userId, [id], { client: body.client_name, campaign: body.campaign_name });
+    return count > 0 ? NextResponse.json({ ok: true, action }) : notFound();
   }
   if (action === "private" || action === "listable") {
     const count = await setPrivacy(auth.userId, [id], action === "private");

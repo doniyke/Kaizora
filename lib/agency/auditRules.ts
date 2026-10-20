@@ -18,7 +18,18 @@ export type AuditIssueType =
   | "not_streamable"
   | "missing_metadata"
   | "missing_thumbnail"
-  | "duplicate";
+  | "duplicate"
+  // Delivery-format checks (deliveryFormat.ts): advisory only.
+  | "wrong_aspect"
+  | "low_resolution"
+  | "loudness";
+
+/**
+ * Issues about fit, not damage: the file is fine, it just may not be what
+ * the client needs. They're reported, but never flag the file's health or
+ * hold back a listing.
+ */
+export const ADVISORY_ISSUES: ReadonlySet<AuditIssueType> = new Set(["wrong_aspect", "low_resolution", "loudness"]);
 
 export type AuditSeverity = "critical" | "moderate" | "minor";
 
@@ -249,12 +260,12 @@ export function evaluateAudit(
 
 export type AssetHealth = "ok" | "repaired" | "flagged";
 
-/** Health after repairs were attempted: any issue left unrepaired flags the asset. */
+/** Health after repairs were attempted: any issue left unrepaired flags the asset (advisory ones aside). */
 export function healthAfterRepairs(
   issues: AuditIssue[],
   repaired: Set<AuditIssue>,
 ): AssetHealth {
-  if (issues.some((issue) => !repaired.has(issue))) return "flagged";
+  if (issues.some((issue) => !repaired.has(issue) && !ADVISORY_ISSUES.has(issue.issue))) return "flagged";
   if (repaired.size > 0) return "repaired";
   return "ok";
 }
