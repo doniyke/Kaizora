@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { USAGE_RIGHTS_FLAGS } from "@/lib/agency/classification";
+import { FORMAT_LABELS } from "@/lib/agency/deliveryFormat";
 import { AddToCollectionDialog } from "../collections/AddToCollection";
 import { useAgency } from "../context";
 import {
@@ -33,7 +34,20 @@ interface LibraryCard {
   status: string;
   thumbnail_url: string | null;
   source_path: string;
+  client_name: string | null;
+  campaign_name: string | null;
+  format_tags: string[];
 }
+
+interface ClientCampaigns {
+  client: string | null;
+  campaigns: Array<{ campaign: string | null; files: number }>;
+  files: number;
+}
+
+// The API's filter value for files with no client or campaign yet.
+const UNASSIGNED = "__unassigned__";
+const FORMAT_FILTERS = ["motion", "still", "audio", "9:16", "16:9", "1:1", "4:5", "4k", "1080p"];
 
 interface LibraryPage {
   assets: LibraryCard[];
@@ -57,6 +71,9 @@ const FILTER_KEYS = [
   "folder",
   "status",
   "import",
+  "client",
+  "campaign",
+  "format",
 ] as const;
 
 const CHIP_LABELS: Record<string, (value: string) => string> = {
@@ -108,6 +125,9 @@ function LibraryBrowser() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   const [collecting, setCollecting] = useState(false);
+  const [clients, setClients] = useState<ClientCampaigns[]>([]);
+  const [settingProject, setSettingProject] = useState(false);
+  const [project, setProject] = useState({ client: "", campaign: "" });
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
 
   const filters = useMemo(() => {
@@ -154,6 +174,22 @@ function LibraryBrowser() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  // The Client > Campaign options, refreshed whenever the grid reloads.
+  useEffect(() => {
+    agencyFetch<{ clients: ClientCampaigns[] }>("/api/agency/library/clients")
+      .then((data) => setClients(data.clients))
+      .catch(() => undefined);
+  }, [assets.length, total]);
+  const campaignOptions = useMemo(() => {
+    const chosen = filters.client;
+    const names = new Set<string>();
+    for (const entry of clients) {
+      if (chosen && chosen !== UNASSIGNED && entry.client !== chosen) continue;
+      for (const item of entry.campaigns) if (item.campaign) names.add(item.campaign);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [clients, filters.client]);
 
   // While any file on screen is queued or being analyzed, re-read what's
   // loaded every few seconds, quietly, so results appear without a refresh.
@@ -224,6 +260,29 @@ function LibraryBrowser() {
   const stopSelecting = () => {
     setSelecting(false);
     setPicked(new Set());
+  };
+
+  const setProjectForPicked = async (event: FormEvent) => {
+    event.preventDefault();
+    setBulkBusy(true);
+    setBulkNotice(null);
+    try {
+      const result = await postJson<BulkResult>("/api/agency/library/bulk", {
+        action: "set_project",
+        ids: Array.from(picked),
+        ...(project.client.trim() ? { client_name: project.client } : {}),
+        ...(project.campaign.trim() ? { campaign_name: project.campaign } : {}),
+      });
+      setBulkNotice({ tone: "success", text: `Updated ${result.done.toLocaleString("en-US")}.` });
+      setSettingProject(false);
+      setProject({ client: "", campaign: "" });
+      setPicked(new Set());
+      await reload();
+    } catch (err) {
+      setBulkNotice({ tone: "error", text: (err as Error).message });
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const runBulk = async (action: BulkAction) => {
@@ -300,6 +359,22 @@ function LibraryBrowser() {
           ["not_listed", "Not listed"],
           ["unlisted", "Unlisted"],
           ["blocked", "Held for review"],
+        ])}
+        {select("client", "Client", [
+          ["", "All clients"],
+          ...clients
+            .filter((entry) => entry.client)
+            .map((entry) => [entry.client as string, `${entry.client} (${entry.files})`] as [string, string]),
+          [UNASSIGNED, "No client"],
+        ])}
+        {select("campaign", "Campaign", [
+          ["", "All campaigns"],
+          ...campaignOptions.map((name) => [name, name] as [string, string]),
+          [UNASSIGNED, "No campaign"],
+        ])}
+        {select("format", "Format", [
+          ["", "Any format"],
+          ...FORMAT_FILTERS.map((tag) => [tag, FORMAT_LABELS[tag] ?? tag] as [string, string]),
         ])}
         {select("visibility", "Privacy", [
           ["", "Private or not"],
@@ -422,6 +497,11 @@ function LibraryBrowser() {
               <div className="space-y-1.5 p-2.5">
                 <p className="truncate text-xs text-white">{asset.title || asset.file_name}</p>
                 <p className="truncate text-[11px] text-gray-500">{asset.content_type || asset.modality}</p>
+                {(asset.client_name || asset.campaign_name) && (
+                  <p className="truncate text-[11px] text-gray-400" title="Client › Campaign">
+                    {[asset.client_name, asset.campaign_name].filter(Boolean).join(" › ")}
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <ScoreBadge score={asset.score} />
                   {asset.usage_rights_flags.length > 0 && (
@@ -454,6 +534,9 @@ function LibraryBrowser() {
           <button type="button" className={primaryButtonClass} disabled={bulkBusy} onClick={() => setCollecting(true)}>
             Add to collection
           </button>
+          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => setSettingProject(true)}>
+            Set client
+          </button>
           <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("private")}>
             Mark private
           </button>
@@ -479,6 +562,45 @@ function LibraryBrowser() {
             Delete
           </button>
         </div>
+      )}
+
+      {selecting && picked.size > 0 && settingProject && (
+        <form
+          onSubmit={setProjectForPicked}
+          className="sticky bottom-24 z-40 grid gap-2 rounded-2xl border border-white/15 bg-[#0b0f17]/95 p-3 backdrop-blur md:grid-cols-[1fr_1fr_auto_auto]"
+        >
+          <input
+            value={project.client}
+            onChange={(e) => setProject({ ...project, client: e.target.value })}
+            placeholder="Client or brand"
+            aria-label="Client or brand"
+            className={inputClass}
+            maxLength={80}
+            list="library-clients"
+          />
+          <input
+            value={project.campaign}
+            onChange={(e) => setProject({ ...project, campaign: e.target.value })}
+            placeholder="Campaign or project"
+            aria-label="Campaign or project"
+            className={inputClass}
+            maxLength={80}
+            list="library-campaigns"
+          />
+          <datalist id="library-clients">
+            {clients.filter((entry) => entry.client).map((entry) => <option key={entry.client} value={entry.client as string} />)}
+          </datalist>
+          <datalist id="library-campaigns">
+            {campaignOptions.map((name) => <option key={name} value={name} />)}
+          </datalist>
+          <button type="submit" className={primaryButtonClass} disabled={bulkBusy || (!project.client.trim() && !project.campaign.trim())}>
+            Apply to {picked.size.toLocaleString("en-US")}
+          </button>
+          <button type="button" className={secondaryButtonClass} onClick={() => setSettingProject(false)}>
+            Cancel
+          </button>
+          <p className="text-xs text-gray-500 md:col-span-4">A blank field leaves that value as it is.</p>
+        </form>
       )}
 
       {collecting && (

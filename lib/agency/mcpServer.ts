@@ -79,7 +79,7 @@ function buildServer(auth: McpAuth): McpServer {
     {
       title: "Search the asset library",
       description:
-        "Search the agency's asset library by text and filters. Returns assets with their Decision Layer score (0-100), content type, tags, usage-rights flags, audit health, listing status and whether they are private (client work, never listed).",
+        "Search the agency's asset library by text and filters. Returns assets with their Decision Layer score (0-100), content type, tags, usage-rights flags, audit health, listing status, whether they are private (client work, never listed), their client and campaign, and format tags (motion/still/audio, shape such as 9:16, resolution such as 4k).",
       inputSchema: {
         query: z.string().optional().describe("Free text: title, description, tags, folder names"),
         modality: z.enum(["image", "video", "audio", "text", "document", "other"]).optional(),
@@ -97,6 +97,12 @@ function buildServer(auth: McpAuth): McpServer {
           .enum(["private", "listable"])
           .optional()
           .describe("'private' for client work that is never listed, 'listable' for the rest"),
+        client: z.string().optional().describe("Exact client or brand name"),
+        campaign: z.string().optional().describe("Exact campaign or project name"),
+        format: z
+          .string()
+          .optional()
+          .describe("A format tag: motion, still, audio, 9:16, 16:9, 1:1, 4:5, 4k, 1080p, 720p"),
         sort: z.enum(["newest", "score", "name"]).optional(),
         limit: z.number().int().min(1).max(100).optional(),
         offset: z.number().int().min(0).optional(),
@@ -116,6 +122,9 @@ function buildServer(auth: McpAuth): McpServer {
         health: args.health,
         listingStatus: args.listing,
         visibility: args.visibility,
+        client: args.client,
+        campaign: args.campaign,
+        format: args.format,
         sort: args.sort,
         limit: args.limit ?? 25,
         offset: args.offset,
@@ -201,9 +210,11 @@ function buildServer(auth: McpAuth): McpServer {
           .boolean()
           .optional()
           .describe("Client or NDA work: every file from this import is private and never listed"),
+        client: z.string().max(80).optional().describe("Client or brand for every file in the import"),
+        campaign: z.string().max(80).optional().describe("Campaign or project for every file in the import"),
       },
     },
-    async ({ connector_id, provider, location, label, keep_private }) => {
+    async ({ connector_id, provider, location, label, keep_private, client, campaign }) => {
       if (!allowed("library:write")) return denied("library:write");
       const sourceConfig = provider === "dropbox" ? { path: location ?? "" } : { prefix: location ?? "" };
       try {
@@ -213,6 +224,8 @@ function buildServer(auth: McpAuth): McpServer {
           sourceConfig,
           label: label ?? null,
           keepPrivate: keep_private ?? false,
+          clientName: client ?? null,
+          campaignName: campaign ?? null,
         });
         kickWorker();
         return json({ import: created, next: "Poll list_imports for progress." });

@@ -13,7 +13,9 @@ function numberParam(value: string | null): number | null {
  *
  * q, modality, content_type, tag, rights (any|none|<flag>), folder,
  * min_score, max_score, health, listing, status, import, visibility
- * (private|listable), sort (newest|score|name), limit, offset.
+ * (private|listable), client, campaign (a name, or __unassigned__), format
+ * (motion|still|audio|9:16|16:9|1:1|4:5|4k|1080p…), sort (newest|score|name),
+ * limit, offset.
  */
 export async function GET(req: NextRequest) {
   const auth = await requireAgencyAccount(req);
@@ -39,6 +41,9 @@ export async function GET(req: NextRequest) {
       status: params.get("status"),
       importId: isUuid(importId) ? importId : null,
       visibility: visibility === "private" || visibility === "listable" ? visibility : null,
+      client: params.get("client"),
+      campaign: params.get("campaign"),
+      format: params.get("format"),
       sort: sort === "score" || sort === "name" ? sort : "newest",
       limit: numberParam(params.get("limit")),
       offset: numberParam(params.get("offset")),

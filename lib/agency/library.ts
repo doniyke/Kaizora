@@ -10,7 +10,7 @@ import { LIBRARY_ASSET_COLUMNS, routeToAutoList, type LibraryAssetRow } from "@/
 import { removeObjects, signedUrl, signedUrls } from "@/lib/agency/storage";
 
 export const LIBRARY_LIST_COLUMNS =
-  "id, title, file_name, modality, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, score, score_verdict, health, listing_status, listing_note, listed_asset_id, is_private, status, status_detail, thumbnail_path, size_bytes, width, height, duration_seconds, source, source_path, import_id, audit_acknowledged_at, created_at";
+  "id, title, file_name, modality, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, score, score_verdict, health, listing_status, listing_note, listed_asset_id, is_private, client_name, campaign_name, format_tags, status, status_detail, thumbnail_path, size_bytes, width, height, duration_seconds, source, source_path, import_id, audit_acknowledged_at, created_at";
 
 export interface LibraryFilters {
   q?: string | null;
@@ -27,10 +27,19 @@ export interface LibraryFilters {
   importId?: string | null;
   /** private: client work only; listable: everything else. */
   visibility?: "private" | "listable" | null;
+  /** Exact client / campaign name, or UNASSIGNED for files without one. */
+  client?: string | null;
+  campaign?: string | null;
+  /** A format tag: motion, still, audio, 9:16, 16:9, 4k… */
+  format?: string | null;
+
   sort?: "newest" | "score" | "name" | null;
   limit?: number | null;
   offset?: number | null;
 }
+
+/** The client/campaign filter value for files that don't have one yet. */
+export const UNASSIGNED = "__unassigned__";
 
 const MODALITIES = new Set(["image", "video", "audio", "text", "document", "other"]);
 const HEALTH = new Set(["unchecked", "ok", "repaired", "flagged"]);
@@ -77,6 +86,11 @@ export async function searchLibrary(ownerId: string, filters: LibraryFilters) {
   if (filters.importId) query = query.eq("import_id", filters.importId);
   if (filters.visibility === "private") query = query.eq("is_private", true);
   else if (filters.visibility === "listable") query = query.eq("is_private", false);
+  if (filters.client === UNASSIGNED) query = query.is("client_name", null);
+  else if (filters.client) query = query.eq("client_name", filters.client);
+  if (filters.campaign === UNASSIGNED) query = query.is("campaign_name", null);
+  else if (filters.campaign) query = query.eq("campaign_name", filters.campaign);
+  if (filters.format) query = query.contains("format_tags", [filters.format.toLowerCase()]);
 
   if (filters.sort === "score") query = query.order("score", { ascending: false, nullsFirst: false }).order("id");
   else if (filters.sort === "name") query = query.order("title", { ascending: true }).order("id");
@@ -97,6 +111,26 @@ export async function searchLibrary(ownerId: string, filters: LibraryFilters) {
     limit,
     offset,
   };
+}
+
+export interface ClientCampaigns {
+  client: string | null;
+  campaigns: Array<{ campaign: string | null; files: number }>;
+  files: number;
+}
+
+/** Each client with its campaigns and file counts — the library's Client > Campaign view. */
+export async function listClientCampaigns(ownerId: string): Promise<ClientCampaigns[]> {
+  const { data, error } = await supabaseAdmin.rpc("library_client_campaigns", { p_owner: ownerId });
+  if (error) throw new Error(error.message);
+  const byClient = new Map<string | null, ClientCampaigns>();
+  for (const row of (data ?? []) as Array<{ client_name: string | null; campaign_name: string | null; files: number }>) {
+    const entry = byClient.get(row.client_name) ?? { client: row.client_name, campaigns: [], files: 0 };
+    entry.campaigns.push({ campaign: row.campaign_name, files: Number(row.files) });
+    entry.files += Number(row.files);
+    byClient.set(row.client_name, entry);
+  }
+  return [...byClient.values()];
 }
 
 export async function getLibraryAsset(ownerId: string, assetId: string) {
@@ -398,6 +432,22 @@ export async function setPrivacy(ownerId: string, assetIds: string[], isPrivate:
 
 const BACKLOG_PAGE = 500;
 
+// Enough to cover a typical library at once; the daily sweep reaches the rest.
+const REAUDIT_BATCH = 5000;
+
+/** The delivery specs changed: queue an audit for every analyzed file, so the checks reflect them now. */
+export async function queueReaudit(ownerId: string): Promise<number> {
+  const { data } = await supabaseAdmin
+    .from("library_assets")
+    .select("id")
+    .eq("owner_id", ownerId)
+    .eq("status", "ready")
+    .order("last_audited_at", { ascending: true, nullsFirst: true })
+    .limit(REAUDIT_BATCH);
+  if (!data || data.length === 0) return 0;
+  return enqueueJobs(data.map((row) => ({ owner_id: ownerId, kind: "audit" as const, library_asset_id: row.id })));
+}
+
 /**
  * Auto-list was just turned on, or its threshold lowered: queue everything
  * already in the library that now qualifies, not only new files.
@@ -469,8 +519,17 @@ export interface NewImport {
   label?: string | null;
   /** Client work: every file from this import is private. */
   keepPrivate?: boolean;
+  /** Applied to every file in the import. */
+  clientName?: string | null;
+  campaignName?: string | null;
   connectorId?: string | null;
   sourceConfig?: Record<string, unknown>;
+}
+
+/** A client or campaign name as typed: trimmed, single-spaced, capped; empty means none. */
+export function cleanProjectName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return value.replace(/\s+/g, " ").trim().slice(0, 80) || null;
 }
 
 /** Create an import. Connector imports start listing straight away; uploads wait for their files. */
@@ -498,6 +557,8 @@ export async function createImport(ownerId: string, input: NewImport) {
       connector_id: input.source === "upload" ? null : input.connectorId,
       label: input.label?.trim() || null,
       keep_private: input.keepPrivate ?? false,
+      client_name: cleanProjectName(input.clientName),
+      campaign_name: cleanProjectName(input.campaignName),
       source_config: input.sourceConfig ?? {},
       status: input.source === "upload" ? "pending" : "processing",
     })
@@ -564,6 +625,30 @@ export async function registerUploads(ownerId: string, importId: string, files: 
 }
 
 // ── Bulk actions ────────────────────────────────────────────────────────────
+
+/**
+ * Set the client and/or campaign on files by hand. A field left undefined is
+ * unchanged; an empty one clears it. Returns how many files changed.
+ */
+export async function setClientCampaign(
+  ownerId: string,
+  assetIds: string[],
+  values: { client?: unknown; campaign?: unknown },
+): Promise<number> {
+  const update: Record<string, string | null> = {};
+  if (values.client !== undefined) update.client_name = cleanProjectName(values.client);
+  if (values.campaign !== undefined) update.campaign_name = cleanProjectName(values.campaign);
+  const ids = Array.from(new Set(assetIds)).slice(0, BULK_LIMIT);
+  if (Object.keys(update).length === 0 || ids.length === 0) return 0;
+  const { data, error } = await supabaseAdmin
+    .from("library_assets")
+    .update(update)
+    .eq("owner_id", ownerId)
+    .in("id", ids)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return data?.length ?? 0;
+}
 
 export const BULK_ACTIONS = ["private", "listable", "reanalyze", "list", "unlist", "delete"] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];

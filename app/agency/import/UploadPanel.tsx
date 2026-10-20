@@ -13,6 +13,7 @@ import {
 import { LIBRARY_BUCKET, resumableUploadEndpoint, TUS_CHUNK_SIZE } from "@/lib/agency/uploadEndpoint";
 import { useAgency } from "../context";
 import { inputClass, Notice, Panel, primaryButtonClass, secondaryButtonClass } from "../ui";
+import { ClientCampaign } from "./ClientCampaign";
 import { KeepPrivate } from "./KeepPrivate";
 
 interface SelectedFile {
@@ -119,6 +120,7 @@ export function UploadPanel({ onImportChanged }: { onImportChanged: () => void }
   const [files, setFiles] = useState<SelectedFile[]>([]);
   const [label, setLabel] = useState("");
   const [keepPrivate, setKeepPrivate] = useState(false);
+  const [project, setProject] = useState({ client: "", campaign: "" });
   const [dragging, setDragging] = useState(false);
   // The agency pages only render in the browser (after the access check), so
   // localStorage is available on first render.
@@ -162,6 +164,8 @@ export function UploadPanel({ onImportChanged }: { onImportChanged: () => void }
           source: "upload",
           label: label.trim() || null,
           keep_private: keepPrivate,
+          client_name: project.client,
+          campaign_name: project.campaign,
         });
         importId = created.import.id;
       } catch (err) {
@@ -455,6 +459,7 @@ export function UploadPanel({ onImportChanged }: { onImportChanged: () => void }
               maxLength={120}
             />
           )}
+          {!matchingResume && <ClientCampaign client={project.client} campaign={project.campaign} onChange={setProject} />}
           {!matchingResume && <KeepPrivate checked={keepPrivate} onChange={setKeepPrivate} />}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryButtonClass} onClick={() => start(matchingResume ? pending : null)}>

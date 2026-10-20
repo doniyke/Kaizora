@@ -18,12 +18,15 @@ export interface AgencyAccount {
   audit_interval_hours: number;
   /** Private Vault: nothing on this account is ever listed on the marketplace. */
   vault_mode: boolean;
+  /** Delivery specs the audit agent checks files against. */
+  min_resolution: "none" | "hd" | "4k";
+  loudness_target: "social" | "broadcast" | "off";
   created_at: string;
   updated_at: string;
 }
 
 export const AGENCY_ACCOUNT_COLUMNS =
-  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, created_at, updated_at";
+  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, min_resolution, loudness_target, created_at, updated_at";
 
 export async function loadAgencyAccount(userId: string): Promise<AgencyAccount | null> {
   const { data } = await supabaseAdmin

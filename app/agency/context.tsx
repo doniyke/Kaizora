@@ -11,6 +11,8 @@ export interface AgencyAccountView {
   auto_list_threshold: number;
   audit_interval_hours: number;
   vault_mode: boolean;
+  min_resolution: "none" | "hd" | "4k";
+  loudness_target: "social" | "broadcast" | "off";
 }
 
 export interface AgencyContextValue {

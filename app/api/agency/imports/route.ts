@@ -22,7 +22,8 @@ export async function GET(req: NextRequest) {
  * { source: "google_drive", connector_id, files } — the files the client
  *   chose in Google's Picker (drive.file can't reach inside a folder).
  *
- * Any of them can carry keep_private: client or NDA work, never listed.
+ * Any of them can carry keep_private (client or NDA work, never listed) and
+ * client_name / campaign_name, applied to every file in the import.
  */
 export async function POST(req: NextRequest) {
   const auth = await requireAgencyAccount(req);
@@ -63,6 +64,8 @@ export async function POST(req: NextRequest) {
       sourceConfig,
       label: label || null,
       keepPrivate: body.keep_private === true,
+      clientName: body.client_name,
+      campaignName: body.campaign_name,
     });
     if (source !== "upload") kickWorker();
     return NextResponse.json({ import: created });
