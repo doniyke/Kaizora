@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { USAGE_RIGHTS_FLAGS, type UsageRightsFlag } from "@/lib/agency/classification";
 import { decideAutoList } from "@/lib/agency/listingRules";
@@ -104,6 +104,9 @@ function duration(seconds: number | null): string | null {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
+const LIVE_REFRESH_MS = 4000;
+const WATCH_AFTER_ACTION_MS = 2 * 60_000;
+
 export function AssetDrawer({
   assetId,
   onClose,
@@ -124,6 +127,10 @@ export function AssetDrawer({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  // After an action, keep checking for a while even if the file isn't
+  // "analyzing" — an audit or a listing changes other fields.
+  const [watchUntil, setWatchUntil] = useState(0);
+  const lastSeen = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -140,6 +147,22 @@ export function AssetDrawer({
       cancelled = true;
     };
   }, [assetId, version]);
+
+  // Agents work in the background: re-check every few seconds while this
+  // file is queued or being analyzed, or just after an action, and refresh
+  // the grid whenever something about it changed.
+  useEffect(() => {
+    const asset = detail?.asset;
+    if (!asset) return;
+    const seen = [asset.status, asset.health, asset.listing_status, asset.score, asset.last_audited_at, asset.is_private].join("|");
+    if (lastSeen.current !== null && lastSeen.current !== seen) onChanged();
+    lastSeen.current = seen;
+
+    const working = asset.status === "queued" || asset.status === "processing";
+    if (!working && Date.now() > watchUntil) return;
+    const timer = setTimeout(() => setVersion((v) => v + 1), LIVE_REFRESH_MS);
+    return () => clearTimeout(timer);
+  }, [detail, watchUntil, onChanged]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -160,6 +183,7 @@ export function AssetDrawer({
       await postJson(`/api/agency/library/${assetId}`, { action });
       setNotice(done);
       onChanged();
+      setWatchUntil(Date.now() + WATCH_AFTER_ACTION_MS);
       setVersion((v) => v + 1);
     } catch (err) {
       setNotice((err as Error).message);
@@ -361,9 +385,6 @@ export function AssetDrawer({
                     </ol>
                   </div>
                 )}
-                <p className="mt-2 text-[11px] text-gray-600">
-                  Scored by {asset.scored_by_model ?? "—"} · classified by {asset.classified_by_model ?? "—"}
-                </p>
               </section>
             )}
 
