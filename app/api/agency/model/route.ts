@@ -3,7 +3,6 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { requireAgencyAccount } from "@/lib/agency/access";
 import { decryptSecret, encryptSecret, maskSecret } from "@/lib/agency/secrets";
 import {
-  DEFAULT_GEMINI_MODELS,
   isModelProvider,
   MODEL_PROVIDERS,
   testModelConnection,
@@ -38,13 +37,12 @@ function publicView(row: Awaited<ReturnType<typeof loadRow>>) {
   };
 }
 
-/** GET /api/agency/model — the connected model (key masked), and what Kaizora uses otherwise. */
+/** GET /api/agency/model — the connected model (key masked). KAIZORA's own models aren't named. */
 export async function GET(req: NextRequest) {
   const auth = await requireAgencyAccount(req);
   if (!auth.ok) return auth.response;
   return NextResponse.json({
     connection: publicView(await loadRow(auth.userId)),
-    default: DEFAULT_GEMINI_MODELS,
     providers: MODEL_PROVIDERS,
   });
 }

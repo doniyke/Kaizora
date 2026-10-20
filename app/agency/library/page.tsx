@@ -43,6 +43,7 @@ interface LibraryPage {
 }
 
 const PAGE_SIZE = 48;
+const LIVE_REFRESH_MS = 5000;
 const FILTER_KEYS = [
   "q",
   "modality",
@@ -129,8 +130,8 @@ function LibraryBrowser() {
   );
 
   const fetchPage = useCallback(
-    async (offset: number) => {
-      const params = new URLSearchParams({ ...filters, limit: String(PAGE_SIZE), offset: String(offset) });
+    async (offset: number, limit = PAGE_SIZE) => {
+      const params = new URLSearchParams({ ...filters, limit: String(limit), offset: String(offset) });
       return agencyFetch<LibraryPage>(`/api/agency/library?${params.toString()}`);
     },
     [filters],
@@ -153,6 +154,24 @@ function LibraryBrowser() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  // While any file on screen is queued or being analyzed, re-read what's
+  // loaded every few seconds, quietly, so results appear without a refresh.
+  const working = assets.some((asset) => asset.status === "queued" || asset.status === "processing");
+  const shown = assets.length;
+  useEffect(() => {
+    if (!working) return;
+    const timer = setInterval(async () => {
+      try {
+        const page = await fetchPage(0, Math.max(shown, PAGE_SIZE));
+        setAssets(page.assets);
+        setTotal(page.total);
+      } catch {
+        // The next tick tries again.
+      }
+    }, LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [working, shown, fetchPage]);
 
   // Debounced free-text search.
   useEffect(() => {
