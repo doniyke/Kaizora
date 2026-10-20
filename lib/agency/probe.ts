@@ -13,6 +13,7 @@ import {
   MEDIA_TOOL_PATHS,
 } from "@/app/api/decision-layer/utils/frame-extractor";
 import { differenceHash, type ProbeFacts } from "@/lib/agency/auditRules";
+import { parseEbur128Summary, type LoudnessMeasurement } from "@/lib/agency/deliveryFormat";
 import type { LibraryModality } from "@/lib/agency/media";
 import { isRemoteUrl, relayUrl } from "@/lib/agency/mediaRelay";
 import {
@@ -108,6 +109,19 @@ interface FfprobeStream {
   r_frame_rate?: string;
   sample_rate?: string;
   channels?: number;
+  tags?: { rotate?: string };
+  side_data_list?: Array<{ rotation?: number | string }>;
+}
+
+/** Phones store vertical video sideways with a rotation flag; players turn it upright. */
+function displaySize(stream: FfprobeStream | undefined): { width: number | null; height: number | null } {
+  const width = stream?.width ?? null;
+  const height = stream?.height ?? null;
+  const rotation = Number(
+    stream?.side_data_list?.find((entry) => entry.rotation != null)?.rotation ?? stream?.tags?.rotate ?? 0,
+  );
+  const sideways = Math.abs(Math.round(rotation / 90)) % 2 === 1;
+  return sideways ? { width: height, height: width } : { width, height };
 }
 
 interface FfprobeOutput {
@@ -207,6 +221,7 @@ export async function probeMediaUrl(
   const video = streams.find((stream) => stream.codec_type === "video" && stream.codec_name !== "mjpeg" && stream.codec_name !== "png");
   const audio = streams.find((stream) => stream.codec_type === "audio");
   const durationSeconds = numberOrNull(probe.format?.duration) ?? numberOrNull(video?.duration) ?? numberOrNull(audio?.duration);
+  const shown = displaySize(video);
 
   const [tail, faststart] = await Promise.all([
     durationSeconds ? tailDecodes(url).catch(() => null) : Promise.resolve(null),
@@ -221,8 +236,8 @@ export async function probeMediaUrl(
       videoCodec: video?.codec_name ?? null,
       audioCodec: audio?.codec_name ?? null,
       pixelFormat: video?.pix_fmt ?? null,
-      width: video?.width ?? null,
-      height: video?.height ?? null,
+      width: shown.width,
+      height: shown.height,
       durationSeconds,
       hasVideoStream: Boolean(video),
       hasAudioStream: Boolean(audio),
@@ -240,8 +255,8 @@ export async function probeMediaUrl(
       channels: audio?.channels ?? null,
       faststart,
     },
-    width: video?.width ?? null,
-    height: video?.height ?? null,
+    width: shown.width,
+    height: shown.height,
     durationSeconds,
     perceptualHash: null,
   };
@@ -418,6 +433,28 @@ export async function videoThumbnail(storagePath: string, durationSeconds: numbe
   const at = durationSeconds ? Math.min(1, durationSeconds * 0.1) : 0;
   const frame = await frameAt(url, at, 1280).catch(() => null);
   return frame ? thumbnailFromImage(frame) : null;
+}
+
+// Long files are judged on their first 10 minutes: enough to tell a mix's
+// level, without decoding a feature-length file every day. framelog=verbose
+// keeps the per-frame readings out of the log so the summary isn't cut off.
+const LOUDNESS_MAX_SECONDS = 600;
+
+/**
+ * Integrated loudness (LUFS) and true peak (dBTP) of the first audio track,
+ * via ffmpeg's EBU R128 meter. Null when there's no audio or it can't be read.
+ */
+export async function measureLoudness(storagePath: string): Promise<LoudnessMeasurement | null> {
+  ensureMediaTooling();
+  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS);
+  const result = await run(
+    MEDIA_TOOL_PATHS.ffmpeg,
+    ["-nostats", "-hide_banner", "-t", String(LOUDNESS_MAX_SECONDS), "-i", url, "-map", "0:a:0", "-vn",
+      "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"],
+    { timeoutMs: 300_000, maxStdout: 1024 },
+  );
+  if (result.code !== 0) return null;
+  return parseEbur128Summary(result.stderr);
 }
 
 /** The first minute as mono MP3 — enough for a model to hear what it is. */

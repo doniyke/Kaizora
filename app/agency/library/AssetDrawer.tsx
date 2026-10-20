@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { USAGE_RIGHTS_FLAGS, type UsageRightsFlag } from "@/lib/agency/classification";
+import { FORMAT_LABELS } from "@/lib/agency/deliveryFormat";
 import { decideAutoList } from "@/lib/agency/listingRules";
 import { formatBytes, type LibraryModality } from "@/lib/agency/media";
 import {
   dangerButtonClass,
   HealthBadge,
+  inputClass,
   Notice,
   primaryButtonClass,
   relativeTime,
@@ -67,6 +69,9 @@ interface AssetDetail {
     listing_note: string | null;
     listed_asset_id: string | null;
     is_private: boolean;
+    client_name: string | null;
+    campaign_name: string | null;
+    format_tags: string[];
     created_at: string;
   };
   download_url: string | null;
@@ -92,7 +97,13 @@ const ISSUE_LABELS: Record<string, string> = {
   missing_metadata: "Missing metadata",
   missing_thumbnail: "Missing preview",
   duplicate: "Possible duplicate",
+  wrong_aspect: "Wrong shape for where it's going",
+  low_resolution: "Below the required resolution",
+  loudness: "Audio loudness",
 };
+
+// Delivery-format notes: about fit, not damage, so they never flag the file.
+const ADVISORY = new Set(["wrong_aspect", "low_resolution", "loudness"]);
 
 // Formats a browser shows natively; TIFF, HEIC and the like preview from the
 // JPEG thumbnail instead.
@@ -305,6 +316,18 @@ export function AssetDrawer({
               )}
             </dl>
 
+            <ProjectSection
+              key={`${asset.client_name}|${asset.campaign_name}`}
+              assetId={asset.id}
+              client={asset.client_name}
+              campaign={asset.campaign_name}
+              formatTags={asset.format_tags}
+              onSaved={() => {
+                onChanged();
+                setVersion((v) => v + 1);
+              }}
+            />
+
             {asset.usage_rights_flags.length > 0 && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-gray-500">Usage rights to check</h3>
@@ -397,9 +420,25 @@ export function AssetDrawer({
                 <ul className="mt-2 space-y-2">
                   {asset.audit_issues.map((issue, index) => (
                     <li key={`${issue.issue}-${index}`} className="text-sm">
-                      <span className={issue.repaired ? "text-sky-300" : issue.severity === "critical" ? "text-red-300" : "text-amber-200"}>
-                        {issue.repaired ? "↻ Repaired" : issue.severity === "critical" ? "✕ Critical" : "! Flagged"} ·{" "}
-                        {ISSUE_LABELS[issue.issue] ?? issue.issue}
+                      <span
+                        className={
+                          issue.repaired
+                            ? "text-sky-300"
+                            : ADVISORY.has(issue.issue)
+                              ? "text-gray-300"
+                              : issue.severity === "critical"
+                                ? "text-red-300"
+                                : "text-amber-200"
+                        }
+                      >
+                        {issue.repaired
+                          ? "↻ Repaired"
+                          : ADVISORY.has(issue.issue)
+                            ? "ⓘ Format note"
+                            : issue.severity === "critical"
+                              ? "✕ Critical"
+                              : "! Flagged"}{" "}
+                        · {ISSUE_LABELS[issue.issue] ?? issue.issue}
                       </span>
                       <p className="text-xs text-gray-500">{issue.detail}</p>
                     </li>
@@ -541,5 +580,101 @@ export function AssetDrawer({
         <AddToCollectionDialog assetIds={[assetId]} onClose={() => setCollecting(false)} onDone={setNotice} />
       )}
     </div>
+  );
+}
+
+/** Client, campaign and format: how the library is organized, and editable by hand. */
+function ProjectSection({
+  assetId,
+  client,
+  campaign,
+  formatTags,
+  onSaved,
+}: {
+  assetId: string;
+  client: string | null;
+  campaign: string | null;
+  formatTags: string[];
+  onSaved: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ client: client ?? "", campaign: campaign ?? "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await postJson(`/api/agency/library/${assetId}`, {
+        action: "set_project",
+        client_name: form.client,
+        campaign_name: form.campaign,
+      });
+      setEditing(false);
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section>
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs uppercase tracking-wider text-gray-500">Client &amp; format</h3>
+        {!editing && (
+          <button type="button" className="text-xs text-gray-400 hover:text-white" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <form onSubmit={save} className="mt-2 space-y-2">
+          <input
+            value={form.client}
+            onChange={(e) => setForm({ ...form, client: e.target.value })}
+            placeholder="Client or brand"
+            aria-label="Client or brand"
+            className={inputClass}
+            maxLength={80}
+          />
+          <input
+            value={form.campaign}
+            onChange={(e) => setForm({ ...form, campaign: e.target.value })}
+            placeholder="Campaign or project"
+            aria-label="Campaign or project"
+            className={inputClass}
+            maxLength={80}
+          />
+          {error && <p className="text-xs text-red-300">{error}</p>}
+          <div className="flex gap-2">
+            <button type="submit" className={primaryButtonClass} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className={secondaryButtonClass} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="mt-2 text-sm text-gray-200">
+          {client ?? <span className="text-gray-500">No client</span>}
+          <span className="text-gray-500"> › </span>
+          {campaign ?? <span className="text-gray-500">No campaign</span>}
+        </p>
+      )}
+      {formatTags.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {formatTags.map((tag) => (
+            <span key={tag} className="rounded-full bg-white/5 px-2.5 py-0.5 text-xs text-gray-300">
+              {FORMAT_LABELS[tag] ?? tag}
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

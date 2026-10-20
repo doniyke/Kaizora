@@ -29,9 +29,11 @@ import { loadAgencyAccount } from "@/lib/agency/access";
 import {
   buildClassificationPrompt,
   extractJsonObject,
+  groundedName,
   normalizeClassification,
   type LibraryClassification,
 } from "@/lib/agency/classification";
+import { formatTags } from "@/lib/agency/deliveryFormat";
 import { enqueueJobs, JOB_PRIORITY, PermanentJobError, type LibraryJob } from "@/lib/agency/jobs";
 import { decideAutoList } from "@/lib/agency/listingRules";
 import type { LibraryModality } from "@/lib/agency/media";
@@ -53,7 +55,7 @@ import {
 } from "@/lib/agency/storage";
 
 export const LIBRARY_ASSET_COLUMNS =
-  "id, owner_id, import_id, storage_bucket, storage_path, original_storage_path, thumbnail_path, source, source_ref, source_path, file_name, file_ext, mime_type, size_bytes, sha256, modality, width, height, duration_seconds, media_info, perceptual_hash, status, status_detail, title, description, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, classification, classified_at, classified_by_model, score, score_verdict, score_details, scored_at, scored_by_model, health, audit_issues, last_audited_at, audit_acknowledged_at, duplicate_of, listing_status, listing_note, listed_asset_id, listed_at, is_private, created_at, updated_at";
+  "id, owner_id, import_id, storage_bucket, storage_path, original_storage_path, thumbnail_path, source, source_ref, source_path, file_name, file_ext, mime_type, size_bytes, sha256, modality, width, height, duration_seconds, media_info, perceptual_hash, status, status_detail, title, description, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, classification, classified_at, classified_by_model, score, score_verdict, score_details, scored_at, scored_by_model, health, audit_issues, last_audited_at, audit_acknowledged_at, duplicate_of, listing_status, listing_note, listed_asset_id, listed_at, is_private, client_name, campaign_name, format_tags, created_at, updated_at";
 
 export interface LibraryAssetRow {
   id: string;
@@ -104,6 +106,9 @@ export interface LibraryAssetRow {
   listed_asset_id: string | null;
   listed_at: string | null;
   is_private: boolean;
+  client_name: string | null;
+  campaign_name: string | null;
+  format_tags: string[];
   created_at: string;
   updated_at: string;
 }
@@ -370,6 +375,27 @@ async function scoreThroughGateway(
 }
 
 /**
+ * The spelling a name already has in this library ("ACME" → "Acme"), so one
+ * client doesn't split into two in the filters.
+ */
+async function existingSpelling(
+  ownerId: string,
+  column: "client_name" | "campaign_name",
+  name: string | null,
+): Promise<string | null> {
+  if (!name) return null;
+  const { data } = await supabaseAdmin
+    .from("library_assets")
+    .select(column)
+    .eq("owner_id", ownerId)
+    .ilike(column, name.replace(/[%_\\]/g, (char) => `\\${char}`))
+    .limit(1)
+    .maybeSingle();
+  const existing = (data as Record<string, string | null> | null)?.[column];
+  return existing ?? name;
+}
+
+/**
  * Logs each step's start and finish with its duration, so the server logs
  * show where a file is — and, if one hangs, which step never finished.
  */
@@ -432,6 +458,11 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
       media_info: { ...asset.media_info, ...probe.mediaInfo },
       perceptual_hash: probe.perceptualHash ?? asset.perceptual_hash,
       thumbnail_path: thumbnailPath,
+      format_tags: formatTags({
+        modality: asset.modality,
+        width: probe.width ?? asset.width,
+        height: probe.height ?? asset.height,
+      }),
     })
     .eq("id", asset.id);
 
@@ -456,6 +487,15 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
         )
       : await step("score (Decision Layer)", () => scoreWithDecisionLayer(asset, probe))
     : null;
+
+  // Client and campaign: what the import or a person set wins; otherwise
+  // what the tagging agent read from the folder and file names.
+  const [clientName, campaignName] = await Promise.all([
+    asset.client_name ??
+      existingSpelling(asset.owner_id, "client_name", groundedName(classification.client, asset.source_path, asset.file_name)),
+    asset.campaign_name ??
+      existingSpelling(asset.owner_id, "campaign_name", groundedName(classification.campaign, asset.source_path, asset.file_name)),
+  ]);
 
   const now = new Date().toISOString();
   if (!scorable) {
@@ -482,6 +522,8 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
       },
       classified_at: now,
       classified_by_model: describeRoute(connection, "fast"),
+      client_name: clientName,
+      campaign_name: campaignName,
       ...(scored
         ? {
             score: scored.score,

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { AGENCY_ACCOUNT_COLUMNS, requireAgencyAccount } from "@/lib/agency/access";
 import { kickWorker } from "@/lib/agency/kick";
-import { queueAutoListBacklog, unlistAssets } from "@/lib/agency/library";
+import { queueAutoListBacklog, queueReaudit, unlistAssets } from "@/lib/agency/library";
 
 /**
  * PATCH /api/agency/settings — auto-list, audit and Private Vault settings.
@@ -51,6 +51,18 @@ export async function PATCH(req: NextRequest) {
   if (typeof body.organization_name === "string") {
     updates.organization_name = body.organization_name.trim().slice(0, 160) || null;
   }
+  if (body.min_resolution !== undefined) {
+    if (!["none", "hd", "4k"].includes(body.min_resolution)) {
+      return NextResponse.json({ error: "Minimum resolution must be none, hd or 4k." }, { status: 400 });
+    }
+    updates.min_resolution = body.min_resolution;
+  }
+  if (body.loudness_target !== undefined) {
+    if (!["social", "broadcast", "off"].includes(body.loudness_target)) {
+      return NextResponse.json({ error: "Loudness target must be social, broadcast or off." }, { status: 400 });
+    }
+    updates.loudness_target = body.loudness_target;
+  }
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ account: auth.account });
@@ -77,6 +89,11 @@ export async function PATCH(req: NextRequest) {
       queued = await queueAutoListBacklog(auth.userId);
       if (queued > 0) kickWorker();
     }
+    // New delivery specs: re-check the library against them now, not at each file's next daily audit.
+    const specsChanged =
+      (updates.min_resolution !== undefined && updates.min_resolution !== auth.account.min_resolution) ||
+      (updates.loudness_target !== undefined && updates.loudness_target !== auth.account.loudness_target);
+    if (specsChanged && (await queueReaudit(auth.userId)) > 0) kickWorker();
   } catch (followUpError) {
     // The setting is saved; say what didn't follow from it.
     return NextResponse.json({

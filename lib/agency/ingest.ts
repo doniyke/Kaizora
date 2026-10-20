@@ -79,6 +79,14 @@ export async function registerLibraryFile(input: RegisterInput): Promise<IngestO
   }
 
   const mimeType = mimeTypeFor(input.fileName, input.mimeType);
+  // The client and campaign named on the import apply to every file in it.
+  const { data: fromImport } = input.importId
+    ? await supabaseAdmin
+        .from("library_imports")
+        .select("client_name, campaign_name")
+        .eq("id", input.importId)
+        .maybeSingle()
+    : { data: null };
   const { data, error } = await supabaseAdmin
     .from("library_assets")
     .insert({
@@ -98,6 +106,8 @@ export async function registerLibraryFile(input: RegisterInput): Promise<IngestO
       title: titleFromFileName(input.fileName),
       status: "queued",
       is_private: input.isPrivate ?? false,
+      client_name: fromImport?.client_name ?? null,
+      campaign_name: fromImport?.campaign_name ?? null,
     })
     .select("id")
     .single();

@@ -40,6 +40,9 @@ export interface LibraryClassification {
   language: string | null;
   qualityNotes: string | null;
   confidence: number | null;
+  /** As the model read them from folder and file names; check with groundedName before storing. */
+  client: string | null;
+  campaign: string | null;
 }
 
 export interface ClassificationContext {
@@ -84,7 +87,9 @@ Return ONLY valid JSON with exactly these keys:
   "usage_rights_flags": ["zero or more keys from the list below — only when you actually observe the issue"],
   "language": "ISO 639-1 code of any spoken or written language, or null",
   "quality_notes": "one short sentence on technical quality issues, or null",
-  "confidence": 0-100
+  "confidence": 0-100,
+  "client": "the client or brand this work was made for, copied from the FOLDER or FILE name, or null",
+  "campaign": "the campaign or project it belongs to, copied from the FOLDER or FILE name, or null"
 }
 
 USAGE RIGHTS FLAG KEYS:
@@ -94,7 +99,8 @@ Rules:
 - Use only the flag keys listed. Do not invent new ones. An empty array is the right answer when nothing applies.
 - Flag "identifiable_person" whenever a real person's face is clearly recognizable, even if they look like a model.
 - Flag "copyrighted_character" only for a specific existing character (named, or with that character's signature costume, emblem or markings), not for an original character that shares common traits with a famous one or uses a familiar studio style such as Disney- or Pixar-like 3D, anime or classic cartoon.
-- Do not guess about things you cannot see or hear.`;
+- Do not guess about things you cannot see or hear.
+- "client" and "campaign" come only from the FOLDER and FILE text, written as they appear there. A logo or product you can see is not the client. Use null unless a folder or file name clearly names one; generic folder names (Exports, Final, Reels, Stills, Video, Images, Assets) are neither.`;
 }
 
 const MAX_TAGS = 8;
@@ -167,5 +173,26 @@ export function normalizeClassification(
     confidence: Number.isFinite(confidence)
       ? Math.min(Math.max(Math.round(confidence), 0), 100)
       : null,
+    client: cleanName(record.client),
+    campaign: cleanName(record.campaign),
   };
+}
+
+function cleanName(value: unknown): string | null {
+  const name = cleanString(value, 80);
+  return name && name.toLowerCase() !== "null" ? name : null;
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * A client or campaign name the model offered, kept only if it really is in
+ * the folder or file name (ignoring case, spaces and punctuation, so
+ * "Acme Corp" matches "acme_corp"). The model can't invent a client.
+ */
+export function groundedName(name: string | null, folderPath: string, fileName: string): string | null {
+  if (!name) return null;
+  const needle = squash(name);
+  if (needle.length < 2) return null;
+  return squash(`${folderPath} ${fileName}`).includes(needle) ? name : null;
 }
