@@ -25,7 +25,6 @@ interface ModelState {
     last_verified_at: string | null;
     last_error: string | null;
   } | null;
-  default: { fast: string; deep: string };
   providers: Record<Provider, { label: string; modelPlaceholder: string; needsBaseUrl: boolean }>;
 }
 
@@ -234,7 +233,7 @@ function VaultSettings() {
           <li className="flex gap-2">
             <span className="text-sky-300" aria-hidden>✓</span>
             Audio and video are scored by one AI provider (your own model if you&apos;ve connected one, otherwise
-            Gemini) rather than also going to the specialist audio tools.
+            KAIZORA&apos;s) rather than also going to the specialist audio tools.
           </li>
           <li className="flex gap-2">
             <span className="text-sky-300" aria-hidden>✓</span>
@@ -310,7 +309,7 @@ function ModelSettings() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("Stop using your own model and go back to KAIZORA's default (Gemini)?")) return;
+    if (!window.confirm("Stop using your own model and go back to KAIZORA's default models?")) return;
     try {
       await agencyFetch("/api/agency/model", { method: "DELETE" });
       setForm({ provider: "openai", model: "", base_url: "", api_key: "" });
@@ -326,7 +325,7 @@ function ModelSettings() {
   return (
     <Panel
       title="Your own AI model"
-      description="By default KAIZORA uses Gemini. Connect your own frontier model and your library's tagging, rights checks, scoring and listing copy run through it — on your key, under your agreement with the provider."
+      description="By default KAIZORA uses its own models. Connect your own frontier model and your library's tagging, rights checks, scoring and listing copy run through it — on your key, under your agreement with the provider."
     >
       {!state ? (
         <p className="text-sm text-gray-500">Loading…</p>
@@ -340,10 +339,7 @@ function ModelSettings() {
                 tested {relativeTime(state.connection.last_verified_at)}.
               </>
             ) : (
-              <>
-                Using KAIZORA&apos;s default: <span className="text-white">{state.default.fast}</span> for tagging and{" "}
-                <span className="text-white">{state.default.deep}</span> for decisions.
-              </>
+<>Using KAIZORA&apos;s default models.</>
             )}
           </Notice>
 
