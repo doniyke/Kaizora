@@ -213,30 +213,35 @@ export function evaluateDeliveryFormat(
   }
 
   const hasSound = asset.modality === "video" || asset.modality === "audio";
-  if (hasSound && asset.loudness && specs.loudnessTarget !== "off") {
-    const spec = LOUDNESS[specs.loudnessTarget];
-    const level = Math.round(asset.loudness.integrated * 10) / 10;
-    // Near-silence (ambient b-roll) isn't a mix to judge.
-    if (level > -70) {
-      const parts: string[] = [];
-      if (level < spec.target - spec.tolerance) parts.push(`Too quiet at ${level} LUFS`);
-      else if (level > spec.target + spec.tolerance) parts.push(`Too loud at ${level} LUFS`);
-      const peak = asset.loudness.truePeak;
-      if (peak != null && peak > MAX_TRUE_PEAK) {
-        parts.push(`${parts.length ? "and peaks" : "Peaks"} at ${Math.round(peak * 10) / 10} dBTP, so it may distort`);
-      }
-      if (parts.length > 0) {
-        issues.push({
-          issue: "loudness",
-          severity: "minor",
-          repair: null,
-          detail: `${parts.join(" ")} — ${spec.label}${peak != null && peak > MAX_TRUE_PEAK ? " and peaks no higher than -1 dBTP" : ""}.`,
-        });
-      }
-    }
+  if (hasSound && asset.loudness) {
+    const issue = loudnessIssue(asset.loudness, specs.loudnessTarget);
+    if (issue) issues.push(issue);
   }
 
   return issues;
+}
+
+/** Too loud, too quiet or clipping for the target; null when the mix is fine or not judged. */
+export function loudnessIssue(loudness: LoudnessMeasurement, target: LoudnessTarget): AuditIssue | null {
+  if (target === "off") return null;
+  const spec = LOUDNESS[target];
+  const level = Math.round(loudness.integrated * 10) / 10;
+  // Near-silence (ambient b-roll) isn't a mix to judge.
+  if (level <= -70) return null;
+  const parts: string[] = [];
+  if (level < spec.target - spec.tolerance) parts.push(`Too quiet at ${level} LUFS`);
+  else if (level > spec.target + spec.tolerance) parts.push(`Too loud at ${level} LUFS`);
+  const peak = loudness.truePeak;
+  if (peak != null && peak > MAX_TRUE_PEAK) {
+    parts.push(`${parts.length ? "and peaks" : "Peaks"} at ${Math.round(peak * 10) / 10} dBTP, so it may distort`);
+  }
+  if (parts.length === 0) return null;
+  return {
+    issue: "loudness",
+    severity: "minor",
+    repair: null,
+    detail: `${parts.join(" ")} — ${spec.label}${peak != null && peak > MAX_TRUE_PEAK ? " and peaks no higher than -1 dBTP" : ""}.`,
+  };
 }
 
 /** Pull "I: -14.2 LUFS" and the true-peak "Peak: -0.8 dBFS" out of ffmpeg's ebur128 summary. */

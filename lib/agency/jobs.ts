@@ -12,13 +12,36 @@ export type LibraryJobKind =
   | "ingest_remote"
   | "analyze"
   | "audit"
-  | "auto_list";
+  | "auto_list"
+  | CampaignJobKind;
+
+/** The campaign agents run on the same queue (see 20261024_kaizora_campaigns.sql). */
+export type CampaignJobKind =
+  | "campaign_brief"
+  | "campaign_match"
+  | "campaign_preview"
+  | "campaign_release"
+  | "campaign_storefront"
+  | "campaign_post";
+
+/** The agency library's own kinds — what its Agents view and stats count. */
+export const LIBRARY_JOB_KINDS = [
+  "ingest_upload",
+  "unpack_archive",
+  "connector_sync",
+  "ingest_remote",
+  "analyze",
+  "audit",
+  "auto_list",
+] as const;
 
 export interface LibraryJob {
   id: number;
   owner_id: string;
   import_id: string | null;
   library_asset_id: string | null;
+  campaign_id?: string | null;
+  dedupe_key?: string | null;
   kind: LibraryJobKind;
   payload: Record<string, unknown>;
   status: "queued" | "running" | "done" | "failed" | "cancelled";
@@ -40,6 +63,13 @@ export const JOB_PRIORITY: Record<LibraryJobKind, number> = {
   analyze: 50,
   auto_list: 60,
   audit: 200,
+  // A brand or creator is waiting on these.
+  campaign_brief: 15,
+  campaign_match: 15,
+  campaign_preview: 25,
+  campaign_release: 15,
+  campaign_post: 5,
+  campaign_storefront: 150,
 };
 
 /** Ingest jobs carry an import id so the import knows when it is finished. */
@@ -55,6 +85,9 @@ export interface NewJob {
   kind: LibraryJobKind;
   import_id?: string | null;
   library_asset_id?: string | null;
+  campaign_id?: string | null;
+  /** One pending job per kind and key (a submission's preview, a post). */
+  dedupe_key?: string | null;
   payload?: Record<string, unknown>;
   priority?: number;
   run_after?: string;

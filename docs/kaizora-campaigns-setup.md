@@ -1,0 +1,182 @@
+# KAIZORA Campaigns — Setup
+
+What it is, how to switch it on in an environment, and how to test it.
+
+## What's in it
+
+A brand's (or an agency's client's) campaign from brief to posted content. The
+brand approves three things — the brief, the creator, the final cut — and
+agents do the rest.
+
+| Step | Who | Where |
+|---|---|---|
+| Brand and client profiles | Brand | `/campaigns/brands` |
+| Campaign: goal, deliverables, niches, budget, due date, rights, autopilot | Brand | `/campaigns/new` |
+| Brief agent drafts the brief; brand edits and approves | Agent → brand | `/campaigns/<id>` |
+| Matching agent shortlists 3 creators; the brand's and each creator's agents agree a price | Agents | `/campaigns/<id>` |
+| Brand picks and pays (or picks, the creator confirms, then pays) | Brand, creator | `/campaigns/<id>`, `/creator/briefs` |
+| Creator delivers (upload, or something made on KAIZORA incl. Remix Studio) | Creator | `/creator/jobs/<id>` |
+| Check agent: format checks + watermarked preview; on autopilot sends unusable files back | Agent | — |
+| Brand reviews: approve or ask for changes | Brand | `/campaigns/<id>` |
+| Delivery agent: pays the creator, unlocks originals, records rights, files in the agency library | Agent | — |
+| Storefront agent: non-exclusive work without the brand in it → a draft listing for the creator | Agent → creator | `/creator/jobs/<id>` |
+| Posting agent: posts on schedule through connected accounts, or reminds the brand to post | Agent | `/campaigns/<id>`, `/campaigns/social` |
+| Creator campaign profile and the card brands see | Creator | `/creator/briefs/profile` |
+
+Creators keep their account. The creator dashboard gains **Briefs** and
+**Jobs**; campaign payments show in **Earnings**. The navbar gains
+**Campaigns**.
+
+Who it's for: brands (self-serve, any signed-in account), agencies and studios
+(one brand profile per client; with Agency Library access, deliveries are filed
+in the library under Client › Campaign, private), and enterprise brands (their
+own model connection, if any, is used for the brief, matching copy and
+captions).
+
+## Decisions taken (change them here if Charles decides otherwise)
+
+- **When the brand is charged:** when it hires — the creator's agreed price plus
+  KAIZORA's fee, to KAIZORA's Stripe account. The creator is paid (Stripe
+  Connect transfer) when the brand approves the final cut. If the creator
+  withdraws, or the brand cancels, before anything is delivered: full refund.
+- **KAIZORA's fee:** 10% on top of the creator's price, inside the brand's
+  budget. Set `platform_settings` key `campaign_fee_percent` (0–50) to change
+  it. The creator receives their full agreed price.
+- **Rights terms:** usage (organic / organic + paid ads / all media), term
+  (3, 6, 12 months or perpetual), territory (worldwide, US, EU, UK),
+  exclusivity (non-exclusive / exclusive). Each multiplies the creator's rate
+  (`lib/campaigns/catalog.ts`): paid ×1.3, all media ×1.6, 6 months ×1.1,
+  12 ×1.25, perpetual ×1.6, exclusive ×1.3; a due date tighter than the
+  creator's turnaround ×1.25.
+- **Platforms first:** Instagram (Reels, Stories, feed photos), TikTok
+  (video) and YouTube (videos, Shorts). Anything else, or a platform not yet
+  approved, is "post it yourself" with a reminder.
+- **Prices are code, not model output.** The creator's agent never agrees below
+  their own floor (rate × multipliers × (1 − flexibility), or their minimum);
+  the brand's agent never above the budget less the fee, and offers the
+  creator's full price when the budget covers it. The model only writes the
+  messages, and a message that states a wrong amount is replaced.
+- **The Remix Studio is unchanged.** Creators open it from a job and deliver
+  the result with "Use something I made on KAIZORA". Remixes of another
+  creator's asset can't be delivered.
+
+## How the work runs
+
+The agents run on the agency library's job queue (`library_jobs`) and worker —
+the same every-minute `run-library-worker` edge function. Nothing new to
+schedule.
+
+```
+campaign_brief → (brand approves) → campaign_match → (brand hires + pays)
+  → campaign_preview per delivery → (brand approves all) → campaign_release
+  → campaign_storefront (non-exclusive) · campaign_post (at its time)
+```
+
+Every scheduled run also sweeps: expires picks the creator didn't answer in 48
+hours, retries payouts waiting for a payout account, sends due-date reminders,
+reminds brands about manual posts, retries matching daily when nobody fit, and
+restarts a stalled release.
+
+## Switching it on (per environment)
+
+1. **Database.** In the SQL editor, after the agency library migrations, run
+   `supabase/migrations/20261024_kaizora_campaigns.sql` (idempotent). It adds
+   the campaign tables, the `campaign-deliveries` private bucket, and the
+   campaign job kinds on `library_jobs`.
+2. **Worker.** Already scheduled for the agency library (see
+   `docs/enterprise-agency-setup.md`, step 4). If it isn't, campaign agents only
+   run when someone acts in the app.
+3. **Stripe.** The webhook already receives `payment_intent.succeeded`; campaign
+   payments are routed by `metadata.kind = campaign_payment`. Payouts use the
+   creator's existing Connect account (Creator settings → Payouts).
+4. **Storage limit.** Deliveries can be up to 5 GB; the project's global upload
+   limit applies.
+5. **Social posting (optional).** Set the keys below. A platform without keys
+   shows "Not switched on yet" and its posts become reminders.
+
+### Instagram (Instagram API with Instagram Login)
+
+1. Meta for Developers → create an app (Business) → add the **Instagram** product
+   → "API setup with Instagram login".
+2. Redirect URI: `{NEXT_PUBLIC_APP_URL}/api/social/instagram/callback`.
+3. Permissions: `instagram_business_basic`, `instagram_business_content_publish`.
+   Submit them for App Review (Advanced Access) before anyone outside the app's
+   roles can connect.
+4. Set `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` (the Instagram app's, shown
+   under Instagram → API setup). Optional `META_GRAPH_VERSION` (default `v23.0`).
+5. Accounts must be Instagram professional accounts (business or creator).
+
+### TikTok (Content Posting API)
+
+1. TikTok for Developers → create an app → add **Login Kit** and **Content
+   Posting API** (Direct Post).
+2. Redirect URI: `{NEXT_PUBLIC_APP_URL}/api/social/tiktok/callback`.
+3. Scopes: `user.info.basic`, `video.publish`.
+4. Set `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`.
+5. Until TikTok audits the app, posts are private ("only me"); the brand is told
+   on the post. Submit the audit to post publicly.
+
+### YouTube (Data API v3)
+
+1. Google Cloud (Drive's project is fine) → enable **YouTube Data API v3**.
+2. OAuth consent screen: add scopes `youtube.upload`, `youtube.readonly`.
+3. Credentials → OAuth client (Web) → redirect URI
+   `{NEXT_PUBLIC_APP_URL}/api/social/youtube/callback`.
+4. Set `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`.
+5. Until Google verifies the app (the `youtube.upload` audit), uploads stay
+   private; the brand is told on the post.
+
+## Staging test plan
+
+Use two accounts: **Brand** and **Creator** (the creator with Stripe payouts
+set up in test mode).
+
+1. Creator → `/creator/briefs/profile`: niches (e.g. Skincare), Instagram +
+   TikTok, short video rate $300, flexibility 10%, "Let my agent accept" on,
+   open to briefs → the card preview fills in.
+2. Brand → `/campaigns/new`: new brand, 2 Instagram Reels + 1 TikTok, niche
+   Skincare, budget $1,500, due in 3 weeks, autopilot on → the brief agent
+   drafts within a minute or two; edit a field, approve.
+3. Matching: the creator appears with a price and "How the price was agreed"
+   shows both agents' messages; amounts match the creator's rates × rights.
+4. Budget short of the full price but above the floor → agreed at the budget;
+   below the floor → "Above your budget" with "Meet $X".
+5. Hire → test card `4242 4242 4242 4242` → campaign "In production", creator
+   gets "You're hired" (in-app + email), Jobs shows the deliverables.
+6. Turn "Let my agent accept" off on another creator → brand picks → creator
+   confirms in Briefs → brand pays. Let a request sit 48 hours (or set
+   `expires_at` in the past) → it expires and the brand can pick again.
+7. Creator uploads a 16:9 video for a Reel → on autopilot it comes back "needs
+   a fix" without reaching the brand; a 9:16 one reaches the brand as a
+   watermarked preview with checks (loudness, resolution notes).
+8. Creator delivers from "Use something I made on KAIZORA" (a Remix Studio
+   result of their own asset) → works; a remix of a purchased asset is refused.
+9. Brand asks for changes → creator sees the notes; round counter moves.
+10. Brand approves the last deliverable → status "Delivered": originals
+    download, rights records listed, creator paid (Stripe transfer), Earnings
+    shows "Campaign · …". With Agency Library access: the files appear in the
+    library under Brand › Campaign, private.
+11. Non-exclusive rights → the creator's job shows a storefront draft (or
+    "Not listed: it shows …" when the brand is visible). Publish → listing goes
+    through moderation.
+12. Posting: with no accounts connected, autopilot schedules "post it yourself"
+    posts; when due, the brand gets a reminder; "Mark posted" with a link closes
+    the campaign. With Instagram connected (test user), the post publishes.
+13. Creator withdraws before delivering → full refund; brand back to the
+    shortlist. Brand cancels before hiring → nothing charged.
+
+## Known limits
+
+- One creator per campaign. Several creators means several campaigns.
+- Creators are only matched if they've opened their campaign profile to briefs;
+  there's no invite-by-email yet.
+- No dispute flow: after something is delivered, cancelling or refunding goes
+  through KAIZORA support (Stripe dashboard refund + the campaign row).
+- Deliveries upload in one request (no resume); very large files on slow
+  connections can fail and need re-sending.
+- TikTok photo posts and Facebook Pages aren't published automatically (they're
+  "post it yourself").
+- Superadmin has no campaigns screen yet; use the tables (`campaigns`,
+  `campaign_payments`) or the Stripe dashboard.
+- The storefront agent's brand check is a model looking at a few frames; the
+  listing still goes through normal moderation, and the creator decides.
