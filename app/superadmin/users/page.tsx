@@ -18,6 +18,7 @@ import {
   ArrowsClockwise,
 } from "phosphor-react";
 import AssetsTableSkeleton from "@/app/components/AssetsTableSkeleton";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 
 const PAGE_SIZE = 15;
 
@@ -43,6 +44,10 @@ type Profile = {
 type CreditBalanceRow = {
   user_id: string;
   balance: number | null;
+  subscription_credits: number | null;
+  purchased_credits: number | null;
+  bonus_credits: number | null;
+  bonus_expires_at: string | null;
 };
 
 type AssetCountRow = {
@@ -139,15 +144,17 @@ export default function SuperAdminUsersPage() {
 
       const { data: creditsData } = await supabase
         .from("user_credits")
-        .select("user_id, balance");
+        .select(`user_id, ${CREDIT_BUCKET_COLUMNS}`);
 
       const { data: assetCounts } = await supabase
         .from("assets")
         .select("owner_id, is_public");
 
+      // Spendable balance, as the user sees it. The stored `balance` still
+      // counts welcome credits past their expiry until the nightly sweep runs.
       const creditsMap: Record<string, number> = {};
       ((creditsData || []) as CreditBalanceRow[]).forEach((c) => {
-        creditsMap[c.user_id] = c.balance ?? 0;
+        creditsMap[c.user_id] = getCreditBuckets(c).totalBalance;
       });
 
       const assetCountMap: Record<string, number> = {};
