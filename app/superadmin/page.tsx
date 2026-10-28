@@ -35,6 +35,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 
 interface DashboardStats {
   totalUsers: number;
@@ -143,7 +144,7 @@ export default function SuperAdminDashboard() {
       { count: salesCount },
     ] = await Promise.all([
       supabase.from("profiles").select("*", { count: "exact", head: true }).neq("role", "superadmin"),
-      supabase.from("user_credits").select("balance, total_purchased, total_spent"),
+      supabase.from("user_credits").select(`${CREDIT_BUCKET_COLUMNS}, total_purchased, total_spent`),
       supabase.from("credit_transactions").select("amount, created_at, type, action").order("created_at", { ascending: false }).limit(2000),
       supabase.from("credit_packs").select("credits, price"),
       supabase.from("assets").select("*", { count: "exact", head: true }),
@@ -153,7 +154,8 @@ export default function SuperAdminDashboard() {
 
     const totalCreditsPurchased = creditsData?.reduce((s, c: any) => s + (c.total_purchased || 0), 0) || 0;
     const totalCreditsSpent = creditsData?.reduce((s, c: any) => s + (c.total_spent || 0), 0) || 0;
-    const usersWithCredits = creditsData?.filter((c: any) => (c.balance || 0) > 0).length || 0;
+    // Expired welcome credits don't count as "active", sweep or no sweep.
+    const usersWithCredits = creditsData?.filter((c: any) => getCreditBuckets(c).totalBalance > 0).length || 0;
 
     // Credit revenue from pack pricing
     const packPriceMap: Record<number, number> = {};
