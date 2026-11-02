@@ -11,6 +11,8 @@ import {
   ChevronRight,
   Sparkles,
   Menu,
+  ClipboardList,
+  Briefcase,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter, usePathname } from "next/navigation";
@@ -28,6 +30,8 @@ const navItems: NavItem[] = [
   { name: "Dashboard", href: "/creator", icon: LayoutDashboard, showAlways: true },
   { name: "Assets", href: "/creator/assets", icon: Package, showAlways: true },
   { name: "Commerce AI", href: "/creator/commerce", icon: Sparkles, showAlways: true },
+  { name: "Briefs", href: "/creator/briefs", icon: ClipboardList, showAlways: true },
+  { name: "Jobs", href: "/creator/jobs", icon: Briefcase, showAlways: true },
   { name: "Earnings", href: "/creator/earnings", icon: Money, showAlways: true },
   { name: "Reports", href: "/creator/reports", icon: Flag, showAlways: true },
   { name: "Settings", href: "/creator/creatorSettings", icon: Settings2, showAlways: true },

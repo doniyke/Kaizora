@@ -43,6 +43,7 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
   { label: "Enterprise", href: "/enterprise" },
   { label: "Dashboard", href: "/creator", gated: true },
   { label: "Remix Studio", href: "/remix", gated: true },
+  { label: "Campaigns", href: "/campaigns", gated: true },
 ];
 
 // Agency and Enterprise accounts are already customers: where everyone else

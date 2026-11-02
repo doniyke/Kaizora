@@ -7,6 +7,7 @@ import {
   paySellersForAssetPurchase,
 } from "@/lib/fulfillPurchase";
 import { fulfillBlueprintPurchase } from "@/lib/fulfillBlueprintPurchase";
+import { fulfillCampaignPayment } from "@/lib/campaigns/payments";
 import { createNotification } from "@/lib/notifications";
 import {
   sendCreditTopUpEmail,
@@ -773,6 +774,12 @@ export async function POST(req: NextRequest) {
           const result = await fulfillBlueprintPurchase(pi.id);
           console.log("Blueprint purchase fulfilled:", pi.id, result);
           await logWebhookEvent(eventType, eventId, "success", { piId: pi.id });
+          break;
+        }
+        if (pi.metadata?.kind === "campaign_payment") {
+          const result = await fulfillCampaignPayment(pi.id);
+          console.log("Campaign payment fulfilled:", pi.id, result);
+          await logWebhookEvent(eventType, eventId, "success", { piId: pi.id, result });
           break;
         }
         if (pi.metadata?.kind === "asset_purchase") {

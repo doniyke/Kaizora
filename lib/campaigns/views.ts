@@ -1,0 +1,389 @@
+// What each side of a campaign gets to see.
+//
+// The brand never sees a creator's floor or rate card; the creator never
+// sees the brand's budget or ceiling. Previews come as short-lived signed
+// URLs; originals only through the download route, and only once released.
+
+import { supabaseAdmin } from "@/lib/supabaseServer";
+import { loadAgencyAccount } from "@/lib/agency/access";
+import { signedUrls } from "@/lib/agency/storage";
+import {
+  CAMPAIGN_STATUS,
+  QUOTE_STATUS,
+  rightsSummary,
+  type QuoteStatus,
+} from "@/lib/campaigns/catalog";
+import {
+  DELIVERIES_BUCKET,
+  listDeliverables,
+  listPosts,
+  listQuotes,
+  listSubmissions,
+  loadBrand,
+  loadCreatorProfile,
+  peopleById,
+  type CampaignRow,
+  type CreatorProfileRow,
+  type DeliverableRow,
+  type PaymentRow,
+  type SubmissionRow,
+} from "@/lib/campaigns/data";
+import { budgetNeededFor } from "@/lib/campaigns/pricing";
+import { connectionView, listConnections, socialAvailability } from "@/lib/campaigns/social";
+import { listStorefrontDrafts } from "@/lib/campaigns/storefront";
+
+const RELEASED = new Set(["delivered", "completed"]);
+
+export interface CreatorCard {
+  id: string;
+  display_name: string;
+  avatar_url: string | null;
+  kind: "individual" | "studio";
+  headline: string | null;
+  niches: string[];
+  platforms: string[];
+  formats: string[];
+  location: string | null;
+  languages: string[];
+  turnaround_days: number;
+  completed_campaigns: number;
+  on_time_rate: number | null;
+  social_handles: Record<string, string>;
+  portfolio: Array<{ id: string; title: string; content_type: string; image_url: string | null }>;
+}
+
+function publicAssetUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
+}
+
+/** The card a brand sees for each creator, built from what's already on their account. */
+export async function creatorCards(ids: string[]): Promise<Map<string, CreatorCard>> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  const cards = new Map<string, CreatorCard>();
+  if (unique.length === 0) return cards;
+
+  const [people, { data: profiles }] = await Promise.all([
+    peopleById(unique),
+    supabaseAdmin.from("creator_campaign_profiles").select("*").in("user_id", unique),
+  ]);
+  const byUser = new Map(((profiles ?? []) as CreatorProfileRow[]).map((row) => [row.user_id, row]));
+  const portfolioIds = Array.from(new Set(((profiles ?? []) as CreatorProfileRow[]).flatMap((row) => row.portfolio_asset_ids ?? [])));
+  const { data: assets } = portfolioIds.length
+    ? await supabaseAdmin
+        .from("assets")
+        .select("id, owner_id, title, content_type, storage_path, thumbnail_path, is_public, moderation_status")
+        .in("id", portfolioIds)
+    : { data: [] };
+  const assetById = new Map((assets ?? []).map((asset) => [asset.id as string, asset]));
+
+  for (const id of unique) {
+    const profile = byUser.get(id);
+    const person = people.get(id);
+    const completed = profile?.completed_campaigns ?? 0;
+    cards.set(id, {
+      id,
+      display_name: person?.display_name ?? "KAIZORA creator",
+      avatar_url: person?.avatar_url ?? null,
+      kind: profile?.kind ?? "individual",
+      headline: profile?.headline ?? null,
+      niches: profile?.niches ?? [],
+      platforms: profile?.platforms ?? [],
+      formats: profile?.formats ?? [],
+      location: profile?.location ?? null,
+      languages: profile?.languages ?? [],
+      turnaround_days: profile?.turnaround_days ?? 7,
+      completed_campaigns: completed,
+      on_time_rate: completed > 0 ? Math.min(1, (profile?.on_time_campaigns ?? 0) / completed) : null,
+      social_handles: profile?.social_handles ?? {},
+      portfolio: (profile?.portfolio_asset_ids ?? [])
+        .map((assetId) => assetById.get(assetId))
+        .filter((asset) => asset && asset.owner_id === id && asset.is_public && asset.moderation_status === "approved")
+        .slice(0, 6)
+        .map((asset) => ({
+          id: asset!.id as string,
+          title: (asset!.title as string) ?? "Untitled",
+          content_type: (asset!.content_type as string) ?? "image",
+          image_url: publicAssetUrl(
+            (asset!.thumbnail_path as string | null) ?? (asset!.content_type === "image" ? (asset!.storage_path as string) : null),
+          ),
+        })),
+    });
+  }
+  return cards;
+}
+
+/** Deliverables with their versions, previews signed for an hour. */
+async function deliverablesWithVersions(campaignId: string, released: boolean) {
+  const [deliverables, submissions] = await Promise.all([listDeliverables(campaignId), listSubmissions(campaignId)]);
+  const urls = await signedUrls(
+    submissions.flatMap((row) => [row.preview_path, row.thumbnail_path]).filter(Boolean) as string[],
+    3600,
+    DELIVERIES_BUCKET,
+  );
+  const versionsFor = (deliverable: DeliverableRow) =>
+    submissions
+      .filter((row) => row.deliverable_id === deliverable.id)
+      .map((row: SubmissionRow) => ({
+        id: row.id,
+        version: row.version,
+        status: row.status,
+        file_name: row.file_name,
+        mime_type: row.mime_type,
+        size_bytes: row.size_bytes,
+        width: row.width,
+        height: row.height,
+        duration_seconds: row.duration_seconds,
+        checks: row.checks ?? [],
+        note: row.note,
+        review: row.review,
+        review_notes: row.review_notes,
+        reviewed_at: row.reviewed_at,
+        source: row.source,
+        preview_url: row.preview_path ? urls.get(row.preview_path) ?? null : null,
+        thumbnail_url: row.thumbnail_path ? urls.get(row.thumbnail_path) ?? null : null,
+        original_available: released && deliverable.approved_submission_id === row.id,
+        created_at: row.created_at,
+      }));
+  return deliverables.map((deliverable) => ({ ...deliverable, versions: versionsFor(deliverable) }));
+}
+
+async function eventsFor(campaignId: string, audience: "brand" | "creator") {
+  const { data } = await supabaseAdmin
+    .from("campaign_events")
+    .select("id, actor, actor_label, kind, message, data, created_at")
+    .eq("campaign_id", campaignId)
+    .in("visible_to", [audience, "both"])
+    .order("created_at", { ascending: false })
+    .limit(150);
+  return data ?? [];
+}
+
+async function rightsFor(campaignId: string) {
+  const { data } = await supabaseAdmin
+    .from("campaign_rights")
+    .select("id, record_number, deliverable_id, submission_id, usage, territory, exclusivity, term_months, starts_at, ends_at, file_sha256, library_asset_id, brand_name, created_at")
+    .eq("campaign_id", campaignId)
+    .order("created_at", { ascending: true });
+  return data ?? [];
+}
+
+function campaignSummary(campaign: CampaignRow) {
+  return {
+    id: campaign.id,
+    name: campaign.name,
+    goal: campaign.goal,
+    status: campaign.status,
+    status_label: CAMPAIGN_STATUS[campaign.status].label,
+    stage: CAMPAIGN_STATUS[campaign.status].stage,
+    status_detail: campaign.status_detail,
+    due_date: campaign.due_date,
+    revisions_included: campaign.revisions_included,
+    rights: campaign.rights,
+    rights_summary: rightsSummary(campaign.rights),
+    autopilot: campaign.autopilot,
+    brief: campaign.brief,
+    deliverable_plan: campaign.deliverable_plan,
+    created_at: campaign.created_at,
+    hired_at: campaign.hired_at,
+    delivered_at: campaign.delivered_at,
+    completed_at: campaign.completed_at,
+  };
+}
+
+export async function brandCampaignView(campaign: CampaignRow, feePercent: number) {
+  const [brand, quotes, deliverables, payments, rights, posts, connections, events, agency] = await Promise.all([
+    loadBrand(campaign.owner_id, campaign.brand_id),
+    listQuotes(campaign.id),
+    deliverablesWithVersions(campaign.id, RELEASED.has(campaign.status)),
+    supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).in("status", ["paid", "refunded"]).order("created_at", { ascending: false }),
+    rightsFor(campaign.id),
+    listPosts(campaign.id),
+    listConnections(campaign.owner_id),
+    eventsFor(campaign.id, "brand"),
+    loadAgencyAccount(campaign.owner_id),
+  ]);
+  const cards = await creatorCards([...quotes.map((quote) => quote.creator_id), campaign.creator_id ?? ""]);
+  const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
+
+  return {
+    campaign: {
+      ...campaignSummary(campaign),
+      product: campaign.product,
+      notes: campaign.notes,
+      niches: campaign.niches,
+      platforms: campaign.platforms,
+      budget_cents: campaign.budget_cents,
+      posting: campaign.posting,
+      brief_approved_at: campaign.brief_approved_at,
+      library_import_id: campaign.library_import_id,
+    },
+    brand,
+    fee_percent: feePercent,
+    quotes: quotes.map((quote) => {
+      const counter = (quote.price_breakdown as { counter_cents?: number | null })?.counter_cents ?? null;
+      return {
+        id: quote.id,
+        rank: quote.rank,
+        status: quote.status,
+        status_label: QUOTE_STATUS[quote.status as QuoteStatus]?.brand ?? quote.status,
+        match_score: quote.match_score,
+        match_reasons: quote.match_reasons ?? [],
+        price_cents: quote.price_cents,
+        fee_cents: quote.fee_cents,
+        total_cents: quote.total_cents,
+        // Over budget: what meeting the creator's lowest price would cost, fee included.
+        counter_cents: quote.status === "over_budget" ? counter : null,
+        counter_total_cents: quote.status === "over_budget" && counter ? budgetNeededFor(counter, feePercent) : null,
+        transcript: quote.transcript ?? [],
+        expires_at: quote.expires_at,
+        creator: cards.get(quote.creator_id) ?? null,
+      };
+    }),
+    creator: campaign.creator_id ? cards.get(campaign.creator_id) ?? null : null,
+    deliverables,
+    payment: payment
+      ? {
+          price_cents: payment.price_cents,
+          fee_cents: payment.fee_cents,
+          total_cents: payment.total_cents,
+          status: payment.status,
+          payout_status: payment.payout_status,
+          paid_at: payment.paid_at,
+          released_at: payment.released_at,
+          refunded_at: payment.refunded_at,
+        }
+      : null,
+    rights,
+    posts,
+    connections: connections.map(connectionView),
+    social_available: socialAvailability(),
+    library: agency && agency.status === "active" ? { client: brand?.name ?? null, campaign: campaign.name } : null,
+    events,
+  };
+}
+
+export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
+  const [brand, deliverables, payments, rights, events, drafts, quotes] = await Promise.all([
+    loadBrand(campaign.owner_id, campaign.brand_id),
+    deliverablesWithVersions(campaign.id, true),
+    supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).eq("creator_id", creatorId).in("status", ["paid", "refunded"]).order("created_at", { ascending: false }),
+    rightsFor(campaign.id),
+    eventsFor(campaign.id, "creator"),
+    listStorefrontDrafts(creatorId, campaign.id),
+    listQuotes(campaign.id),
+  ]);
+  const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
+  const quote = quotes.find((row) => row.id === campaign.quote_id) ?? null;
+
+  return {
+    campaign: campaignSummary(campaign),
+    brand: brand ? { name: brand.name, website: brand.website, industry: brand.industry } : null,
+    quote: quote ? { price_cents: quote.price_cents, transcript: quote.transcript ?? [] } : null,
+    deliverables,
+    payment: payment
+      ? {
+          price_cents: payment.price_cents,
+          status: payment.status,
+          payout_status: payment.payout_status,
+          payout_error: payment.payout_status === "waiting_for_account" ? payment.payout_error : null,
+          released_at: payment.released_at,
+        }
+      : null,
+    rights,
+    storefront: drafts.map((draft) => ({
+      id: draft.id,
+      submission_id: draft.submission_id,
+      status: draft.status,
+      reason: draft.reason,
+      title: draft.title,
+      description: draft.description,
+      tags: draft.tags,
+      price_cents: draft.price_cents,
+      listed_asset_id: draft.listed_asset_id,
+    })),
+    events,
+  };
+}
+
+/** The creator's Briefs page: what their agent agreed, what's waiting on them, and their jobs. */
+export async function creatorBriefsView(creatorId: string) {
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const [{ data: quotes }, { data: jobs }, profile] = await Promise.all([
+    supabaseAdmin
+      .from("campaign_quotes")
+      .select("*")
+      .eq("creator_id", creatorId)
+      .or(`status.in.(ready,needs_creator,over_budget,requested,confirmed),updated_at.gte.${since}`)
+      .order("updated_at", { ascending: false })
+      .limit(100),
+    supabaseAdmin
+      .from("campaigns")
+      .select("*")
+      .eq("creator_id", creatorId)
+      .order("hired_at", { ascending: false })
+      .limit(100),
+    loadCreatorProfile(creatorId),
+  ]);
+
+  const campaignIds = Array.from(new Set((quotes ?? []).map((quote) => quote.campaign_id as string)));
+  const { data: campaigns } = campaignIds.length
+    ? await supabaseAdmin.from("campaigns").select("*").in("id", campaignIds)
+    : { data: [] };
+  const campaignById = new Map((campaigns ?? []).map((row) => [row.id as string, row as CampaignRow]));
+  const allCampaigns = [...(campaigns ?? []), ...(jobs ?? [])] as CampaignRow[];
+  const { data: brands } = await supabaseAdmin
+    .from("campaign_brands")
+    .select("id, name, industry, website")
+    .in("id", Array.from(new Set(allCampaigns.map((row) => row.brand_id).filter(Boolean))) as string[]);
+  const brandById = new Map((brands ?? []).map((row) => [row.id as string, row]));
+
+  return {
+    profile,
+    quotes: (quotes ?? [])
+      .filter((quote) => campaignById.has(quote.campaign_id as string))
+      .map((quote) => {
+        const campaign = campaignById.get(quote.campaign_id as string)!;
+        const brand = campaign.brand_id ? brandById.get(campaign.brand_id) : null;
+        return {
+          id: quote.id,
+          status: quote.status,
+          status_label: QUOTE_STATUS[quote.status as QuoteStatus]?.creator ?? quote.status,
+          price_cents: quote.price_cents,
+          // Only the creator's own lowest price, never the brand's budget.
+          counter_cents: quote.status === "over_budget" ? quote.floor_cents : null,
+          transcript: quote.transcript ?? [],
+          expires_at: quote.expires_at,
+          updated_at: quote.updated_at,
+          campaign: {
+            id: campaign.id,
+            name: campaign.name,
+            status: campaign.status,
+            due_date: campaign.due_date,
+            rights_summary: rightsSummary(campaign.rights),
+            revisions_included: campaign.revisions_included,
+            brief: campaign.brief
+              ? {
+                  title: campaign.brief.title,
+                  summary: campaign.brief.summary,
+                  key_messages: campaign.brief.key_messages,
+                  deliverables: campaign.brief.deliverables,
+                  timeline: campaign.brief.timeline,
+                }
+              : null,
+          },
+          brand: brand ? { name: brand.name, industry: brand.industry, website: brand.website } : null,
+        };
+      }),
+    jobs: ((jobs ?? []) as CampaignRow[]).map((campaign) => ({
+      id: campaign.id,
+      name: campaign.name,
+      status: campaign.status,
+      status_label: CAMPAIGN_STATUS[campaign.status]?.label ?? campaign.status,
+      due_date: campaign.due_date,
+      hired_at: campaign.hired_at,
+      delivered_at: campaign.delivered_at,
+      brand: campaign.brand_id ? brandById.get(campaign.brand_id)?.name ?? null : null,
+    })),
+  };
+}

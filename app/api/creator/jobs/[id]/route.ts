@@ -1,0 +1,83 @@
+import { NextResponse } from "next/server";
+import { loadHiredCampaign } from "@/lib/campaigns/data";
+import { createUploadTarget, submitAsset, submitUpload } from "@/lib/campaigns/deliveries";
+import { withdrawFromJob } from "@/lib/campaigns/hiring";
+import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
+import { creatorJobView } from "@/lib/campaigns/views";
+
+type Params = { params: Promise<{ id: string }> };
+
+/** GET /api/creator/jobs/:id — the job: brief, deliverables, versions, feedback, payment. */
+export async function GET(req: Request, { params }: Params) {
+  const caller = await requireUser(req);
+  if (!caller.ok) return caller.response;
+  const { id } = await params;
+  if (!validId(id)) return notFound();
+  try {
+    const campaign = await loadHiredCampaign(caller.userId, id);
+    if (!campaign) return notFound("Job not found.");
+    return NextResponse.json(await creatorJobView(campaign, caller.userId));
+  } catch (error) {
+    return errorResponse(error, "load job");
+  }
+}
+
+/**
+ * POST /api/creator/jobs/:id
+ *   { action: "upload_target", deliverable_id, file_name, size_bytes, mime_type }  → where to upload
+ *   { action: "submit_upload", deliverable_id, path, file_name, mime_type, note? }  → after uploading
+ *   { action: "submit_asset", deliverable_id, asset_id, note? }                       → something made on KAIZORA
+ *   { action: "withdraw", reason? }                                                   → step back before delivering
+ */
+export async function POST(req: Request, { params }: Params) {
+  const caller = await requireUser(req);
+  if (!caller.ok) return caller.response;
+  const { id } = await params;
+  if (!validId(id)) return notFound();
+  const body = await readBody(req);
+  try {
+    const campaign = await loadHiredCampaign(caller.userId, id);
+    if (!campaign) return notFound("Job not found.");
+    const deliverableId = String(body.deliverable_id ?? "");
+
+    switch (body.action) {
+      case "upload_target":
+        if (!validId(deliverableId)) return badRequest("Choose a deliverable.");
+        return NextResponse.json(
+          await createUploadTarget(campaign, {
+            deliverableId,
+            fileName: String(body.file_name ?? ""),
+            sizeBytes: Number(body.size_bytes ?? 0),
+            mimeType: typeof body.mime_type === "string" ? body.mime_type : null,
+          }),
+        );
+      case "submit_upload":
+        if (!validId(deliverableId)) return badRequest("Choose a deliverable.");
+        return NextResponse.json({
+          submission: await submitUpload(campaign, {
+            deliverableId,
+            path: String(body.path ?? ""),
+            fileName: String(body.file_name ?? ""),
+            mimeType: typeof body.mime_type === "string" ? body.mime_type : null,
+            note: text(body.note, 1000),
+          }),
+        });
+      case "submit_asset":
+        if (!validId(deliverableId) || !validId(String(body.asset_id ?? ""))) return badRequest("Choose a deliverable and an asset.");
+        return NextResponse.json({
+          submission: await submitAsset(campaign, caller.userId, {
+            deliverableId,
+            assetId: String(body.asset_id),
+            note: text(body.note, 1000),
+          }),
+        });
+      case "withdraw":
+        await withdrawFromJob(caller.userId, campaign, text(body.reason, 300));
+        return NextResponse.json({ ok: true });
+      default:
+        return badRequest("Unknown action.");
+    }
+  } catch (error) {
+    return errorResponse(error, `job action ${String(body.action)}`);
+  }
+}

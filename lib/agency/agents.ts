@@ -10,6 +10,7 @@ import {
   workerLooksStalled,
   type KindCounts,
 } from "@/lib/agency/agentActivity";
+import { LIBRARY_JOB_KINDS } from "@/lib/agency/jobs";
 
 const FEED_LIMIT = 60;
 const RUNNING_LIMIT = 12;
@@ -67,6 +68,7 @@ export async function agentsOverview(ownerId: string) {
       .from("library_jobs")
       .select(JOB_COLUMNS)
       .eq("owner_id", ownerId)
+      .in("kind", [...LIBRARY_JOB_KINDS])
       .eq("status", "running")
       .order("locked_at", { ascending: true })
       .limit(RUNNING_LIMIT),
@@ -74,6 +76,7 @@ export async function agentsOverview(ownerId: string) {
       .from("library_jobs")
       .select(JOB_COLUMNS)
       .eq("owner_id", ownerId)
+      .in("kind", [...LIBRARY_JOB_KINDS])
       .in("status", ["done", "failed"])
       .gte("finished_at", since)
       .order("finished_at", { ascending: false })

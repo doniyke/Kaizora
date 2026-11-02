@@ -9,7 +9,8 @@
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export type OAuthProvider = "google_drive" | "dropbox";
+/** Storage connectors, and the social accounts campaigns post through. */
+export type OAuthProvider = "google_drive" | "dropbox" | "instagram" | "tiktok" | "youtube";
 
 export interface OAuthStatePayload {
   uid: string;

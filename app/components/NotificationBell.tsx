@@ -97,6 +97,8 @@ function IconFor({ type }: { type: string }) {
       return <XCircle className={`${cls} text-red-400`} weight="fill" />;
     case "agency_access_granted":
       return <Sparkle className={`${cls} text-emerald-400`} weight="fill" />;
+    case "campaign_update":
+      return <Info className={`${cls} text-red-400`} weight="fill" />;
     default:
       return <Info className={`${cls} text-gray-400`} weight="fill" />;
   }
