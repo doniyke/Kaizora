@@ -6,12 +6,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { NICHES, PLATFORMS, RATE_KEYS, type Platform, type RateKey } from "@/lib/campaigns/catalog";
 import { getStripePayoutStatus, type StripePayoutStatus } from "@/lib/stripePayout";
+import { CREATOR_LEVELS, LEVEL_ORDER } from "@/lib/campaigns/reputation";
 import {
   CreatorCard,
   inputClass,
+  LevelBadge,
   Notice,
   Panel,
   primaryButtonClass,
+  RatingLine,
   secondaryButtonClass,
   type CreatorCardData,
 } from "@/app/campaigns/ui";
@@ -20,6 +23,7 @@ interface Profile {
   open_to_briefs: boolean;
   kind: "individual" | "studio";
   headline: string | null;
+  bio: string | null;
   niches: string[];
   platforms: string[];
   formats: string[];
@@ -45,6 +49,7 @@ const BLANK: Profile = {
   open_to_briefs: false,
   kind: "individual",
   headline: "",
+  bio: "",
   niches: [],
   platforms: [],
   formats: ["video"],
@@ -189,6 +194,16 @@ export default function CampaignProfilePage() {
                 <span className="text-gray-300">Headline</span>
                 <input className={`${inputClass} mt-1`} value={profile.headline ?? ""} onChange={(e) => update({ headline: e.target.value })} maxLength={140} placeholder="Skincare and wellness creator — calm, real-skin routines" />
               </label>
+              <label className="text-sm md:col-span-2">
+                <span className="text-gray-300">About you</span>
+                <textarea
+                  className={`${inputClass} mt-1 min-h-24`}
+                  value={profile.bio ?? ""}
+                  onChange={(e) => update({ bio: e.target.value })}
+                  maxLength={600}
+                  placeholder="What you make, who you've made it for, how you work with brands. Shown on your profile."
+                />
+              </label>
               <label className="text-sm">
                 <span className="text-gray-300">Based in</span>
                 <input className={`${inputClass} mt-1`} value={profile.location ?? ""} onChange={(e) => update({ location: e.target.value })} maxLength={80} />
@@ -332,6 +347,7 @@ export default function CampaignProfilePage() {
         </div>
 
         <aside className="space-y-3">
+          {card?.level && <RecordPanel card={card} />}
           <p className="text-xs uppercase tracking-wide text-gray-500">What brands see</p>
           {card ? <CreatorCard card={card} /> : <p className="text-sm text-gray-400">Save to see your card.</p>}
           <p className="text-xs text-gray-500">Brands never see your rates, your lowest price or your agent&apos;s rules — only the price agreed for their job.</p>
@@ -341,5 +357,31 @@ export default function CampaignProfilePage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** The creator's level, and exactly what the next one takes. */
+function RecordPanel({ card }: { card: CreatorCardData }) {
+  const level = card.level ?? "new";
+  const next = LEVEL_ORDER[LEVEL_ORDER.indexOf(level) + 1];
+  return (
+    <Panel title="Your record">
+      <div className="flex flex-wrap items-center gap-2">
+        <LevelBadge level={level} label={CREATOR_LEVELS[level].label} />
+        <RatingLine average={card.rating_average} count={card.rating_count} />
+      </div>
+      <p className="mt-2 text-xs text-gray-400">
+        Built from your delivered KAIZORA campaigns and the reviews of the brands that hired you. The matching agent
+        ranks you on it, alongside fit and price.
+      </p>
+      {next && (
+        <p className="mt-2 text-xs text-gray-500">
+          <span className="text-gray-300">Next: {CREATOR_LEVELS[next].label}.</span> {CREATOR_LEVELS[next].rule}
+        </p>
+      )}
+      <Link href={`/campaigns/creators/${card.id}`} className={`${secondaryButtonClass} mt-3 w-full`}>
+        See your public profile
+      </Link>
+    </Panel>
   );
 }

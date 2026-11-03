@@ -31,6 +31,22 @@ import {
 import { budgetNeededFor } from "@/lib/campaigns/pricing";
 import { connectionView, listConnections, socialAvailability } from "@/lib/campaigns/social";
 import { listStorefrontDrafts } from "@/lib/campaigns/storefront";
+import {
+  CREATOR_LEVELS,
+  creatorLevel,
+  firstPassRate,
+  hireAgainRate,
+  onTimeRate,
+  type CreatorLevel,
+} from "@/lib/campaigns/reputation";
+import {
+  canReview,
+  creatorReviews,
+  editableUntil,
+  loadCampaignReview,
+  publicReview,
+  type PublicReview,
+} from "@/lib/campaigns/reviews";
 
 const RELEASED = new Set(["delivered", "completed"]);
 
@@ -48,8 +64,46 @@ export interface CreatorCard {
   turnaround_days: number;
   completed_campaigns: number;
   on_time_rate: number | null;
+  /** Deliverables the brand approved without asking for changes. */
+  first_pass_rate: number | null;
+  rating_average: number | null;
+  rating_count: number;
+  hire_again_rate: number | null;
+  level: CreatorLevel;
+  level_label: string;
+  /** Brands that reviewed them and agreed to be named, latest first. */
+  worked_with: string[];
   social_handles: Record<string, string>;
   portfolio: Array<{ id: string; title: string; content_type: string; image_url: string | null }>;
+}
+
+function averageOf(value: number | string | null | undefined): number | null {
+  if (value == null) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function reputationOf(profile: CreatorProfileRow | undefined) {
+  const stats = {
+    completed_campaigns: profile?.completed_campaigns ?? 0,
+    on_time_campaigns: profile?.on_time_campaigns ?? 0,
+    deliverables_delivered: profile?.deliverables_delivered ?? 0,
+    deliverables_first_pass: profile?.deliverables_first_pass ?? 0,
+    rating_count: profile?.rating_count ?? 0,
+    rating_average: averageOf(profile?.rating_average),
+    hire_again_count: profile?.hire_again_count ?? 0,
+  };
+  const level = creatorLevel(stats);
+  return {
+    completed_campaigns: stats.completed_campaigns,
+    on_time_rate: onTimeRate(stats),
+    first_pass_rate: firstPassRate(stats),
+    rating_average: stats.rating_count > 0 ? stats.rating_average : null,
+    rating_count: stats.rating_count,
+    hire_again_rate: hireAgainRate(stats),
+    level,
+    level_label: CREATOR_LEVELS[level].label,
+  };
 }
 
 function publicAssetUrl(path: string | null | undefined): string | null {
@@ -80,7 +134,6 @@ export async function creatorCards(ids: string[]): Promise<Map<string, CreatorCa
   for (const id of unique) {
     const profile = byUser.get(id);
     const person = people.get(id);
-    const completed = profile?.completed_campaigns ?? 0;
     cards.set(id, {
       id,
       display_name: person?.display_name ?? "KAIZORA creator",
@@ -93,8 +146,8 @@ export async function creatorCards(ids: string[]): Promise<Map<string, CreatorCa
       location: profile?.location ?? null,
       languages: profile?.languages ?? [],
       turnaround_days: profile?.turnaround_days ?? 7,
-      completed_campaigns: completed,
-      on_time_rate: completed > 0 ? Math.min(1, (profile?.on_time_campaigns ?? 0) / completed) : null,
+      ...reputationOf(profile),
+      worked_with: (profile?.worked_with ?? []).slice(0, 6),
       social_handles: profile?.social_handles ?? {},
       portfolio: (profile?.portfolio_asset_ids ?? [])
         .map((assetId) => assetById.get(assetId))
@@ -192,7 +245,7 @@ function campaignSummary(campaign: CampaignRow) {
 }
 
 export async function brandCampaignView(campaign: CampaignRow, feePercent: number) {
-  const [brand, quotes, deliverables, payments, rights, posts, connections, events, agency] = await Promise.all([
+  const [brand, quotes, deliverables, payments, rights, posts, connections, events, agency, review] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     listQuotes(campaign.id),
     deliverablesWithVersions(campaign.id, RELEASED.has(campaign.status)),
@@ -202,6 +255,7 @@ export async function brandCampaignView(campaign: CampaignRow, feePercent: numbe
     listConnections(campaign.owner_id),
     eventsFor(campaign.id, "brand"),
     loadAgencyAccount(campaign.owner_id),
+    loadCampaignReview(campaign.id),
   ]);
   const cards = await creatorCards([...quotes.map((quote) => quote.creator_id), campaign.creator_id ?? ""]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
@@ -259,12 +313,22 @@ export async function brandCampaignView(campaign: CampaignRow, feePercent: numbe
     connections: connections.map(connectionView),
     social_available: socialAvailability(),
     library: agency && agency.status === "active" ? { client: brand?.name ?? null, campaign: campaign.name } : null,
+    // The brand's own review of the creator: everything it wrote, show_brand included.
+    review: review
+      ? {
+          ...publicReview(review),
+          show_brand: review.show_brand,
+          editable_until: editableUntil(review),
+          editable: Date.now() < Date.parse(editableUntil(review)),
+        }
+      : null,
+    can_review: canReview(campaign),
     events,
   };
 }
 
 export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
-  const [brand, deliverables, payments, rights, events, drafts, quotes] = await Promise.all([
+  const [brand, deliverables, payments, rights, events, drafts, quotes, review] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     deliverablesWithVersions(campaign.id, true),
     supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).eq("creator_id", creatorId).in("status", ["paid", "refunded"]).order("created_at", { ascending: false }),
@@ -272,6 +336,7 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
     eventsFor(campaign.id, "creator"),
     listStorefrontDrafts(creatorId, campaign.id),
     listQuotes(campaign.id),
+    loadCampaignReview(campaign.id),
   ]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
   const quote = quotes.find((row) => row.id === campaign.quote_id) ?? null;
@@ -302,7 +367,33 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
       price_cents: draft.price_cents,
       listed_asset_id: draft.listed_asset_id,
     })),
+    // The creator sees the brand's name on its review even when it isn't public.
+    review: review ? { ...publicReview(review), brand: review.brand_name, public_brand: review.show_brand } : null,
     events,
+  };
+}
+
+/** A creator's full campaign profile — record, level, reviews — for any signed-in brand. */
+export async function creatorProfileView(creatorId: string) {
+  const [cards, profile, reviews] = await Promise.all([
+    creatorCards([creatorId]),
+    loadCreatorProfile(creatorId),
+    creatorReviews(creatorId),
+  ]);
+  const card = cards.get(creatorId);
+  if (!profile || !card) return null;
+  return {
+    card: { ...card, worked_with: profile.worked_with ?? [] },
+    bio: profile.bio ?? null,
+    open_to_briefs: profile.open_to_briefs,
+    aspects: {
+      quality: averageOf(profile.quality_average),
+      communication: averageOf(profile.communication_average),
+      brief_fit: averageOf(profile.brief_fit_average),
+    },
+    deliverables_delivered: profile.deliverables_delivered ?? 0,
+    levels: CREATOR_LEVELS,
+    reviews: reviews as PublicReview[],
   };
 }
 

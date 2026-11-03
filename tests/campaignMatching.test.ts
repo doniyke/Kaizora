@@ -52,8 +52,48 @@ test("fit, budget and track record all count", () => {
   assert.equal(strong.eligible, true);
   assert.equal(weak.eligible, true);
   assert.ok(strong.score > weak.score);
-  assert.equal(strong.score, 100);
+  // 25 niche + 20 platform + 20 budget + 17 track record (on time, no reviews yet) + 10 portfolio + 5 timing.
+  assert.equal(strong.score, 97);
   assert.equal(strong.facts.within_budget, "full_price");
+  assert.equal(strong.facts.level, "rising");
+});
+
+test("brand reviews and first-time approvals lift the track record to the full 20", () => {
+  const reviewed = scoreCandidate(
+    CAMPAIGN,
+    creator({
+      niches: ["skincare", "beauty"],
+      completed_campaigns: 4,
+      on_time_campaigns: 4,
+      deliverables_delivered: 8,
+      deliverables_first_pass: 8,
+      rating_count: 20,
+      rating_average: 5,
+      hire_again_count: 20,
+    }),
+  );
+  assert.equal(reviewed.eligible, true);
+  assert.equal(reviewed.facts.points.track_record, 20);
+  assert.equal(reviewed.score, 100);
+});
+
+test("poor reviews and late delivery rank below a new creator", () => {
+  const poor = scoreCandidate(
+    CAMPAIGN,
+    creator({ completed_campaigns: 3, on_time_campaigns: 0, deliverables_delivered: 3, deliverables_first_pass: 0, rating_count: 3, rating_average: 2 }),
+  );
+  const fresh = scoreCandidate(CAMPAIGN, creator());
+  assert.ok(poor.facts.points.track_record < fresh.facts.points.track_record);
+  assert.ok(poor.score < fresh.score);
+});
+
+test("on equal score and price, the better-reviewed creator comes first", () => {
+  const ranked = rankCandidates(CAMPAIGN, [
+    creator({ user_id: "a", completed_campaigns: 2, on_time_campaigns: 2, rating_count: 1, rating_average: 4 }),
+    creator({ user_id: "b", completed_campaigns: 2, on_time_campaigns: 2, rating_count: 1, rating_average: 5 }),
+  ]);
+  assert.equal(ranked[0].score, ranked[1].score);
+  assert.deepEqual(ranked.map((row: { user_id: string }) => row.user_id), ["b", "a"]);
 });
 
 test("the shortlist is the best three, cheaper first on a tie, excluding who was asked before", () => {
@@ -84,4 +124,13 @@ test("plain reasons read from the facts", () => {
     "Full price fits the budget",
     "2 KAIZORA campaigns done, 50% on time",
   ]);
+});
+
+test("reasons mention brand reviews once there are some", () => {
+  const result = scoreCandidate(CAMPAIGN, creator({ completed_campaigns: 3, on_time_campaigns: 3, rating_count: 2, rating_average: 4.5 }));
+  const reasons = factReasons(result.facts, {
+    niche: (key: string) => NICHES[key],
+    platform: (key: string) => PLATFORMS[key].label,
+  });
+  assert.equal(reasons[3], "3 KAIZORA campaigns done, 100% on time, 4.5★ from 2 reviews");
 });

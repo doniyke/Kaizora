@@ -141,21 +141,13 @@ async function fileInLibrary(campaign: CampaignRow, approved: Array<{ submission
   return filed;
 }
 
-async function creditCreator(campaign: CampaignRow, creatorId: string) {
-  const onTime = !campaign.due_date || Date.now() <= Date.parse(`${campaign.due_date}T23:59:59Z`);
-  const { data } = await supabaseAdmin
-    .from("creator_campaign_profiles")
-    .select("completed_campaigns, on_time_campaigns")
-    .eq("user_id", creatorId)
-    .maybeSingle();
-  if (!data) return;
-  await supabaseAdmin
-    .from("creator_campaign_profiles")
-    .update({
-      completed_campaigns: (data.completed_campaigns ?? 0) + 1,
-      on_time_campaigns: (data.on_time_campaigns ?? 0) + (onTime ? 1 : 0),
-    })
-    .eq("user_id", creatorId);
+/**
+ * Rebuild the creator's track record — campaigns done, on time, approved
+ * first time — from the campaigns themselves, now this one is delivered.
+ */
+async function refreshCreatorRecord(creatorId: string) {
+  const { error } = await supabaseAdmin.rpc("refresh_creator_reputation", { p_creator: creatorId });
+  if (error) console.error("[campaigns/release] could not refresh the creator's record", error.message);
 }
 
 export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unknown>> {
@@ -185,7 +177,7 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
     delivered_at: new Date().toISOString(),
   });
   if (!delivered) return { skipped: "campaign moved on" };
-  await creditCreator(campaign, campaign.creator_id);
+  await refreshCreatorRecord(campaign.creator_id);
 
   await logEvent(campaign.id, {
     actor: "agent",
@@ -231,6 +223,7 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
       scheduled > 0
         ? `Autopilot scheduled ${scheduled} post${scheduled === 1 ? "" : "s"}.`
         : "Schedule the posts, or download the files and post them yourself.",
+      "How did the creator do? Rate their work on the campaign page — only brands who hired them can.",
     ]
       .filter(Boolean)
       .join(" "),

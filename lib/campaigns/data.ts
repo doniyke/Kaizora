@@ -88,6 +88,18 @@ export interface CreatorProfileRow {
   social_handles: Record<string, string>;
   completed_campaigns: number;
   on_time_campaigns: number;
+  // Track record and reviews, rebuilt by refresh_creator_reputation()
+  // (20261103_campaign_creator_reviews.sql).
+  bio?: string | null;
+  deliverables_delivered?: number;
+  deliverables_first_pass?: number;
+  rating_count?: number;
+  rating_average?: number | string | null;
+  quality_average?: number | string | null;
+  communication_average?: number | string | null;
+  brief_fit_average?: number | string | null;
+  hire_again_count?: number;
+  worked_with?: string[];
   created_at: string;
   updated_at: string;
 }

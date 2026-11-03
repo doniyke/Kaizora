@@ -43,8 +43,10 @@ export default function CampaignsPage() {
     <div className="space-y-4 md:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-gray-400">
-          Agents write the brief, find three creators and agree a price with each, check every delivery against the
-          platform, and post the approved work. You approve the brief, pick the creator and sign off the final cut.
+          Agents write the brief, shortlist the three best-fit creators — ranked on fit, budget, track record and brand
+          reviews — and agree a price with each creator&apos;s agent, so every option is ready to hire. They check every
+          delivery against the platform and post the approved work. You approve the brief, pick the creator, sign off the
+          final cut and rate their work.
         </p>
         <Link href="/campaigns/new" className={primaryButtonClass}>
           New campaign
