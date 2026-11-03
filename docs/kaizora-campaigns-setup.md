@@ -13,7 +13,7 @@ agents do the rest.
 | Brand and client profiles | Brand | `/campaigns/brands` |
 | Campaign: goal, deliverables, niches, budget, due date, rights, autopilot | Brand | `/campaigns/new` |
 | Brief agent drafts the brief; brand edits and approves | Agent → brand | `/campaigns/<id>` |
-| Matching agent shortlists 3 creators; the brand's and each creator's agents agree a price | Agents | `/campaigns/<id>` |
+| Matching agent shortlists 3 creators (fit, budget, track record, brand reviews); the brand's and each creator's agents agree a price | Agents | `/campaigns/<id>` |
 | Brand picks and pays (or picks, the creator confirms, then pays) | Brand, creator | `/campaigns/<id>`, `/creator/briefs` |
 | Creator delivers (upload, or something made on KAIZORA incl. Remix Studio) | Creator | `/creator/jobs/<id>` |
 | Check agent: format checks + watermarked preview; on autopilot sends unusable files back | Agent | — |
@@ -21,6 +21,8 @@ agents do the rest.
 | Delivery agent: pays the creator, unlocks originals, records rights, files in the agency library | Agent | — |
 | Storefront agent: non-exclusive work without the brand in it → a draft listing for the creator | Agent → creator | `/creator/jobs/<id>` |
 | Posting agent: posts on schedule through connected accounts, or reminds the brand to post | Agent | `/campaigns/<id>`, `/campaigns/social` |
+| Brand rates the creator (verified hire, once per campaign); the creator can reply | Brand, creator | `/campaigns/<id>`, `/creator/jobs/<id>` |
+| Creator profile: track record, level, reviews, brands worked with | Anyone signed in | `/campaigns/creators/<id>` |
 | Creator campaign profile and the card brands see | Creator | `/creator/briefs/profile` |
 
 Creators keep their account. The creator dashboard gains **Briefs** and
@@ -60,6 +62,45 @@ captions).
   the result with "Use something I made on KAIZORA". Remixes of another
   creator's asset can't be delivered.
 
+## Creator reviews and track record
+
+What a brand can trust about a creator before hiring them, from two kinds of
+evidence kept apart (`lib/campaigns/reputation.ts`):
+
+- **Measured by KAIZORA** on paid, delivered campaigns: campaigns delivered,
+  on time (by the end of the due date, UTC), and deliverables approved first
+  time (the brand never asked for changes; files the check agent sent back
+  for the wrong format don't count against it).
+- **Rated by brands**: when a campaign is delivered, the brand that paid for
+  it can review the creator once: overall, quality of the work,
+  communication, followed the brief (1–5 stars each), would hire again
+  (yes/no), and a comment. It can change the review for 14 days. The creator
+  can reply once, in public. Agents never write reviews, on autopilot or not.
+  Every review shows "Verified hire" and what KAIZORA measured on that job.
+- **Brands named only with permission**: the review form's "Show <brand> on
+  <creator>'s profile" (on by default, untick for confidential client work)
+  decides whether the brand appears under "Brands they've worked with".
+- **Levels**, worked out from the above, never bought or self-declared:
+  New (nothing delivered) → Rising (1+ delivered) → Proven (5+ delivered, 85%+
+  on time, 4.5+ stars from 3+ reviews) → Top rated (15+ delivered, 95%+ on
+  time, 4.8+ stars from 10+ reviews, 90%+ would hire again). The rules are
+  shown on every profile and to the creator with what the next level takes.
+- **Matching uses it**: out of 100, niche 25, platform 20, budget 20, track
+  record 20, portfolio 10, timing 5. Track record = 6 + 7 × delivery (60% on
+  time, 40% approved first time) + 7 × reviews. Reviews are weighted toward
+  4 stars until a creator has several (one 5-star review doesn't outrank forty
+  4.8s); 3 stars or fewer earns nothing, 5 earns it all. Someone with nothing
+  delivered gets 8 of 20 — a fair start, below a solid record. Ties go to the
+  lower price, then the better reviews.
+
+Where it shows: stars, level and record on every shortlist card; the full
+profile at `/campaigns/creators/<id>` (record, star breakdown, every review
+and reply, brands, portfolio, the level rules); the review form on the
+brand's campaign page once delivered; the review and reply box on the
+creator's job page; "Your record" on the creator's campaign profile. The
+creator's record on `creator_campaign_profiles` is rebuilt from the campaigns
+and reviews by `refresh_creator_reputation()` on every delivery and review.
+
 ## How the work runs
 
 The agents run on the agency library's job queue (`library_jobs`) and worker —
@@ -91,7 +132,12 @@ restarts a stalled release.
    creator's existing Connect account (Creator settings → Payouts).
 4. **Storage limit.** Deliveries can be up to 5 GB; the project's global upload
    limit applies.
-5. **Social posting (optional).** Set the keys below. A platform without keys
+5. **Reviews.** Run `supabase/migrations/20261103_campaign_creator_reviews.sql`
+   (idempotent) after the campaigns migration. It adds `campaign_reviews`, the
+   track-record and review columns on `creator_campaign_profiles` (and the
+   profile's "About you"), and `refresh_creator_reputation()`, then rebuilds
+   every creator's record. Until it runs, saving a campaign profile fails.
+6. **Social posting (optional).** Set the keys below. A platform without keys
    shows "Not switched on yet" and its posts become reminders.
 
 ### Instagram (Instagram API with Instagram Login)
@@ -164,6 +210,18 @@ set up in test mode).
     the campaign. With Instagram connected (test user), the post publishes.
 13. Creator withdraws before delivering → full refund; brand back to the
     shortlist. Brand cancels before hiring → nothing charged.
+14. Reviews: after step 10, the brand's campaign page shows "How did <name>
+    do?" → rate, untick "Show <brand>" → post. The creator gets a notification;
+    their job page shows the review (with the brand's name, marked as not
+    public) and a reply box; reply once → the box goes away. The creator's
+    profile (`/campaigns/creators/<id>`, also linked from their card) shows
+    1 campaign delivered, the on-time and approved-first-time rates, the
+    review with "A verified KAIZORA brand" and the reply; the brand isn't
+    under "Brands they've worked with". Edit the review → saved; set the
+    review's `created_at` back 15 days → no Edit button, and the API refuses.
+15. Track record in matching: on the next campaign in the same niche, the
+    reviewed creator's card shows the stars and level, and the shortlist
+    reason line ends with "…, 5.0★ from 1 review".
 
 ## Known limits
 
@@ -178,5 +236,8 @@ set up in test mode).
   "post it yourself").
 - Superadmin has no campaigns screen yet; use the tables (`campaigns`,
   `campaign_payments`) or the Stripe dashboard.
+- Reviews can't be reported or taken down from the app yet; KAIZORA staff
+  delete the row in `campaign_reviews` (the creator's record rebuilds itself).
+  Creators don't review brands yet.
 - The storefront agent's brand check is a model looking at a few frames; the
   listing still goes through normal moderation, and the creator decides.

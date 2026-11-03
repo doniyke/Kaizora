@@ -4,6 +4,9 @@
 // creator said about themselves or has done on KAIZORA, and the facts are
 // stored with the shortlist. The model only puts the "why" into words.
 //
+// Out of 100: niche 25, platform 20, budget 20, track record 20 (delivery
+// record and brand reviews, see reputation.ts), portfolio 10, timing 5.
+//
 // Pure — the node:test suite loads this file directly.
 
 import {
@@ -13,14 +16,22 @@ import {
   type RightsTerms,
 } from "./catalog.ts";
 import { creatorPrice, daysUntil, type CreatorTerms } from "./pricing.ts";
+import {
+  creatorLevel,
+  firstPassRate,
+  onTimeRate,
+  ratingSummary,
+  trackRecordPoints,
+  weightedRating,
+  type CreatorLevel,
+  type ReputationStats,
+} from "./reputation.ts";
 
-export interface CandidateProfile extends CreatorTerms {
+export interface CandidateProfile extends CreatorTerms, ReputationStats {
   user_id: string;
   niches: string[];
   platforms: string[];
   formats: string[];
-  completed_campaigns: number;
-  on_time_campaigns: number;
   portfolio_count: number;
 }
 
@@ -42,6 +53,10 @@ export interface MatchFacts {
   rush: boolean;
   completed_campaigns: number;
   on_time_rate: number | null;
+  first_pass_rate: number | null;
+  rating_average: number | null;
+  rating_count: number;
+  level: CreatorLevel;
   portfolio_count: number;
   points: Record<"niche" | "platform" | "budget" | "track_record" | "portfolio" | "timing", number>;
 }
@@ -72,10 +87,10 @@ export function scoreCandidate(campaign: MatchCampaign, profile: CandidateProfil
   const wantedNiches = unique(campaign.niches);
   const nicheOverlap = wantedNiches.filter((niche) => profile.niches.includes(niche));
   const niche = wantedNiches.length === 0
-    ? 15
+    ? 12
     : nicheOverlap.length === 0
       ? 0
-      : Math.round(15 + (15 * nicheOverlap.length) / wantedNiches.length);
+      : Math.round(10 + (15 * nicheOverlap.length) / wantedNiches.length);
 
   const wantedPlatforms = platformsForPlan(campaign.plan);
   const platformOverlap = wantedPlatforms.filter((platform) => profile.platforms.includes(platform));
@@ -85,12 +100,14 @@ export function scoreCandidate(campaign: MatchCampaign, profile: CandidateProfil
 
   const withinBudget: MatchFacts["within_budget"] =
     price.ask_cents <= campaign.ceiling_cents ? "full_price" : price.floor_cents <= campaign.ceiling_cents ? "flexible" : "over";
-  const budget = withinBudget === "full_price" ? 25 : withinBudget === "flexible" ? 15 : 3;
+  const budget = withinBudget === "full_price" ? 20 : withinBudget === "flexible" ? 12 : 2;
 
   const completed = Math.max(0, profile.completed_campaigns || 0);
-  const onTimeRate = completed > 0 ? Math.min(1, Math.max(0, profile.on_time_campaigns || 0) / completed) : null;
-  // New creators still get a fair start; a record on time earns the rest.
-  const trackRecord = completed === 0 ? 4 : Math.round(5 + 5 * (onTimeRate ?? 0));
+  const ratingCount = Math.max(0, profile.rating_count || 0);
+  const ratingAverage = ratingCount > 0 && profile.rating_average != null ? Number(profile.rating_average) : null;
+  // New creators still get a fair start; delivering on time, first time, and
+  // good reviews earn the rest.
+  const trackRecord = trackRecordPoints(profile);
 
   const portfolio = profile.portfolio_count >= 3 ? 10 : profile.portfolio_count >= 1 ? 5 : 0;
 
@@ -111,7 +128,11 @@ export function scoreCandidate(campaign: MatchCampaign, profile: CandidateProfil
       within_budget: withinBudget,
       rush,
       completed_campaigns: completed,
-      on_time_rate: onTimeRate,
+      on_time_rate: onTimeRate(profile),
+      first_pass_rate: firstPassRate(profile),
+      rating_average: ratingAverage,
+      rating_count: ratingCount,
+      level: creatorLevel(profile),
       portfolio_count: profile.portfolio_count,
       points: { niche, platform, budget, track_record: trackRecord, portfolio, timing },
     },
@@ -124,7 +145,7 @@ export interface RankedCandidate {
   facts: MatchFacts;
 }
 
-/** Best first; ties go to the lower price, then the longer track record. */
+/** Best first; ties go to the lower price, then the better reviews, then the longer track record. */
 export function rankCandidates(
   campaign: MatchCampaign,
   profiles: CandidateProfile[],
@@ -141,6 +162,7 @@ export function rankCandidates(
     (a, b) =>
       b.score - a.score ||
       a.facts.ask_cents - b.facts.ask_cents ||
+      weightedRating(b.facts.rating_average, b.facts.rating_count) - weightedRating(a.facts.rating_average, a.facts.rating_count) ||
       b.facts.completed_campaigns - a.facts.completed_campaigns ||
       a.user_id.localeCompare(b.user_id),
   );
@@ -160,7 +182,10 @@ export function factReasons(facts: MatchFacts, labels: { niche: (key: string) =>
   else if (facts.within_budget === "flexible") reasons.push("Agreed to meet the budget");
   if (facts.completed_campaigns > 0) {
     const onTime = facts.on_time_rate != null ? `, ${Math.round(facts.on_time_rate * 100)}% on time` : "";
-    reasons.push(`${facts.completed_campaigns} KAIZORA campaign${facts.completed_campaigns === 1 ? "" : "s"} done${onTime}`);
+    const rated = ratingSummary(facts.rating_average, facts.rating_count);
+    reasons.push(
+      `${facts.completed_campaigns} KAIZORA campaign${facts.completed_campaigns === 1 ? "" : "s"} done${onTime}${rated ? `, ${rated}` : ""}`,
+    );
   } else {
     reasons.push("New to KAIZORA campaigns");
   }

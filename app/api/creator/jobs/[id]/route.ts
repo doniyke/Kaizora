@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { loadHiredCampaign } from "@/lib/campaigns/data";
 import { createUploadTarget, submitAsset, submitUpload } from "@/lib/campaigns/deliveries";
 import { withdrawFromJob } from "@/lib/campaigns/hiring";
+import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
+import { replyToReview } from "@/lib/campaigns/reviews";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { creatorJobView } from "@/lib/campaigns/views";
 
@@ -28,6 +30,7 @@ export async function GET(req: Request, { params }: Params) {
  *   { action: "submit_upload", deliverable_id, path, file_name, mime_type, note? }  → after uploading
  *   { action: "submit_asset", deliverable_id, asset_id, note? }                       → something made on KAIZORA
  *   { action: "withdraw", reason? }                                                   → step back before delivering
+ *   { action: "reply_review", reply }                                                 → one public reply to the brand's review
  */
 export async function POST(req: Request, { params }: Params) {
   const caller = await requireUser(req);
@@ -73,6 +76,9 @@ export async function POST(req: Request, { params }: Params) {
         });
       case "withdraw":
         await withdrawFromJob(caller.userId, campaign, text(body.reason, 300));
+        return NextResponse.json({ ok: true });
+      case "reply_review":
+        await replyToReview(campaign, caller.userId, text(body.reply, REVIEW_REPLY_MAX));
         return NextResponse.json({ ok: true });
       default:
         return badRequest("Unknown action.");

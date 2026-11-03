@@ -109,6 +109,7 @@ export async function PUT(req: Request) {
           open_to_briefs: open,
           kind: body.kind === "studio" ? "studio" : "individual",
           headline: text(body.headline, 140),
+          bio: text(body.bio, 600),
           niches,
           platforms,
           formats,

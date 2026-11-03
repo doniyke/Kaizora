@@ -32,15 +32,19 @@ import {
   Pill,
   primaryButtonClass,
   relativeTime,
+  ReviewCard,
   secondaryButtonClass,
   StageTracker,
+  StarInput,
   Transcript,
   type CheckItem,
   type CreatorCardData,
   type FeedEvent,
+  type ReviewData,
   type TranscriptLine,
   useLiveData,
 } from "../ui";
+import { REVIEW_ASPECTS, REVIEW_COMMENT_MAX } from "@/lib/campaigns/reputation";
 
 interface Version {
   id: string;
@@ -168,6 +172,8 @@ interface CampaignView {
   connections: Connection[];
   social_available: Record<Platform, boolean>;
   library: { client: string | null; campaign: string } | null;
+  review: (ReviewData & { show_brand: boolean; editable_until: string; editable: boolean }) | null;
+  can_review: boolean;
   events: FeedEvent[];
 }
 
@@ -295,6 +301,7 @@ export default function CampaignPage() {
           {(campaign.status === "delivered" || campaign.status === "completed") && (
             <>
               <DeliverySection view={view} />
+              <ReviewSection view={view} busy={busy} run={run} />
               <PostingSection view={view} busy={busy} run={run} />
             </>
           )}
@@ -918,6 +925,135 @@ function DeliverySection({ view }: { view: CampaignView }) {
         </Link>
         .
       </p>
+    </Panel>
+  );
+}
+
+// ── Review ────────────────────────────────────────────────────────────────
+
+function ReviewSection({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+  const { campaign, review, creator } = view;
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(() => ({
+    overall: review?.overall ?? 0,
+    quality: review?.quality ?? 0,
+    communication: review?.communication ?? 0,
+    brief_fit: review?.brief_fit ?? 0,
+    would_hire_again: review?.would_hire_again ?? (null as boolean | null),
+    comment: review?.comment ?? "",
+    show_brand: review?.show_brand ?? true,
+  }));
+  if (!view.can_review || !creator) return null;
+
+  const name = creator.display_name.split(" ")[0] || "the creator";
+  const brandName = view.brand?.name ?? "your brand";
+  const editable = review?.editable ?? false;
+  const complete =
+    form.overall > 0 && form.quality > 0 && form.communication > 0 && form.brief_fit > 0 && form.would_hire_again !== null;
+
+  if (review && !editing) {
+    return (
+      <Panel
+        title={`Your review of ${name}`}
+        description={
+          review.show_brand
+            ? `Public on ${name}'s profile, with ${brandName} named as a brand they've worked with.`
+            : `Public on ${name}'s profile, without ${brandName}'s name.`
+        }
+        actions={
+          editable ? (
+            <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setEditing(true)}>
+              Edit review
+            </button>
+          ) : undefined
+        }
+      >
+        <ReviewCard review={{ ...review, brand: brandName }} creatorName={name} />
+        {editable && (
+          <p className="mt-2 text-[11px] text-gray-500">You can change it until {new Date(review.editable_until).toLocaleDateString()}.</p>
+        )}
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel
+      title={`How did ${name} do?`}
+      description={`Your review goes on ${name}'s campaign profile and helps the matching agent shortlist the right creators for every brand. Only brands who hired and paid can review.`}
+    >
+      <div className="space-y-3">
+        <StarInput label="Overall" value={form.overall} onChange={(value) => setForm({ ...form, overall: value })} />
+        <div className="space-y-2 border-t border-white/5 pt-3">
+          {(Object.keys(REVIEW_ASPECTS) as Array<keyof typeof REVIEW_ASPECTS>).map((key) => (
+            <StarInput key={key} label={REVIEW_ASPECTS[key].label} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} />
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+          <span className="text-sm text-gray-200">Would you hire {name} again?</span>
+          <span className="flex gap-2" role="radiogroup" aria-label={`Would you hire ${name} again?`}>
+            {[
+              { value: true, label: "Yes" },
+              { value: false, label: "No" },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                role="radio"
+                aria-checked={form.would_hire_again === option.value}
+                onClick={() => setForm({ ...form, would_hire_again: option.value })}
+                className={`rounded-full border px-4 py-1 text-sm transition-colors ${
+                  form.would_hire_again === option.value ? "border-red-400 bg-red-500/20 text-white" : "border-white/15 text-gray-300 hover:border-white/30"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </span>
+        </div>
+        <label className="block text-sm">
+          <span className="text-gray-200">What should other brands know?</span>
+          <textarea
+            className={`${inputClass} mt-1 min-h-24`}
+            value={form.comment}
+            maxLength={REVIEW_COMMENT_MAX}
+            onChange={(e) => setForm({ ...form, comment: e.target.value })}
+            placeholder="How the work landed, how they handled feedback, what they're best at."
+          />
+        </label>
+        <label className="flex cursor-pointer items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1 accent-red-500" checked={form.show_brand} onChange={(e) => setForm({ ...form, show_brand: e.target.checked })} />
+          <span>
+            <span className="text-gray-200">Show {brandName} on {name}&apos;s profile</span>
+            <span className="block text-xs text-gray-500">Listed as a brand they&apos;ve worked with. Untick for confidential client work.</span>
+          </span>
+        </label>
+        <p className="text-[11px] text-gray-500">
+          KAIZORA adds what it measured on this job — on time, deliverables approved first time — next to your review.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={primaryButtonClass}
+            disabled={!complete || busy !== null}
+            onClick={() =>
+              run(
+                "review",
+                async () => {
+                  await postJson(`/api/campaigns/${campaign.id}/review`, form);
+                  setEditing(false);
+                },
+                review ? "Review updated." : `Thanks — your review is on ${name}'s profile.`,
+              )
+            }
+          >
+            {busy === "review" ? "Saving…" : review ? "Save review" : "Post review"}
+          </button>
+          {editing && (
+            <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
     </Panel>
   );
 }

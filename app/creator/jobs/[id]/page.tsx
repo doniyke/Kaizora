@@ -21,11 +21,14 @@ import {
   Pill,
   primaryButtonClass,
   relativeTime,
+  ReviewCard,
   secondaryButtonClass,
   type CheckItem,
   type FeedEvent,
+  type ReviewData,
   useLiveData,
 } from "@/app/campaigns/ui";
+import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 
 interface Version {
   id: string;
@@ -83,6 +86,7 @@ interface JobView {
     price_cents: number | null;
     listed_asset_id: string | null;
   }>;
+  review: (ReviewData & { public_brand: boolean }) | null;
   events: FeedEvent[];
 }
 
@@ -181,6 +185,8 @@ export default function CreatorJobPage() {
             </div>
           </Panel>
 
+          {view.review && <ReviewPanel campaignId={campaign.id} review={view.review} busy={busy} run={run} />}
+
           {view.storefront.length > 0 && <StorefrontPanel campaignId={campaign.id} drafts={view.storefront} deliverables={view.deliverables} busy={busy} run={run} />}
         </div>
 
@@ -257,6 +263,55 @@ export default function CreatorJobPage() {
 }
 
 type Run = (label: string, action: () => Promise<unknown>, done?: string) => Promise<void>;
+
+function ReviewPanel({
+  campaignId,
+  review,
+  busy,
+  run,
+}: {
+  campaignId: string;
+  review: ReviewData & { public_brand: boolean };
+  busy: string | null;
+  run: Run;
+}) {
+  const [reply, setReply] = useState("");
+  return (
+    <Panel
+      title="The brand's review"
+      description={`Public on your campaign profile${review.public_brand ? `, with ${review.brand ?? "the brand"} named` : " — the brand asked not to be named"}. It counts toward your level and how the matching agent ranks you.`}
+      actions={
+        <Link href="/creator/briefs/profile" className={secondaryButtonClass}>
+          Your profile
+        </Link>
+      }
+    >
+      <ReviewCard review={review} creatorName="You">
+        {!review.creator_reply && (
+          <div className="mt-3 space-y-2 border-t border-white/5 pt-3">
+            <label className="block text-sm">
+              <span className="text-gray-300">Reply in public (once)</span>
+              <textarea
+                className={`${inputClass} mt-1 min-h-20`}
+                value={reply}
+                maxLength={REVIEW_REPLY_MAX}
+                onChange={(e) => setReply(e.target.value)}
+                placeholder="Thank the brand, or add context other brands should know."
+              />
+            </label>
+            <button
+              className={secondaryButtonClass}
+              disabled={busy !== null || !reply.trim()}
+              onClick={() => run("reply", () => postJson(`/api/creator/jobs/${campaignId}`, { action: "reply_review", reply }), "Your reply is on your profile.")}
+            >
+              {busy === "reply" ? "Posting…" : "Post reply"}
+            </button>
+          </div>
+        )}
+      </ReviewCard>
+    </Panel>
+  );
+}
 
 function DeliverableWork({
   campaignId,
