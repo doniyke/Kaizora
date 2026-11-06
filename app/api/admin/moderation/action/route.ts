@@ -94,6 +94,17 @@ export async function POST(req: NextRequest) {
         })
         .eq("id", flag_id);
 
+      // The AI flagged or rejected it, so the owner was told it was held back.
+      if (flag.source === "ai_scan" && ownerId) {
+        createNotification({
+          user_id: ownerId,
+          type: "asset_published",
+          title: "Your upload is live",
+          body: `"${assetTitle}" passed admin review and is live again`,
+          link: "/creator/assets",
+        }).catch(() => {});
+      }
+
       // If it was a user report, notify the reporter that no action was taken
       if (isUserReport && flag.reporter_id) {
         try {

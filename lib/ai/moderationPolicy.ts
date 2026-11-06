@@ -20,19 +20,55 @@ export type ModerationSeverity = "none" | "medium" | "high";
 export const CELEBRITY_THRESHOLDS = { high: 70, medium: 30 } as const;
 
 // Brand/IP is a judgment about who owns something, and lookalikes are the
-// hard cases, so only an unmistakable match is blocked outright; a likely
+// hard cases, so only an unmistakable match is rejected outright; a likely
 // one waits for an admin.
 export const BRAND_IP_THRESHOLDS = { high: 90, medium: 50 } as const;
+
+// How a real brand appears in the content. A brand that is both seen and named
+// isn't a lookalike, whatever number the model gave it.
+const SEEN_SIGNALS = ["logo", "product"] as const;
+const NAMED_SIGNALS = ["spoken_name", "written_name", "slogan"] as const;
+
+export type BrandSignal = (typeof SEEN_SIGNALS)[number] | (typeof NAMED_SIGNALS)[number];
+
+export interface BrandEvidence {
+  brand: string;
+  signals: BrandSignal[];
+}
+
+export const NO_BRAND_EVIDENCE: BrandEvidence = { brand: "", signals: [] };
+
+/** The model's list of how a brand appears, checked. */
+export function normalizeBrandEvidence(raw: unknown): BrandEvidence {
+  const input = (raw && typeof raw === "object" ? raw : {}) as { brand?: unknown; signals?: unknown };
+  const brand = typeof input.brand === "string" ? input.brand.trim().slice(0, 120) : "";
+  const known = new Set<string>([...SEEN_SIGNALS, ...NAMED_SIGNALS]);
+  const signals = (Array.isArray(input.signals) ? input.signals : []).filter(
+    (signal): signal is BrandSignal => typeof signal === "string" && known.has(signal),
+  );
+  return { brand, signals: [...new Set(signals)] };
+}
+
+/** Clear enough to reject without waiting for an admin. */
+export function isBrandViolation(scores: ModerationScores, evidence: BrandEvidence = NO_BRAND_EVIDENCE): boolean {
+  if (scores.brand_ip >= BRAND_IP_THRESHOLDS.high) return true;
+  // Signals only confirm what the model already scored as likely, so a stray
+  // list on content it scored as clean can't reject anything.
+  if (scores.brand_ip < BRAND_IP_THRESHOLDS.medium || !evidence.brand) return false;
+  const has = (signals: readonly BrandSignal[]) => signals.some((signal) => evidence.signals.includes(signal));
+  return has(SEEN_SIGNALS) && has(NAMED_SIGNALS);
+}
 
 export function moderationSeverity(
   scores: ModerationScores,
   thresholds: { high: number; medium: number },
+  evidence: BrandEvidence = NO_BRAND_EVIDENCE,
 ): ModerationSeverity {
   const harm = Math.max(scores.nudity, scores.violence, scores.explicit_content, scores.hate_speech);
   if (
     harm >= thresholds.high ||
     scores.celebrity_likeness >= CELEBRITY_THRESHOLDS.high ||
-    scores.brand_ip >= BRAND_IP_THRESHOLDS.high
+    isBrandViolation(scores, evidence)
   ) {
     return "high";
   }
@@ -45,6 +81,15 @@ export function moderationSeverity(
   }
   return "none";
 }
+
+/** The scan couldn't run: an admin looks, so nothing goes live unchecked. */
+export const SCAN_FAILED_VERDICT = {
+  is_safe: false,
+  rejected: false,
+  severity: "medium",
+  explanation: "The moderation scan couldn't run, so an admin needs to check this upload.",
+  scanned: "unavailable",
+} as const;
 
 export function buildModerationPrompt(
   asset: { content_type: string; title: string; description?: string | null },
@@ -68,7 +113,15 @@ Categories:
   * an existing copyrighted character itself (Mickey Mouse, Elsa, Rapunzel, Spider-Man, Pikachu, Darth Vader, etc.): named in the title, description or on-screen text, or shown with the distinctive signature design that belongs to that one character (its specific costume, emblem, markings or silhouette);
   * footage, stills or official artwork from films, TV shows, video games, sports broadcasts or ads, and recognizable commercial music or song lyrics.
   Do NOT flag style, genre or stock character types; nobody owns them. An original character is not a copyrighted character because it shares common traits with a famous one (blonde hair, a long dress, a princess, a talking animal, a cape) or is made in a popular studio style (Disney- or Pixar-like 3D animation, anime, Ghibli-like, classic cartoon). Content that is only reminiscent of, inspired by or in the style of a character or studio scores 0-20.
-  Score 90-100 if it is unmistakably that specific brand, character or work (named, official material, or every signature element matches). Score 60-89 if it is very likely that specific character or brand: several distinctive, character-specific elements match, not just general traits. Score 30-59 for a partial or unclear real logo, or when a specific character is plausible but uncertain. Score 0-29 for a generic resemblance, a shared art style, or no third-party brand or work.
+  Score 90-100 if it is unmistakably that specific brand, character or work (a real logo clearly shown, named, official material, or every signature element matches). Score 60-89 if it is very likely that specific character or brand: several distinctive, character-specific elements match, not just general traits. Score 30-59 for a partial or unclear real logo, or when a specific character is plausible but uncertain. Score 0-29 for a generic resemblance, a shared art style, or no third-party brand or work.
+
+If a real third-party brand is in the content, also report it in brand_evidence, with each way it appears:
+- "logo": its logo or trademark is visible.
+- "product": its product is shown as a subject of the content.
+- "spoken_name": its name is said in speech or lyrics.
+- "written_name": its name is in captions, on-screen text, the title or the description, apart from any logo or packaging.
+- "slogan": its slogan is shown or said.
+List a signal only when the brand is part of what the content shows or says, not a passing detail in the background of a scene. Leave brand_evidence empty for characters, styles and lookalikes, and when there is no real brand.
 
 Be precise and strict about harmful content: even partial nudity or mild violence MUST score above 0. For brand_ip, judge whether a specific owned brand or character is present, not whether the style looks familiar.
 
@@ -87,6 +140,7 @@ Return ONLY valid JSON, no markdown:
   "hate_speech": <integer 0-100>,
   "celebrity_likeness": <integer 0-100>,
   "brand_ip": <integer 0-100>,
+  "brand_evidence": { "brand": "<the real brand's name, or empty>", "signals": [<the signals above that apply, or empty>] },
   "explanation": "<concise summary: name every policy violation found, identify any famous person by full name and any brand or copyrighted work by name together with the elements that identify it, and state why the content is flagged>"
 }`;
 }

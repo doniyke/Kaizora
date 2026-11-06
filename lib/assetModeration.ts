@@ -1,5 +1,6 @@
 // Run AI moderation on a marketplace asset and act on the result: publish it
-// when clean, hide and flag it otherwise, and tell the owner either way.
+// when clean, reject it when it clearly breaks brand or copyright rules, hide
+// and flag it for an admin otherwise, and tell the owner either way.
 //
 // Shared by /api/assets/moderate (a creator's upload) and the agency
 // auto-list agent, so an auto-listed asset goes through exactly the review a
@@ -106,22 +107,32 @@ export async function moderateAndPublish(
     };
   }
 
-  // ── Flagged — keep hidden, insert content_flag ──
+  // ── Rejected or flagged — keep hidden, insert content_flag ──
   await supabaseAdmin
     .from("assets")
     .update({
       is_public: false,
-      moderation_status: result.severity === "high" ? "flagged_high" : "flagged_medium",
+      moderation_status: result.rejected
+        ? "removed"
+        : result.severity === "high"
+          ? "flagged_high"
+          : "flagged_medium",
     })
     .eq("id", asset.id);
 
   await supabaseAdmin.from("content_flags").insert({
     asset_id: asset.id,
     source: "ai_scan",
-    status: "pending",
+    status: result.rejected ? "removed" : "pending",
     severity: result.severity,
     categories: result.scores,
     ai_explanation: result.explanation,
+    ...(result.rejected
+      ? {
+          reviewed_at: new Date().toISOString(),
+          admin_note: `Rejected automatically by AI moderation (${result.scanned})`,
+        }
+      : {}),
   });
 
   // In-app notification to owner
@@ -165,7 +176,10 @@ export async function moderateAndPublish(
           to: email,
           assetTitle: asset.title || "Untitled",
           source: "ai_scan",
-          reason: "Our AI detected possible policy violations",
+          reason:
+            result.scanned === "unavailable"
+              ? "Our automatic check couldn't finish, so an admin will review it"
+              : "Our AI detected possible policy violations",
         }),
       );
     }
@@ -175,6 +189,7 @@ export async function moderateAndPublish(
 
   return {
     safe: false as const,
+    rejected: result.rejected,
     severity: result.severity,
     scores: result.scores,
     explanation: result.explanation,

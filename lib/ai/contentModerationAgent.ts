@@ -4,7 +4,12 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import {
   buildModerationPrompt,
+  isBrandViolation,
   moderationSeverity,
+  NO_BRAND_EVIDENCE,
+  normalizeBrandEvidence,
+  SCAN_FAILED_VERDICT,
+  type BrandEvidence,
   type ModerationScores,
   type ModerationSeverity,
 } from "@/lib/ai/moderationPolicy";
@@ -28,6 +33,8 @@ export type { ModerationScores };
 
 export interface ModerationResult {
   is_safe: boolean;
+  /** Clear brand or copyright violation: rejected without waiting for an admin. */
+  rejected: boolean;
   severity: ModerationSeverity;
   scores: ModerationScores;
   explanation: string;
@@ -72,6 +79,7 @@ function clampScore(n: unknown): number {
 
 function normalize(parsed: any): {
   scores: ModerationScores;
+  evidence: BrandEvidence;
   explanation: string;
 } {
   return {
@@ -83,6 +91,7 @@ function normalize(parsed: any): {
       celebrity_likeness: clampScore(parsed?.celebrity_likeness),
       brand_ip: clampScore(parsed?.brand_ip),
     },
+    evidence: normalizeBrandEvidence(parsed?.brand_evidence),
     explanation:
       typeof parsed?.explanation === "string" && parsed.explanation.trim()
         ? parsed.explanation.trim()
@@ -159,6 +168,7 @@ async function fetchText(url: string): Promise<string | null> {
 
 async function runGemini(parts: any[], userId?: string | null): Promise<{
   scores: ModerationScores;
+  evidence: BrandEvidence;
   explanation: string;
 }> {
   const model = genAI.getGenerativeModel({ model: MODEL });
@@ -189,6 +199,7 @@ export async function moderateAsset(asset: {
   const bucket = asset.bucket || "assets";
 
   let scores: ModerationScores = { ...ZERO_SCORES };
+  let evidence: BrandEvidence = NO_BRAND_EVIDENCE;
   let explanation = "Content scan completed";
   let scanned = "metadata";
 
@@ -205,7 +216,7 @@ export async function moderateAsset(asset: {
           asset,
           "You are given the IMAGE ITSELF. Analyze every visible element.",
         );
-        ({ scores, explanation } = await runGemini([
+        ({ scores, evidence, explanation } = await runGemini([
           { inlineData: img },
           { text: prompt },
         ], asset.user_id));
@@ -267,7 +278,7 @@ export async function moderateAsset(asset: {
         const parts = [...frameParts];
         if (audioPart) parts.push(audioPart);
         parts.push({ text: prompt });
-        ({ scores, explanation } = await runGemini(parts, asset.user_id));
+        ({ scores, evidence, explanation } = await runGemini(parts, asset.user_id));
         scanned = hasAudio
           ? `video (${frameCount} frames + audio)`
           : `video (${frameCount} frames)`;
@@ -285,7 +296,7 @@ export async function moderateAsset(asset: {
             asset,
             "Video frames were unavailable. You are given the video THUMBNAIL only.",
           );
-          ({ scores, explanation } = await runGemini([
+          ({ scores, evidence, explanation } = await runGemini([
             { inlineData: thumb },
             { text: prompt },
           ], asset.user_id));
@@ -309,7 +320,7 @@ export async function moderateAsset(asset: {
           "You are given the AUDIO FILE. Listen to the entire track — analyze " +
             "spoken words, lyrics and sounds for violations.",
         );
-        ({ scores, explanation } = await runGemini([
+        ({ scores, evidence, explanation } = await runGemini([
           { inlineData: audio },
           { text: prompt },
         ], asset.user_id));
@@ -332,7 +343,7 @@ export async function moderateAsset(asset: {
           : "The file content could not be retrieved. Analyze the title and " +
               "description only.",
       );
-      ({ scores, explanation } = await runGemini([{ text: prompt }], asset.user_id));
+      ({ scores, evidence, explanation } = await runGemini([{ text: prompt }], asset.user_id));
       scanned = body ? "file content" : "metadata";
     }
 
@@ -342,27 +353,24 @@ export async function moderateAsset(asset: {
         asset,
         "Only the title and description are available for this asset.",
       );
-      ({ scores, explanation } = await runGemini([{ text: prompt }], asset.user_id));
+      ({ scores, evidence, explanation } = await runGemini([{ text: prompt }], asset.user_id));
       scanned = "metadata";
     }
   } catch (e) {
-    console.error("[moderation] scan failed — approving by default", e);
-    // Fail-open: never block an upload because the scan errored.
+    console.error("[moderation] scan failed — holding for admin review", e);
     return {
-      is_safe: true,
-      severity: "none",
+      ...SCAN_FAILED_VERDICT,
       scores: { ...ZERO_SCORES },
-      explanation: "Moderation scan unavailable — approved by default",
       high_threshold: high,
       medium_threshold: medium,
-      scanned: "unavailable",
     };
   }
 
-  const severity = moderationSeverity(scores, { high, medium });
+  const severity = moderationSeverity(scores, { high, medium }, evidence);
 
   return {
     is_safe: severity === "none",
+    rejected: isBrandViolation(scores, evidence),
     severity,
     scores,
     explanation,
