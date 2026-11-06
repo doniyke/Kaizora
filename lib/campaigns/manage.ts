@@ -3,7 +3,7 @@
 
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { applyBriefEdits, briefIsComplete, normalizeBrief } from "@/lib/campaigns/brief";
-import { briefContextFor } from "@/lib/campaigns/agents";
+import { briefContextFor, learnFromBrief } from "@/lib/campaigns/agents";
 import {
   isGoal,
   isNiche,
@@ -190,7 +190,12 @@ export async function editCampaign(campaign: CampaignRow, body: Record<string, u
 
 export type BrandCampaignAction = "approve_brief" | "redraft_brief" | "find_creators";
 
-export async function brandCampaignAction(campaign: CampaignRow, action: BrandCampaignAction): Promise<void> {
+/** note: for redraft_brief, what the brand wants changed. */
+export async function brandCampaignAction(
+  campaign: CampaignRow,
+  action: BrandCampaignAction,
+  note: string | null = null,
+): Promise<void> {
   switch (action) {
     case "approve_brief": {
       if (campaign.status !== "brief_review") throw new CampaignActionError("There's no brief waiting for approval.");
@@ -202,13 +207,28 @@ export async function brandCampaignAction(campaign: CampaignRow, action: BrandCa
       });
       if (!moved) throw new CampaignActionError("The campaign has moved on.", 409);
       await logEvent(campaign.id, { actor: "brand", kind: "brief_approved", message: "Approved the brief. The matching agent is finding creators." , visibleTo: "brand" });
+      await learnFromBrief(moved, null);
       await queueCampaignJob({ kind: "campaign_match", ownerId: campaign.owner_id, campaignId: campaign.id, dedupeKey: campaign.id });
       return;
     }
     case "redraft_brief": {
       const moved = await transitionCampaign(campaign.id, "brief_review", { status: "drafting_brief", status_detail: null });
       if (!moved) throw new CampaignActionError("The brief can only be redrafted while you're reviewing it.");
-      await queueCampaignJob({ kind: "campaign_brief", ownerId: campaign.owner_id, campaignId: campaign.id, dedupeKey: campaign.id });
+      await logEvent(campaign.id, {
+        actor: "brand",
+        kind: "brief_redraft",
+        message: note ? `Asked for a new draft: ${note}` : "Asked for a new draft.",
+        visibleTo: "brand",
+      });
+      // Learn before the job starts, so the new draft knows this one was thrown out.
+      await learnFromBrief(moved, { note });
+      await queueCampaignJob({
+        kind: "campaign_brief",
+        ownerId: campaign.owner_id,
+        campaignId: campaign.id,
+        dedupeKey: campaign.id,
+        payload: { redraft_note: note },
+      });
       return;
     }
     case "find_creators": {

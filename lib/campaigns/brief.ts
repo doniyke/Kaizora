@@ -1,5 +1,9 @@
-// The brief agent's prompt, and what any brief — drafted by a model or
-// edited by the brand — must look like before it's saved.
+// The brief agent's prompt, what any brief — drafted by a model or edited by
+// the brand — must look like before it's saved, and what the agent learns from
+// what the brand did with its draft.
+//
+// How to write a good brief is in agents/campaigns/brief.md. This file holds
+// what must hold whatever that says: the limits and the reply format.
 //
 // The model writes the creative parts. The facts that bind both sides (what
 // is delivered, by when, the rights, how many rounds of changes) are filled
@@ -75,7 +79,38 @@ const LIMITS = {
   notes: 600,
 };
 
-export function buildBriefPrompt(context: BriefContext): string {
+const FIELD_LABELS: Record<(typeof TEXT_FIELDS)[number] | (typeof LIST_FIELDS)[number], string> = {
+  title: "Title",
+  summary: "Summary",
+  objective: "Objective",
+  audience: "Audience",
+  key_messages: "Key messages",
+  mandatories: "Mandatories",
+  dos: "Do's",
+  donts: "Don'ts",
+  hook_ideas: "Hook ideas",
+};
+
+/** Keeps a lesson, and the prompt that carries it, a known size. */
+const LESSON_LIMITS = { quote: 140, changes: 5 };
+
+/** The brand's own words on what a new draft should change. */
+export const REDRAFT_NOTE_MAX = 500;
+
+export interface BriefRedraft {
+  note: string;
+  draft: CampaignBrief;
+}
+
+/** What the model wrote, without the facts code fills in. */
+function creativeParts(brief: CampaignBrief) {
+  return {
+    ...Object.fromEntries([...TEXT_FIELDS, ...LIST_FIELDS].map((field) => [field, brief[field]])),
+    deliverables: brief.deliverables.map(({ title, notes }) => ({ title, notes })),
+  };
+}
+
+export function buildBriefPrompt(context: BriefContext, lessons: string[] = [], redraft: BriefRedraft | null = null): string {
   const pieces = expandPlan(context.plan);
   const brand = context.brand;
   const lines = [
@@ -104,13 +139,29 @@ export function buildBriefPrompt(context: BriefContext): string {
         : "";
       return `${index + 1}. ${piece.title} (${piece.format.modality}${shape}${length})`;
     }),
+    ...(lessons.length > 0
+      ? [
+          "",
+          "WHAT THIS BRAND DID WITH YOUR EARLIER DRAFTS (newest first)",
+          "These show what this brand likes: tone, length, angle, what it cuts and what it adds. They come from earlier drafts, so never carry a product, offer, price, date, link or claim from them into this brief. If one clashes with anything else here, ignore the lesson.",
+          ...lessons.map((lesson, index) => `${index + 1}. ${lesson}`),
+        ]
+      : []),
+    ...(redraft
+      ? [
+          "",
+          "REDRAFT",
+          "The brand read your last draft and wants a new one. This is what it wants changed, in its own words:",
+          `"${redraft.note}"`,
+          "Make that change and keep what it didn't object to. Anything it says here counts as something the brand told you.",
+          "YOUR LAST DRAFT",
+          JSON.stringify(creativeParts(redraft.draft)),
+        ]
+      : []),
     "",
     "RULES",
-    "- Write for the creator: specific, visual, and short. No marketing filler.",
     "- Stay inside what the brand told you. Never invent prices, discount codes, links, claims about results, or product facts.",
     "- If the brand didn't say something you'd need, leave it out rather than guess.",
-    "- Hook ideas are openings for the first two seconds, one sentence each.",
-    "- American English.",
     "",
     "Reply with only this JSON:",
     `{
@@ -210,6 +261,82 @@ export function applyBriefEdits(current: CampaignBrief, edits: unknown, context:
   }
 
   return { ...next, ...briefFacts(context) };
+}
+
+function quoted(text: string): string {
+  const clipped = text.length > LESSON_LIMITS.quote ? `${text.slice(0, LESSON_LIMITS.quote - 1).trimEnd()}…` : text;
+  return `"${clipped}"`;
+}
+
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+function textChange(label: string, before: string, after: string): string | null {
+  if (sameText(before, after)) return null;
+  if (!before.trim()) return `${label}: the brand added ${quoted(after)}.`;
+  if (!after.trim()) return `${label}: the brand removed ${quoted(before)}.`;
+  return `${label}: you wrote ${quoted(before)} and the brand changed it to ${quoted(after)}.`;
+}
+
+/**
+ * What the brand changed in the agent's draft, one line per field. Only the
+ * creative fields count: the timeline, usage and disclosure are filled in by
+ * code, and a deliverable added or dropped from the plan isn't a comment on
+ * the writing.
+ */
+export function briefChanges(draft: CampaignBrief, final: CampaignBrief): string[] {
+  const changes: string[] = [];
+  for (const field of TEXT_FIELDS) {
+    const change = textChange(FIELD_LABELS[field], draft[field], final[field]);
+    if (change) changes.push(change);
+  }
+  for (const field of LIST_FIELDS) {
+    const missingFrom = (list: string[], other: string[]) => list.filter((item) => !other.some((entry) => sameText(item, entry)));
+    const added = missingFrom(final[field], draft[field]);
+    const removed = missingFrom(draft[field], final[field]);
+    const parts = [
+      added.length > 0 ? `the brand added ${added.map(quoted).join(", ")}` : null,
+      removed.length > 0 ? `the brand removed ${removed.map(quoted).join(", ")}` : null,
+    ].filter(Boolean);
+    if (parts.length > 0) changes.push(`${FIELD_LABELS[field]}: ${parts.join("; ")}.`);
+  }
+  const kept = new Map(final.deliverables.map((piece) => [piece.title, piece.notes]));
+  for (const piece of draft.deliverables) {
+    const notes = kept.get(piece.title);
+    if (notes === undefined) continue;
+    const change = textChange(`Notes for ${piece.title}`, piece.notes, notes);
+    if (change) changes.push(change);
+  }
+  return changes;
+}
+
+/** What the agent should remember about one of its drafts, once the brand has decided. */
+export function briefLesson(
+  campaignName: string,
+  draft: CampaignBrief,
+  final: CampaignBrief,
+  rejection: { note: string | null } | null,
+): { outcome: "approved" | "edited" | "rejected"; lesson: string } {
+  const changes = briefChanges(draft, final);
+  const shown = changes.slice(0, LESSON_LIMITS.changes).map((change) => `\n- ${change}`);
+  if (changes.length > shown.length) shown.push(`\n- And ${changes.length - shown.length} more changes.`);
+  const lines = shown.join("");
+
+  if (rejection) {
+    const said = rejection.note ? ` It said: "${rejection.note}"` : "";
+    return {
+      outcome: "rejected",
+      lesson: `On "${campaignName}" the brand threw out your draft and asked for a new one.${said} Its summary was ${quoted(draft.summary)}.${lines}`,
+    };
+  }
+  if (changes.length > 0) {
+    return { outcome: "edited", lesson: `On "${campaignName}" the brand changed your draft before approving it:${lines}` };
+  }
+  return {
+    outcome: "approved",
+    lesson: `On "${campaignName}" the brand approved your draft as written. Its summary was ${quoted(draft.summary)}.`,
+  };
 }
 
 /** True when the brief has what a creator needs to start. */

@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
-import type { CampaignBrief } from "@/lib/campaigns/brief";
+import { REDRAFT_NOTE_MAX, type CampaignBrief } from "@/lib/campaigns/brief";
 import {
   DELIVERABLE_STATUS,
   formatFor,
@@ -409,6 +409,8 @@ function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | 
   // The brand's unsaved edits; without any, the brief as saved.
   const [edits, setEdits] = useState<CampaignBrief | null>(null);
   const [open, setOpen] = useState(false);
+  const [redrafting, setRedrafting] = useState(false);
+  const [redraftNote, setRedraftNote] = useState("");
   const draft = edits ?? campaign.brief;
   const dirty = edits !== null;
   const setDirty = (value: boolean) => {
@@ -460,12 +462,7 @@ function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | 
           <button
             className={secondaryButtonClass}
             disabled={busy !== null}
-            onClick={() => {
-              if (!dirty || confirm("Redrafting replaces your edits. Continue?")) {
-                setDirty(false);
-                void run("redraft", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "redraft_brief" }));
-              }
-            }}
+            onClick={() => setRedrafting(!redrafting)}
           >
             Redraft
           </button>
@@ -488,6 +485,44 @@ function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | 
       }
     >
       <div className="space-y-4">
+        {redrafting && (
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <label className="block text-sm">
+              <span className="text-gray-300">What should change? (optional)</span>
+              <textarea
+                className={`${inputClass} mt-1 min-h-20`}
+                value={redraftNote}
+                onChange={(e) => setRedraftNote(e.target.value)}
+                maxLength={REDRAFT_NOTE_MAX}
+                placeholder="For example: shorter summary, less salesy, lead with the ingredients."
+                autoFocus
+              />
+            </label>
+            <p className="mt-1 text-xs text-gray-500">
+              The brief agent uses this now and remembers it for this brand&apos;s next briefs.
+              {dirty ? " A new draft replaces your unsaved edits." : ""}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className={primaryButtonClass}
+                disabled={busy !== null}
+                onClick={() =>
+                  run("redraft", async () => {
+                    await postJson(`/api/campaigns/${campaign.id}/actions`, { action: "redraft_brief", note: redraftNote });
+                    setDirty(false);
+                    setRedrafting(false);
+                    setRedraftNote("");
+                  })
+                }
+              >
+                {busy === "redraft" ? "Asking…" : "Write a new draft"}
+              </button>
+              <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setRedrafting(false)}>
+                Never mind
+              </button>
+            </div>
+          </div>
+        )}
         <label className="block text-sm">
           <span className="text-gray-300">Title</span>
           <input className={`${inputClass} mt-1`} value={draft.title} onChange={(e) => update({ title: e.target.value })} maxLength={120} />

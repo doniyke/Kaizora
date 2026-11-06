@@ -2,6 +2,8 @@
 //
 // Brief agent: drafts the brief from the campaign and the brand, through the
 // brand's own model when an enterprise connected one, the default otherwise.
+// It works from its guidelines (agents/campaigns/brief.md) and from what this
+// brand did with its earlier drafts (agent_memory).
 //
 // Matching agent: scores every creator open to briefs, shortlists the best
 // three, then the brand's agent and each creator's agent agree a price. The
@@ -13,7 +15,16 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { generateText, loadModelConnection, type ModelConnection } from "@/lib/ai/modelGateway";
 import { extractJsonObject } from "@/lib/agency/classification";
 import { PermanentJobError, type LibraryJob } from "@/lib/agency/jobs";
-import { buildBriefPrompt, normalizeBrief, type BriefContext } from "@/lib/campaigns/brief";
+import { loadGuidelines } from "@/lib/agents/guidelines";
+import { pendingAction, recentLessons, rememberAction, settleAction } from "@/lib/agents/memory";
+import {
+  briefIsComplete,
+  briefLesson,
+  buildBriefPrompt,
+  normalizeBrief,
+  type BriefContext,
+  type CampaignBrief,
+} from "@/lib/campaigns/brief";
 import {
   expandPlan,
   formatUsd,
@@ -77,6 +88,23 @@ function lastAttempt(job: LibraryJob, error: unknown): boolean {
 
 // ── Brief agent ─────────────────────────────────────────────────────────────
 
+/** How many past drafts the brief agent reads before writing a new one. */
+const BRIEF_LESSONS = 6;
+
+/** The brand decided on the agent's draft: keep what the agent should learn from that. */
+export async function learnFromBrief(campaign: CampaignRow, rejection: { note: string | null } | null): Promise<void> {
+  try {
+    const pending = await pendingAction("campaigns/brief", campaign.id);
+    const draft = pending?.action.draft as CampaignBrief | undefined;
+    if (!pending || !draft) return;
+    const { outcome, lesson } = briefLesson(campaign.name, draft, campaign.brief ?? draft, rejection);
+    await settleAction(pending.id, outcome, lesson);
+  } catch (error) {
+    // The brand's decision already stands; a lost lesson mustn't fail it.
+    console.error("[campaigns/brief] could not learn from the draft", error);
+  }
+}
+
 export async function runBriefJob(job: LibraryJob): Promise<Record<string, unknown>> {
   if (!job.campaign_id) throw new PermanentJobError("Brief job has no campaign.");
   const campaign = await loadCampaign(job.campaign_id);
@@ -85,13 +113,24 @@ export async function runBriefJob(job: LibraryJob): Promise<Record<string, unkno
   const brand = await loadBrand(campaign.owner_id, campaign.brand_id);
   const context = briefContextFor(campaign, brand);
   const connection = await loadModelConnection(campaign.owner_id);
+  const scope = { ownerId: campaign.owner_id, brandId: campaign.brand_id };
+  const lessons = await recentLessons("campaigns/brief", scope, BRIEF_LESSONS);
+  // A redraft the brand gave a reason for: the note, and the draft it's about.
+  const note = typeof job.payload.redraft_note === "string" ? job.payload.redraft_note : null;
+  const redraft = note && campaign.brief ? { note, draft: campaign.brief } : null;
 
   let brief = normalizeBrief(null, context);
   let model: string | null = null;
   let detail: string | null = null;
   try {
     const reply = await generateText(
-      { prompt: buildBriefPrompt(context), feature: "campaign_brief", tier: "deep", userId: campaign.owner_id },
+      {
+        system: await loadGuidelines("campaigns/brief"),
+        prompt: buildBriefPrompt(context, lessons, redraft),
+        feature: "campaign_brief",
+        tier: "deep",
+        userId: campaign.owner_id,
+      },
       connection,
     );
     brief = normalizeBrief(extractJsonObject(reply.text), context);
@@ -111,12 +150,25 @@ export async function runBriefJob(job: LibraryJob): Promise<Record<string, unkno
   });
   if (!updated) return { skipped: "campaign moved on" };
 
+  // Only a real draft can teach the agent anything.
+  if (model && briefIsComplete(brief)) {
+    await rememberAction("campaigns/brief", scope, {
+      campaignId: campaign.id,
+      model,
+      action: { draft: brief, lessons_used: lessons.length },
+    });
+  }
+
+  const learnedFrom = lessons.length === 1 ? "an earlier draft" : `${lessons.length} earlier drafts`;
   await logEvent(campaign.id, {
     actor: "agent",
     actorLabel: AGENT_LABELS.brief,
     kind: "brief_drafted",
-    message: detail ? "Couldn't draft the brief — it's ready for you to write." : "Drafted the brief. Review it, edit anything, then approve it.",
+    message: detail
+      ? "Couldn't draft the brief — it's ready for you to write."
+      : `Drafted the brief${lessons.length > 0 ? `, learning from ${learnedFrom} for this brand` : ""}. Review it, edit anything, then approve it.`,
     visibleTo: "brand",
+    data: { lessons_used: lessons.length },
   });
   await notify({
     userId: campaign.owner_id,
@@ -128,7 +180,7 @@ export async function runBriefJob(job: LibraryJob): Promise<Record<string, unkno
     link: brandLink(campaign.id),
     email: { subject: `Review your brief: ${campaign.name}`, action: "Review the brief" },
   });
-  return { drafted: true, model };
+  return { drafted: true, model, lessons_used: lessons.length };
 }
 
 // ── Matching agent ──────────────────────────────────────────────────────────

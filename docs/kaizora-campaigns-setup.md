@@ -101,6 +101,21 @@ creator's job page; "Your record" on the creator's campaign profile. The
 creator's record on `creator_campaign_profiles` is rebuilt from the campaigns
 and reviews by `refresh_creator_reputation()` on every delivery and review.
 
+## Agent guidelines and memory
+
+Agents get their direction from a Markdown file and learn from a table. The brief agent is the first one on both; the matching, pricing, check and posting agents still run from their code.
+
+**Guidelines.** `agents/campaigns/brief.md` is sent with every brief. Edit it to change how briefs are written; it applies from the next deploy. The limits that must hold whatever the file says (never inventing prices, offers, links, claims or product facts) and the reply format stay in `lib/campaigns/brief.ts`. If the file is missing the job fails and the brand gets the usual blank brief to fill in, and `npm test` catches a missing file before it ships. See `agents/README.md`.
+
+**Memory.** `agent_memory` has one row per action:
+
+1. When the brief agent finishes a draft, it saves the draft with no outcome yet.
+2. When the brand approves, the draft is compared with the approved brief, and the row gets an outcome and a lesson: `approved` (as written) or `edited` (with what changed, before and after).
+3. When the brand asks for a redraft, it can say what should change. The row is settled as `rejected` with that note. The new draft gets the note and the previous draft as direct instructions, and the note stays in the lesson for later briefs.
+4. Before each brief, the agent reads the 6 newest lessons for the same account and brand. The timeline says when it did ("Drafted the brief, learning from 3 earlier drafts for this brand").
+
+Lessons are built by code from the brand's own changes, with no extra model call. They never cross brands, so an agency's clients stay apart, and they go when the campaign, brand or account is deleted. The prompt treats lessons as style only and tells the agent not to carry a product, offer, price, date, link or claim from them into a new brief. A redraft note is different: it counts as something the brand told the agent, for that campaign.
+
 ## How the work runs
 
 The agents run on the agency library's job queue (`library_jobs`) and worker —
@@ -137,7 +152,10 @@ restarts a stalled release.
    track-record and review columns on `creator_campaign_profiles` (and the
    profile's "About you"), and `refresh_creator_reputation()`, then rebuilds
    every creator's record. Until it runs, saving a campaign profile fails.
-6. **Social posting (optional).** Set the keys below. A platform without keys
+6. **Agent memory.** Run `supabase/migrations/20261106_agent_memory.sql`
+   (idempotent). Until it's run, the brief agent still reads its guidelines but
+   doesn't learn: nothing breaks.
+7. **Social posting (optional). Set the keys below. A platform without keys
    shows "Not switched on yet" and its posts become reminders.
 
 ### Instagram (Instagram API with Instagram Login)
@@ -223,6 +241,25 @@ set up in test mode).
     reviewed creator's card shows the stars and level, and the shortlist
     reason line ends with "…, 5.0★ from 1 review".
 
+16. Agent guidelines and memory (after `20261106_agent_memory.sql`):
+    - New campaign for a brand → change the summary and a don't, approve → in
+      `agent_memory` the row has outcome `edited` and a lesson quoting both
+      changes.
+    - New campaign for the same brand → the timeline says "Drafted the brief,
+      learning from an earlier draft for this brand", and the draft reflects
+      the change.
+    - New campaign for a different brand on the same account → no "learning
+      from" in the timeline.
+    - "Redraft" → a box asks what should change; write "Shorter summary, and
+      mention the code GLOW20" → the timeline shows the request, the first row
+      is `rejected` with that note in its lesson, and the new draft makes the
+      change and keeps the rest. The code appears in this brief, not in the
+      next campaign's.
+    - "Redraft" with the box empty → still works, and the lesson says the
+      draft was thrown out.
+    - Add a line to `agents/campaigns/brief.md` (for example "Always write
+      three key messages"), restart, draft a brief → it follows the line.
+
 ## Known limits
 
 - One creator per campaign. Several creators means several campaigns.
@@ -239,5 +276,12 @@ set up in test mode).
 - Reviews can't be reported or taken down from the app yet; KAIZORA staff
   delete the row in `campaign_reviews` (the creator's record rebuilds itself).
   Creators don't review brands yet.
+- Only the brief agent has guidelines and memory so far. Lessons from its
+  drafts are all it learns from: which creator was picked, which prices were
+  accepted and which deliveries came back aren't recorded yet.
+- Changing an agent's guidelines takes a PR and a deploy; there's no screen to
+  edit them live.
+- The memory compares the draft with the brief at approval, so edits made
+  after approval (before hiring) aren't learned from.
 - The storefront agent's brand check is a model looking at a few frames; the
   listing still goes through normal moderation, and the creator decides.
