@@ -661,6 +661,14 @@ export default function ModerationPage() {
                       </div>
                       {modal.reviewed_at && <div className="text-xs text-gray-600">Reviewed {new Date(modal.reviewed_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>}
                       {modal.admin_note && <div className="text-xs text-gray-500 mt-2 leading-relaxed">Note: "{modal.admin_note}"</div>}
+                      {modal.status === "removed" && modal.source === "ai_scan" && (
+                        <button
+                          onClick={() => act(modal.id, "approve")}
+                          disabled={!!actionLoading}
+                          className="mt-4 w-full rounded-xl border border-emerald-500/20 bg-emerald-500/[0.08] px-4 py-2.5 text-sm font-medium text-emerald-400 transition-all hover:bg-emerald-500/[0.14] disabled:opacity-40">
+                          {actionLoading === modal.id + "approve" ? "Restoring…" : "Restore it"}
+                        </button>
+                      )}
                     </div>
                   )}
 
