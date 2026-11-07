@@ -16,6 +16,8 @@ Superadmin → **AI Models**. Enter a model ID and press **Test and save**.
 
 Before saving, the app makes a real call to that model through the same client and API as live traffic, with an image, audio, the usual settings and a JSON reply. If it fails, nothing changes and Google's error is shown. A saved model is live on every server within a minute. To go back, enter the old ID the same way.
 
+The recommended model on each tier is set in code (`suggested` in `lib/ai/modelTiers.ts`), with the date it was last checked against Google's list. Nothing detects new models. When Google releases one, update the suggestion and `SUGGESTIONS_CHECKED`, and add a price row. Admins can type any model ID in the meantime.
+
 The choice is stored in `platform_settings` (`ai_model_pro`, `ai_model_flash`, `ai_model_lite`, in `value_text`), so there's no migration and no deploy. If the settings can't be read, the app keeps the last choice it read, then falls back to the defaults.
 
 `KAIZORA_LIBRARY_FAST_MODEL` and `KAIZORA_LIBRARY_DEEP_MODEL` no longer do anything, so they can come out of the environment. Admin is the one place a model is set.

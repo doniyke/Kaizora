@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Cpu, Info, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import type { TierStatus } from "@/lib/ai/modelSettings";
 import { hasPrice, priceSummary } from "@/lib/ai/modelPricing";
-import type { ModelTier } from "@/lib/ai/modelTiers";
+import { SUGGESTIONS_CHECKED, type ModelTier } from "@/lib/ai/modelTiers";
 
 interface Outcome {
   tone: "good" | "bad";
@@ -149,7 +149,7 @@ export default function AiModelsPage() {
                     onClick={() => setInputs((current) => ({ ...current, [status.tier]: model }))}
                   >
                     Use {model}
-                    {model === status.defaultModel ? " (default)" : " (latest)"}
+                    {model === status.defaultModel ? " (default)" : ` (recommended, ${SUGGESTIONS_CHECKED})`}
                   </button>
                 ))}
             </div>
