@@ -16,6 +16,13 @@ export const AI_MODELS = {
   lite: "kaizora-lite",
 } as const satisfies Record<ModelTier, string>;
 
+/**
+ * When the suggestions below were last checked against Google's model list.
+ * Nothing detects new models: when Google releases one, update `suggested`,
+ * add its price in modelPricing.ts and move this date.
+ */
+export const SUGGESTIONS_CHECKED = "Nov 2026";
+
 export const MODEL_TIERS: Record<
   ModelTier,
   { label: string; use: string; defaultModel: string; suggested: string }
