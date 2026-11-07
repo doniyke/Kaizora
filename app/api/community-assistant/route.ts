@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
@@ -80,7 +81,7 @@ ${focusedUserBlock}`;
     }
 
     const model = genAI.getGenerativeModel({
-      model: "gemini-3.1-pro-preview",
+      model: AI_MODELS.pro,
       systemInstruction: systemInstruction,
     });
 
@@ -97,7 +98,7 @@ ${focusedUserBlock}`;
       },
     });
 
-    logGeminiUsage(result, { feature: "community_assistant", model: "gemini-3.1-pro-preview" });
+    logGeminiUsage(result, { feature: "community_assistant", model: AI_MODELS.pro });
     // Get response and ensure it ends on a complete sentence
     let message = result.response.text().trim()
       .replace(/^Assistant:\s*/i, "");

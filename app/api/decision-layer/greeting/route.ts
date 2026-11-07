@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
@@ -5,7 +6,7 @@ import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { serverLog } from "@/lib/debugLogs";
 
 const genAI = getGoogleAiClient();
-const MODEL = "gemini-3.1-flash-lite";
+const MODEL = AI_MODELS.lite;
 const REQUEST_OPTIONS = {};
 
 export async function POST(request: NextRequest) {

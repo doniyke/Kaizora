@@ -1,9 +1,10 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 
 const genAI = getGoogleAiClient();
-const MODEL = "gemini-3.1-pro-preview";
+const MODEL = AI_MODELS.pro;
 
 export async function POST(req: NextRequest) {
   const { prompt, mode } = await req.json();

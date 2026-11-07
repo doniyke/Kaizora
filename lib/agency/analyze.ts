@@ -370,7 +370,7 @@ async function scoreThroughGateway(
       top_pain_point: score.topPainPoint,
       recommendation: score.recommendation,
     },
-    model: describeRoute(connection, "deep"),
+    model: await describeRoute(connection, "deep"),
   };
 }
 
@@ -470,7 +470,7 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
     loadModelConnection(asset.owner_id),
     loadAgencyAccount(asset.owner_id),
   ]);
-  const classification = await step(`classify (${describeRoute(connection, "fast")})`, () =>
+  const classification = await step(`classify (${await describeRoute(connection, "fast")})`, () =>
     classify(asset, probe, connection),
   );
   // Private Vault keeps every file with one AI provider.
@@ -482,7 +482,7 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
   const scorable = probe.facts.parsed && probe.facts.tailDecodes !== false;
   const scored = scorable
     ? connection || singleProvider
-      ? await step(`score (${describeRoute(connection, "deep")})`, () =>
+      ? await step(`score (${await describeRoute(connection, "deep")})`, () =>
           scoreThroughGateway(asset, probe, classification, connection),
         )
       : await step("score (Decision Layer)", () => scoreWithDecisionLayer(asset, probe))
@@ -521,7 +521,7 @@ export async function runAnalyze(job: LibraryJob): Promise<Record<string, unknow
         confidence: classification.confidence,
       },
       classified_at: now,
-      classified_by_model: describeRoute(connection, "fast"),
+      classified_by_model: await describeRoute(connection, "fast"),
       client_name: clientName,
       campaign_name: campaignName,
       ...(scored

@@ -466,7 +466,7 @@ function DecisionLayerFlowContent() {
             "Analyzing image 1/1...",
             "Starting Gemini Vision Analysis (6-Axis + Coaching + Pricing)...",
             "Gemini Call 1: Visual Description...",
-            "[gemini] generateContent:gemini-3.1-pro-preview attempt using gemini-3.1-pro-preview (requested gemini-3.1-pro-preview)",
+            "[gemini] generateContent attempt using the Pro model",
           ]
         : mode === "video"
           ? [
@@ -493,12 +493,12 @@ function DecisionLayerFlowContent() {
             {
               delay: 2500,
               message:
-                "[gemini] generateContent:gemini-3.1-pro-preview retrying after transient error on the Pro model...",
+                "[gemini] generateContent retrying after transient error on the Pro model...",
             },
             {
               delay: 6000,
               message:
-                "[gemini] generateContent:gemini-3.1-pro-preview continuing on the Pro model only.",
+                "[gemini] generateContent continuing on the Pro model only.",
             },
             {
               delay: 9000,
@@ -2338,7 +2338,7 @@ function DecisionLayerFlowContent() {
         }),
       });
       logDecisionLayerInput("inline-question-request-sent", {
-        modelTarget: "gemini-3.1-flash-lite",
+        modelTarget: "lite",
         streaming: true,
         responseStatus: response.status,
         phase: conversationPhase,
@@ -2450,7 +2450,7 @@ function DecisionLayerFlowContent() {
         }),
       });
       logDecisionLayerInput("agent-chat-request-sent", {
-        modelTarget: "gemini-3.1-flash-lite",
+        modelTarget: "lite",
         streaming: true,
         responseStatus: response.status,
         phase: conversationPhase,

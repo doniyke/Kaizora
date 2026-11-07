@@ -7,45 +7,8 @@
 
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { serverLog } from "@/lib/debugLogs";
-
-interface ModelPrice {
-  inputText: number;
-  inputAudio: number;
-  cachedInput: number;
-  output: number;
-  highThreshold: number;
-  highInputText: number;
-  highInputAudio: number;
-  highCachedInput: number;
-  highOutput: number;
-}
-
-const PRICING: Record<string, ModelPrice> = {
-  "gemini-3.1-pro-preview": {
-    inputText: 2.0,
-    inputAudio: 2.0,
-    cachedInput: 0.2,
-    output: 12.0,
-    highThreshold: 200_000,
-    highInputText: 4.0,
-    highInputAudio: 4.0,
-    highCachedInput: 0.4,
-    highOutput: 18.0,
-  },
-  "gemini-3.1-flash-lite": {
-    inputText: 0.5,
-    inputAudio: 1.0,
-    cachedInput: 0.125,
-    output: 3.0,
-    highThreshold: Infinity,
-    highInputText: 0.5,
-    highInputAudio: 1.0,
-    highCachedInput: 0.125,
-    highOutput: 3.0,
-  },
-};
-
-const DEFAULT_PRICE: ModelPrice = PRICING["gemini-3.1-pro-preview"];
+import { priceFor } from "@/lib/ai/modelPricing";
+import { resolveModel } from "@/lib/ai/modelSettings";
 
 export interface VertexUsageMeta {
   feature: string;
@@ -98,7 +61,7 @@ function extractUsage(source: any): UsageBreakdown | null {
 }
 
 function estimateCost(model: string, u: UsageBreakdown): number {
-  const p = PRICING[normalizeVertexModelName(model)] || DEFAULT_PRICE;
+  const p = priceFor(model);
   const useHigh = u.input > p.highThreshold;
   const rInputText = useHigh ? p.highInputText : p.inputText;
   const rInputAudio = useHigh ? p.highInputAudio : p.inputAudio;
@@ -127,7 +90,7 @@ export async function logVertexUsage(
     const usage = extractUsage(source);
     if (!usage) return;
 
-    const resolvedModel = normalizeVertexModelName(source?.__modelUsed || meta.model);
+    const resolvedModel = normalizeVertexModelName(source?.__modelUsed || (await resolveModel(meta.model)));
     const storedModel = toVertexStoredModel(resolvedModel);
     const cost_usd = estimateCost(resolvedModel, usage);
 

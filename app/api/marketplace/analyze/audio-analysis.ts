@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
@@ -15,8 +16,8 @@ import {
 } from "./types";
 
 const genai = getGoogleAiClient();
-const MARKETPLACE_ANALYSIS_MODEL = "gemini-3.1-pro-preview";
-const MARKETPLACE_SUPPORT_MODEL = "gemini-3.1-flash-lite";
+const MARKETPLACE_ANALYSIS_MODEL = AI_MODELS.pro;
+const MARKETPLACE_SUPPORT_MODEL = AI_MODELS.lite;
 
 const AUDIO_AXES: Record<string, string> = {
   soundQuality:       "Sound Quality",

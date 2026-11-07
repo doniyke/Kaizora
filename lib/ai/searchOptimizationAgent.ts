@@ -1,9 +1,10 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 
 const genAI = getGoogleAiClient();
-const model = genAI.getGenerativeModel({ model: "gemini-3.1-pro-preview" });
+const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 export interface SearchOptResult {
   optimized_tags: string[];
@@ -56,7 +57,7 @@ Rules:
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
     });
-    logGeminiUsage(res, { feature: "search_optimization_agent", model: "gemini-3.1-pro-preview" });
+    logGeminiUsage(res, { feature: "search_optimization_agent", model: AI_MODELS.pro });
     const content = res.response.text();
     if (!content) return null;
     return JSON.parse(content) as SearchOptResult;
