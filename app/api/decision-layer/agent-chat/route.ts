@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { getGeminiTrace, GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
@@ -1241,8 +1242,8 @@ Answer their question, then ask if they're satisfied and ready to continue with 
     const isDetailedCoaching =
       phase === "companion" && buttonClicked === "improve";
     const wantsLongOutput = isRemixPlan || isDetailedCoaching;
-    const streamingModelName = "gemini-3.1-flash-lite";
-    const chatModelName = "gemini-3.1-flash-lite";
+    const streamingModelName = AI_MODELS.lite;
+    const chatModelName = AI_MODELS.lite;
     const requestOptions = {};
     const baseModelConfig = {
       systemInstruction: systemPrompt,

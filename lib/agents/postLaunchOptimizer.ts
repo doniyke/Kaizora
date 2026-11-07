@@ -1,10 +1,11 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { supabase } from "@/lib/supabaseClient";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 
 const genAI = getGoogleAiClient();
-const model = genAI.getGenerativeModel({ model: "gemini-3.1-pro-preview" });
+const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 /**
  * Post-Launch Optimization Agent
@@ -85,7 +86,7 @@ Rules: max 4 actions. Be specific. If healthy, return empty actions array.`;
         generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
       });
 
-      logGeminiUsage(res, { feature: "post_launch_optimizer", model: "gemini-3.1-pro-preview" });
+      logGeminiUsage(res, { feature: "post_launch_optimizer", model: AI_MODELS.pro });
       const content = res.response.text();
       if (!content) continue;
 

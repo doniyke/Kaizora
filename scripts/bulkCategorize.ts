@@ -6,6 +6,7 @@
  *
  *   npx tsx scripts/bulkCategorize.ts
  */
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@supabase/supabase-js";
@@ -35,7 +36,7 @@ const supabase = createClient(
 );
 
 const genAI = getGoogleAiClient();
-const model = genAI.getGenerativeModel({ model: "gemini-3.1-pro-preview" });
+const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 async function fetchAssetMeta(assetId: string) {
   // Try temp_assets first, then assets
@@ -123,7 +124,7 @@ Return ONLY valid JSON:
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
       });
-      logGeminiUsage(res, { feature: "bulk_categorize_script", model: "gemini-3.1-pro-preview" });
+      logGeminiUsage(res, { feature: "bulk_categorize_script", model: AI_MODELS.pro });
       const parsed = JSON.parse(res.response.text()) as {
         category: string | null;
         confidence: number;

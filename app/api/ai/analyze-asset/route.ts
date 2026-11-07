@@ -1,10 +1,11 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { taxonomyForPrompt } from "@/lib/marketplaceCategories";
 
-const MODEL = "gemini-3.1-pro-preview";
+const MODEL = AI_MODELS.pro;
 
 // Every prompt below picks its category from the live marketplace taxonomy, so
 // categories added to lib/marketplaceCategories flow through to AI suggestions
@@ -148,7 +149,7 @@ Respond ONLY with valid JSON.`;
           }],
           generationConfig: { temperature: 0.5, responseMimeType: "application/json" },
         });
-        logGeminiUsage(geminiRes, { feature: "analyze_asset_pdf", model: "gemini-3.1-pro-preview" });
+        logGeminiUsage(geminiRes, { feature: "analyze_asset_pdf", model: AI_MODELS.pro });
 
         const geminiContent = geminiRes.response.text();
         console.log("Gemini PDF Response:", geminiContent);

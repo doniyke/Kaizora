@@ -9,14 +9,12 @@ import {
   type SingleRequestOptions,
 } from "@google/generative-ai";
 import { serverLog } from "@/lib/debugLogs";
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS, FALLBACK_TIER, modelTierOf } from "@/lib/ai/modelTiers";
 
 export * from "@google/generative-ai";
 
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 503]);
-const FALLBACK_MODELS: Record<string, string> = {
-  "gemini-3.1-flash-lite": "gemini-3.1-pro-preview",
-  "gemini-3.1-pro-preview": "gemini-3.1-flash-lite",
-};
 
 const originalGenerateContent = GenerativeModel.prototype.generateContent;
 const originalGenerateContentStream =
@@ -95,8 +93,13 @@ function isRetryableGeminiError(error: any) {
   );
 }
 
-function getFallbackModel(model: string) {
-  return FALLBACK_MODELS[normalizeModelName(model)] || null;
+/** The tier's fallback, if it has one and it's a different model from the one that failed. */
+async function getFallbackModel(requested: string, failed: string) {
+  const tier = modelTierOf(requested);
+  const fallbackTier = tier ? FALLBACK_TIER[tier] : null;
+  if (!fallbackTier) return null;
+  const fallback = await resolveModel(AI_MODELS[fallbackTier]);
+  return fallback === normalizeModelName(failed) ? null : fallback;
 }
 
 function buildGeminiTrace(
@@ -172,6 +175,13 @@ function buildFallbackModel(currentModel: GenerativeModel, fallbackModel: string
     } as ModelParams,
     ((currentModel as any)._requestOptions || {}) as RequestOptions,
   );
+}
+
+/** The model to call: a tier becomes the model chosen for it right now. */
+async function resolveTarget(model: GenerativeModel) {
+  const name = normalizeModelName(model.model);
+  const resolved = await resolveModel(name);
+  return resolved === name ? model : buildFallbackModel(model, resolved);
 }
 
 async function runGeminiCall(
@@ -303,7 +313,8 @@ function patchGenerativeModel(model: GenerativeModel) {
     request: GenerateContentInput,
     requestOptions: SingleRequestOptions = {},
   ) {
-    const requestedModel = this.model;
+    const target = await resolveTarget(this);
+    const requestedModel = target.model;
     const label = `generateContent:${normalizeModelName(requestedModel)}`;
     const trace = buildGeminiTrace(label, "generateContent", requestedModel);
     const disableFallback = Boolean(
@@ -312,7 +323,7 @@ function patchGenerativeModel(model: GenerativeModel) {
 
     try {
       return await runGeminiCall(
-        this,
+        target,
         request,
         requestOptions,
         requestedModel,
@@ -353,7 +364,7 @@ function patchGenerativeModel(model: GenerativeModel) {
 
       try {
         return await runGeminiCall(
-          this,
+          target,
           request,
           requestOptions,
           requestedModel,
@@ -364,7 +375,7 @@ function patchGenerativeModel(model: GenerativeModel) {
       } catch (retryError: any) {
         const fallbackModel = disableFallback
           ? null
-          : getFallbackModel(requestedModel);
+          : await getFallbackModel(this.model, requestedModel);
         if (!fallbackModel || !isRetryableGeminiError(retryError)) {
           serverLog(
             "KAIZORA_LOG_GEMINI",
@@ -396,7 +407,7 @@ function patchGenerativeModel(model: GenerativeModel) {
         trace.usedFallback = true;
         trace.fallbackModel = normalizeModelName(fallbackModel);
 
-        const fallbackInstance = buildFallbackModel(this, fallbackModel);
+        const fallbackInstance = buildFallbackModel(target, fallbackModel);
         return await runGeminiCall(
           fallbackInstance,
           request,
@@ -421,7 +432,8 @@ function patchGenerativeModel(model: GenerativeModel) {
     request: GenerateContentInput,
     requestOptions: SingleRequestOptions = {},
   ) {
-    const requestedModel = this.model;
+    const target = await resolveTarget(this);
+    const requestedModel = target.model;
     const label = `generateContentStream:${normalizeModelName(requestedModel)}`;
     const trace = buildGeminiTrace(
       label,
@@ -434,7 +446,7 @@ function patchGenerativeModel(model: GenerativeModel) {
 
     try {
       return await runGeminiStreamCall(
-        this,
+        target,
         request,
         requestOptions,
         requestedModel,
@@ -475,7 +487,7 @@ function patchGenerativeModel(model: GenerativeModel) {
 
       try {
         return await runGeminiStreamCall(
-          this,
+          target,
           request,
           requestOptions,
           requestedModel,
@@ -486,7 +498,7 @@ function patchGenerativeModel(model: GenerativeModel) {
       } catch (retryError: any) {
         const fallbackModel = disableFallback
           ? null
-          : getFallbackModel(requestedModel);
+          : await getFallbackModel(this.model, requestedModel);
         if (!fallbackModel || !isRetryableGeminiError(retryError)) {
           serverLog(
             "KAIZORA_LOG_GEMINI",
@@ -518,7 +530,7 @@ function patchGenerativeModel(model: GenerativeModel) {
         trace.usedFallback = true;
         trace.fallbackModel = normalizeModelName(fallbackModel);
 
-        const fallbackInstance = buildFallbackModel(this, fallbackModel);
+        const fallbackInstance = buildFallbackModel(target, fallbackModel);
         return await runGeminiStreamCall(
           fallbackInstance,
           request,

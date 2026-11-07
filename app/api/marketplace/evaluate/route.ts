@@ -1,3 +1,5 @@
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { analyzeImageCommerce } from "@/app/api/marketplace/analyze/image-analysis";
@@ -71,14 +73,15 @@ export async function POST(req: NextRequest) {
       commerce_profile: result,
     });
 
-    const modelsUsed = file.type.startsWith("image/")
-      ? ["gemini-3.1-pro-preview", "gemini-3.1-flash-lite"]
+    const modelTrail = file.type.startsWith("image/")
+      ? [AI_MODELS.pro, AI_MODELS.lite]
       : file.type.startsWith("video/")
-        ? ["gemini-3.1-pro-preview", "gemini-3.1-flash-lite"]
+        ? [AI_MODELS.pro, AI_MODELS.lite]
         : file.type.startsWith("audio/") ||
             /\.(mp3|wav|flac|m4a|aac|ogg|webm)$/i.test(file.name)
-          ? ["gemini-3.1-pro-preview", "gemini-3.1-flash-lite", "replicate"]
-          : ["gemini-3.1-pro-preview", "gemini-3.1-flash-lite"];
+          ? [AI_MODELS.pro, AI_MODELS.lite, "replicate"]
+          : [AI_MODELS.pro, AI_MODELS.lite];
+    const modelsUsed = await Promise.all(modelTrail.map(resolveModel));
 
     serverLog("KAIZORA_LOG_API_MARKETPLACE_EVALUATE", "info", "[marketplace/evaluate] completed", {
       tempAssetId,

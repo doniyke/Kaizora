@@ -1,0 +1,1316 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { agencyFetch, postJson } from "@/lib/agency/client";
+import { REDRAFT_NOTE_MAX, type CampaignBrief } from "@/lib/campaigns/brief";
+import {
+  DELIVERABLE_STATUS,
+  formatFor,
+  GOALS,
+  PLATFORMS,
+  type CampaignGoal,
+  type CampaignStage,
+  type DeliverableStatus,
+  type Platform,
+} from "@/lib/campaigns/catalog";
+import {
+  ActivityFeed,
+  BRIEF_LIST_FIELDS,
+  BriefReadOnly,
+  CheckList,
+  CreatorCard,
+  dangerButtonClass,
+  inputClass,
+  MediaPreview,
+  money,
+  Notice,
+  Panel,
+  PayDialog,
+  Pill,
+  primaryButtonClass,
+  relativeTime,
+  ReviewCard,
+  secondaryButtonClass,
+  StageTracker,
+  StarInput,
+  Transcript,
+  type CheckItem,
+  type CreatorCardData,
+  type FeedEvent,
+  type ReviewData,
+  type TranscriptLine,
+  useLiveData,
+} from "../ui";
+import { REVIEW_ASPECTS, REVIEW_COMMENT_MAX } from "@/lib/campaigns/reputation";
+
+interface Version {
+  id: string;
+  version: number;
+  status: "processing" | "ready" | "failed" | "superseded";
+  file_name: string;
+  mime_type: string | null;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number | null;
+  checks: CheckItem[];
+  note: string | null;
+  review: "approved" | "changes_requested" | "agent_changes_requested" | null;
+  review_notes: string | null;
+  preview_url: string | null;
+  thumbnail_url: string | null;
+  original_available: boolean;
+  source: "upload" | "kaizora_asset";
+  created_at: string;
+}
+
+interface Deliverable {
+  id: string;
+  position: number;
+  title: string;
+  format: string;
+  modality: "video" | "image" | "audio";
+  platform: Platform | null;
+  aspect: string | null;
+  notes: string | null;
+  status: DeliverableStatus;
+  revision_count: number;
+  approved_submission_id: string | null;
+  versions: Version[];
+}
+
+interface Quote {
+  id: string;
+  rank: number;
+  status: string;
+  status_label: string;
+  match_score: number;
+  match_reasons: string[];
+  price_cents: number | null;
+  fee_cents: number | null;
+  total_cents: number | null;
+  counter_cents: number | null;
+  counter_total_cents: number | null;
+  transcript: TranscriptLine[];
+  expires_at: string | null;
+  creator: CreatorCardData | null;
+}
+
+interface Post {
+  id: string;
+  deliverable_id: string;
+  platform: Platform;
+  method: "auto" | "manual";
+  connection_id: string | null;
+  caption: string;
+  title: string | null;
+  scheduled_for: string;
+  status: "scheduled" | "posting" | "posted" | "failed" | "cancelled";
+  permalink: string | null;
+  visibility_note: string | null;
+  error: string | null;
+  posted_at: string | null;
+}
+
+interface Connection {
+  id: string;
+  platform: Platform;
+  account_name: string;
+  status: string;
+}
+
+interface CampaignView {
+  campaign: {
+    id: string;
+    name: string;
+    goal: CampaignGoal;
+    status: string;
+    status_label: string;
+    stage: CampaignStage | null;
+    status_detail: string | null;
+    due_date: string | null;
+    revisions_included: number;
+    rights_summary: string;
+    autopilot: boolean;
+    brief: CampaignBrief | null;
+    product: string | null;
+    budget_cents: number;
+    posting: { start_date: string | null; time: string; timezone: string; spacing_hours: number };
+    created_at: string;
+  };
+  brand: { name: string } | null;
+  fee_percent: number;
+  quotes: Quote[];
+  creator: CreatorCardData | null;
+  deliverables: Deliverable[];
+  payment: {
+    price_cents: number;
+    fee_cents: number;
+    total_cents: number;
+    status: string;
+    payout_status: string;
+    paid_at: string | null;
+    released_at: string | null;
+    refunded_at: string | null;
+  } | null;
+  rights: Array<{
+    id: string;
+    record_number: string;
+    deliverable_id: string;
+    submission_id: string;
+    usage: string;
+    territory: string;
+    exclusivity: string;
+    term_months: number | null;
+    starts_at: string;
+    ends_at: string | null;
+    library_asset_id: string | null;
+  }>;
+  posts: Post[];
+  connections: Connection[];
+  social_available: Record<Platform, boolean>;
+  library: { client: string | null; campaign: string } | null;
+  review: (ReviewData & { show_brand: boolean; editable_until: string; editable: boolean }) | null;
+  can_review: boolean;
+  events: FeedEvent[];
+}
+
+const AGENTS_WORKING = new Set(["drafting_brief", "matching", "delivering"]);
+const OPEN_FOR_CHOICE = new Set(["choosing", "awaiting_creator", "awaiting_payment"]);
+
+function isWorking(view: CampaignView | null): boolean {
+  if (!view) return false;
+  return (
+    AGENTS_WORKING.has(view.campaign.status) ||
+    view.deliverables.some((row) => row.status === "checking") ||
+    view.posts.some((post) => post.status === "posting")
+  );
+}
+
+export default function CampaignPage() {
+  const { id } = useParams<{ id: string }>();
+  // While an agent is working (or a delivery is being checked, or a post going out), look again every few seconds.
+  const live = useLiveData<CampaignView>(`/api/campaigns/${id}`, (data) => (isWorking(data) ? 5000 : null));
+  const view = live.data;
+  const [actionError, setError] = useState<string | null>(null);
+  const error = actionError ?? live.error;
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [checkout, setCheckout] = useState<{ quoteId: string; clientSecret: string; paymentIntentId: string; totalCents: number; name: string } | null>(null);
+  const working = isWorking(view);
+
+  async function run(label: string, action: () => Promise<unknown>, done?: string) {
+    setBusy(label);
+    setNotice(null);
+    setError(null);
+    try {
+      await action();
+      if (done) setNotice(done);
+      live.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function quoteAction(quote: Quote, action: "hire" | "request" | "cancel_request" | "raise") {
+    setBusy(`${action}:${quote.id}`);
+    setError(null);
+    try {
+      const result = await postJson<{ status: string; payment?: { clientSecret: string; paymentIntentId: string; totalCents: number } }>(
+        `/api/campaigns/${id}/quotes/${quote.id}`,
+        { action },
+      );
+      if (result.payment) {
+        setCheckout({ quoteId: quote.id, ...result.payment, name: quote.creator?.display_name ?? "the creator" });
+      } else {
+        live.refresh();
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function paid() {
+    if (!checkout) return;
+    const intent = checkout.paymentIntentId;
+    setCheckout(null);
+    await run(
+      "paying",
+      () => postJson(`/api/campaigns/${id}/payment`, { payment_intent_id: intent }),
+      "Paid. The creator has the brief and production has started.",
+    );
+  }
+
+  if (!view) {
+    return error ? (
+      <Notice tone="error">{error}</Notice>
+    ) : (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-72 bg-white/10" />
+        <Skeleton className="h-72 w-full bg-white/10" />
+      </div>
+    );
+  }
+
+  const { campaign } = view;
+  const cancellable = !["delivering", "delivered", "completed", "cancelled"].includes(campaign.status) &&
+    !view.deliverables.some((row) => row.versions.length > 0);
+  const statusDetail = campaign.status_detail && !["no_candidates", "match_failed"].includes(campaign.status_detail)
+    ? campaign.status_detail
+    : null;
+
+  return (
+    <div className="space-y-4 md:space-y-6">
+      <header className="space-y-3">
+        <Link href="/campaigns" className="text-xs text-gray-400 hover:text-white">
+          ← Campaigns
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-red-400">{view.brand?.name ?? "Campaign"}</p>
+            <h1 className="mt-1 text-2xl font-light md:text-3xl">{campaign.name}</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {campaign.autopilot && <Pill tone="info">Autopilot</Pill>}
+            <Pill tone={campaign.status === "cancelled" ? "bad" : working ? "info" : "neutral"}>
+              {working && <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" aria-hidden />}
+              {campaign.status_label}
+            </Pill>
+          </div>
+        </div>
+        <StageTracker stage={campaign.stage} cancelled={campaign.status === "cancelled"} />
+      </header>
+
+      {error && <Notice tone="error">{error}</Notice>}
+      {notice && <Notice tone="success">{notice}</Notice>}
+      {statusDetail && <Notice>{statusDetail}</Notice>}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
+        <div className="min-w-0 space-y-4 md:space-y-6">
+          <BriefSection view={view} busy={busy} run={run} />
+          {["matching", "choosing", "awaiting_creator", "awaiting_payment"].includes(campaign.status) && (
+            <CreatorsSection view={view} busy={busy} onQuote={quoteAction} run={run} />
+          )}
+          {view.deliverables.length > 0 && <ProductionSection view={view} busy={busy} run={run} />}
+          {(campaign.status === "delivered" || campaign.status === "completed") && (
+            <>
+              <DeliverySection view={view} />
+              <ReviewSection view={view} busy={busy} run={run} />
+              <PostingSection view={view} busy={busy} run={run} />
+            </>
+          )}
+        </div>
+
+        <aside className="space-y-4 md:space-y-6">
+          <Panel title="Details">
+            <dl className="space-y-2 text-sm">
+              <Row label="Goal" value={GOALS[campaign.goal]?.label ?? campaign.goal} />
+              <Row label="Budget" value={`${money(campaign.budget_cents)} (fee included)`} />
+              <Row label="Due" value={campaign.due_date ?? "No date set"} />
+              <Row label="Rights" value={campaign.rights_summary} />
+              <Row label="Changes included" value={`${campaign.revisions_included} round${campaign.revisions_included === 1 ? "" : "s"}`} />
+            </dl>
+            {!["completed", "cancelled"].includes(campaign.status) && (
+              <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1 accent-red-500"
+                  checked={campaign.autopilot}
+                  disabled={busy === "autopilot"}
+                  onChange={(e) =>
+                    run("autopilot", () => postJson(`/api/campaigns/${id}`, { autopilot: e.target.checked }, "PATCH"))
+                  }
+                />
+                <span>
+                  <span className="text-white">Autopilot</span>
+                  <span className="block text-xs text-gray-500">Agents handle every step between your approvals.</span>
+                </span>
+              </label>
+            )}
+            {cancellable && (
+              <button
+                className={`${dangerButtonClass} mt-4 w-full`}
+                disabled={busy === "cancel"}
+                onClick={() => {
+                  if (confirm("Cancel this campaign? If you've paid, you get a full refund.")) {
+                    void run("cancel", () => postJson(`/api/campaigns/${id}/actions`, { action: "cancel" }), "Campaign cancelled.");
+                  }
+                }}
+              >
+                Cancel campaign
+              </button>
+            )}
+          </Panel>
+
+          {view.payment && (
+            <Panel title="Payment">
+              <dl className="space-y-2 text-sm">
+                <Row label="Creator" value={money(view.payment.price_cents)} />
+                <Row label="KAIZORA fee" value={money(view.payment.fee_cents)} />
+                <Row label="You paid" value={money(view.payment.total_cents)} />
+                <Row
+                  label="Status"
+                  value={
+                    view.payment.status === "refunded"
+                      ? "Refunded"
+                      : view.payment.payout_status === "paid"
+                        ? "Paid to the creator"
+                        : view.payment.payout_status === "held"
+                          ? "Held until you approve the final cut"
+                          : "Released — the creator's payout is on its way"
+                  }
+                />
+              </dl>
+            </Panel>
+          )}
+
+          <Panel title="Activity">
+            <ActivityFeed events={view.events} viewer="brand" />
+          </Panel>
+        </aside>
+      </div>
+
+      {checkout && (
+        <PayDialog
+          clientSecret={checkout.clientSecret}
+          title={`Hire ${checkout.name}`}
+          amountCents={checkout.totalCents}
+          onPaid={paid}
+          onClose={() => setCheckout(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-gray-500">{label}</dt>
+      <dd className="text-right text-gray-200">{value}</dd>
+    </div>
+  );
+}
+
+type Run = (label: string, action: () => Promise<unknown>, done?: string) => Promise<void>;
+
+// ── Brief ─────────────────────────────────────────────────────────────────
+
+
+function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+  const { campaign } = view;
+  const reviewing = campaign.status === "brief_review";
+  // The brand's unsaved edits; without any, the brief as saved.
+  const [edits, setEdits] = useState<CampaignBrief | null>(null);
+  const [open, setOpen] = useState(false);
+  const [redrafting, setRedrafting] = useState(false);
+  const [redraftNote, setRedraftNote] = useState("");
+  const draft = edits ?? campaign.brief;
+  const dirty = edits !== null;
+  const setDirty = (value: boolean) => {
+    if (!value) setEdits(null);
+  };
+
+  if (campaign.status === "drafting_brief") {
+    return (
+      <Panel title="Brief" description="The brief agent is writing it from your campaign and brand details. This usually takes a minute or two.">
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-2/3 bg-white/10" />
+          <Skeleton className="h-4 w-full bg-white/10" />
+          <Skeleton className="h-4 w-5/6 bg-white/10" />
+        </div>
+      </Panel>
+    );
+  }
+  if (!draft) return null;
+
+  const update = (patch: Partial<CampaignBrief>) => setEdits({ ...draft, ...patch });
+  const save = () =>
+    run("save_brief", async () => {
+      await postJson(`/api/campaigns/${campaign.id}`, { brief: draft }, "PATCH");
+      setDirty(false);
+    }, "Brief saved.");
+
+  if (!reviewing) {
+    return (
+      <Panel
+        title="Brief"
+        description={campaign.status === "cancelled" ? undefined : "Approved. The creator works from this."}
+        actions={
+          <button className={secondaryButtonClass} onClick={() => setOpen(!open)}>
+            {open ? "Hide" : "Show"}
+          </button>
+        }
+      >
+        {open ? <BriefReadOnly brief={draft} /> : <p className="text-sm text-gray-400">{draft.summary}</p>}
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel
+      title="Review the brief"
+      description="Edit anything, then approve it. Creators only see the brief once you pick them."
+      actions={
+        <>
+          <button
+            className={secondaryButtonClass}
+            disabled={busy !== null}
+            onClick={() => setRedrafting(!redrafting)}
+          >
+            Redraft
+          </button>
+          <button
+            className={primaryButtonClass}
+            disabled={busy !== null}
+            onClick={() =>
+              run("approve", async () => {
+                if (dirty) {
+                  await postJson(`/api/campaigns/${campaign.id}`, { brief: draft }, "PATCH");
+                  setDirty(false);
+                }
+                await postJson(`/api/campaigns/${campaign.id}/actions`, { action: "approve_brief" });
+              }, "Brief approved. The matching agent is finding creators.")
+            }
+          >
+            {busy === "approve" ? "Approving…" : "Approve brief"}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {redrafting && (
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <label className="block text-sm">
+              <span className="text-gray-300">What should change? (optional)</span>
+              <textarea
+                className={`${inputClass} mt-1 min-h-20`}
+                value={redraftNote}
+                onChange={(e) => setRedraftNote(e.target.value)}
+                maxLength={REDRAFT_NOTE_MAX}
+                placeholder="For example: shorter summary, less salesy, lead with the ingredients."
+                autoFocus
+              />
+            </label>
+            <p className="mt-1 text-xs text-gray-500">
+              The brief agent uses this now and remembers it for this brand&apos;s next briefs.
+              {dirty ? " A new draft replaces your unsaved edits." : ""}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className={primaryButtonClass}
+                disabled={busy !== null}
+                onClick={() =>
+                  run("redraft", async () => {
+                    await postJson(`/api/campaigns/${campaign.id}/actions`, { action: "redraft_brief", note: redraftNote });
+                    setDirty(false);
+                    setRedrafting(false);
+                    setRedraftNote("");
+                  })
+                }
+              >
+                {busy === "redraft" ? "Asking…" : "Write a new draft"}
+              </button>
+              <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setRedrafting(false)}>
+                Never mind
+              </button>
+            </div>
+          </div>
+        )}
+        <label className="block text-sm">
+          <span className="text-gray-300">Title</span>
+          <input className={`${inputClass} mt-1`} value={draft.title} onChange={(e) => update({ title: e.target.value })} maxLength={120} />
+        </label>
+        <label className="block text-sm">
+          <span className="text-gray-300">Summary</span>
+          <textarea className={`${inputClass} mt-1 min-h-24`} value={draft.summary} onChange={(e) => update({ summary: e.target.value })} />
+        </label>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="block text-sm">
+            <span className="text-gray-300">Objective</span>
+            <textarea className={`${inputClass} mt-1 min-h-16`} value={draft.objective} onChange={(e) => update({ objective: e.target.value })} />
+          </label>
+          <label className="block text-sm">
+            <span className="text-gray-300">Audience</span>
+            <textarea className={`${inputClass} mt-1 min-h-16`} value={draft.audience} onChange={(e) => update({ audience: e.target.value })} />
+          </label>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {BRIEF_LIST_FIELDS.map((field) => (
+            <label key={field.key} className="block text-sm">
+              <span className="text-gray-300">{field.label}</span>
+              <textarea
+                className={`${inputClass} mt-1 min-h-20`}
+                value={draft[field.key].join("\n")}
+                onChange={(e) => update({ [field.key]: e.target.value.split("\n") } as Partial<CampaignBrief>)}
+                placeholder="One per line"
+              />
+            </label>
+          ))}
+        </div>
+        <div>
+          <p className="text-sm text-gray-300">Deliverables</p>
+          <ul className="mt-2 space-y-2">
+            {draft.deliverables.map((piece, index) => (
+              <li key={piece.title} className="rounded-xl border border-white/10 p-3">
+                <p className="text-sm text-white">{piece.title}</p>
+                <textarea
+                  className={`${inputClass} mt-2 min-h-16`}
+                  value={piece.notes}
+                  onChange={(e) => {
+                    const deliverables = draft.deliverables.map((row, rowIndex) => (rowIndex === index ? { ...row, notes: e.target.value } : row));
+                    update({ deliverables });
+                  }}
+                  placeholder="What this piece should show"
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-gray-400 md:grid-cols-3">
+          <p><span className="text-gray-300">Timeline: </span>{draft.timeline}</p>
+          <p><span className="text-gray-300">Rights: </span>{draft.usage}</p>
+          <p><span className="text-gray-300">Disclosure: </span>{draft.disclosure}</p>
+        </div>
+        {dirty && (
+          <div className="flex justify-end">
+            <button className={secondaryButtonClass} onClick={save} disabled={busy !== null}>
+              Save edits
+            </button>
+          </div>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+// ── Creators ──────────────────────────────────────────────────────────────
+
+function CreatorsSection({
+  view,
+  busy,
+  onQuote,
+  run,
+}: {
+  view: CampaignView;
+  busy: string | null;
+  onQuote: (quote: Quote, action: "hire" | "request" | "cancel_request" | "raise") => void;
+  run: Run;
+}) {
+  const { campaign } = view;
+  const [openTranscript, setOpenTranscript] = useState<string | null>(null);
+
+  if (campaign.status === "matching") {
+    const stuck = campaign.status_detail === "no_candidates" || campaign.status_detail === "match_failed";
+    return (
+      <Panel
+        title="Creators"
+        description={
+          stuck
+            ? campaign.status_detail === "no_candidates"
+              ? "No creators fit this campaign yet. The matching agent looks again every day — a bigger budget or wider niches find more."
+              : "The matching agent hit a problem. Try again."
+            : "The matching agent is scoring creators, and the agents are agreeing a price with the best three."
+        }
+        actions={
+          stuck ? (
+            <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" }))}>
+              Try again now
+            </button>
+          ) : undefined
+        }
+      >
+        {!stuck && (
+          <div className="grid gap-3 md:grid-cols-3">
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} className="h-48 bg-white/10" />
+            ))}
+          </div>
+        )}
+      </Panel>
+    );
+  }
+
+  const visible = view.quotes.filter((quote) => !["not_chosen", "cancelled"].includes(quote.status));
+  const open = visible.filter((quote) => ["ready", "needs_creator", "over_budget", "requested", "confirmed"].includes(quote.status));
+  const closed = visible.filter((quote) => !open.includes(quote));
+
+  return (
+    <Panel
+      title="Pick a creator"
+      description="Each price was agreed by the creator's agent within their own rates. You pay it plus KAIZORA's fee; the creator is paid when you approve the final cut."
+      actions={
+        campaign.status === "choosing" ? (
+          <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" }), "Looking for more creators.")}>
+            Find more creators
+          </button>
+        ) : undefined
+      }
+    >
+      {open.length === 0 && (
+        <p className="text-sm text-gray-400">Nobody is left on the shortlist. Find more creators to keep going.</p>
+      )}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {open.map((quote) => {
+          const pending = busy?.endsWith(`:${quote.id}`);
+          const otherPicked = OPEN_FOR_CHOICE.has(campaign.status) && campaign.status !== "choosing" && !["requested", "confirmed"].includes(quote.status);
+          return (
+            <div key={quote.id} className="flex flex-col">
+              {quote.creator && (
+                <CreatorCard card={quote.creator}>
+                  <div className="space-y-3">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-gray-400">Fit {quote.match_score}/100</span>
+                      {quote.total_cents != null && (
+                        <span className="text-right">
+                          <span className="block text-lg text-white">{money(quote.total_cents)}</span>
+                          <span className="block text-[11px] text-gray-500">
+                            {money(quote.price_cents)} + {money(quote.fee_cents)} fee
+                          </span>
+                        </span>
+                      )}
+                      {quote.status === "over_budget" && quote.counter_total_cents != null && (
+                        <span className="text-right">
+                          <span className="block text-lg text-amber-200">{money(quote.counter_total_cents)}</span>
+                          <span className="block text-[11px] text-gray-500">their lowest, fee included</span>
+                        </span>
+                      )}
+                    </div>
+                    <ul className="space-y-1 text-xs text-gray-300">
+                      {quote.match_reasons.map((reason, index) => (
+                        <li key={index}>· {reason}</li>
+                      ))}
+                    </ul>
+                    <Pill tone={quote.status === "over_budget" ? "warn" : quote.status === "ready" || quote.status === "confirmed" ? "good" : "neutral"}>
+                      {quote.status_label}
+                    </Pill>
+                    {quote.status === "requested" && quote.expires_at && (
+                      <p className="text-[11px] text-gray-500">They have until {new Date(quote.expires_at).toLocaleString()} to answer.</p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {(quote.status === "ready" || quote.status === "confirmed") && !otherPicked && (
+                        <button className={primaryButtonClass} disabled={busy !== null} onClick={() => onQuote(quote, "hire")}>
+                          {pending ? "Opening checkout…" : `Hire for ${money(quote.total_cents)}`}
+                        </button>
+                      )}
+                      {quote.status === "needs_creator" && campaign.status === "choosing" && (
+                        <button className={primaryButtonClass} disabled={busy !== null} onClick={() => onQuote(quote, "request")}>
+                          Pick {quote.creator?.display_name.split(" ")[0] ?? "them"}
+                        </button>
+                      )}
+                      {quote.status === "over_budget" && campaign.status === "choosing" && quote.counter_cents != null && (
+                        <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => onQuote(quote, "raise")}>
+                          Meet {money(quote.counter_cents)}
+                        </button>
+                      )}
+                      {quote.status === "requested" && (
+                        <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => onQuote(quote, "cancel_request")}>
+                          Cancel request
+                        </button>
+                      )}
+                      <button className="text-xs text-gray-400 hover:text-white" onClick={() => setOpenTranscript(openTranscript === quote.id ? null : quote.id)}>
+                        {openTranscript === quote.id ? "Hide the agents' messages" : "How the price was agreed"}
+                      </button>
+                    </div>
+                    {openTranscript === quote.id && <Transcript lines={quote.transcript} viewer="brand" />}
+                  </div>
+                </CreatorCard>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {closed.length > 0 && (
+        <div className="mt-4 border-t border-white/5 pt-3">
+          <p className="text-xs text-gray-500">Earlier on the shortlist</p>
+          <ul className="mt-2 space-y-1 text-xs text-gray-400">
+            {closed.map((quote) => (
+              <li key={quote.id}>
+                {quote.creator?.display_name ?? "Creator"} — {quote.status_label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+// ── Production ────────────────────────────────────────────────────────────
+
+const STATUS_TONE: Record<DeliverableStatus, "neutral" | "good" | "warn" | "info"> = {
+  todo: "neutral",
+  checking: "info",
+  in_review: "warn",
+  changes_requested: "neutral",
+  approved: "good",
+};
+
+function ProductionSection({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+  const { campaign } = view;
+  const approved = view.deliverables.filter((row) => row.status === "approved").length;
+  return (
+    <Panel
+      title="Production"
+      description={
+        campaign.status === "in_production"
+          ? `${approved} of ${view.deliverables.length} approved. Previews are watermarked; originals unlock when you approve the last one.`
+          : `${approved} of ${view.deliverables.length} approved.`
+      }
+    >
+      {view.creator && campaign.status === "in_production" && (
+        <p className="mb-4 text-xs text-gray-400">
+          {view.creator.display_name} is working on it{campaign.due_date ? `, due ${campaign.due_date}` : ""}. The check agent looks at every
+          version first{campaign.autopilot ? " and sends back anything that won't work on the platform" : ""}.
+        </p>
+      )}
+      <div className="space-y-4">
+        {view.deliverables.map((deliverable) => (
+          <DeliverableCard key={deliverable.id} campaignId={campaign.id} deliverable={deliverable} revisionsIncluded={campaign.revisions_included} busy={busy} run={run} />
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function DeliverableCard({
+  campaignId,
+  deliverable,
+  revisionsIncluded,
+  busy,
+  run,
+}: {
+  campaignId: string;
+  deliverable: Deliverable;
+  revisionsIncluded: number;
+  busy: string | null;
+  run: Run;
+}) {
+  const latest = deliverable.versions[0] ?? null;
+  const [shown, setShown] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [asking, setAsking] = useState(false);
+  const current = deliverable.versions.find((version) => version.id === shown) ?? latest;
+  const reviewable = latest && deliverable.status === "in_review" && latest.status === "ready" && !latest.review && current?.id === latest.id;
+  const format = formatFor(deliverable.format);
+
+  return (
+    <div className="rounded-2xl border border-white/10 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm text-white">{deliverable.title}</p>
+          <p className="text-[11px] text-gray-500">
+            {[format?.platform ? PLATFORMS[format.platform].label : null, deliverable.aspect, format?.maxSeconds && deliverable.modality !== "image" ? `up to ${format.maxSeconds} s` : null]
+              .filter(Boolean)
+              .join(" · ")}
+            {deliverable.revision_count > 0 && ` · ${deliverable.revision_count} of ${revisionsIncluded} rounds of changes used`}
+          </p>
+        </div>
+        <Pill tone={STATUS_TONE[deliverable.status]}>{DELIVERABLE_STATUS[deliverable.status].label}</Pill>
+      </div>
+
+      {!current ? (
+        <p className="mt-3 text-xs text-gray-500">Nothing delivered yet.</p>
+      ) : (
+        <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
+          <div>
+            {current.status === "processing" ? (
+              <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 text-xs text-gray-400">
+                The check agent is looking at version {current.version}…
+              </div>
+            ) : (
+              <MediaPreview url={current.preview_url} thumbnailUrl={current.thumbnail_url} mimeType={current.mime_type} title={`${deliverable.title} v${current.version}`} />
+            )}
+          </div>
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {deliverable.versions.map((version) => (
+                <button
+                  key={version.id}
+                  onClick={() => setShown(version.id)}
+                  className={`rounded-full border px-2 py-0.5 ${version.id === current.id ? "border-red-500 text-white" : "border-white/15 text-gray-400"}`}
+                >
+                  v{version.version}
+                </button>
+              ))}
+            </div>
+            <p className="text-gray-500">
+              {current.width && current.height ? `${current.width}×${current.height}` : null}
+              {current.duration_seconds ? ` · ${Math.round(Number(current.duration_seconds))} s` : null}
+              {` · sent ${relativeTime(current.created_at)}`}
+              {current.source === "kaizora_asset" ? " · made on KAIZORA" : null}
+            </p>
+            {current.note && <p className="whitespace-pre-line text-gray-300">“{current.note}”</p>}
+            {current.status !== "processing" && (
+              <div>
+                <p className="mb-1 text-gray-500">Check agent</p>
+                <CheckList checks={current.checks} />
+              </div>
+            )}
+            {current.review && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
+                <p className="text-gray-400">
+                  {current.review === "approved" ? "Approved" : current.review === "agent_changes_requested" ? "Sent back by the check agent" : "You asked for changes"}
+                </p>
+                {current.review_notes && <p className="mt-1 whitespace-pre-line text-gray-300">{current.review_notes}</p>}
+              </div>
+            )}
+            {current.original_available && (
+              <button
+                className={secondaryButtonClass}
+                onClick={async () => {
+                  const { url } = await agencyFetch<{ url: string }>(`/api/campaigns/${campaignId}/submissions/${current.id}?file=original`);
+                  window.open(url, "_blank", "noopener");
+                }}
+              >
+                Download original
+              </button>
+            )}
+            {reviewable && !asking && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={primaryButtonClass}
+                  disabled={busy !== null}
+                  onClick={() =>
+                    run(`review:${latest!.id}`, () => postJson(`/api/campaigns/${campaignId}/submissions/${latest!.id}`, { decision: "approve" }), `${deliverable.title} approved.`)
+                  }
+                >
+                  Approve
+                </button>
+                <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setAsking(true)}>
+                  Ask for changes
+                </button>
+              </div>
+            )}
+            {reviewable && asking && (
+              <div className="space-y-2">
+                <textarea className={`${inputClass} min-h-20`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should change?" autoFocus />
+                {deliverable.revision_count >= revisionsIncluded && (
+                  <p className="text-amber-200">You&apos;ve used the {revisionsIncluded} round(s) agreed. The creator can still take this on, but doesn&apos;t have to.</p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    className={primaryButtonClass}
+                    disabled={busy !== null || !notes.trim()}
+                    onClick={() =>
+                      run(`review:${latest!.id}`, async () => {
+                        await postJson(`/api/campaigns/${campaignId}/submissions/${latest!.id}`, { decision: "changes", notes });
+                        setAsking(false);
+                        setNotes("");
+                      }, "Sent to the creator.")
+                    }
+                  >
+                    Send
+                  </button>
+                  <button className={secondaryButtonClass} onClick={() => setAsking(false)}>
+                    Back
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Delivery ──────────────────────────────────────────────────────────────
+
+function DeliverySection({ view }: { view: CampaignView }) {
+  const titles = new Map(view.deliverables.map((row) => [row.id, row.title]));
+  return (
+    <Panel
+      title="Delivered"
+      description={
+        view.library
+          ? `Originals are unlocked, and filed in your library under ${view.library.client ?? "this client"} › ${view.library.campaign}.`
+          : "Originals are unlocked. Download them from each deliverable above."
+      }
+      actions={
+        view.library ? (
+          <Link href="/agency/library" className={secondaryButtonClass}>
+            Open the library
+          </Link>
+        ) : undefined
+      }
+    >
+      <p className="mb-2 text-xs text-gray-500">Rights records</p>
+      <ul className="divide-y divide-white/5 text-sm">
+        {view.rights.map((record) => (
+          <li key={record.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span className="text-white">{titles.get(record.deliverable_id) ?? "Deliverable"}</span>
+            <span className="text-xs text-gray-400">
+              {record.record_number} · {view.campaign.rights_summary} · from {new Date(record.starts_at).toLocaleDateString()}
+              {record.ends_at ? ` to ${new Date(record.ends_at).toLocaleDateString()}` : ", no end date"}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-xs text-gray-500">
+        Want more from this work? Make variations of your own in the{" "}
+        <Link href="/remix" className="text-gray-300 underline hover:text-white">
+          Remix Studio
+        </Link>
+        .
+      </p>
+    </Panel>
+  );
+}
+
+// ── Review ────────────────────────────────────────────────────────────────
+
+function ReviewSection({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+  const { campaign, review, creator } = view;
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(() => ({
+    overall: review?.overall ?? 0,
+    quality: review?.quality ?? 0,
+    communication: review?.communication ?? 0,
+    brief_fit: review?.brief_fit ?? 0,
+    would_hire_again: review?.would_hire_again ?? (null as boolean | null),
+    comment: review?.comment ?? "",
+    show_brand: review?.show_brand ?? true,
+  }));
+  if (!view.can_review || !creator) return null;
+
+  const name = creator.display_name.split(" ")[0] || "the creator";
+  const brandName = view.brand?.name ?? "your brand";
+  const editable = review?.editable ?? false;
+  const complete =
+    form.overall > 0 && form.quality > 0 && form.communication > 0 && form.brief_fit > 0 && form.would_hire_again !== null;
+
+  if (review && !editing) {
+    return (
+      <Panel
+        title={`Your review of ${name}`}
+        description={
+          review.show_brand
+            ? `Public on ${name}'s profile, with ${brandName} named as a brand they've worked with.`
+            : `Public on ${name}'s profile, without ${brandName}'s name.`
+        }
+        actions={
+          editable ? (
+            <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setEditing(true)}>
+              Edit review
+            </button>
+          ) : undefined
+        }
+      >
+        <ReviewCard review={{ ...review, brand: brandName }} creatorName={name} />
+        {editable && (
+          <p className="mt-2 text-[11px] text-gray-500">You can change it until {new Date(review.editable_until).toLocaleDateString()}.</p>
+        )}
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel
+      title={`How did ${name} do?`}
+      description={`Your review goes on ${name}'s campaign profile and helps the matching agent shortlist the right creators for every brand. Only brands who hired and paid can review.`}
+    >
+      <div className="space-y-3">
+        <StarInput label="Overall" value={form.overall} onChange={(value) => setForm({ ...form, overall: value })} />
+        <div className="space-y-2 border-t border-white/5 pt-3">
+          {(Object.keys(REVIEW_ASPECTS) as Array<keyof typeof REVIEW_ASPECTS>).map((key) => (
+            <StarInput key={key} label={REVIEW_ASPECTS[key].label} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} />
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+          <span className="text-sm text-gray-200">Would you hire {name} again?</span>
+          <span className="flex gap-2" role="radiogroup" aria-label={`Would you hire ${name} again?`}>
+            {[
+              { value: true, label: "Yes" },
+              { value: false, label: "No" },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                role="radio"
+                aria-checked={form.would_hire_again === option.value}
+                onClick={() => setForm({ ...form, would_hire_again: option.value })}
+                className={`rounded-full border px-4 py-1 text-sm transition-colors ${
+                  form.would_hire_again === option.value ? "border-red-400 bg-red-500/20 text-white" : "border-white/15 text-gray-300 hover:border-white/30"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </span>
+        </div>
+        <label className="block text-sm">
+          <span className="text-gray-200">What should other brands know?</span>
+          <textarea
+            className={`${inputClass} mt-1 min-h-24`}
+            value={form.comment}
+            maxLength={REVIEW_COMMENT_MAX}
+            onChange={(e) => setForm({ ...form, comment: e.target.value })}
+            placeholder="How the work landed, how they handled feedback, what they're best at."
+          />
+        </label>
+        <label className="flex cursor-pointer items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1 accent-red-500" checked={form.show_brand} onChange={(e) => setForm({ ...form, show_brand: e.target.checked })} />
+          <span>
+            <span className="text-gray-200">Show {brandName} on {name}&apos;s profile</span>
+            <span className="block text-xs text-gray-500">Listed as a brand they&apos;ve worked with. Untick for confidential client work.</span>
+          </span>
+        </label>
+        <p className="text-[11px] text-gray-500">
+          KAIZORA adds what it measured on this job — on time, deliverables approved first time — next to your review.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={primaryButtonClass}
+            disabled={!complete || busy !== null}
+            onClick={() =>
+              run(
+                "review",
+                async () => {
+                  await postJson(`/api/campaigns/${campaign.id}/review`, form);
+                  setEditing(false);
+                },
+                review ? "Review updated." : `Thanks — your review is on ${name}'s profile.`,
+              )
+            }
+          >
+            {busy === "review" ? "Saving…" : review ? "Save review" : "Post review"}
+          </button>
+          {editing && (
+            <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+// ── Posting ───────────────────────────────────────────────────────────────
+
+function toLocalInput(iso: string): string {
+  const date = new Date(iso);
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function PostingSection({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+  const { campaign } = view;
+  const approved = view.deliverables.filter((row) => row.status === "approved");
+  const titles = new Map(view.deliverables.map((row) => [row.id, row]));
+  const [form, setForm] = useState(() => ({
+    deliverable_id: approved[0]?.id ?? "",
+    platform: "" as Platform | "",
+    connection_id: "",
+    caption: "",
+    when: toLocalInput(new Date(Date.now() + 3_600_000).toISOString()),
+  }));
+  const selected = titles.get(form.deliverable_id);
+  const platform = (selected?.platform ?? form.platform) || null;
+  const accounts = view.connections.filter((connection) => connection.platform === platform && connection.status === "active");
+
+  const schedule = () =>
+    run("schedule", async () => {
+      await postJson(`/api/campaigns/${campaign.id}/posts`, {
+        deliverable_id: form.deliverable_id,
+        platform,
+        connection_id: form.connection_id || null,
+        caption: form.caption || undefined,
+        scheduled_for: new Date(form.when).toISOString(),
+      });
+      setForm({ ...form, caption: "" });
+    }, "Post scheduled.");
+
+  return (
+    <Panel
+      title="Posting"
+      description="The posting agent publishes through your connected accounts. Without one, you get a reminder when it's time, with the file and caption ready."
+      actions={
+        <>
+          <Link href="/campaigns/social" className={secondaryButtonClass}>
+            Social accounts
+          </Link>
+          <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("plan", () => postJson(`/api/campaigns/${campaign.id}/posts`, { plan: true }), "The posting agent planned the posts.")}>
+            Plan posts for me
+          </button>
+        </>
+      }
+    >
+      {view.posts.length === 0 ? (
+        <p className="text-sm text-gray-400">No posts scheduled yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {view.posts.map((post) => (
+            <PostRow key={post.id} campaignId={campaign.id} post={post} title={titles.get(post.deliverable_id)?.title ?? "Deliverable"} deliverable={titles.get(post.deliverable_id)} busy={busy} run={run} />
+          ))}
+        </ul>
+      )}
+
+      {approved.length > 0 && (
+        <div className="mt-5 rounded-2xl border border-white/10 p-4">
+          <p className="text-sm text-white">Schedule a post</p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <label className="text-sm">
+              <span className="text-gray-300">What</span>
+              <select className={`${inputClass} mt-1`} value={form.deliverable_id} onChange={(e) => setForm({ ...form, deliverable_id: e.target.value, connection_id: "" })}>
+                {approved.map((row) => (
+                  <option key={row.id} value={row.id}>{row.title}</option>
+                ))}
+              </select>
+            </label>
+            {!selected?.platform && (
+              <label className="text-sm">
+                <span className="text-gray-300">Where</span>
+                <select className={`${inputClass} mt-1`} value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value as Platform, connection_id: "" })}>
+                  <option value="">Choose a platform</option>
+                  {(Object.keys(PLATFORMS) as Platform[]).map((key) => (
+                    <option key={key} value={key}>{PLATFORMS[key].label}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="text-sm">
+              <span className="text-gray-300">Account</span>
+              <select className={`${inputClass} mt-1`} value={form.connection_id} onChange={(e) => setForm({ ...form, connection_id: e.target.value })} disabled={!platform}>
+                <option value="">I&apos;ll post it myself</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>{account.account_name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="text-gray-300">When</span>
+              <input type="datetime-local" className={`${inputClass} mt-1`} value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} />
+            </label>
+            <label className="text-sm md:col-span-2">
+              <span className="text-gray-300">Caption</span>
+              <textarea className={`${inputClass} mt-1 min-h-20`} value={form.caption} onChange={(e) => setForm({ ...form, caption: e.target.value })} placeholder="Leave empty and the posting agent writes one from the brief" />
+            </label>
+          </div>
+          <div className="mt-3 flex justify-end">
+            <button className={primaryButtonClass} disabled={busy !== null || !platform || !form.deliverable_id} onClick={schedule}>
+              {busy === "schedule" ? "Scheduling…" : "Schedule"}
+            </button>
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function PostRow({
+  campaignId,
+  post,
+  title,
+  deliverable,
+  busy,
+  run,
+}: {
+  campaignId: string;
+  post: Post;
+  title: string;
+  deliverable: Deliverable | undefined;
+  busy: string | null;
+  run: Run;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [caption, setCaption] = useState(post.caption);
+  const [link, setLink] = useState("");
+  const [openedAt] = useState(() => Date.now());
+  const due = Date.parse(post.scheduled_for) <= openedAt;
+  const approvedId = deliverable?.approved_submission_id;
+  const patch = (body: Record<string, unknown>, done?: string) =>
+    run(`post:${post.id}`, () => postJson(`/api/campaigns/${campaignId}/posts/${post.id}`, body, "PATCH"), done);
+
+  return (
+    <li className="rounded-2xl border border-white/10 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-white">
+          {title} <span className="text-gray-500">on {PLATFORMS[post.platform].label}</span>
+        </p>
+        <div className="flex items-center gap-2">
+          {post.method === "manual" && post.status === "scheduled" && <Pill>Post it yourself</Pill>}
+          <Pill tone={post.status === "posted" ? "good" : post.status === "failed" ? "bad" : post.status === "posting" ? "info" : "neutral"}>
+            {post.status === "scheduled"
+              ? `${due ? "Due" : "Scheduled"} ${new Date(post.scheduled_for).toLocaleString()}`
+              : post.status === "posted"
+                ? "Posted"
+                : post.status === "posting"
+                  ? "Posting…"
+                  : post.status === "failed"
+                    ? "Didn't post"
+                    : "Cancelled"}
+          </Pill>
+        </div>
+      </div>
+      {post.error && post.status === "failed" && <p className="mt-2 text-xs text-red-200">{post.error}</p>}
+      {post.visibility_note && <p className="mt-2 text-xs text-amber-200">{post.visibility_note}</p>}
+      {post.permalink && (
+        <a href={post.permalink} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-sky-300 hover:underline">
+          See the post
+        </a>
+      )}
+
+      {editing ? (
+        <div className="mt-2 space-y-2">
+          <textarea className={`${inputClass} min-h-20`} value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <div className="flex gap-2">
+            <button className={primaryButtonClass} disabled={busy !== null} onClick={() => patch({ caption }, "Caption saved.").then(() => setEditing(false))}>
+              Save
+            </button>
+            <button className={secondaryButtonClass} onClick={() => setEditing(false)}>
+              Back
+            </button>
+          </div>
+        </div>
+      ) : (
+        post.caption && <p className="mt-2 whitespace-pre-line text-xs text-gray-300">{post.caption}</p>
+      )}
+
+      {(post.status === "scheduled" || post.status === "failed") && !editing && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <button className="text-gray-400 hover:text-white" onClick={() => setEditing(true)}>
+            Edit caption
+          </button>
+          <button className="text-gray-400 hover:text-white" onClick={() => navigator.clipboard?.writeText(post.caption)}>
+            Copy caption
+          </button>
+          {approvedId && (
+            <button
+              className="text-gray-400 hover:text-white"
+              onClick={async () => {
+                const { url } = await agencyFetch<{ url: string }>(`/api/campaigns/${campaignId}/submissions/${approvedId}?file=original`);
+                window.open(url, "_blank", "noopener");
+              }}
+            >
+              Download file
+            </button>
+          )}
+          {post.status === "failed" && post.method === "auto" && (
+            <button className="text-gray-400 hover:text-white" onClick={() => patch({ scheduled_for: new Date().toISOString() }, "Trying again.")}>
+              Try again
+            </button>
+          )}
+          <button className="text-gray-400 hover:text-white" onClick={() => patch({ cancel: true })}>
+            Don&apos;t post
+          </button>
+          {(post.method === "manual" || post.status === "failed") && (
+            <span className="flex items-center gap-2">
+              <input className={`${inputClass} w-56 py-1 text-xs`} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… link to your post" />
+              <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => patch({ posted_url: link }, "Marked as posted.")}>
+                Mark posted
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

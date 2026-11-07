@@ -1,0 +1,248 @@
+// Creating a campaign and the brand's own steps on it: editing, approving
+// the brief, finding (more) creators.
+
+import { supabaseAdmin } from "@/lib/supabaseServer";
+import { applyBriefEdits, briefIsComplete, normalizeBrief } from "@/lib/campaigns/brief";
+import { briefContextFor, learnFromBrief } from "@/lib/campaigns/agents";
+import {
+  isGoal,
+  isNiche,
+  normalizePlan,
+  normalizeRights,
+  platformsForPlan,
+  type CampaignStatus,
+} from "@/lib/campaigns/catalog";
+import {
+  loadBrand,
+  transitionCampaign,
+  type BrandRow,
+  type CampaignRow,
+} from "@/lib/campaigns/data";
+import { logEvent } from "@/lib/campaigns/events";
+import { CampaignActionError } from "@/lib/campaigns/hiring";
+import { text } from "@/lib/campaigns/http";
+import { normalizePosting } from "@/lib/campaigns/posting";
+import { queueCampaignJob } from "@/lib/campaigns/queue";
+
+export const MIN_BUDGET_CENTS = 2_500;
+export const MAX_BUDGET_CENTS = 10_000_000;
+
+const BEFORE_HIRE: CampaignStatus[] = ["drafting_brief", "brief_review", "matching", "choosing", "awaiting_creator", "awaiting_payment"];
+
+export function cleanBrand(input: unknown): Omit<BrandRow, "id" | "owner_id" | "created_at" | "updated_at"> | null {
+  const brand = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const name = text(brand.name, 80);
+  if (!name) return null;
+  const website = text(brand.website, 300);
+  return {
+    name,
+    website: website && !/^https?:\/\//i.test(website) ? `https://${website}` : website,
+    industry: text(brand.industry, 80),
+    description: text(brand.description, 1500),
+    audience: text(brand.audience, 800),
+    voice: text(brand.voice, 800),
+  };
+}
+
+function budgetFrom(value: unknown): number | null {
+  const cents = Math.round(Number(value));
+  if (!Number.isFinite(cents)) return null;
+  if (cents < MIN_BUDGET_CENTS) throw new CampaignActionError("The budget needs to be at least $25.");
+  if (cents > MAX_BUDGET_CENTS) throw new CampaignActionError("For budgets over $100,000, talk to us.");
+  return cents;
+}
+
+function dueDateFrom(value: unknown): string | null {
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new CampaignActionError("Pick a valid due date.");
+  const due = Date.parse(`${value}T23:59:59Z`);
+  if (!Number.isFinite(due) || due < Date.now()) throw new CampaignActionError("The due date has to be in the future.");
+  if (due > Date.now() + 366 * 86_400_000) throw new CampaignActionError("The due date has to be within a year.");
+  return value;
+}
+
+function revisionsFrom(value: unknown): number {
+  const rounds = Math.round(Number(value ?? 2));
+  return Number.isFinite(rounds) ? Math.min(5, Math.max(0, rounds)) : 2;
+}
+
+function nichesFrom(value: unknown): string[] {
+  return Array.from(new Set((Array.isArray(value) ? value : []).filter(isNiche))).slice(0, 6);
+}
+
+async function resolveBrand(ownerId: string, body: Record<string, unknown>): Promise<BrandRow> {
+  if (typeof body.brand_id === "string" && body.brand_id) {
+    const brand = await loadBrand(ownerId, body.brand_id);
+    if (!brand) throw new CampaignActionError("Choose one of your brands.");
+    return brand;
+  }
+  const fields = cleanBrand(body.brand);
+  if (!fields) throw new CampaignActionError("Tell us which brand this campaign is for.");
+  const { data, error } = await supabaseAdmin
+    .from("campaign_brands")
+    .insert({ owner_id: ownerId, ...fields })
+    .select("*")
+    .single();
+  if (error || !data) throw new Error(`Could not save the brand: ${error?.message}`);
+  return data as BrandRow;
+}
+
+export async function createCampaign(ownerId: string, body: Record<string, unknown>): Promise<CampaignRow> {
+  const name = text(body.name, 120);
+  if (!name) throw new CampaignActionError("Give the campaign a name.");
+  const plan = normalizePlan(body.deliverable_plan);
+  if (plan.length === 0) throw new CampaignActionError("Add at least one deliverable.");
+  const budget = budgetFrom(body.budget_cents);
+  if (!budget) throw new CampaignActionError("Set a budget.");
+  const brand = await resolveBrand(ownerId, body);
+
+  const { data, error } = await supabaseAdmin
+    .from("campaigns")
+    .insert({
+      owner_id: ownerId,
+      brand_id: brand.id,
+      name,
+      goal: isGoal(body.goal) ? body.goal : "awareness",
+      product: text(body.product, 1500),
+      notes: text(body.notes, 2000),
+      niches: nichesFrom(body.niches),
+      platforms: platformsForPlan(plan),
+      deliverable_plan: plan,
+      budget_cents: budget,
+      due_date: dueDateFrom(body.due_date ?? null),
+      revisions_included: revisionsFrom(body.revisions_included),
+      rights: normalizeRights(body.rights),
+      autopilot: body.autopilot === true,
+      posting: normalizePosting(body.posting),
+      status: "drafting_brief",
+    })
+    .select("*")
+    .single();
+  if (error || !data) throw new Error(`Could not create the campaign: ${error?.message}`);
+  const campaign = data as CampaignRow;
+
+  await logEvent(campaign.id, {
+    actor: "brand",
+    kind: "created",
+    message: campaign.autopilot ? "Created the campaign on autopilot." : "Created the campaign.",
+    visibleTo: "brand",
+  });
+  await queueCampaignJob({ kind: "campaign_brief", ownerId, campaignId: campaign.id, dedupeKey: campaign.id });
+  return campaign;
+}
+
+/** The brand's edits. What can change depends on how far the campaign has got. */
+export async function editCampaign(campaign: CampaignRow, body: Record<string, unknown>): Promise<void> {
+  const patch: Partial<CampaignRow> = {};
+  const beforeHire = BEFORE_HIRE.includes(campaign.status);
+  const reviewingBrief = campaign.status === "brief_review";
+
+  if (body.autopilot !== undefined) patch.autopilot = body.autopilot === true;
+  if (body.posting !== undefined) patch.posting = normalizePosting(body.posting);
+
+  if (beforeHire) {
+    if (body.name !== undefined) {
+      const name = text(body.name, 120);
+      if (!name) throw new CampaignActionError("The campaign needs a name.");
+      patch.name = name;
+    }
+    if (body.product !== undefined) patch.product = text(body.product, 1500);
+    if (body.notes !== undefined) patch.notes = text(body.notes, 2000);
+  }
+
+  // Anything that changes the price only before creators are asked.
+  const pricing = ["deliverable_plan", "budget_cents", "due_date", "rights", "niches", "revisions_included"].some(
+    (key) => body[key] !== undefined,
+  );
+  if (pricing && !reviewingBrief) {
+    throw new CampaignActionError("Deliverables, budget, dates and rights can only change before creators are asked.");
+  }
+  if (reviewingBrief) {
+    if (body.deliverable_plan !== undefined) {
+      const plan = normalizePlan(body.deliverable_plan);
+      if (plan.length === 0) throw new CampaignActionError("Keep at least one deliverable.");
+      patch.deliverable_plan = plan;
+      patch.platforms = platformsForPlan(plan);
+    }
+    if (body.budget_cents !== undefined) patch.budget_cents = budgetFrom(body.budget_cents) ?? campaign.budget_cents;
+    if (body.due_date !== undefined) patch.due_date = dueDateFrom(body.due_date);
+    if (body.rights !== undefined) patch.rights = normalizeRights(body.rights);
+    if (body.niches !== undefined) patch.niches = nichesFrom(body.niches);
+    if (body.revisions_included !== undefined) patch.revisions_included = revisionsFrom(body.revisions_included);
+  }
+
+  if (body.brief !== undefined || pricing) {
+    if (!beforeHire || campaign.status === "drafting_brief") {
+      throw new CampaignActionError(campaign.status === "drafting_brief" ? "Wait for the brief agent to finish." : "The brief is locked once a creator is hired.");
+    }
+    const next = { ...campaign, ...patch } as CampaignRow;
+    const brand = await loadBrand(campaign.owner_id, campaign.brand_id);
+    const context = briefContextFor(next, brand);
+    // A changed plan re-shapes the deliverables; notes carry over by title.
+    const base = pricing ? normalizeBrief(campaign.brief ?? null, context) : campaign.brief ?? normalizeBrief(null, context);
+    patch.brief = body.brief !== undefined ? applyBriefEdits(base, body.brief, context) : base;
+  }
+
+  if (Object.keys(patch).length === 0) return;
+  const moved = await transitionCampaign(campaign.id, campaign.status, patch);
+  if (!moved) throw new CampaignActionError("The campaign changed while you were editing. Refresh and try again.", 409);
+}
+
+export type BrandCampaignAction = "approve_brief" | "redraft_brief" | "find_creators";
+
+/** note: for redraft_brief, what the brand wants changed. */
+export async function brandCampaignAction(
+  campaign: CampaignRow,
+  action: BrandCampaignAction,
+  note: string | null = null,
+): Promise<void> {
+  switch (action) {
+    case "approve_brief": {
+      if (campaign.status !== "brief_review") throw new CampaignActionError("There's no brief waiting for approval.");
+      if (!briefIsComplete(campaign.brief)) throw new CampaignActionError("Add a summary to the brief before approving it.");
+      const moved = await transitionCampaign(campaign.id, "brief_review", {
+        status: "matching",
+        brief_approved_at: new Date().toISOString(),
+        status_detail: null,
+      });
+      if (!moved) throw new CampaignActionError("The campaign has moved on.", 409);
+      await logEvent(campaign.id, { actor: "brand", kind: "brief_approved", message: "Approved the brief. The matching agent is finding creators." , visibleTo: "brand" });
+      await learnFromBrief(moved, null);
+      await queueCampaignJob({ kind: "campaign_match", ownerId: campaign.owner_id, campaignId: campaign.id, dedupeKey: campaign.id });
+      return;
+    }
+    case "redraft_brief": {
+      const moved = await transitionCampaign(campaign.id, "brief_review", { status: "drafting_brief", status_detail: null });
+      if (!moved) throw new CampaignActionError("The brief can only be redrafted while you're reviewing it.");
+      await logEvent(campaign.id, {
+        actor: "brand",
+        kind: "brief_redraft",
+        message: note ? `Asked for a new draft: ${note}` : "Asked for a new draft.",
+        visibleTo: "brand",
+      });
+      // Learn before the job starts, so the new draft knows this one was thrown out.
+      await learnFromBrief(moved, { note });
+      await queueCampaignJob({
+        kind: "campaign_brief",
+        ownerId: campaign.owner_id,
+        campaignId: campaign.id,
+        dedupeKey: campaign.id,
+        payload: { redraft_note: note },
+      });
+      return;
+    }
+    case "find_creators": {
+      if (campaign.status === "choosing") {
+        const moved = await transitionCampaign(campaign.id, "choosing", { status: "matching", status_detail: null });
+        if (!moved) throw new CampaignActionError("The campaign has moved on.", 409);
+      } else if (campaign.status === "matching") {
+        await transitionCampaign(campaign.id, "matching", { status_detail: null });
+      } else {
+        throw new CampaignActionError("New creators can only be found before you hire one.");
+      }
+      await logEvent(campaign.id, { actor: "brand", kind: "find_creators", message: "Asked the matching agent for more creators.", visibleTo: "brand" });
+      await queueCampaignJob({ kind: "campaign_match", ownerId: campaign.owner_id, campaignId: campaign.id, dedupeKey: campaign.id });
+      return;
+    }
+  }
+}

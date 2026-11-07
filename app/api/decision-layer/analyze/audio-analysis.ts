@@ -1,3 +1,5 @@
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { disableGeminiFallback, GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
@@ -9,7 +11,7 @@ import {
 } from "@/lib/decisionLayerFrameNotes";
 import { logReplicateError, maskSecret } from "@/lib/replicateDebug";
 const genai = getGoogleAiClient();
-const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
+const DECISION_LAYER_PRIMARY_MODEL = AI_MODELS.pro;
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
 const AI_PROVIDER_LABEL = getGoogleAiProviderLabel();
 const DECISION_LAYER_PERSONA = `You are the KAIZORA Decision Layer, an expert AI creative evaluation and strategy system.
@@ -1263,12 +1265,12 @@ const pricingTiers = shouldShowPricing ? [
       fileCount: 1,
       resolution: `${structure.bpm ? structure.bpm + " BPM" : "unknown"} / ${structure.key || "unknown key"}`,
       framesAnalyzed: 0,
-      modelUsed: "replicate/mtg + replicate/cwalo + gemini-3.1-pro-preview",
+      modelUsed: `replicate/mtg + replicate/cwalo + ${await resolveModel(AI_MODELS.pro)}`,
       analysisTimestamp: new Date().toISOString(),
       signalsSummary: `${classification.genres[0]?.genre || "unknown genre"} | ${classification.isVocal ? "vocal" : "instrumental"} | ${structure.structure.length} sections | danceability ${classification.danceability}`,
     },
     durationSeconds: durationSeconds || 0,
-    model: "replicate + gemini-3.1-pro-preview",
+    model: `replicate + ${await resolveModel(AI_MODELS.pro)}`,
     visualDescription: description,
    evidenceUsed: [
   `Genres: ${classification.genres.map((g) => g.genre).join(", ")}`,

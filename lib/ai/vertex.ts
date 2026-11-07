@@ -1,3 +1,4 @@
+import { resolveModel } from "@/lib/ai/modelSettings";
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -329,8 +330,7 @@ export class VertexGenerativeModel {
       process.env.GOOGLE_CLOUD_LOCATION?.trim() || DEFAULT_VERTEX_LOCATION;
   }
 
-  private getEndpoint(action: "generateContent" | "streamGenerateContent") {
-    const model = normalizeModelName(this.model);
+  private getEndpoint(action: "generateContent" | "streamGenerateContent", model: string) {
     const host =
       this.location === "global"
         ? "aiplatform.googleapis.com"
@@ -338,7 +338,7 @@ export class VertexGenerativeModel {
     return `https://${host}/v1/projects/${this.project}/locations/${this.location}/publishers/google/models/${model}:${action}`;
   }
 
-  private async execute(request: GenerateContentInput, timeoutMs?: number) {
+  private async execute(model: string, request: GenerateContentInput, timeoutMs?: number) {
     const accessToken = await getVertexAccessToken();
     const contents = normalizeVertexContents(request);
     const generationConfig = {
@@ -363,7 +363,7 @@ export class VertexGenerativeModel {
 
     let response: Response | null = null;
     for (let attempt = 0; attempt <= VERTEX_MAX_RETRIES; attempt += 1) {
-      response = await fetch(this.getEndpoint("generateContent"), {
+      response = await fetch(this.getEndpoint("generateContent", model), {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -385,7 +385,7 @@ export class VertexGenerativeModel {
         "warn",
         "[vertex] rate limited, retrying",
         {
-          model: normalizeModelName(this.model),
+          model,
           project: this.project,
           location: this.location,
           attempt: attempt + 1,
@@ -423,7 +423,7 @@ export class VertexGenerativeModel {
         "warn",
         "[vertex] empty text response",
         {
-          model: normalizeModelName(this.model),
+          model,
           project: this.project,
           location: this.location,
           promptFeedback: responsePayload?.promptFeedback ?? null,
@@ -444,11 +444,14 @@ export class VertexGenerativeModel {
     request: GenerateContentInput,
     requestOptions: SingleRequestOptions = {},
   ) {
+    // A tier becomes the model chosen for it right now.
+    const model = await resolveModel(normalizeModelName(this.model));
     const response = await this.execute(
+      model,
       request,
       requestOptions.timeout ?? this._requestOptions?.timeout,
     );
-    return attachVertexMetadata(response, this.model, this.model);
+    return attachVertexMetadata(response, model, model);
   }
 
   async generateContentStream(

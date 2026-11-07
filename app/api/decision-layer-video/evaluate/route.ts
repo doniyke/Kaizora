@@ -1,6 +1,8 @@
 // app/api/decision-layer-video/evaluate/route.ts — Phase 2 Updated
 // Video evaluation orchestrator with 6-axis scoring, coaching roadmap, tiered pricing
 // Integrates with updated video-analysis.ts
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 
 import Replicate from "replicate";
@@ -392,10 +394,10 @@ demandLevel:
         ? {
             debug: {
               video_analysis: videoAnalysis,
-              models_used: ["gemini-3.1-pro-preview"],
+              models_used: [await resolveModel(AI_MODELS.pro)],
               api: {
                 provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                models: ["gemini-3.1-pro-preview"],
+                models: [await resolveModel(AI_MODELS.pro)],
                 keys: [
                   {
                     label: GOOGLE_AI_KEY_LABEL,
@@ -462,7 +464,7 @@ demandLevel:
                 debug: {
                   api: {
                     provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                    models: ["gemini-3.1-pro-preview"],
+                    models: [await resolveModel(AI_MODELS.pro)],
                     keys: [
                       {
                         label: GOOGLE_AI_KEY_LABEL,
@@ -510,7 +512,7 @@ demandLevel:
                   raw_model_snippet: error.rawText || null,
                   api: {
                     provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                    models: ["gemini-3.1-pro-preview"],
+                    models: [await resolveModel(AI_MODELS.pro)],
                     keys: [
                       {
                         label: GOOGLE_AI_KEY_LABEL,
@@ -559,7 +561,7 @@ demandLevel:
                 debug: {
                   api: {
                     provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                    models: ["gemini-3.1-pro-preview"],
+                    models: [await resolveModel(AI_MODELS.pro)],
                     keys: [
                       {
                         label: GOOGLE_AI_KEY_LABEL,
@@ -599,7 +601,7 @@ demandLevel:
               debug: {
                 api: {
                   provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                  models: ["gemini-3.1-pro-preview"],
+                  models: [await resolveModel(AI_MODELS.pro)],
                   keys: [
                     {
                       label: GOOGLE_AI_KEY_LABEL,

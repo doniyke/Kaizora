@@ -15,8 +15,10 @@ const nextConfig: NextConfig = {
       "./node_modules/.pnpm/ffmpeg-static@*/node_modules/ffmpeg-static/**/*",
       "./node_modules/.pnpm/ffprobe-static@*/node_modules/ffprobe-static/**/*",
     ],
-    // The agency library worker probes, thumbnails and repairs with ffmpeg.
+    // The agency library worker probes, thumbnails and repairs with ffmpeg,
+    // and runs the agents that read their guidelines from agents/.
     "/api/agency/worker": [
+      "./agents/**/*.md",
       "./node_modules/ffmpeg-static/**/*",
       "./node_modules/ffprobe-static/**/*",
       "./node_modules/.pnpm/ffmpeg-static@*/node_modules/ffmpeg-static/**/*",

@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import Replicate from "replicate";
 import { fal } from "@fal-ai/client";
@@ -22,7 +23,7 @@ function trackReplicateUsage(modelId: string, _amount: number, meta: any = {}) {
   logReplicateUsage(modelId, { ...meta, user_id: _currentRequestUserId, feature: "remix_generation" });
 }
 
-const GEMINI_MODEL = "gemini-3.1-pro-preview";
+const GEMINI_MODEL = AI_MODELS.pro;
 const genAI = getGoogleAiClient();
 
 // Thin helper that mimics openai.chat.completions.create for simple text exchanges.
