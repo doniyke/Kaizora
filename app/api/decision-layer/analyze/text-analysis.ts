@@ -1,5 +1,7 @@
 // app/api/decision-layer/analyze/text-analysis.ts
 // KAIZORA Text Intelligence — 3-call Google AI pipeline for written content evaluation
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { disableGeminiFallback, GoogleGenerativeAI, THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
@@ -8,7 +10,7 @@ import type { FrameNote } from "@/lib/decisionLayerEvaluation";
 import { normalizeFrameNotes } from "@/lib/decisionLayerFrameNotes";
 
 const genai = getGoogleAiClient();
-const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
+const DECISION_LAYER_PRIMARY_MODEL = AI_MODELS.pro;
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
 const AI_PROVIDER_LABEL = getGoogleAiProviderLabel();
 
@@ -960,7 +962,7 @@ Respond in this EXACT JSON:
       fileCount: 1,
       wordCount,
       characterCount,
-      modelUsed: DECISION_LAYER_PRIMARY_MODEL,
+      modelUsed: await resolveModel(DECISION_LAYER_PRIMARY_MODEL),
       analysisTimestamp: new Date().toISOString(),
       signalsSummary: clientSignals
         ? `${clientSignals.wordCount} words, ${clientSignals.paragraphCount} paragraphs, sections: ${clientSignals.hasSections ? "yes" : "no"}`

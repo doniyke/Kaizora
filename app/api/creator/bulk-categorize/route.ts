@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
@@ -7,7 +8,7 @@ import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 export const maxDuration = 300;
 
 const genAI = getGoogleAiClient();
-const model = genAI.getGenerativeModel({ model: "gemini-3.1-pro-preview" });
+const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 /**
  * POST /api/creator/bulk-categorize
@@ -92,7 +93,7 @@ Return ONLY valid JSON:
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
         });
-        logGeminiUsage(res, { feature: "bulk_categorize", model: "gemini-3.1-pro-preview" });
+        logGeminiUsage(res, { feature: "bulk_categorize", model: AI_MODELS.pro });
         const text = res.response.text();
         const parsed = JSON.parse(text) as { category: string | null; confidence: number; reason: string };
 

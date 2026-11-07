@@ -1,5 +1,7 @@
 // app/api/decision-layer-text/evaluate/route.ts
 // KAIZORA Text Intelligence — evaluation endpoint
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -312,7 +314,7 @@ export async function POST(req: NextRequest) {
             debug: {
               api: {
                 provider: "Google Gemini",
-                models: ["gemini-3.1-pro-preview"],
+                models: [await resolveModel(AI_MODELS.pro)],
                 keys: [
                   {
                     label: "GEMINI_API_KEY",
@@ -345,7 +347,7 @@ export async function POST(req: NextRequest) {
               debug: {
                 api: {
                   provider: "Google Gemini",
-                  models: ["gemini-3.1-pro-preview"],
+                  models: [await resolveModel(AI_MODELS.pro)],
                   keys: [
                     {
                       label: "GEMINI_API_KEY",

@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import {
@@ -32,7 +33,7 @@ export async function analyzeImageCommerce(
   console.log("[commerce/image] Call 1: description");
   const c1 = await genai
     .getGenerativeModel({
-      model: "gemini-3.1-pro-preview",
+      model: AI_MODELS.pro,
       generationConfig: {
         maxOutputTokens: 1200,
         temperature: 0.3,
@@ -55,7 +56,7 @@ Respond in this EXACT JSON:
       },
       { inlineData: { mimeType: mime, data: base64 } },
     ]);
-  logGeminiUsage(c1, { feature: "marketplace_analyze_image", model: "gemini-3.1-pro-preview" });
+  logGeminiUsage(c1, { feature: "marketplace_analyze_image", model: AI_MODELS.pro });
   const call1 = safeParse(c1.response.text());
   const quality_score = Math.round(((call1.quality_score ?? 5) / 10) * 100);
   console.log("[commerce/image] Call 1 done — score:", quality_score);
@@ -64,7 +65,7 @@ Respond in this EXACT JSON:
   console.log("[commerce/image] Call 2: 6-axis");
   const c2 = await genai
     .getGenerativeModel({
-      model: "gemini-3-flash-preview",
+      model: AI_MODELS.flash,
       generationConfig: {
         maxOutputTokens: 800,
         temperature: 0.2,
@@ -91,7 +92,7 @@ Score on 6 commerce axes (1-5 each). One sentence justification per axis.
       },
     ]);
   const { axes: readiness_axes, score: commerce_readiness_score } = buildAxes(
-    (logGeminiUsage(c2, { feature: "marketplace_analyze_image", model: "gemini-3-flash-preview" }), safeParse(c2.response.text())),
+    (logGeminiUsage(c2, { feature: "marketplace_analyze_image", model: AI_MODELS.flash }), safeParse(c2.response.text())),
     IMAGE_AXES,
   );
   console.log("[commerce/image] Call 2 done — readiness:", commerce_readiness_score);
@@ -100,7 +101,7 @@ Score on 6 commerce axes (1-5 each). One sentence justification per axis.
   console.log("[commerce/image] Call 2.5: metadata");
   const c25 = await genai
     .getGenerativeModel({
-      model: "gemini-3.1-pro-preview",
+      model: AI_MODELS.pro,
       generationConfig: {
         maxOutputTokens: 800,
         temperature: 0.3,
@@ -129,7 +130,7 @@ License types: ${LICENSE_TYPES}
       },
       { inlineData: { mimeType: mime, data: base64 } },
     ]);
-  logGeminiUsage(c25, { feature: "marketplace_analyze_image", model: "gemini-3.1-pro-preview" });
+  logGeminiUsage(c25, { feature: "marketplace_analyze_image", model: AI_MODELS.pro });
   const call25 = safeParse(c25.response.text());
   console.log("[commerce/image] Call 2.5 done");
 
@@ -137,7 +138,7 @@ License types: ${LICENSE_TYPES}
   console.log("[commerce/image] Call 3: verdict");
   const c3 = await genai
     .getGenerativeModel({
-      model: "gemini-3-flash-preview",
+      model: AI_MODELS.flash,
       generationConfig: {
         maxOutputTokens: 400,
         temperature: 0.2,
@@ -157,7 +158,7 @@ Top weakness: ${call1.top_weakness}
 }`,
       },
     ]);
-  logGeminiUsage(c3, { feature: "marketplace_analyze_image", model: "gemini-3-flash-preview" });
+  logGeminiUsage(c3, { feature: "marketplace_analyze_image", model: AI_MODELS.flash });
   const call3 = safeParse(c3.response.text());
   console.log("[commerce/image] Call 3 done");
 

@@ -1,6 +1,8 @@
 // app/api/decision-layer/evaluate/route.ts — Phase 2 Updated
 // Orchestrator for image evaluation with 6-axis scoring, coaching roadmap, tiered pricing
 // Integrates with updated image-analysis.ts and video-analysis.ts
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -385,12 +387,12 @@ export async function POST(request: NextRequest) {
               image_analysis: imageAnalysis,
               model_used:
                 imageAnalysis.evidenceDetails?.modelUsed ||
-                "gemini-3.1-pro-preview",
+                (await resolveModel(AI_MODELS.pro)),
               api: {
                 provider: GOOGLE_AI_DEBUG_LABEL,
                 models: imageAnalysis.evidenceDetails?.modelUsed
                   ? imageAnalysis.evidenceDetails.modelUsed.split(" -> ")
-                  : ["gemini-3.1-pro-preview"],
+                  : [await resolveModel(AI_MODELS.pro)],
                 statusLog: imageAnalysis.evidenceDetails?.statusLog || [],
                 keys: [
                   {
@@ -436,7 +438,7 @@ export async function POST(request: NextRequest) {
                 debug: {
                   api: {
                     provider: GOOGLE_AI_DEBUG_LABEL,
-                    models: ["gemini-3.1-pro-preview"],
+                    models: [await resolveModel(AI_MODELS.pro)],
                     keys: [
                       {
                         label: GOOGLE_AI_KEY_LABEL,
@@ -472,7 +474,7 @@ export async function POST(request: NextRequest) {
               debug: {
                 api: {
                   provider: GOOGLE_AI_DEBUG_LABEL,
-                  models: ["gemini-3.1-pro-preview"],
+                  models: [await resolveModel(AI_MODELS.pro)],
                   keys: [
                     {
                       label: GOOGLE_AI_KEY_LABEL,

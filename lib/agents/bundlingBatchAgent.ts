@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
@@ -5,7 +6,7 @@ import { autoOptimizeBundleAfterCreate } from "@/lib/ai/bundleSearchOptimization
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 
 const genAI = getGoogleAiClient();
-const model = genAI.getGenerativeModel({ model: "gemini-3.1-pro-preview" });
+const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 /**
  * Autonomous Bundling Batch Agent.
@@ -186,7 +187,7 @@ Rules:
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
     });
-    logGeminiUsage(res, { feature: "bundling_batch_agent", model: "gemini-3.1-pro-preview" });
+    logGeminiUsage(res, { feature: "bundling_batch_agent", model: AI_MODELS.pro });
     const content = res.response.text();
     if (!content) return null;
     return JSON.parse(content) as { bundles: any[] };

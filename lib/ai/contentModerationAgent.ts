@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { supabaseAdmin } from "@/lib/supabaseServer";
@@ -21,7 +22,7 @@ import {
 const genAI = getGoogleAiClient();
 
 // Multimodal model — handles images, video frames and audio.
-const MODEL = "gemini-3.1-flash-lite";
+const MODEL = AI_MODELS.lite;
 
 // How many frames to sample across a video for the safety scan.
 const VIDEO_FRAME_COUNT = 16;
