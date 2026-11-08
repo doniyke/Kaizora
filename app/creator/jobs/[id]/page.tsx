@@ -6,10 +6,12 @@ import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { supabase } from "@/lib/supabaseClient";
+import type { AssetMedia } from "@/lib/assetMedia";
 import type { CampaignBrief } from "@/lib/campaigns/brief";
 import { DELIVERABLE_STATUS, formatFor, PLATFORMS, type DeliverableStatus, type Platform } from "@/lib/campaigns/catalog";
 import {
   ActivityFeed,
+  AssetTile,
   BriefReadOnly,
   CheckList,
   dangerButtonClass,
@@ -72,9 +74,9 @@ interface JobView {
     delivered_at: string | null;
   };
   brand: { name: string; website: string | null; industry: string | null } | null;
-  quote: { price_cents: number | null } | null;
+  quote: { you_receive_cents: number | null } | null;
   deliverables: Deliverable[];
-  payment: { price_cents: number; status: string; payout_status: string; payout_error: string | null; released_at: string | null } | null;
+  payment: { you_receive_cents: number; status: string; payout_status: string; payout_error: string | null; released_at: string | null } | null;
   rights: Array<{ id: string; record_number: string; deliverable_id: string; starts_at: string; ends_at: string | null }>;
   storefront: Array<{
     id: string;
@@ -95,7 +97,7 @@ interface MyAsset {
   title: string;
   content_type: string;
   is_remix: boolean;
-  image_url: string | null;
+  media: AssetMedia;
 }
 
 const ACCEPT: Record<Deliverable["modality"], string> = {
@@ -153,7 +155,7 @@ export default function CreatorJobPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {view.quote?.price_cents != null && <span className="text-lg text-white">{money(view.quote.price_cents)}</span>}
+            {view.quote?.you_receive_cents != null && <span className="text-lg text-white">{money(view.quote.you_receive_cents)}</span>}
             <Pill tone={inProduction ? "warn" : campaign.status === "cancelled" ? "bad" : "good"}>{campaign.status_label}</Pill>
           </div>
         </div>
@@ -194,7 +196,7 @@ export default function CreatorJobPage() {
           <Panel title="Payment">
             {view.payment ? (
               <div className="space-y-2 text-sm">
-                <p className="text-white">{money(view.payment.price_cents)}</p>
+                <p className="text-white">{money(view.payment.you_receive_cents)} <span className="text-xs text-gray-500">after KAIZORA&apos;s fee</span></p>
                 <p className="text-xs text-gray-400">
                   {view.payment.status === "refunded"
                     ? "Refunded to the brand."
@@ -482,12 +484,7 @@ function DeliverableWork({
                         }, `Sent “${asset.title}”. The check agent is looking at it.`)
                       }
                     >
-                      {asset.image_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={asset.image_url} alt={asset.title} className="h-full w-full object-cover" loading="lazy" />
-                      ) : (
-                        <span className="flex h-full items-center justify-center p-1 text-center text-[10px] text-gray-400">{asset.title}</span>
-                      )}
+                      <AssetTile media={asset.media} title={asset.title} label={asset.title} />
                       {asset.is_remix && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[9px] text-gray-200">Remix</span>}
                     </button>
                   ))}

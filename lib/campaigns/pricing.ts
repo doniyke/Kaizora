@@ -123,24 +123,21 @@ export function creatorPrice(
   };
 }
 
-/** KAIZORA's fee on a creator price. */
+/** KAIZORA's cut of a creator price. It comes out of the price: the brand pays nothing extra. */
 export function feeFor(priceCents: number, feePercent: number): number {
   return Math.round((priceCents * Math.max(0, feePercent)) / 100);
 }
 
-/** The most the brand's agent may offer a creator so price + fee stays within budget. */
-export function ceilingFor(budgetCents: number, feePercent: number): number {
-  const fee = Math.max(0, feePercent);
-  // Scaled to whole numbers first: 110000 / 1.1 is 99999.99… in floating point.
-  let ceiling = Math.floor((budgetCents * 100) / (100 + fee) + 1e-6);
-  // Never let rounding the fee push the total over the budget.
-  while (ceiling > 0 && ceiling + feeFor(ceiling, fee) > budgetCents) ceiling -= 1;
-  return Math.max(0, ceiling);
-}
-
-/** The budget the brand would need for the creator's price, fee included. */
-export function budgetNeededFor(priceCents: number, feePercent: number): number {
-  return priceCents + feeFor(priceCents, feePercent);
+/**
+ * What the creator is paid from a quote or payment: what the brand pays, less
+ * KAIZORA's fee. Also right for quotes made when the fee sat on top of the
+ * price, so those keep the terms they were agreed on.
+ */
+export function creatorReceives(row: { total_cents: number; fee_cents: number | null }): number;
+export function creatorReceives(row: { total_cents: number | null; fee_cents: number | null }): number | null;
+export function creatorReceives(row: { total_cents: number | null; fee_cents: number | null }): number | null {
+  if (row.total_cents == null) return null;
+  return Math.max(0, row.total_cents - (row.fee_cents ?? 0));
 }
 
 export type NegotiationParty = "brand_agent" | "creator_agent";

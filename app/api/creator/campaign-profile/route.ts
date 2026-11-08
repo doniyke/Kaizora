@@ -1,3 +1,5 @@
+import { resolveAssetMedia } from "@/lib/assetMedia";
+import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { isNiche, isPlatform, RATE_KEYS, type RateKey } from "@/lib/campaigns/catalog";
@@ -14,7 +16,7 @@ export async function GET(req: Request) {
   const caller = await requireUser(req);
   if (!caller.ok) return caller.response;
   try {
-    const [profile, cards, { data: assets }] = await Promise.all([
+    const [profile, cards, { data: assets }, feePercent] = await Promise.all([
       loadCreatorProfile(caller.userId),
       creatorCards([caller.userId]),
       supabaseAdmin
@@ -25,17 +27,17 @@ export async function GET(req: Request) {
         .eq("moderation_status", "approved")
         .order("created_at", { ascending: false })
         .limit(60),
+      getPlatformFeePercent(),
     ]);
     return NextResponse.json({
       profile,
       card: cards.get(caller.userId) ?? null,
+      fee_percent: feePercent,
       portfolio_options: (assets ?? []).map((asset) => ({
         id: asset.id,
         title: asset.title,
         content_type: asset.content_type,
-        image_url: asset.thumbnail_path || asset.content_type === "image"
-          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${asset.thumbnail_path || asset.storage_path}`
-          : null,
+        media: resolveAssetMedia(asset),
       })),
     });
   } catch (error) {

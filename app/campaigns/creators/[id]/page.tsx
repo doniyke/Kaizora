@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { NICHES, PLATFORMS, type Platform } from "@/lib/campaigns/catalog";
 import { LEVEL_ORDER, REVIEW_ASPECTS, type CreatorLevel } from "@/lib/campaigns/reputation";
 import {
+  AssetTile,
   Avatar,
   EmptyState,
   LevelBadge,
@@ -202,12 +203,7 @@ export default function CreatorProfilePage() {
               <div className="grid grid-cols-3 gap-1.5">
                 {card.portfolio.map((item) => (
                   <div key={item.id} className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]" title={item.title}>
-                    {item.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.image_url} alt={item.title} className="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <span className="flex h-full items-center justify-center text-[10px] text-gray-500">{item.content_type}</span>
-                    )}
+                    <AssetTile media={item.media} title={item.title} label={item.content_type} />
                   </div>
                 ))}
               </div>

@@ -1,3 +1,4 @@
+import { creatorReceives } from "@/lib/campaigns/pricing";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getRoyaltyPercent } from "@/app/api/admin/royalty/route";
@@ -216,7 +217,7 @@ const CAMPAIGN_PAYOUT_STATUS: Record<string, string> = {
 async function campaignEarnings(creatorId: string) {
   const { data: payments } = await supabaseAdmin
     .from("campaign_payments")
-    .select("id, campaign_id, price_cents, currency, status, payout_status, payout_error, stripe_transfer_id, paid_at, released_at, created_at")
+    .select("id, campaign_id, price_cents, fee_cents, total_cents, currency, status, payout_status, payout_error, stripe_transfer_id, paid_at, released_at, created_at")
     .eq("creator_id", creatorId)
     .in("status", ["paid", "refunded"]);
   if (!payments?.length) return [];
@@ -235,6 +236,7 @@ async function campaignEarnings(creatorId: string) {
   return payments.map((payment) => {
     const campaign = campaignById.get(payment.campaign_id);
     const brandName = (campaign?.brand_id && brandById.get(campaign.brand_id)) || "Brand campaign";
+    const net = creatorReceives(payment);
     const status = payment.status === "refunded" ? "refunded" : CAMPAIGN_PAYOUT_STATUS[payment.payout_status] ?? "pending";
     return {
       id: `campaign-${payment.id}`,
@@ -243,8 +245,8 @@ async function campaignEarnings(creatorId: string) {
       buyer_email: "",
       buyer_name: brandName,
       purchase_price: payment.price_cents,
-      platform_fee_cents: 0,
-      net_earnings_cents: payment.price_cents,
+      platform_fee_cents: payment.price_cents - net,
+      net_earnings_cents: net,
       status,
       payout_status: status,
       payout_received_at: payment.released_at,

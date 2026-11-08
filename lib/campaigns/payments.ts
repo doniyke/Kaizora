@@ -1,9 +1,9 @@
 // Money on a campaign.
 //
-//   The brand pays when it hires: the creator's price plus KAIZORA's fee, to
-//   KAIZORA's own Stripe account, so nothing reaches the creator before the
+//   The brand pays the agreed price when it hires, to KAIZORA's own Stripe
+//   account, so nothing reaches the creator before the
 //   work is approved.
-//   On final approval the creator's price is transferred to their Stripe
+//   On final approval the price less KAIZORA's fee is transferred to their Stripe
 //   Connect account (tied to the original charge with source_transaction).
 //   A creator who withdraws before delivering anything means a full refund.
 //
@@ -13,6 +13,7 @@
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { formatUsd } from "@/lib/campaigns/catalog";
+import { creatorReceives } from "@/lib/campaigns/pricing";
 import {
   loadCampaign,
   type CampaignRow,
@@ -193,7 +194,7 @@ async function payoutAccount(creatorId: string): Promise<string | null> {
 
 export type PayoutOutcome = "paid" | "waiting_for_account" | "failed" | "skipped";
 
-/** Pay the creator their price. Safe to call again: only a held, waiting or failed payout moves. */
+/** Pay the creator their share. Safe to call again: only a held, waiting or failed payout moves. */
 export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome> {
   if (payment.status !== "paid") return "skipped";
   if (!["held", "waiting_for_account", "failed"].includes(payment.payout_status)) return "skipped";
@@ -208,6 +209,7 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
   if (!claimed) return "skipped";
 
   const campaign = await loadCampaign(payment.campaign_id);
+  const share = creatorReceives(payment);
   const accountId = await payoutAccount(payment.creator_id);
   if (!accountId) {
     await supabaseAdmin
@@ -218,7 +220,7 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
       await notify({
         userId: payment.creator_id,
         campaignId: payment.campaign_id,
-        title: `Set up payouts to receive ${formatUsd(payment.price_cents)}`,
+        title: `Set up payouts to receive ${formatUsd(share)}`,
         body: `${campaign?.name ?? "Your campaign"} was approved. Connect a payout account and we'll send your payment straight away.`,
         link: "/creator/creatorSettings?tab=payouts",
         email: { subject: "Your campaign payment is waiting", action: "Set up payouts" },
@@ -230,7 +232,7 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
   try {
     const transfer = await stripe.transfers.create(
       {
-        amount: payment.price_cents,
+        amount: share,
         currency: payment.currency || "usd",
         destination: accountId,
         transfer_group: `campaign_${payment.campaign_id}`,
@@ -253,13 +255,13 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
       actor: "agent",
       actorLabel: AGENT_LABELS.delivery,
       kind: "payout_sent",
-      message: `Sent ${formatUsd(payment.price_cents)} to the creator.`,
+      message: `Sent ${formatUsd(share)} to the creator.`,
       data: { transfer_id: transfer.id },
     });
     await notify({
       userId: payment.creator_id,
       campaignId: payment.campaign_id,
-      title: `You've been paid ${formatUsd(payment.price_cents)}`,
+      title: `You've been paid ${formatUsd(share)}`,
       body: `Payment for ${campaign?.name ?? "your campaign"} is on its way to your bank through Stripe.`,
       link: creatorJobLink(payment.campaign_id),
     });
