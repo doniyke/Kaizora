@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const {
-  budgetNeededFor,
-  ceilingFor,
   creatorPrice,
+  creatorReceives,
   feeFor,
   negotiate,
   rightsMultiplier,
@@ -64,14 +63,19 @@ test("the creator's minimum lifts both the full price and the floor", () => {
   assert.equal(price?.breakdown.minimum_applied, true);
 });
 
-test("the fee sits on top, and the ceiling keeps price plus fee within budget", () => {
-  assert.equal(feeFor(100_000, 10), 10_000);
-  assert.equal(ceilingFor(110_000, 10), 100_000);
-  for (const budget of [99_999, 123_457, 5_001, 1_000_000]) {
-    const ceiling = ceilingFor(budget, 10);
-    assert.ok(budgetNeededFor(ceiling, 10) <= budget, `budget ${budget}`);
-    assert.ok(budgetNeededFor(ceiling + 2, 10) > budget, `budget ${budget} leaves money unused`);
-  }
+test("the fee comes out of the creator's side: the brand pays only the price", () => {
+  const price = 60_000;
+  const fee = feeFor(price, 15);
+  assert.equal(fee, 9_000);
+  assert.equal(creatorReceives({ total_cents: price, fee_cents: fee }), 51_000);
+});
+
+test("a quote made when the fee sat on top still pays the creator the full price", () => {
+  assert.equal(creatorReceives({ total_cents: 66_000, fee_cents: 6_000 }), 60_000);
+});
+
+test("no agreed price means nothing to receive", () => {
+  assert.equal(creatorReceives({ total_cents: null, fee_cents: null }), null);
 });
 
 test("within budget, the brand's agent offers the full price and it's agreed", () => {

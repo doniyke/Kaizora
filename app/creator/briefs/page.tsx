@@ -23,6 +23,7 @@ interface BriefQuote {
   status: string;
   status_label: string;
   price_cents: number | null;
+  you_receive_cents: number | null;
   counter_cents: number | null;
   transcript: TranscriptLine[];
   expires_at: string | null;
@@ -135,7 +136,7 @@ export default function CreatorBriefsPage() {
                   <QuoteCard key={quote.id} quote={quote} open={open === quote.id} onToggle={() => setOpen(open === quote.id ? null : quote.id)}>
                     <div className="flex flex-wrap gap-2">
                       <button className={primaryButtonClass} disabled={busy !== null} onClick={() => act(quote, "confirm")}>
-                        Confirm for {money(quote.price_cents)}
+                        Confirm: you receive {money(quote.you_receive_cents)}
                       </button>
                       <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => act(quote, "decline")}>
                         Decline
@@ -244,7 +245,12 @@ function QuoteCard({
           </p>
         </div>
         <div className="text-right">
-          {quote.price_cents != null && <p className="text-lg text-white">{money(quote.price_cents)}</p>}
+          {quote.you_receive_cents != null && (
+            <>
+              <p className="text-lg text-white">{money(quote.you_receive_cents)}</p>
+              <p className="text-[11px] text-gray-500">you receive, from a price of {money(quote.price_cents)}</p>
+            </>
+          )}
           {quote.status === "over_budget" && quote.counter_cents != null && (
             <p className="text-xs text-amber-200">Your lowest is {money(quote.counter_cents)}; the budget is below it</p>
           )}

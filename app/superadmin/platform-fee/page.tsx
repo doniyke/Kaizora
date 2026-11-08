@@ -114,7 +114,7 @@ export default function PlatformFeePage() {
           Platform Fee
         </h1>
         <p className="text-xs text-gray-500 mt-1">
-          The cut Kaizora takes from every asset and bundle transaction. Applies platform-wide.
+          The cut Kaizora takes from every asset and bundle sale and every campaign, always from the seller&apos;s side. Applies platform-wide.
         </p>
       </div>
 

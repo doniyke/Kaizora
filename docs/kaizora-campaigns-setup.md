@@ -37,13 +37,15 @@ captions).
 
 ## Decisions taken (change them here if Charles decides otherwise)
 
-- **When the brand is charged:** when it hires — the creator's agreed price plus
-  KAIZORA's fee, to KAIZORA's Stripe account. The creator is paid (Stripe
-  Connect transfer) when the brand approves the final cut. If the creator
+- **When the brand is charged:** when it hires — the agreed price, to
+  KAIZORA's Stripe account. The creator is paid (Stripe Connect transfer) when
+  the brand approves the final cut. If the creator
   withdraws, or the brand cancels, before anything is delivered: full refund.
-- **KAIZORA's fee:** 10% on top of the creator's price, inside the brand's
-  budget. Set `platform_settings` key `campaign_fee_percent` (0–50) to change
-  it. The creator receives their full agreed price.
+- **KAIZORA's fee:** comes out of the creator's side, like a marketplace sale:
+  the brand pays only the agreed price and the creator receives it less the
+  fee. One fee for campaigns and marketplace sales, set in Superadmin →
+  Platform Fee (`platform_fee_percent`). Each quote keeps the fee from when it
+  was made.
 - **Rights terms:** usage (organic / organic + paid ads / all media), term
   (3, 6, 12 months or perpetual), territory (worldwide, US, EU, UK),
   exclusivity (non-exclusive / exclusive). Each multiplies the creator's rate
@@ -55,7 +57,7 @@ captions).
   approved, is "post it yourself" with a reminder.
 - **Prices are code, not model output.** The creator's agent never agrees below
   their own floor (rate × multipliers × (1 − flexibility), or their minimum);
-  the brand's agent never above the budget less the fee, and offers the
+  the brand's agent never above the budget, and offers the
   creator's full price when the budget covers it. The model only writes the
   messages, and a message that states a wrong amount is replaced.
 - **The Remix Studio is unchanged.** Creators open it from a job and deliver

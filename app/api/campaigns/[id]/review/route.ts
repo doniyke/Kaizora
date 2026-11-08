@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { campaignFeePercent, loadOwnedCampaign } from "@/lib/campaigns/data";
+import { loadOwnedCampaign } from "@/lib/campaigns/data";
 import { badRequest, errorResponse, notFound, readBody, requireUser, validId } from "@/lib/campaigns/http";
 import { normalizeReview } from "@/lib/campaigns/reputation";
 import { submitReview } from "@/lib/campaigns/reviews";
@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const campaign = await loadOwnedCampaign(caller.userId, id);
     if (!campaign) return notFound("Campaign not found.");
     await submitReview(campaign, caller.userId, checked.review);
-    return NextResponse.json(await brandCampaignView(campaign, await campaignFeePercent()));
+    return NextResponse.json(await brandCampaignView(campaign));
   } catch (error) {
     return errorResponse(error, "review creator");
   }

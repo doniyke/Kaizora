@@ -1,3 +1,4 @@
+import { resolveAssetMedia } from "@/lib/assetMedia";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { errorResponse, requireUser } from "@/lib/campaigns/http";
@@ -31,9 +32,7 @@ export async function GET(req: Request) {
         title: asset.title,
         content_type: asset.content_type,
         is_remix: asset.is_remix === true,
-        image_url: asset.thumbnail_path || asset.content_type === "image"
-          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${asset.thumbnail_path || asset.storage_path}`
-          : null,
+        media: resolveAssetMedia(asset),
         created_at: asset.created_at,
       })),
     });

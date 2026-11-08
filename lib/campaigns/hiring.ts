@@ -8,6 +8,7 @@
 // Every step is a guarded status change, so double clicks and retries are
 // harmless.
 
+import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import {
   CREATOR_RESPONSE_HOURS,
@@ -17,7 +18,6 @@ import {
   type QuoteStatus,
 } from "@/lib/campaigns/catalog";
 import {
-  campaignFeePercent,
   listQuotes,
   loadBrand,
   loadCampaign,
@@ -39,7 +39,7 @@ import {
   notify,
 } from "@/lib/campaigns/events";
 import { refundPayment, startCampaignPayment } from "@/lib/campaigns/payments";
-import { feeFor } from "@/lib/campaigns/pricing";
+import { creatorReceives, feeFor } from "@/lib/campaigns/pricing";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 
 export class CampaignActionError extends Error {
@@ -151,7 +151,7 @@ export async function brandQuoteAction(
         userId: quote.creator_id,
         campaignId: campaign.id,
         title: `${brandName} picked you for ${campaign.name}`,
-        body: `Your agent agreed ${formatUsd(quote.price_cents)}. Confirm within ${CREATOR_RESPONSE_HOURS} hours to take the job.`,
+        body: `Your agent agreed ${formatUsd(quote.price_cents)}, so you'd receive ${formatUsd(creatorReceives(quote))} after KAIZORA's fee. Confirm within ${CREATOR_RESPONSE_HOURS} hours to take the job.`,
         link: creatorBriefsLink(),
         email: { subject: `${brandName} wants to hire you`, action: "See the brief" },
       });
@@ -173,7 +173,7 @@ export async function brandQuoteAction(
       if (quote.status !== "over_budget" || campaign.status !== "choosing") {
         throw new CampaignActionError("There's no counter to meet on this quote.");
       }
-      const feePercent = Number((quote.price_breakdown as { fee_percent?: number })?.fee_percent ?? (await campaignFeePercent()));
+      const feePercent = Number((quote.price_breakdown as { fee_percent?: number })?.fee_percent ?? (await getPlatformFeePercent()));
       const price = quote.floor_cents;
       const fee = feeFor(price, feePercent);
       const profile = await loadCreatorProfile(quote.creator_id);
@@ -186,7 +186,7 @@ export async function brandQuoteAction(
           status: "ready",
           price_cents: price,
           fee_cents: fee,
-          total_cents: price + fee,
+          total_cents: price,
           transcript: withEntry({ ...quote, transcript: entry }, {
             from: "creator_agent",
             text: `Agreed at ${formatUsd(price)}.`,
@@ -196,7 +196,7 @@ export async function brandQuoteAction(
         if (!updated) throw new CampaignActionError("This quote has changed. Refresh and try again.", 409);
         await supabaseAdmin
           .from("campaigns")
-          .update({ budget_cents: Math.max(campaign.budget_cents, price + fee) })
+          .update({ budget_cents: Math.max(campaign.budget_cents, price) })
           .eq("id", campaign.id);
         await logEvent(campaign.id, {
           actor: "brand",
@@ -210,14 +210,14 @@ export async function brandQuoteAction(
       const moved = await transitionCampaign(campaign.id, "choosing", {
         status: "awaiting_creator",
         quote_id: quote.id,
-        budget_cents: Math.max(campaign.budget_cents, price + fee),
+        budget_cents: Math.max(campaign.budget_cents, price),
       });
       if (!moved) throw new CampaignActionError("The campaign has moved on.", 409);
       const updated = await setQuote(quote, ["over_budget"], {
         status: "requested",
         price_cents: price,
         fee_cents: fee,
-        total_cents: price + fee,
+        total_cents: price,
         requested_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + CREATOR_RESPONSE_HOURS * 3_600_000).toISOString(),
         transcript: entry,
@@ -235,7 +235,7 @@ export async function brandQuoteAction(
         userId: quote.creator_id,
         campaignId: campaign.id,
         title: `${brandName} met your price for ${campaign.name}`,
-        body: `They'll pay ${formatUsd(price)}. Confirm within ${CREATOR_RESPONSE_HOURS} hours to take the job.`,
+        body: `They'll pay ${formatUsd(price)}, so you'd receive ${formatUsd(price - fee)} after KAIZORA's fee. Confirm within ${CREATOR_RESPONSE_HOURS} hours to take the job.`,
         link: creatorBriefsLink(),
         email: { subject: `${brandName} met your price`, action: "See the brief" },
       });
@@ -412,7 +412,7 @@ export async function hireCreator(payment: PaymentRow): Promise<boolean> {
     userId: quote.creator_id,
     campaignId: campaign.id,
     title: `You're hired: ${campaign.name}`,
-    body: `${brand?.name ?? "The brand"} paid ${formatUsd(quote.price_cents)}, held by KAIZORA until they approve your final cut. The brief and deliverables are ready.`,
+    body: `${brand?.name ?? "The brand"} paid ${formatUsd(quote.price_cents)}, held by KAIZORA until they approve your final cut. You'll receive ${formatUsd(creatorReceives(quote))} after KAIZORA's fee. The brief and deliverables are ready.`,
     link: creatorJobLink(campaign.id),
     email: { subject: `You're hired for ${campaign.name}`, action: "Open the job" },
   });

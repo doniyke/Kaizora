@@ -5,10 +5,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import type { AssetMedia } from "@/lib/assetMedia";
 import type { CampaignBrief } from "@/lib/campaigns/brief";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Play, X } from "lucide-react";
 import { agencyFetch } from "@/lib/agency/client";
 import {
   formatUsd,
@@ -135,7 +136,7 @@ export interface CreatorCardData {
   level_label?: string;
   worked_with?: string[];
   social_handles: Record<string, string>;
-  portfolio: Array<{ id: string; title: string; content_type: string; image_url: string | null }>;
+  portfolio: Array<{ id: string; title: string; content_type: string; media: AssetMedia }>;
 }
 
 const percent = (rate: number) => `${Math.round(rate * 100)}%`;
@@ -354,12 +355,7 @@ export function CreatorCard({ card, children, profileLink = true }: { card: Crea
         <div className="mt-3 grid grid-cols-3 gap-1.5">
           {card.portfolio.slice(0, 3).map((item) => (
             <div key={item.id} className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]" title={item.title}>
-              {item.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.image_url} alt={item.title} className="h-full w-full object-cover" loading="lazy" />
-              ) : (
-                <span className="flex h-full items-center justify-center text-[10px] text-gray-500">{item.content_type}</span>
-              )}
+              <AssetTile media={item.media} title={item.title} label={item.content_type} />
             </div>
           ))}
         </div>
@@ -435,6 +431,25 @@ export function MediaPreview({
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={url} alt={title} className="max-h-[480px] w-full rounded-xl bg-black object-contain" />;
+}
+
+/** A small preview of an asset: a frame of a video, the image, or a label when there's nothing to show. */
+export function AssetTile({ media, title, label }: { media: AssetMedia; title: string; label: string }) {
+  if (media.kind === "video") {
+    return (
+      <span className="relative block h-full w-full bg-black">
+        <video src={media.src} poster={media.poster ?? undefined} muted playsInline preload="metadata" tabIndex={-1} aria-label={title} className="h-full w-full object-cover" />
+        <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70">
+          <Play className="h-2 w-2 fill-white text-white" />
+        </span>
+      </span>
+    );
+  }
+  if (media.kind === "image") {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={media.src} alt={title} className="h-full w-full object-cover" loading="lazy" />;
+  }
+  return <span className="flex h-full items-center justify-center p-1 text-center text-[10px] text-gray-500">{label}</span>;
 }
 
 export interface FeedEvent {

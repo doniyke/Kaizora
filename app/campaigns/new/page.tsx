@@ -281,7 +281,7 @@ export default function NewCampaignPage() {
           <label className="text-sm">
             <span className="text-gray-300">Budget (USD)</span>
             <input className={`${inputClass} mt-1`} type="number" min={25} step="1" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="1500" required />
-            <span className="mt-1 block text-[11px] text-gray-500">Everything you&apos;ll pay, KAIZORA&apos;s fee included.</span>
+            <span className="mt-1 block text-[11px] text-gray-500">The most you&apos;ll pay for this campaign.</span>
           </label>
           <label className="text-sm">
             <span className="text-gray-300">Final files due</span>

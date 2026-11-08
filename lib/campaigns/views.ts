@@ -28,7 +28,8 @@ import {
   type PaymentRow,
   type SubmissionRow,
 } from "@/lib/campaigns/data";
-import { budgetNeededFor } from "@/lib/campaigns/pricing";
+import { creatorReceives } from "@/lib/campaigns/pricing";
+import { resolveAssetMedia, type AssetMedia } from "@/lib/assetMedia";
 import { connectionView, listConnections, socialAvailability } from "@/lib/campaigns/social";
 import { listStorefrontDrafts } from "@/lib/campaigns/storefront";
 import {
@@ -74,7 +75,7 @@ export interface CreatorCard {
   /** Brands that reviewed them and agreed to be named, latest first. */
   worked_with: string[];
   social_handles: Record<string, string>;
-  portfolio: Array<{ id: string; title: string; content_type: string; image_url: string | null }>;
+  portfolio: Array<{ id: string; title: string; content_type: string; media: AssetMedia }>;
 }
 
 function averageOf(value: number | string | null | undefined): number | null {
@@ -104,11 +105,6 @@ function reputationOf(profile: CreatorProfileRow | undefined) {
     level,
     level_label: CREATOR_LEVELS[level].label,
   };
-}
-
-function publicAssetUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
 }
 
 /** The card a brand sees for each creator, built from what's already on their account. */
@@ -157,9 +153,7 @@ export async function creatorCards(ids: string[]): Promise<Map<string, CreatorCa
           id: asset!.id as string,
           title: (asset!.title as string) ?? "Untitled",
           content_type: (asset!.content_type as string) ?? "image",
-          image_url: publicAssetUrl(
-            (asset!.thumbnail_path as string | null) ?? (asset!.content_type === "image" ? (asset!.storage_path as string) : null),
-          ),
+          media: resolveAssetMedia(asset as { content_type: string | null; storage_path: string | null; thumbnail_path: string | null }),
         })),
     });
   }
@@ -244,7 +238,7 @@ function campaignSummary(campaign: CampaignRow) {
   };
 }
 
-export async function brandCampaignView(campaign: CampaignRow, feePercent: number) {
+export async function brandCampaignView(campaign: CampaignRow) {
   const [brand, quotes, deliverables, payments, rights, posts, connections, events, agency, review] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     listQuotes(campaign.id),
@@ -273,7 +267,6 @@ export async function brandCampaignView(campaign: CampaignRow, feePercent: numbe
       library_import_id: campaign.library_import_id,
     },
     brand,
-    fee_percent: feePercent,
     quotes: quotes.map((quote) => {
       const counter = (quote.price_breakdown as { counter_cents?: number | null })?.counter_cents ?? null;
       return {
@@ -283,12 +276,9 @@ export async function brandCampaignView(campaign: CampaignRow, feePercent: numbe
         status_label: QUOTE_STATUS[quote.status as QuoteStatus]?.brand ?? quote.status,
         match_score: quote.match_score,
         match_reasons: quote.match_reasons ?? [],
-        price_cents: quote.price_cents,
-        fee_cents: quote.fee_cents,
         total_cents: quote.total_cents,
-        // Over budget: what meeting the creator's lowest price would cost, fee included.
+        // Over budget: what meeting the creator's lowest price would cost.
         counter_cents: quote.status === "over_budget" ? counter : null,
-        counter_total_cents: quote.status === "over_budget" && counter ? budgetNeededFor(counter, feePercent) : null,
         transcript: quote.transcript ?? [],
         expires_at: quote.expires_at,
         creator: cards.get(quote.creator_id) ?? null,
@@ -298,8 +288,6 @@ export async function brandCampaignView(campaign: CampaignRow, feePercent: numbe
     deliverables,
     payment: payment
       ? {
-          price_cents: payment.price_cents,
-          fee_cents: payment.fee_cents,
           total_cents: payment.total_cents,
           status: payment.status,
           payout_status: payment.payout_status,
@@ -344,11 +332,11 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
   return {
     campaign: campaignSummary(campaign),
     brand: brand ? { name: brand.name, website: brand.website, industry: brand.industry } : null,
-    quote: quote ? { price_cents: quote.price_cents, transcript: quote.transcript ?? [] } : null,
+    quote: quote ? { you_receive_cents: creatorReceives(quote), transcript: quote.transcript ?? [] } : null,
     deliverables,
     payment: payment
       ? {
-          price_cents: payment.price_cents,
+          you_receive_cents: creatorReceives(payment),
           status: payment.status,
           payout_status: payment.payout_status,
           payout_error: payment.payout_status === "waiting_for_account" ? payment.payout_error : null,
@@ -441,6 +429,7 @@ export async function creatorBriefsView(creatorId: string) {
           status: quote.status,
           status_label: QUOTE_STATUS[quote.status as QuoteStatus]?.creator ?? quote.status,
           price_cents: quote.price_cents,
+          you_receive_cents: creatorReceives(quote as { total_cents: number | null; fee_cents: number | null }),
           // Only the creator's own lowest price, never the brand's budget.
           counter_cents: quote.status === "over_budget" ? quote.floor_cents : null,
           transcript: quote.transcript ?? [],
