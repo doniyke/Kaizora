@@ -4,7 +4,6 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import type { CampaignBrief } from "@/lib/campaigns/brief";
 import {
-  DEFAULT_CAMPAIGN_FEE_PERCENT,
   normalizePlan,
   normalizeRights,
   type CampaignGoal,
@@ -414,21 +413,6 @@ export async function peopleById(ids: Array<string | null | undefined>): Promise
 export async function emailOf(userId: string): Promise<string | null> {
   const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
   return data?.user?.email ?? null;
-}
-
-/** KAIZORA's fee on campaigns: platform_settings.campaign_fee_percent, else the default. */
-export async function campaignFeePercent(): Promise<number> {
-  try {
-    const { data } = await supabaseAdmin
-      .from("platform_settings")
-      .select("value_number")
-      .eq("key", "campaign_fee_percent")
-      .maybeSingle();
-    const value = Number(data?.value_number);
-    return Number.isFinite(value) && value >= 0 && value <= 50 ? value : DEFAULT_CAMPAIGN_FEE_PERCENT;
-  } catch {
-    return DEFAULT_CAMPAIGN_FEE_PERCENT;
-  }
 }
 
 export function appUrl(): string {

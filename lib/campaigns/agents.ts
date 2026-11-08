@@ -11,6 +11,7 @@
 // and the agents' messages, and a message that gets an amount wrong is
 // replaced by a plain one.
 
+import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { generateText, loadModelConnection, type ModelConnection } from "@/lib/ai/modelGateway";
 import { extractJsonObject } from "@/lib/agency/classification";
@@ -34,7 +35,6 @@ import {
   type Platform,
 } from "@/lib/campaigns/catalog";
 import {
-  campaignFeePercent,
   listQuotes,
   loadBrand,
   loadCampaign,
@@ -49,7 +49,6 @@ import {
 import { AGENT_LABELS, brandLink, logEvent, notify } from "@/lib/campaigns/events";
 import { factReasons, rankCandidates, SHORTLIST_SIZE, type CandidateProfile, type RankedCandidate } from "@/lib/campaigns/matching";
 import {
-  ceilingFor,
   creatorPrice,
   feeFor,
   negotiate,
@@ -327,13 +326,14 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
   if (!campaign || campaign.status !== "matching") return { skipped: "campaign moved on" };
 
   const [feePercent, brand, existing, { candidates, profiles }, connection] = await Promise.all([
-    campaignFeePercent(),
+    getPlatformFeePercent(),
     loadBrand(campaign.owner_id, campaign.brand_id),
     listQuotes(campaign.id),
     openCreators(campaign.owner_id),
     loadModelConnection(campaign.owner_id),
   ]);
-  const ceiling = ceilingFor(campaign.budget_cents, feePercent);
+  // KAIZORA's fee comes out of the creator's price, so the whole budget can go to the job.
+  const ceiling = campaign.budget_cents;
   const today = new Date();
 
   // Everyone asked before stays out: a creator who declined isn't asked again.
@@ -427,7 +427,7 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
       ceiling_cents: ceiling,
       price_cents: priceCents,
       fee_cents: priceCents != null ? feeFor(priceCents, feePercent) : null,
-      total_cents: priceCents != null ? priceCents + feeFor(priceCents, feePercent) : null,
+      total_cents: priceCents,
       price_breakdown: { ...price.breakdown, fee_percent: feePercent, counter_cents: outcome.counter_cents },
       transcript,
       negotiated_by_model: connection ? `${connection.provider}:${connection.model}` : "default",

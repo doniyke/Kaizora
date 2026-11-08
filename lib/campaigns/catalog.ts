@@ -334,9 +334,6 @@ export const DELIVERABLE_STATUS: Record<DeliverableStatus, { label: string }> = 
 /** How long a picked creator has to confirm before the brand can move on. */
 export const CREATOR_RESPONSE_HOURS = 48;
 
-/** KAIZORA's fee on top of the creator's price, unless platform_settings says otherwise. */
-export const DEFAULT_CAMPAIGN_FEE_PERCENT = 10;
-
 export function formatUsd(cents: number | null | undefined): string {
   const value = Number(cents ?? 0) / 100;
   return new Intl.NumberFormat("en-US", {

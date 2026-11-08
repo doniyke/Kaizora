@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
-import { NICHES, PLATFORMS, RATE_KEYS, type Platform, type RateKey } from "@/lib/campaigns/catalog";
+import type { AssetMedia } from "@/lib/assetMedia";
+import { formatUsd, NICHES, PLATFORMS, RATE_KEYS, type Platform, type RateKey } from "@/lib/campaigns/catalog";
+import { feeFor } from "@/lib/campaigns/pricing";
 import { getStripePayoutStatus, type StripePayoutStatus } from "@/lib/stripePayout";
 import { CREATOR_LEVELS, LEVEL_ORDER } from "@/lib/campaigns/reputation";
 import {
+  AssetTile,
   CreatorCard,
   inputClass,
   LevelBadge,
@@ -42,7 +45,7 @@ interface PortfolioOption {
   id: string;
   title: string;
   content_type: string;
-  image_url: string | null;
+  media: AssetMedia;
 }
 
 const BLANK: Profile = {
@@ -77,14 +80,16 @@ export default function CampaignProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [feePercent, setFeePercent] = useState(0);
 
   useEffect(() => {
-    agencyFetch<{ profile: Profile | null; card: CreatorCardData | null; portfolio_options: PortfolioOption[] }>("/api/creator/campaign-profile")
+    agencyFetch<{ profile: Profile | null; card: CreatorCardData | null; fee_percent: number; portfolio_options: PortfolioOption[] }>("/api/creator/campaign-profile")
       .then((data) => {
         const loaded = { ...BLANK, ...(data.profile ?? {}) };
         setProfile(loaded);
         setCard(data.card);
         setOptions(data.portfolio_options);
+        setFeePercent(data.fee_percent);
         setRates(Object.fromEntries(Object.entries(loaded.rates).map(([key, cents]) => [key, String((cents ?? 0) / 100)])));
         setMinimum(loaded.minimum_cents ? String(loaded.minimum_cents / 100) : "");
         setLanguages(loaded.languages.join(", "));
@@ -266,7 +271,7 @@ export default function CampaignProfilePage() {
 
           <Panel
             title="Rates and your agent"
-            description="Per piece, in US dollars, for organic use over three months. Your agent adds the usual usage fees when a brand wants paid ads, longer terms or exclusivity, and a rush fee when the due date is tighter than your turnaround."
+            description={`Set your price per piece for each kind of work you offer, once. Your agent prices every brief from these. Each price is for organic use over three months: your agent adds to it when a brand wants paid ads, longer terms or exclusivity, and when the due date is tighter than your turnaround. KAIZORA's ${feePercent}% fee comes out of the price the brand pays.`}
           >
             <div className="grid gap-3 md:grid-cols-2">
               {(Object.keys(RATE_KEYS) as RateKey[]).map((key) => (
@@ -285,6 +290,11 @@ export default function CampaignProfilePage() {
                     placeholder="Leave empty if you don't offer it"
                   />
                   <span className="mt-1 block text-[11px] text-gray-500">{RATE_KEYS[key].hint}</span>
+                  {Number(rates[key]) > 0 && feePercent > 0 && (
+                    <span className="mt-0.5 block text-[11px] text-gray-400">
+                      You receive {formatUsd(Math.round(Number(rates[key]) * 100) - feeFor(Math.round(Number(rates[key]) * 100), feePercent))} per piece after the fee
+                    </span>
+                  )}
                 </label>
               ))}
               <label className="text-sm">
@@ -331,12 +341,7 @@ export default function CampaignProfilePage() {
                       title={option.title}
                       className={`relative aspect-square overflow-hidden rounded-xl border ${chosen ? "border-red-500 ring-2 ring-red-500/40" : "border-white/10"}`}
                     >
-                      {option.image_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={option.image_url} alt={option.title} className="h-full w-full object-cover" loading="lazy" />
-                      ) : (
-                        <span className="flex h-full items-center justify-center text-[10px] text-gray-500">{option.content_type}</span>
-                      )}
+                      <AssetTile media={option.media} title={option.title} label={option.content_type} />
                       {chosen && <span className="absolute right-1 top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">✓</span>}
                     </button>
                   );

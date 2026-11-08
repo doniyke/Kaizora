@@ -19,6 +19,7 @@ import { libraryObjectPath } from "@/lib/agency/media";
 import { registerLibraryFile } from "@/lib/agency/ingest";
 import { copyObject, LIBRARY_BUCKET } from "@/lib/agency/storage";
 import { formatUsd, rightsSummary } from "@/lib/campaigns/catalog";
+import { creatorReceives } from "@/lib/campaigns/pricing";
 import {
   DELIVERIES_BUCKET,
   listDeliverables,
@@ -236,7 +237,7 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
       campaignId: campaign.id,
       title: `${campaign.name}: final cut approved`,
       body: payment
-        ? `The brand approved everything. ${formatUsd(payment.price_cents)} is on its way to you.`
+        ? `The brand approved everything. ${formatUsd(creatorReceives(payment))} is on its way to you.`
         : "The brand approved everything.",
       link: creatorJobLink(campaign.id),
       email: { subject: `Approved: ${campaign.name}`, action: "Open the job" },

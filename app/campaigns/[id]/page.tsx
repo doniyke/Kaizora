@@ -88,11 +88,8 @@ interface Quote {
   status_label: string;
   match_score: number;
   match_reasons: string[];
-  price_cents: number | null;
-  fee_cents: number | null;
   total_cents: number | null;
   counter_cents: number | null;
-  counter_total_cents: number | null;
   transcript: TranscriptLine[];
   expires_at: string | null;
   creator: CreatorCardData | null;
@@ -141,13 +138,10 @@ interface CampaignView {
     created_at: string;
   };
   brand: { name: string } | null;
-  fee_percent: number;
   quotes: Quote[];
   creator: CreatorCardData | null;
   deliverables: Deliverable[];
   payment: {
-    price_cents: number;
-    fee_cents: number;
     total_cents: number;
     status: string;
     payout_status: string;
@@ -311,7 +305,7 @@ export default function CampaignPage() {
           <Panel title="Details">
             <dl className="space-y-2 text-sm">
               <Row label="Goal" value={GOALS[campaign.goal]?.label ?? campaign.goal} />
-              <Row label="Budget" value={`${money(campaign.budget_cents)} (fee included)`} />
+              <Row label="Budget" value={money(campaign.budget_cents)} />
               <Row label="Due" value={campaign.due_date ?? "No date set"} />
               <Row label="Rights" value={campaign.rights_summary} />
               <Row label="Changes included" value={`${campaign.revisions_included} round${campaign.revisions_included === 1 ? "" : "s"}`} />
@@ -351,8 +345,6 @@ export default function CampaignPage() {
           {view.payment && (
             <Panel title="Payment">
               <dl className="space-y-2 text-sm">
-                <Row label="Creator" value={money(view.payment.price_cents)} />
-                <Row label="KAIZORA fee" value={money(view.payment.fee_cents)} />
                 <Row label="You paid" value={money(view.payment.total_cents)} />
                 <Row
                   label="Status"
@@ -644,7 +636,7 @@ function CreatorsSection({
   return (
     <Panel
       title="Pick a creator"
-      description="Each price was agreed by the creator's agent within their own rates. You pay it plus KAIZORA's fee; the creator is paid when you approve the final cut."
+      description="Each price was agreed by the creator's agent within their own rates. That price is all you pay; the creator is paid when you approve the final cut."
       actions={
         campaign.status === "choosing" ? (
           <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" }), "Looking for more creators.")}>
@@ -667,18 +659,11 @@ function CreatorsSection({
                   <div className="space-y-3">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-xs text-gray-400">Fit {quote.match_score}/100</span>
-                      {quote.total_cents != null && (
+                      {quote.total_cents != null && <span className="text-lg text-white">{money(quote.total_cents)}</span>}
+                      {quote.status === "over_budget" && quote.counter_cents != null && (
                         <span className="text-right">
-                          <span className="block text-lg text-white">{money(quote.total_cents)}</span>
-                          <span className="block text-[11px] text-gray-500">
-                            {money(quote.price_cents)} + {money(quote.fee_cents)} fee
-                          </span>
-                        </span>
-                      )}
-                      {quote.status === "over_budget" && quote.counter_total_cents != null && (
-                        <span className="text-right">
-                          <span className="block text-lg text-amber-200">{money(quote.counter_total_cents)}</span>
-                          <span className="block text-[11px] text-gray-500">their lowest, fee included</span>
+                          <span className="block text-lg text-amber-200">{money(quote.counter_cents)}</span>
+                          <span className="block text-[11px] text-gray-500">their lowest</span>
                         </span>
                       )}
                     </div>

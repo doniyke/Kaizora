@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { campaignFeePercent, loadOwnedCampaign } from "@/lib/campaigns/data";
+import { loadOwnedCampaign } from "@/lib/campaigns/data";
 import { errorResponse, notFound, readBody, requireUser, validId } from "@/lib/campaigns/http";
 import { editCampaign } from "@/lib/campaigns/manage";
 import { brandCampaignView } from "@/lib/campaigns/views";
@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: Params) {
   try {
     const campaign = await loadOwnedCampaign(caller.userId, id);
     if (!campaign) return notFound("Campaign not found.");
-    return NextResponse.json(await brandCampaignView(campaign, await campaignFeePercent()));
+    return NextResponse.json(await brandCampaignView(campaign));
   } catch (error) {
     return errorResponse(error, "load campaign");
   }
@@ -32,7 +32,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (!campaign) return notFound("Campaign not found.");
     await editCampaign(campaign, await readBody(req));
     const updated = await loadOwnedCampaign(caller.userId, id);
-    return NextResponse.json(await brandCampaignView(updated!, await campaignFeePercent()));
+    return NextResponse.json(await brandCampaignView(updated!));
   } catch (error) {
     return errorResponse(error, "edit campaign");
   }
