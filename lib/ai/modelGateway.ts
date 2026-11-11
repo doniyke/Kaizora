@@ -11,6 +11,8 @@
 // parse with extractJsonObject — a prompt instruction works on every model an
 // enterprise might pick, where provider-specific JSON modes do not.
 
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI, { AzureOpenAI } from "openai";
 import type { Part } from "@google/generative-ai";
@@ -31,7 +33,7 @@ export const MODEL_PROVIDERS: Record<
   ModelProvider,
   { label: string; modelPlaceholder: string; needsBaseUrl: boolean }
 > = {
-  gemini: { label: "Google Gemini (your key)", modelPlaceholder: "gemini-3.1-pro-preview", needsBaseUrl: false },
+  gemini: { label: "Google Gemini (your key)", modelPlaceholder: "gemini-4-argon", needsBaseUrl: false },
   openai: { label: "OpenAI", modelPlaceholder: "gpt-5", needsBaseUrl: false },
   anthropic: { label: "Anthropic Claude", modelPlaceholder: "claude-opus-5-5", needsBaseUrl: false },
   azure_openai: { label: "Azure OpenAI", modelPlaceholder: "your-deployment-name", needsBaseUrl: true },
@@ -44,8 +46,8 @@ export function isModelProvider(value: unknown): value is ModelProvider {
 
 /** The default route's models. Overridable per environment without a deploy of code. */
 export const DEFAULT_GEMINI_MODELS = {
-  fast: process.env.KAIZORA_LIBRARY_FAST_MODEL || "gemini-3-flash-preview",
-  deep: process.env.KAIZORA_LIBRARY_DEEP_MODEL || "gemini-3.1-pro-preview",
+  fast: AI_MODELS.flash,
+  deep: AI_MODELS.pro,
 };
 
 export interface MediaPart {
@@ -118,8 +120,8 @@ export async function loadModelConnection(ownerId: string): Promise<ModelConnect
 }
 
 /** Which model a call will actually use — recorded next to every result. */
-export function describeRoute(connection: ModelConnection | null, tier: "fast" | "deep" = "fast"): string {
-  if (!connection) return DEFAULT_GEMINI_MODELS[tier];
+export async function describeRoute(connection: ModelConnection | null, tier: "fast" | "deep" = "fast"): Promise<string> {
+  if (!connection) return resolveModel(DEFAULT_GEMINI_MODELS[tier]);
   return `${connection.provider}:${connection.model}`;
 }
 
@@ -175,7 +177,8 @@ async function generateWithGemini(
       generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
     });
     void logGeminiUsage(result, { feature: request.feature, model, userId: request.userId });
-    return { text: result.response.text(), provider, model };
+    const used = (result as { __modelUsed?: string }).__modelUsed ?? (await resolveModel(model));
+    return { text: result.response.text(), provider, model: used };
   } catch (error) {
     const status = Number((error as { status?: number })?.status);
     if (status === 400 || status === 401 || status === 403 || status === 404) {

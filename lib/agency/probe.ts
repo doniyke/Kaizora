@@ -415,9 +415,10 @@ export async function videoFrames(
   durationSeconds: number,
   count: number,
   width = 768,
+  bucket?: string,
 ): Promise<Array<{ seconds: number; jpeg: Buffer }>> {
   ensureMediaTooling();
-  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS);
+  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS, bucket);
   const frames: Array<{ seconds: number; jpeg: Buffer }> = [];
   for (let i = 1; i <= count; i += 1) {
     const seconds = (durationSeconds * i) / (count + 1);
@@ -427,9 +428,13 @@ export async function videoFrames(
   return frames;
 }
 
-export async function videoThumbnail(storagePath: string, durationSeconds: number | null): Promise<Buffer | null> {
+export async function videoThumbnail(
+  storagePath: string,
+  durationSeconds: number | null,
+  bucket?: string,
+): Promise<Buffer | null> {
   ensureMediaTooling();
-  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS);
+  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS, bucket);
   const at = durationSeconds ? Math.min(1, durationSeconds * 0.1) : 0;
   const frame = await frameAt(url, at, 1280).catch(() => null);
   return frame ? thumbnailFromImage(frame) : null;
@@ -444,9 +449,9 @@ const LOUDNESS_MAX_SECONDS = 600;
  * Integrated loudness (LUFS) and true peak (dBTP) of the first audio track,
  * via ffmpeg's EBU R128 meter. Null when there's no audio or it can't be read.
  */
-export async function measureLoudness(storagePath: string): Promise<LoudnessMeasurement | null> {
+export async function measureLoudness(storagePath: string, bucket?: string): Promise<LoudnessMeasurement | null> {
   ensureMediaTooling();
-  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS);
+  const url = await signedUrl(storagePath, WORKER_URL_TTL_SECONDS, bucket);
   const result = await run(
     MEDIA_TOOL_PATHS.ffmpeg,
     ["-nostats", "-hide_banner", "-t", String(LOUDNESS_MAX_SECONDS), "-i", url, "-map", "0:a:0", "-vn",
@@ -477,7 +482,8 @@ function repairTimeout(durationSeconds: number | null): number {
   return Math.max(10 * 60_000, (durationSeconds ?? 0) * 4 * 1000);
 }
 
-async function ffmpegToFile(args: string[], timeoutMs: number): Promise<void> {
+/** Run ffmpeg to completion (writing its own output file), reading any storage URL through the relay. */
+export async function ffmpegToFile(args: string[], timeoutMs: number): Promise<void> {
   ensureMediaTooling();
   const result = await run(MEDIA_TOOL_PATHS.ffmpeg, args, { timeoutMs, maxStdout: 1024 });
   if (result.code !== 0 || result.timedOut) {

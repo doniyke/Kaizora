@@ -7,10 +7,11 @@
 // never changes the plan, generates or spends. Pure (no server imports).
 import { z } from "zod";
 import { QUALITY_TIERS } from "./modelCatalog.ts";
+import { AI_MODELS } from "../ai/modelTiers.ts";
 
 export const AGENT_CHAT_ACTION_KEY = "remix_project_agent_chat";
 /** The model the classic studio's assistant already uses. */
-export const AGENT_CHAT_MODEL = "gemini-3.1-flash-lite";
+export const AGENT_CHAT_MODEL = AI_MODELS.lite;
 
 export const MAX_MESSAGE_CHARS = 2000;
 /** The highest auto-spend limit a creator can choose per request. */

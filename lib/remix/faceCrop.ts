@@ -4,10 +4,11 @@
 import sharp from "sharp";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { FACE_BOX_PROMPT, FACE_CROP_SIZE, faceCropRect, parseFaceBox } from "@/lib/remix/faceCropRules";
 
 /** Finding a box is simple work: the small, fast model does it. */
-const FACE_BOX_MODEL = "gemini-3.1-flash-lite";
+const FACE_BOX_MODEL = AI_MODELS.lite;
 
 export async function faceCloseUp(image: Buffer, feature = "remix_face_crop"): Promise<Buffer | null> {
   try {

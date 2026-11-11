@@ -1,5 +1,7 @@
 // app/api/decision-layer-audio/evaluate/route.ts
 // KAIZORA Audio Intelligence — evaluation endpoint
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 
 import Replicate from "replicate";
@@ -341,7 +343,7 @@ export async function POST(req: NextRequest) {
             debug: {
               api: {
                 provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                models: ["gemini-3.1-pro-preview"],
+                models: [await resolveModel(AI_MODELS.pro)],
                 keys: [
                   {
                     label: GOOGLE_AI_KEY_LABEL,
@@ -380,7 +382,7 @@ export async function POST(req: NextRequest) {
               debug: {
                 api: {
                   provider: `${GOOGLE_AI_DEBUG_LABEL} + Replicate`,
-                  models: ["gemini-3.1-pro-preview"],
+                  models: [await resolveModel(AI_MODELS.pro)],
                   keys: [
                     {
                       label: GOOGLE_AI_KEY_LABEL,

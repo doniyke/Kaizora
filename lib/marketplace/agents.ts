@@ -5,9 +5,10 @@
 import { z } from "zod";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { briefSchema, CREATOR_CATEGORIES, parseBriefs, type Brief, type Intake } from "@/lib/marketplace/rules";
 
-const AGENT_MODEL = "gemini-3-flash-preview";
+const AGENT_MODEL = AI_MODELS.flash;
 
 async function ask(prompt: string, feature: string, json: boolean, maxOutputTokens = 4000): Promise<string> {
   const model = getGoogleAiClient().getGenerativeModel({ model: AGENT_MODEL });

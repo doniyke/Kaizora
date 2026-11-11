@@ -1,3 +1,5 @@
+import { resolveModel } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import {
   disableGeminiFallback,
   GoogleGenerativeAI,
@@ -15,7 +17,7 @@ import {
   parseFrameNoteLines,
 } from "@/lib/decisionLayerFrameNotes";
 const genai = getGoogleAiClient();
-const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
+const DECISION_LAYER_PRIMARY_MODEL = AI_MODELS.pro;
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
 const DECISION_LAYER_PERSONA = `You are the KAIZORA Decision Layer, an expert AI creative evaluation and strategy system.
 Your role is not to generate content. Your role is to analyze, critique, and guide AI-generated creative work.
@@ -1435,7 +1437,7 @@ reasoning: `${painPoint} Overall readiness: ${overall}%.`,
       fileCount: 1,
       resolution: "auto-detected",
       framesAnalyzed: frames.length,
-      modelUsed: DECISION_LAYER_PRIMARY_MODEL,
+      modelUsed: await resolveModel(DECISION_LAYER_PRIMARY_MODEL),
       analysisTimestamp: new Date().toISOString(),
       signalsSummary: `${frames.length} frames from ${durationSeconds.toFixed(1)}s video`,
     },

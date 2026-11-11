@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
@@ -6,7 +7,7 @@ import { autoOptimizeBundleAfterCreate } from "@/lib/ai/bundleSearchOptimization
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 
 const genAI = getGoogleAiClient();
-const model = genAI.getGenerativeModel({ model: "gemini-3.1-pro-preview" });
+const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 export async function POST(req: NextRequest) {
   try {
@@ -102,7 +103,7 @@ Rules:
           generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
         });
 
-        logGeminiUsage(res, { feature: "bundles_auto_create", model: "gemini-3.1-pro-preview" });
+        logGeminiUsage(res, { feature: "bundles_auto_create", model: AI_MODELS.pro });
         const content = res.response.text();
         if (!content) continue;
 

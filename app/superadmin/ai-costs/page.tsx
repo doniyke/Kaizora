@@ -1,5 +1,6 @@
 "use client";
 
+import { modelLabel, PRICED_MODELS, priceSummary } from "@/lib/ai/modelPricing";
 import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import ReactEChartsCore from "echarts-for-react/lib/core";
@@ -115,12 +116,17 @@ function pageForFeature(feature: string): string {
 
 type ProviderKey = "gemini" | "vertex" | "fal" | "replicate" | "elevenlabs";
 
+const GEMINI_COLORS = ["#8b5cf6", "#a78bfa", "#7c3aed", "#c4b5fd", "#6d28d9", "#ddd6fe"];
+const VERTEX_COLORS = ["#0ea5e9", "#38bdf8", "#0284c7", "#7dd3fc", "#0369a1", "#bae6fd"];
+
 const MODEL_LABELS: Record<string, { name: string; provider: ProviderKey; color: string }> = {
   // Gemini
-  "gemini-3.1-flash-lite": { name: "Gemini 3.1 Flash Lite", provider: "gemini", color: "#8b5cf6" },
-  "gemini-3.1-pro-preview": { name: "Gemini 3.1 Pro Preview", provider: "gemini", color: "#a78bfa" },
-  "vertex:gemini-3.1-flash-lite": { name: "Vertex Gemini 3.1 Flash Lite", provider: "vertex", color: "#0ea5e9" },
-  "vertex:gemini-3.1-pro-preview": { name: "Vertex Gemini 3.1 Pro Preview", provider: "vertex", color: "#38bdf8" },
+  ...Object.fromEntries(
+    PRICED_MODELS.flatMap((model, index) => [
+      [model, { name: modelLabel(model), provider: "gemini" as const, color: GEMINI_COLORS[index % GEMINI_COLORS.length] }],
+      [`vertex:${model}`, { name: `Vertex ${modelLabel(model)}`, provider: "vertex" as const, color: VERTEX_COLORS[index % VERTEX_COLORS.length] }],
+    ]),
+  ),
   // ElevenLabs
   "eleven_multilingual_v2": { name: "Eleven Multilingual v2", provider: "elevenlabs", color: "#22d3ee" },
   // Fal.ai
@@ -210,10 +216,12 @@ const PROVIDER_DASHBOARDS: Record<string, string> = {
 interface ModelPriceInfo { price: string; unit: string }
 const MODEL_PRICE_INFO: Record<string, ModelPriceInfo> = {
   // Gemini (per-token billing)
-  "gemini-3.1-flash-lite": { price: "$0.075 / $0.30", unit: "per 1M input / output tokens" },
-  "gemini-3.1-pro-preview": { price: "$1.25 / $10", unit: "per 1M input / output tokens" },
-  "vertex:gemini-3.1-flash-lite": { price: "$0.075 / $0.30", unit: "per 1M input / output tokens" },
-  "vertex:gemini-3.1-pro-preview": { price: "$1.25 / $10", unit: "per 1M input / output tokens" },
+  ...Object.fromEntries(
+    PRICED_MODELS.flatMap((model) => {
+      const info = { price: priceSummary(model) ?? "", unit: "per 1M input / output tokens" };
+      return [[model, info], [`vertex:${model}`, info]];
+    }),
+  ),
   // ElevenLabs
   "eleven_multilingual_v2": { price: "$0.10", unit: "per 1K characters" },
   // Fal.ai

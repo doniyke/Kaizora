@@ -1073,6 +1073,34 @@ export async function sendPaymentFailedEmail(params: {
 // Agency Library access granted
 // ─────────────────────────────────────────────────────────────
 
+/** One shape for every campaign moment that needs someone to act. */
+export async function sendCampaignEmail(params: {
+  to: string;
+  subject: string;
+  heading: string;
+  body: string;
+  actionLabel: string;
+  actionUrl: string;
+}): Promise<void> {
+  const paragraphs = params.body
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p style="color:#444;font-size:14px;">${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+
+  const body = `
+    <h2 style="font-weight:400;font-size:20px;margin-bottom:8px;">${escapeHtml(params.heading)}</h2>
+    ${paragraphs}
+    <a class="btn" href="${escapeHtml(params.actionUrl)}">${escapeHtml(params.actionLabel)}</a>
+  `;
+
+  await safeSend({
+    to: params.to,
+    subject: params.subject,
+    html: layout({ subtitle: "Campaigns", bodyHtml: body }),
+    logLabel: `campaign: ${params.subject}`,
+  });
+}
+
 export async function sendAgencyAccessGrantedEmail(params: {
   to: string;
   organizationName: string | null;

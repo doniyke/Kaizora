@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import AssetsTableSkeleton from "@/app/components/AssetsTableSkeleton";
+import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
 
 import {
   User,
@@ -172,12 +173,18 @@ export default function UserDetailPage() {
 
       const { data: creditsData } = await supabase
         .from("user_credits")
-        .select("balance, total_purchased, total_spent")
+        .select(`${CREDIT_BUCKET_COLUMNS}, total_purchased, total_spent`)
         .eq("user_id", userId)
         .single();
 
       if (creditsData) {
-        setCredits(creditsData);
+        setCredits({
+          // What the user can spend: welcome credits past their expiry date
+          // don't count, even before the nightly sweep zeroes them.
+          balance: getCreditBuckets(creditsData).totalBalance,
+          total_purchased: creditsData.total_purchased ?? 0,
+          total_spent: creditsData.total_spent ?? 0,
+        });
       }
 
       // Credit transactions

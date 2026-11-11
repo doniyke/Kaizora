@@ -1,4 +1,6 @@
 // app/api/decision-layer/analyze/image-analysis.ts
+import { withRealModels } from "@/lib/ai/modelSettings";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { disableGeminiFallback, GoogleGenerativeAI, THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { getGoogleAiProviderLabel } from "@/lib/ai/provider";
@@ -6,8 +8,8 @@ import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import type { FrameNote } from "@/lib/decisionLayerEvaluation";
 import { normalizeFrameNotes } from "@/lib/decisionLayerFrameNotes";
 const genai = getGoogleAiClient();
-const DECISION_LAYER_PRIMARY_MODEL = "gemini-3.1-pro-preview";
-const DECISION_LAYER_FAST_MODEL = "gemini-3.1-flash-lite";
+const DECISION_LAYER_PRIMARY_MODEL = AI_MODELS.pro;
+const DECISION_LAYER_FAST_MODEL = AI_MODELS.lite;
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
 const AI_PROVIDER_LABEL = getGoogleAiProviderLabel();
 export type ImageAnalysisMode = "fast" | "full";
@@ -368,7 +370,7 @@ function buildContextSection(creatorContext?: CreatorContext) {
     : "";
 }
 
-function buildImageAnalysisResult({
+async function buildImageAnalysisResult({
   geminiAnalysis,
   readinessScore,
   coachingRoadmap,
@@ -390,7 +392,7 @@ function buildImageAnalysisResult({
   clientSignals?: any | null;
   callModelTrail: string[];
   statusLog: string[];
-}): ImageAnalysisResult {
+}): Promise<ImageAnalysisResult> {
   let overallQuality:
     | "exceptional"
     | "professional"
@@ -582,12 +584,12 @@ function buildImageAnalysisResult({
         ? `${clientSignals.width}×${clientSignals.height}`
         : "auto-detected",
       framesAnalyzed: 1,
-      modelUsed: callModelTrail.join(" -> "),
+      modelUsed: await withRealModels(callModelTrail.join(" -> ")),
       analysisTimestamp: new Date().toISOString(),
       signalsSummary: clientSignals
         ? `${clientSignals.resolutionLabel} ${clientSignals.orientation} image, ${clientSignals.lightingMood}, ${clientSignals.colorMood}`
         : "No client signals",
-      statusLog,
+      statusLog: await Promise.all(statusLog.map(withRealModels)),
     },
     closingQuestion:
       coachingData.closingQuestion ||
@@ -1626,17 +1628,14 @@ const pricingTiers = shouldShowPricing ? [
         ? `${clientSignals.width}×${clientSignals.height}`
         : "auto-detected",
       framesAnalyzed: 1,
-      modelUsed: [
-        call1ModelUsed,
-        call2ModelUsed,
-        DECISION_LAYER_PRIMARY_MODEL,
-        call3ModelUsed,
-      ].join(" -> "),
+      modelUsed: await withRealModels(
+        [call1ModelUsed, call2ModelUsed, DECISION_LAYER_PRIMARY_MODEL, call3ModelUsed].join(" -> "),
+      ),
       analysisTimestamp: new Date().toISOString(),
       signalsSummary: clientSignals
         ? `${clientSignals.resolutionLabel} ${clientSignals.orientation} image, ${clientSignals.lightingMood}, ${clientSignals.colorMood}`
         : "No client signals",
-      statusLog,
+      statusLog: await Promise.all(statusLog.map(withRealModels)),
    },
     closingQuestion: coachingData.closingQuestion || "Which of the quick wins do you want to tackle first?",
     fallbackEvaluation: {

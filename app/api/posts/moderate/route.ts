@@ -118,23 +118,32 @@ export async function POST(req: NextRequest) {
         }
         await supabaseAdmin.from("posts").delete().eq("id", post_id);
       } else {
-        // Hide and send to admin for review.
+        // Reject a clear brand or copyright violation; hide the rest for review.
         await supabaseAdmin
           .from("posts")
           .update({
             is_public: false,
-            moderation_status:
-              result.severity === "high" ? "flagged_high" : "flagged_medium",
+            moderation_status: result.rejected
+              ? "removed"
+              : result.severity === "high"
+                ? "flagged_high"
+                : "flagged_medium",
           })
           .eq("id", post_id);
 
         await supabaseAdmin.from("content_flags").insert({
           post_id,
           source: "ai_scan",
-          status: "pending",
+          status: result.rejected ? "removed" : "pending",
           severity: result.severity,
           categories: result.scores,
           ai_explanation: result.explanation,
+          ...(result.rejected
+            ? {
+                reviewed_at: new Date().toISOString(),
+                admin_note: `Rejected automatically by AI moderation (${result.scanned})`,
+              }
+            : {}),
         });
       }
 
@@ -175,7 +184,10 @@ export async function POST(req: NextRequest) {
               to: email,
               assetTitle: post.title || "Untitled",
               source: "ai_scan",
-              reason: "Our AI detected possible policy violations",
+              reason:
+                result.scanned === "unavailable"
+                  ? "Our automatic check couldn't finish, so an admin will review it"
+                  : "Our AI detected possible policy violations",
             }),
           );
         }

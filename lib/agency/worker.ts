@@ -26,6 +26,12 @@ import {
   type LibraryJobKind,
 } from "@/lib/agency/jobs";
 import { withTimeout } from "@/lib/agency/timeouts";
+import { runBriefJob, runMatchJob } from "@/lib/campaigns/agents";
+import { runPreviewJob } from "@/lib/campaigns/deliveries";
+import { runPostJob } from "@/lib/campaigns/posts";
+import { runReleaseJob } from "@/lib/campaigns/release";
+import { runStorefrontJob } from "@/lib/campaigns/storefront";
+import { campaignJobFailed, scheduleCampaignSweep } from "@/lib/campaigns/sweep";
 
 const HANDLERS: Record<LibraryJobKind, (job: LibraryJob) => Promise<Record<string, unknown>>> = {
   ingest_upload: runIngestUpload,
@@ -35,6 +41,12 @@ const HANDLERS: Record<LibraryJobKind, (job: LibraryJob) => Promise<Record<strin
   analyze: runAnalyze,
   audit: runAudit,
   auto_list: runAutoList,
+  campaign_brief: runBriefJob,
+  campaign_match: runMatchJob,
+  campaign_preview: runPreviewJob,
+  campaign_release: runReleaseJob,
+  campaign_storefront: runStorefrontJob,
+  campaign_post: runPostJob,
 };
 
 // One server process runs at most this many jobs at once, however many
@@ -49,11 +61,15 @@ const HEARTBEAT_MS = 30_000;
 // jobs can rightly run for hours on a large library, so they have no limit.
 const JOB_TIME_LIMIT_MS: Partial<Record<LibraryJobKind, number>> = {
   analyze: 20 * 60_000,
+  campaign_brief: 10 * 60_000,
+  campaign_match: 10 * 60_000,
+  campaign_storefront: 15 * 60_000,
 };
 
 export interface WorkerSummary {
   worker: string;
   auditsQueued: number;
+  campaignSweep?: Record<string, number>;
   claimed: number;
   done: number;
   retrying: number;
@@ -91,6 +107,8 @@ async function recordFinalFailure(job: LibraryJob, error: unknown): Promise<void
       break;
     case "audit":
       break;
+    default:
+      await campaignJobFailed(job, message);
   }
 }
 
@@ -159,6 +177,10 @@ export async function runLibraryWorker(options: {
     summary.auditsQueued = await scheduleAuditSweep().catch((error) => {
       console.error("[agency/worker] audit sweep failed", error);
       return 0;
+    });
+    summary.campaignSweep = await scheduleCampaignSweep().catch((error) => {
+      console.error("[agency/worker] campaign sweep failed", error);
+      return {};
     });
   }
 

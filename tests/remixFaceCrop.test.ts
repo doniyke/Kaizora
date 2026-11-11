@@ -51,7 +51,7 @@ test("the check compares faces at the same scale", () => {
   assert.doesNotMatch(checks.buildVisualCheckPrompt([{ element: "face", referenceImage: 1 }], 2), /close-ups/, "no crops, no line");
   const c = read("../lib/remix/consistency.ts");
   assert.match(c, /const faceRef = checkable\.find\(\(e\) => FACE_ELEMENTS\.includes\(e\)\);/);
-  assert.match(read("../lib/remix/faceCrop.ts"), /const FACE_BOX_MODEL = "gemini-3\.1-flash-lite";/, "the small model finds the box");
+  assert.match(read("../lib/remix/faceCrop.ts"), /const FACE_BOX_MODEL = AI_MODELS\.lite;/, "the small model finds the box");
 });
 
 test("an edit is retried only for the people and products put in", () => {

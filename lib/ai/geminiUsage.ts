@@ -12,7 +12,7 @@
 //     id uuid primary key default gen_random_uuid(),
 //     user_id uuid,                       -- nullable: some calls have no user (cron/agents)
 //     feature text not null,              -- e.g. 'moderation' | 'decision_layer_image' | 'pricing_agent'
-//     model text not null,                -- e.g. 'gemini-3.1-pro-preview' | 'gemini-3.1-flash-lite'
+//     model text not null,                -- the model that ran, e.g. 'gemini-4-argon'
 //     input_tokens int not null default 0,
 //     output_tokens int not null default 0,
 //     total_tokens int not null default 0,
@@ -29,80 +29,8 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { serverLog } from "@/lib/debugLogs";
 import { getGeminiTrace } from "@/lib/ai/gemini";
 import { logVertexUsage } from "@/lib/ai/vertexUsage";
-
-// ── Per-model pricing (USD per 1,000,000 tokens) ──────────────────────────────
-// UPDATE THESE in one place if Google changes preview pricing.
-// Unknown models fall back to DEFAULT_PRICE so cost is still estimated.
-//
-// To match Google's real billing we price each token component separately:
-//   - inputText  : fresh (non-cached) text/image/video prompt tokens
-//   - inputAudio : fresh audio prompt tokens (billed higher than text)
-//   - cachedInput: cached-context prompt tokens (billed much cheaper)
-//   - output     : output tokens — INCLUDING reasoning/"thinking" tokens
-//   - highThreshold/highInput*/highOutput: the >200k-token prompt tier (Pro only)
-interface ModelPrice {
-  inputText: number;
-  inputAudio: number;
-  cachedInput: number;
-  output: number;
-  // Long-context tier (prompts above `highThreshold` tokens). Infinity = no tier.
-  highThreshold: number;
-  highInputText: number;
-  highInputAudio: number;
-  highCachedInput: number;
-  highOutput: number;
-}
-
-// Gemini 4 Argon — Standard tier. Source: aistudio.google.com/docs/pricing (checked 2026-11-04).
-// Introductory through 2026-11-30: input $2 / output $10 / cached $0.10; from 2026-12-01: $4 / $20 / $0.20.
-// Audio input is not priced separately; no long-context tier.
-const ARGON_INTRO_ENDS = Date.parse("2026-12-01T00:00:00Z");
-const argonPrice = (input: number, output: number, cached: number): ModelPrice => ({
-  inputText: input,
-  inputAudio: input,
-  cachedInput: cached,
-  output,
-  highThreshold: Infinity,
-  highInputText: input,
-  highInputAudio: input,
-  highCachedInput: cached,
-  highOutput: output,
-});
-const ARGON_INTRO = argonPrice(2, 10, 0.1);
-const ARGON_STANDARD = argonPrice(4, 20, 0.2);
-
-const PRICING: Record<string, ModelPrice> = {
-  // Gemini 3.1 Pro Preview — Standard tier. Source: ai.google.dev/pricing
-  // ≤200k: input $2 / output $12 / cached (context) $0.20
-  // >200k: input $4 / output $18
-  "gemini-3.1-pro-preview": {
-    inputText: 2.0,
-    inputAudio: 2.0,
-    cachedInput: 0.2,
-    output: 12.0,
-    highThreshold: 200_000,
-    highInputText: 4.0,
-    highInputAudio: 4.0,
-    highCachedInput: 0.4,
-    highOutput: 18.0,
-  },
-  // Gemini 3 Flash Preview — Standard paid tier. Source: ai.google.dev/pricing
-  // input (text/img/video) $0.50 · audio input $1.00 · output $3.00
-  // cached input ≈ $0.125 (¼ of input — verify against your invoice).
-  // No documented long-context price jump → highThreshold = Infinity.
-  "gemini-3.1-flash-lite": {
-    inputText: 0.5,
-    inputAudio: 1.0,
-    cachedInput: 0.125,
-    output: 3.0,
-    highThreshold: Infinity,
-    highInputText: 0.5,
-    highInputAudio: 1.0,
-    highCachedInput: 0.125,
-    highOutput: 3.0,
-  },
-};
-const DEFAULT_PRICE: ModelPrice = PRICING["gemini-3.1-pro-preview"];
+import { priceFor } from "@/lib/ai/modelPricing";
+import { resolveModel } from "@/lib/ai/modelSettings";
 
 export interface GeminiUsageMeta {
   feature: string;
@@ -152,7 +80,7 @@ function extractUsage(source: any): UsageBreakdown | null {
 
 // Exact-ish cost: prices each token component the way Google bills it.
 function estimateCost(model: string, u: UsageBreakdown): number {
-  const p = model === "gemini-4-argon" ? (Date.now() < ARGON_INTRO_ENDS ? ARGON_INTRO : ARGON_STANDARD) : PRICING[model] || DEFAULT_PRICE;
+  const p = priceFor(model);
   const useHigh = u.input > p.highThreshold;
   const rInputText = useHigh ? p.highInputText : p.inputText;
   const rInputAudio = useHigh ? p.highInputAudio : p.inputAudio;
@@ -197,7 +125,7 @@ export async function logGeminiUsage(
     const usage = extractUsage(source);
     if (!usage) return; // nothing to log
 
-    const resolvedModel = source?.__modelUsed || meta.model;
+    const resolvedModel = source?.__modelUsed || (await resolveModel(meta.model));
     const trace = getGeminiTrace(source);
     const cost_usd = estimateCost(resolvedModel, usage);
 

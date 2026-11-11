@@ -1,3 +1,4 @@
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
@@ -7,7 +8,7 @@ import { authorizeRemixSource } from "@/lib/remix/rights";
 import { FetchLimitError, fetchWithLimit, type LimitedDownload } from "@/lib/remix/safeFetch";
 
 const genAI = getGoogleAiClient();
-const MODEL = "gemini-3.1-pro-preview";
+const MODEL = AI_MODELS.pro;
 const MAX_REVERSE_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
