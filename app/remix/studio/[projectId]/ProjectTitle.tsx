@@ -36,7 +36,7 @@ export default function ProjectTitle({ title, onRename }: { title: string; onRen
         className="group flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-white/[0.06] transition-colors duration-200"
       >
         <h1 className="min-w-0 text-sm font-medium text-white truncate">{title}</h1>
-        <Pencil className="w-3 h-3 flex-shrink-0 text-gray-500 group-hover:text-gray-300" aria-hidden />
+        <Pencil className="w-3 h-3 flex-shrink-0 text-gray-400 group-hover:text-gray-200" aria-hidden />
       </button>
     );
   }
