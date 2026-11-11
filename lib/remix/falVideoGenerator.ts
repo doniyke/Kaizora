@@ -1,0 +1,452 @@
+import { fal } from "@fal-ai/client";
+import { logFalUsage } from "@/lib/ai/genUsage";
+import { PermanentRemixError } from "@/lib/remix/pipeline";
+import { buildRemixPrompt, type PromptStrategy } from "@/lib/remix/promptBuilder";
+import { directPrompt } from "@/lib/remix/promptDirector";
+import { estimateVideoCostUsd, routeVideoModels, type VideoModel } from "@/lib/remix/modelCatalog";
+import { runWithFallback } from "@/lib/remix/orchestrationRules";
+import { classifyProviderError } from "@/lib/remix/providerErrors";
+import { describeRejection } from "@/lib/remix/failureRules";
+import type { GenerationRequest, GenerationResult } from "@/lib/remix/generation";
+import { randomUUID } from "node:crypto";
+import { supabaseAdmin } from "@/lib/supabaseServer";
+import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
+import { storageFileUrl } from "@/lib/remix/storageUrls";
+import { joinVideos, lastVideoFrame, prepareEditClip, trimMedia } from "@/lib/remix/videoFrames";
+import { SHOT_MAX_SECONDS, planShots, referenceWindow, shotInstruction } from "@/lib/remix/longVideoRules";
+import { faceCloseUp } from "@/lib/remix/faceCrop";
+import {
+  KLING_AVATAR_ENDPOINT,
+  KLING_AVATAR_USD_PER_SECOND,
+  KLING_REFERENCE_ENDPOINT,
+  LIKENESS_REFUSAL,
+  buildAvatarInput,
+  buildKlingReferenceInput,
+  klingReferenceCostUsd,
+  talkingAvatarSource,
+} from "@/lib/remix/klingRules";
+import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
+import { VIDEO_EDIT_ENDPOINT, buildEditPlan, editCostUsd, editSource } from "@/lib/remix/videoEditRules";
+
+let configured = false;
+function ensureConfigured() {
+  if (!configured) {
+    fal.config({ credentials: process.env.FAL_AI_KEY! });
+    configured = true;
+  }
+}
+
+/** Stable per job + attempt (for models with a seed input), so a correction is a new take. */
+function seedFor(request: GenerationRequest): number {
+  const base = `${request.userId}:${request.blueprint.instruction}:video:${request.attempt}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i++) hash = (hash * 31 + base.charCodeAt(i)) | 0;
+  return Math.abs(hash) % 2_147_483_647;
+}
+
+/**
+ * Reference-driven video on fal: image references keep identity/product/style,
+ * video references drive motion, audio references drive sound and timing.
+ * Seedance 2.5 first; Seedance 2.0 takes over when 2.5 is down or refuses an
+ * input for its own limits (never after a content refusal).
+ */
+export async function falVideoGenerator(request: GenerationRequest): Promise<GenerationResult> {
+  const output = request.blueprint.output;
+  if (output.type !== "video") throw new PermanentRemixError("This blueprint is not a video remix.");
+  const videoOutput: VideoOutput = output;
+
+  const references = [...request.references].sort((a, b) => a.position - b.position);
+  const images = references.filter((r) => r.media === "image");
+  const videos = references.filter((r) => r.media === "video");
+  const audios = references.filter((r) => r.media === "audio");
+
+  // A source video is EDITED, not regenerated: only the requested changes, the rest stays the original.
+  // If the edit can't run, a new video is made instead: that is recorded (never silent, §8).
+  const fallbacks: string[] = [];
+  const source = editSource(references);
+  if (source) {
+    try {
+      return await editVideo(request, references, source);
+    } catch (error) {
+      // A refusal of the content is final; anything else (an outage, the source's format) falls back to generating.
+      if (error instanceof PermanentRemixError) throw error;
+      console.warn("[remix/video] edit unavailable, generating instead:", error instanceof Error ? error.message : error);
+      fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
+    }
+  }
+  const disclosed = (r: GenerationResult): GenerationResult =>
+    fallbacks.length ? { ...r, fallbackFrom: [...fallbacks, ...(r.fallbackFrom ?? [])] } : r;
+
+  // The prompt Seedance was given, reused by the Kling fallback.
+  let lastPrompt = "";
+  // A person's photo plus their (consented) voice, no video: a talking video with lip-sync (klingRules.ts).
+  const talking = talkingAvatarSource(references);
+  if (talking) {
+    try {
+      return await makeTalkingAvatar(request, talking.image.url, talking.voice.url);
+    } catch (error) {
+      if (error instanceof PermanentRemixError) throw error;
+      console.warn("[remix/video] avatar unavailable, generating instead:", error instanceof Error ? error.message : error);
+      fallbacks.push(TALKING_AVATAR_UNAVAILABLE);
+    }
+  }
+
+  try {
+    return disclosed(await generateWithSeedance());
+  } catch (error) {
+    // Seedance refuses realistic people (even AI-made ones): Kling makes it from the same references.
+    if (!(error instanceof PermanentRemixError) || !LIKENESS_REFUSAL.test(error.message) || !images.length) throw error;
+    console.warn("[remix/video] likeness refused, making it with Kling");
+    return disclosed(await makeWithKlingReference(request, references, lastPrompt));
+  }
+
+  async function generateWithSeedance(): Promise<GenerationResult> {
+  const output = videoOutput;
+  const route = routeVideoModels({
+    imageCount: images.length,
+    videoCount: videos.length,
+    audioCount: audios.length,
+    aspectRatio: output.aspectRatio,
+    resolution: output.resolution,
+    duration: output.duration,
+    videoSeconds: videos.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
+    audioSeconds: audios.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
+    quality: output.quality,
+  });
+  if (!route.ok) throw new PermanentRemixError(route.reason);
+
+  // Labels (@Image1/@Video1/@Audio1) follow the per-kind order the URLs are sent
+  // in, the same for every Seedance version, so one prompt serves the whole route.
+  const promptRefs = references.map((r) => ({ role: r.role, position: r.position, media: r.media, dna: r.dna as never }));
+  // Timed shots with camera moves lead the prompt; the rules are always appended whole.
+  const direction = await directPrompt(request.blueprint, promptRefs, "video");
+  const prompt = buildRemixPrompt(request.blueprint, promptRefs, request.strategy as PromptStrategy, "video", direction);
+  lastPrompt = prompt;
+
+  ensureConfigured();
+  type ShotInput = { prompt: string; imageUrls: string[]; videoUrls: string[]; audioUrls: string[]; seconds: number };
+  const generateShot = async (shot: ShotInput): Promise<Awaited<ReturnType<typeof generateShotOnce>> & { droppedAudio?: boolean }> => {
+    try {
+      return await generateShotOnce(shot);
+    } catch (error) {
+      // The model flags its own output as a copy of the uploaded song (it happens with the creator's own,
+      // even AI-made, tracks). One more take without sending the song; the song is laid over afterwards.
+      if (!(error instanceof PermanentRemixError) || !shot.audioUrls.length || !COPYRIGHT_REFUSAL.test(error.message)) throw error;
+      console.warn("[remix/video] song refused as a copy, retrying without sending it");
+      const run = await generateShotOnce({ ...shot, audioUrls: [], prompt: shot.prompt.replace(/@Audio\d+/g, "the music") });
+      return { ...run, droppedAudio: true };
+    }
+  };
+  const generateShotOnce = async (shot: ShotInput) => {
+    const callModel = async (model: VideoModel): Promise<string> => {
+      const res = await fal.subscribe(model.endpoint, { input: videoModelInput(model, shot, output, model.supportsSeed ? seedFor(request) : undefined) as never, logs: false });
+      const url = (res.data as { video?: { url?: string } } | undefined)?.video?.url;
+      // An empty answer is the provider's fault, so the next model may try.
+      if (!url) throw Object.assign(new Error(`${model.endpoint} returned no video.`), { status: 502 });
+      return url;
+    };
+    try {
+      // A short shot fits the backup model too, so long videos keep a fallback.
+      const models = shot.seconds === output.duration ? route.models : routeShotModels(shot.seconds, shot.videoUrls.length, shot.audioUrls.length);
+      return await runWithFallback(models, callModel);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (classifyProviderError(error) === "permanent") {
+        throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
+      }
+      throw new Error(`Video model temporarily unavailable: ${message}`);
+    }
+  };
+  const routeShotModels = (seconds: number, videoCount: number, audioCount: number) => {
+    const r = routeVideoModels({
+      imageCount: images.length + 1, videoCount, audioCount,
+      aspectRatio: output.aspectRatio, resolution: output.resolution, duration: seconds,
+      videoSeconds: Math.min(seconds, SHOT_MAX_SECONDS) * videoCount, audioSeconds: Math.min(seconds, SHOT_MAX_SECONDS) * audioCount,
+      quality: output.quality,
+    });
+    return r.ok ? r.models : route.models;
+  };
+
+  // One shot: as before. Longer: anchored shots, joined.
+  if (output.duration <= SHOT_MAX_SECONDS) {
+    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: videos.map((r) => r.url), audioUrls: audios.map((r) => r.url), seconds: output.duration });
+    void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
+    // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
+    const outputUrl = run.droppedAudio ? await layTrack(request.userId, run.result, audios[0].url, output.duration) : run.result;
+    return {
+      outputUrl,
+      provider: run.model.provider,
+      model: run.model.endpoint,
+      costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration, videos.length > 0) ?? undefined,
+      ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
+    };
+  }
+  return generateInShots(request, { prompt, images, videos, audios, generateShot });
+  }
+}
+
+type VideoOutput = Extract<GenerationRequest["blueprint"]["output"], { type: "video" }>;
+
+/** Kling AI Avatar: the person in the photo speaks the recording, lip-synced. The video is as long as the recording. */
+async function makeTalkingAvatar(request: GenerationRequest, imageUrl: string, audioUrl: string): Promise<GenerationResult> {
+  ensureConfigured();
+  try {
+    const res = await fal.subscribe(KLING_AVATAR_ENDPOINT, { input: buildAvatarInput(imageUrl, audioUrl, request.blueprint.instruction ?? "") as never, logs: false });
+    const data = res.data as { video?: { url?: string }; duration?: number } | undefined;
+    if (!data?.video?.url) throw new Error(`${KLING_AVATAR_ENDPOINT} returned no video.`);
+    const seconds = data.duration ?? (request.blueprint.output as VideoOutput).duration;
+    void logFalUsage(KLING_AVATAR_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: seconds });
+    return { outputUrl: data.video.url, provider: "fal", model: KLING_AVATAR_ENDPOINT, costUsd: Math.round(seconds * KLING_AVATAR_USD_PER_SECOND * 10000) / 10000 };
+  } catch (error) {
+    if (error instanceof Error && error.message.endsWith("returned no video.")) throw error;
+    if (classifyProviderError(error) === "permanent") throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
+    throw error;
+  }
+}
+
+/** Kling 4.0 reference-to-video from the prompt Seedance was given; a song is laid over afterwards. */
+async function makeWithKlingReference(request: GenerationRequest, references: GenerationRequest["references"], prompt: string): Promise<GenerationResult> {
+  ensureConfigured();
+  const output = request.blueprint.output as VideoOutput;
+  const images = references.filter((r) => r.media === "image");
+  const videos = references.filter((r) => r.media === "video");
+  const audios = references.filter((r) => r.media === "audio");
+  const input = buildKlingReferenceInput({
+    prompt: prompt || request.blueprint.instruction || "",
+    imageUrls: images.map((r) => r.url),
+    videoUrls: videos.map((r) => r.url),
+    duration: output.duration,
+    aspectRatio: output.aspectRatio,
+    resolution: output.resolution,
+  });
+  let url: string;
+  try {
+    const res = await fal.subscribe(KLING_REFERENCE_ENDPOINT, { input: input as never, logs: false });
+    const out = (res.data as { video?: { url?: string } } | undefined)?.video?.url;
+    if (!out) throw Object.assign(new Error(`${KLING_REFERENCE_ENDPOINT} returned no video.`), { status: 502 });
+    url = out;
+  } catch (error) {
+    if (classifyProviderError(error) === "permanent") throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
+    throw new Error(`Video model temporarily unavailable: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const videoSeconds = videos.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0);
+  void logFalUsage(KLING_REFERENCE_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: input.duration });
+  const outputUrl = audios[0] ? await layTrack(request.userId, url, audios[0].url, input.duration) : url;
+  return { outputUrl, provider: "fal", model: KLING_REFERENCE_ENDPOINT, costUsd: klingReferenceCostUsd(input.duration, input.resolution, videoSeconds), fallbackFrom: ["seedance (likeness refused)"] };
+}
+
+const fetchBuffer = async (url: string) => {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Could not read a file for the next shot (${res.status}).`);
+  return Buffer.from(await res.arrayBuffer());
+};
+
+/**
+ * A long video as anchored shots (longVideoRules.ts): each shot gets the same
+ * references, the matching piece of any reference clip or track, and, after the
+ * first, the last frame of the shot before. The shots are joined; a reference
+ * music track replaces the shots' own sound so it runs unbroken.
+ */
+async function generateInShots(
+  request: GenerationRequest,
+  ctx: {
+    prompt: string;
+    images: GenerationRequest["references"];
+    videos: GenerationRequest["references"];
+    audios: GenerationRequest["references"];
+    generateShot: (shot: { prompt: string; imageUrls: string[]; videoUrls: string[]; audioUrls: string[]; seconds: number }) => Promise<{ result: string; model: VideoModel; fallbackFrom: string[] }>;
+  },
+): Promise<GenerationResult> {
+  const output = request.blueprint.output as { duration: number; resolution: string };
+  const folder = `${request.userId}/shots/${randomUUID()}`;
+  const put = async (name: string, bytes: Buffer, contentType: string) => {
+    const path = `${folder}/${name}`;
+    const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, bytes, { contentType, upsert: true });
+    if (error) throw new Error(`Shot file upload failed: ${error.message}`);
+    const url = await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60);
+    if (!url) throw new Error("Shot file link failed.");
+    return url;
+  };
+  const sources = new Map<string, Buffer>();
+  const source = async (ref: { id: string; url: string }) => {
+    if (!sources.has(ref.id)) sources.set(ref.id, await fetchBuffer(ref.url));
+    return sources.get(ref.id)!;
+  };
+
+  const shots = planShots(output.duration);
+  const clips: Buffer[] = [];
+  const models: string[] = [];
+  const fallbackFrom: string[] = [];
+  let costUsd = 0;
+  let lastFrameUrl: string | null = null;
+  for (const shot of shots) {
+    const pieces = async (refs: GenerationRequest["references"], kind: "video" | "audio") => {
+      const urls: string[] = [];
+      for (const ref of refs) {
+        const window = referenceWindow(ref.durationSeconds, shot);
+        if (!window) continue;
+        const piece = await trimMedia(await source(ref), window.start, window.seconds, kind);
+        urls.push(await put(`shot-${shot.index}-${ref.id}.${kind === "video" ? "mp4" : "mp3"}`, piece, kind === "video" ? "video/mp4" : "audio/mpeg"));
+      }
+      return urls;
+    };
+    const videoUrls = await pieces(ctx.videos, "video");
+    const audioUrls = await pieces(ctx.audios, "audio");
+    const imageUrls = [...ctx.images.map((r) => r.url), ...(lastFrameUrl ? [lastFrameUrl] : [])];
+    const lastFrameLabel = lastFrameUrl ? `@Image${imageUrls.length}` : null;
+    const run = await ctx.generateShot({
+      prompt: `${ctx.prompt}\n\n${shotInstruction(shot, shots.length, lastFrameLabel)}`,
+      imageUrls,
+      videoUrls,
+      audioUrls,
+      seconds: shot.seconds,
+    });
+    const clip = await fetchBuffer(run.result);
+    clips.push(clip);
+    models.push(run.model.endpoint);
+    fallbackFrom.push(...run.fallbackFrom);
+    costUsd += estimateVideoCostUsd(run.model, output.resolution, shot.seconds, videoUrls.length > 0) ?? 0;
+    void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: shot.seconds });
+    if (shot.index < shots.length - 1) lastFrameUrl = await put(`shot-${shot.index}-last.png`, await lastVideoFrame(clip), "image/png");
+  }
+
+  // A reference track plays unbroken over the whole video.
+  const track = ctx.audios[0] ? await trimMedia(await source(ctx.audios[0]), 0, output.duration, "audio") : null;
+  const joined = await joinVideos(clips, track);
+  const outputUrl = await put("joined.mp4", joined, "video/mp4");
+  const model = [...new Set(models)].join(" + ");
+  return {
+    outputUrl,
+    provider: "fal",
+    model: `${model} (${shots.length} shots)`,
+    costUsd: costUsd || undefined,
+    ...(fallbackFrom.length ? { fallbackFrom: [...new Set(fallbackFrom)] } : {}),
+  };
+}
+
+/** Refusals where the model thinks its output copies the uploaded song. */
+const COPYRIGHT_REFUSAL = /copyright/i;
+
+/** A finished video with the creator's track laid over it (stored privately); the video as it came if that fails. */
+async function layTrack(userId: string, videoUrl: string, trackUrl: string, seconds: number): Promise<string> {
+  try {
+    const track = await trimMedia(await fetchBuffer(trackUrl), 0, seconds, "audio");
+    const joined = await joinVideos([await fetchBuffer(videoUrl)], track);
+    const path = `${userId}/edits/${randomUUID()}.mp4`;
+    const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, joined, { contentType: "video/mp4" });
+    if (error) return videoUrl;
+    return (await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60)) ?? videoUrl;
+  } catch {
+    return videoUrl;
+  }
+}
+
+/**
+ * The source video edited (videoEditRules.ts): the requested changes only, with
+ * the people and products from the photos as elements. The source's own sound
+ * is put back, so the remix sounds identical too.
+ */
+async function editVideo(
+  request: GenerationRequest,
+  references: GenerationRequest["references"],
+  source: GenerationRequest["references"][number],
+): Promise<GenerationResult> {
+  const bp = request.blueprint as unknown as { instruction: string; modify?: Record<string, string>; preserve?: Record<string, string>; output: { duration: number; resolution: string } };
+  const plan = buildEditPlan(
+    { instruction: bp.instruction ?? "", change: bp.modify ?? {}, keep: Object.keys(bp.preserve ?? {}), output: bp.output },
+    references,
+    source,
+  );
+  ensureConfigured();
+  // Always a prepared clip: cut to length, ≤1080p-class size, 30 fps (4K phone files make the model fail).
+  const clip = await prepareEditClip(await fetchBuffer(source.url), plan.seconds);
+  const videoUrl = await fal.storage.upload(new Blob([new Uint8Array(clip)], { type: "video/mp4" }));
+  // A person is given as a face close-up (front) plus the whole photo: the likeness is copied better.
+  const elements = await Promise.all(
+    plan.elements.map(async (url) => {
+      if (!plan.people.includes(url)) return { frontal_image_url: url, reference_image_urls: [url] };
+      const face = await fetchBuffer(url).then((b) => faceCloseUp(b, "remix_project_video")).catch(() => null);
+      if (!face) return { frontal_image_url: url, reference_image_urls: [url] };
+      const faceUrl = await fal.storage.upload(new Blob([new Uint8Array(face)], { type: "image/png" }));
+      return { frontal_image_url: faceUrl, reference_image_urls: [url, faceUrl] };
+    }),
+  );
+  let resultUrl = "";
+  const callEdit = () =>
+    fal.subscribe(VIDEO_EDIT_ENDPOINT, {
+      input: {
+        prompt: plan.prompt,
+        video_url: videoUrl,
+        ...(elements.length ? { elements } : {}),
+        ...(plan.imageUrls.length ? { image_urls: plan.imageUrls } : {}),
+        resolution: plan.resolution,
+      } as never,
+      logs: false,
+    });
+  try {
+    // One retry for a provider hiccup ("downstream service error").
+    const res = await callEdit().catch((error) => {
+      if (classifyProviderError(error) === "permanent") throw error;
+      return callEdit();
+    });
+    const url = (res.data as { video?: { url?: string } } | undefined)?.video?.url;
+    if (!url) throw new Error(`${VIDEO_EDIT_ENDPOINT} returned no video.`);
+    resultUrl = url;
+  } catch (error) {
+    if (classifyProviderError(error) === "permanent") {
+      throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
+    }
+    throw error;
+  }
+  void logFalUsage(VIDEO_EDIT_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: plan.seconds * 2 });
+
+  // The sound: the creator's track if given, else the original sound (best-effort: no sound keeps the result as is).
+  let outputUrl = resultUrl;
+  try {
+    // The creator's own track when one was given ("remix my video to my song"), else the original sound.
+    const music = references.find((r) => r.media === "audio");
+    const track = music ? await trimMedia(await fetchBuffer(music.url), 0, plan.seconds, "audio") : clip;
+    const withSound = await joinVideos([await fetchBuffer(resultUrl)], track);
+    const path = `${request.userId}/edits/${randomUUID()}.mp4`;
+    const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, withSound, { contentType: "video/mp4" });
+    if (!error) outputUrl = (await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60)) ?? resultUrl;
+  } catch {
+    // No sound in the source: the edited video is used as it came.
+  }
+  return { outputUrl, provider: "fal", model: VIDEO_EDIT_ENDPOINT, costUsd: editCostUsd(plan.seconds, plan.resolution) };
+}
+
+/** The fal input for one shot, in each model family's own field names (same references, same prompt). */
+export function videoModelInput(
+  model: VideoModel,
+  shot: { prompt: string; imageUrls: string[]; videoUrls: string[]; audioUrls: string[]; seconds: number },
+  output: { resolution: string; aspectRatio: string; audio: boolean },
+  seed: number | undefined,
+): Record<string, unknown> {
+  const refs = (kind: string, urls: string[]) => (urls.length ? { [kind]: urls } : {});
+  const seeded = seed === undefined ? {} : { seed };
+  if (model.input === "wan" || model.input === "minimax") {
+    return {
+      prompt: shot.prompt,
+      ...refs("reference_image_urls", shot.imageUrls),
+      ...refs("reference_video_urls", shot.videoUrls),
+      ...refs("reference_audio_urls", shot.audioUrls),
+      aspect_ratio: output.aspectRatio,
+      ...(model.input === "wan"
+        ? { resolution: output.resolution, duration: shot.seconds, audio: output.audio }
+        : { resolution: output.resolution.toUpperCase(), duration: shot.seconds, prompt_expansion_mode: "balanced" }),
+      ...seeded,
+    };
+  }
+  return {
+    prompt: shot.prompt,
+    ...refs("image_urls", shot.imageUrls),
+    ...refs("video_urls", shot.videoUrls),
+    ...refs("audio_urls", shot.audioUrls),
+    resolution: output.resolution,
+    duration: String(shot.seconds),
+    aspect_ratio: output.aspectRatio,
+    generate_audio: output.audio,
+    ...seeded,
+  };
+}

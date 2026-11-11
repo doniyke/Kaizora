@@ -69,6 +69,7 @@ const FEATURE_TO_PAGE: Record<string, string> = {
   analyze_asset_pdf: "marketplace_analyze",
   // Remix Studio
   remix_generation: "remix_studio",
+  remix_new_character: "remix_studio",
   ai_generate: "remix_studio",
   ai_reverse: "remix_studio",
   ai_suggest: "remix_studio",
@@ -141,6 +142,25 @@ const MODEL_LABELS: Record<string, { name: string; provider: ProviderKey; color:
   "fal-ai/minimax-music": { name: "MiniMax Music", provider: "fal", color: "#10b981" },
   "fal-ai/stable-audio": { name: "Stable Audio (fal)", provider: "fal", color: "#14b8a6" },
   "fal-ai/demucs": { name: "Demucs", provider: "fal", color: "#06b6d4" },
+  // Fal.ai — Remix Studio (lib/remix/modelCatalog.ts and the Remix tools)
+  "fal-ai/nano-banana-pro/edit": { name: "Nano Banana Pro Edit (Remix)", provider: "fal", color: "#fdba74" },
+  "google/nano-banana-2.1/edit": { name: "Nano Banana 2.1 Edit (Remix backup)", provider: "fal", color: "#fed7aa" },
+  "bytedance/seedance-2.5/reference-to-video": { name: "SeedDance 2.5 Reference (Remix)", provider: "fal", color: "#16a34a" },
+  "bytedance/seedance-2.0/reference-to-video": { name: "SeedDance 2.0 Reference (Remix backup)", provider: "fal", color: "#4ade80" },
+  "minimax/h3-max/reference-to-video": { name: "MiniMax H3 Reference (Remix Budget)", provider: "fal", color: "#bbf7d0" },
+  "alibaba/wan-3.0/reference-to-video": { name: "Wan 3.0 Reference (Remix Budget)", provider: "fal", color: "#86efac" },
+  "fal-ai/ace-step/audio-to-audio": { name: "ACE-Step Audio Remix (Remix)", provider: "fal", color: "#f472b6" },
+  "fal-ai/bytedance-upscaler/upscale/video": { name: "ByteDance Video Upscaler (Remix)", provider: "fal", color: "#a3e635" },
+  "topaz/upscale/video/generative": { name: "Topaz Starlight Video Upscale (Remix)", provider: "fal", color: "#bef264" },
+  "topaz/upscale/image/precision": { name: "Topaz Image Upscale (Remix)", provider: "fal", color: "#d9f99d" },
+  "fal-ai/whisper": { name: "Whisper Captions (Remix)", provider: "fal", color: "#67e8f9" },
+  "fal-ai/elevenlabs/audio-isolation": { name: "ElevenLabs Voice Isolation (Remix)", provider: "fal", color: "#22d3ee" },
+  "fal-ai/sam-audio/separate": { name: "SAM Audio Sound Separation (Remix)", provider: "fal", color: "#0891b2" },
+  "kling/v4/video-to-video/edit": { name: "Kling 4.0 Video Edit (Remix)", provider: "fal", color: "#f59e0b" },
+  "kling/v4/reference-to-video": { name: "Kling 4.0 Reference to Video (Remix people)", provider: "fal", color: "#d97706" },
+  "fal-ai/kling-video/ai-avatar/v2/pro": { name: "Kling AI Avatar v2 Pro (Remix talking video)", provider: "fal", color: "#b45309" },
+  "fal-ai/elevenlabs/dubbing": { name: "ElevenLabs Dubbing (Remix)", provider: "fal", color: "#0e7490" },
+  "fal-ai/elevenlabs/tts/eleven-v3": { name: "ElevenLabs v3 Narration (Remix)", provider: "fal", color: "#155e75" },
   // Replicate
   "meta/musicgen": { name: "MusicGen", provider: "replicate", color: "#3b82f6" },
   "suno-ai/bark": { name: "Bark", provider: "replicate", color: "#6366f1" },
@@ -167,7 +187,7 @@ function modelMeta(model: string) {
           ? "gemini"
           : model.startsWith("eleven_")
             ? "elevenlabs"
-            : model.startsWith("fal-ai") || model.startsWith("bytedance/seedance")
+            : model.startsWith("fal-ai") || model.startsWith("bytedance/seedance") || model.startsWith("google/") || model.startsWith("topaz/")
               ? "fal"
               : "replicate"
     ) as ProviderKey,
@@ -217,6 +237,23 @@ const MODEL_PRICE_INFO: Record<string, ModelPriceInfo> = {
   "fal-ai/minimax-music": { price: "$0.035", unit: "per generation" },
   "fal-ai/stable-audio": { price: "$0.000575", unit: "per compute second" },
   "fal-ai/demucs": { price: "$0.0007", unit: "per second" },
+  // Fal.ai — Remix Studio (as published on each fal model page)
+  "fal-ai/nano-banana-pro/edit": { price: "$0.15", unit: "per image (4K: double)" },
+  "google/nano-banana-2.1/edit": { price: "$0.0593", unit: "per 2K image (billed per token)" },
+  "bytedance/seedance-2.5/reference-to-video": { price: "$0.4730", unit: "per second (720p; $0.2838 with a video reference)" },
+  "bytedance/seedance-2.0/reference-to-video": { price: "$0.3024", unit: "per second (720p; $0.1814 with a video reference)" },
+  "fal-ai/ace-step/audio-to-audio": { price: "$0.0002", unit: "per second" },
+  "fal-ai/bytedance-upscaler/upscale/video": { price: "Varies", unit: "per run (actual run cost logged)" },
+  "topaz/upscale/video/generative": { price: "Varies", unit: "per run (actual run cost logged)" },
+  "topaz/upscale/image/precision": { price: "Varies", unit: "per run (actual run cost logged)" },
+  "fal-ai/whisper": { price: "$0", unit: "per compute second (as published)" },
+  "fal-ai/elevenlabs/audio-isolation": { price: "$0.10", unit: "per minute" },
+  "fal-ai/sam-audio/separate": { price: "$0.05", unit: "per 30 s of output" },
+  "kling/v4/video-to-video/edit": { price: "$0.094", unit: "per second (720p; input + output)" },
+  "kling/v4/reference-to-video": { price: "$0.157", unit: "per second (720p; $0.235 at 1080p)" },
+  "fal-ai/kling-video/ai-avatar/v2/pro": { price: "$0.115", unit: "per second of output" },
+  "fal-ai/elevenlabs/dubbing": { price: "$0.60", unit: "per minute (rounded up)" },
+  "fal-ai/elevenlabs/tts/eleven-v3": { price: "$0.10", unit: "per 1K characters" },
   // Replicate
   "meta/musicgen": { price: "$0.051", unit: "per run (~37s on A100)" },
   "suno-ai/bark": { price: "$0.015", unit: "per run (T4)" },

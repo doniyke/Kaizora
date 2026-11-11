@@ -1,0 +1,330 @@
+import { supabaseAdmin } from "@/lib/supabaseServer";
+import { getGoogleAiClient } from "@/lib/ai/googleClient";
+import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import type { Blueprint, KeepElement } from "@/lib/remix/blueprintRules";
+import type { ValidationOutcome } from "@/lib/remix/pipeline";
+import { sourceImageFor, type PromptReference } from "@/lib/remix/promptBuilder";
+import {
+  DEFAULT_CONSISTENCY_THRESHOLD,
+  MOTION_ELEMENT,
+  VIDEO_CHECK_FRACTIONS,
+  SCENE_ELEMENT,
+  SPEECH_ELEMENT,
+  SPEECH_LABEL,
+  buildSpeechCheckPrompt,
+  needsSceneCheck,
+  buildListeningCheckPrompt,
+  buildVisualCheckPrompt,
+  buildEditCheckPrompt,
+  SUBJECT_ELEMENTS,
+  faceMatchVerdict,
+  notEvaluated,
+  parseVisualAnswer,
+  toValidationOutcome,
+  type ElementCheck,
+} from "@/lib/remix/checkRules";
+import { getFaceMatcher } from "@/lib/remix/faceMatch";
+import { faceCloseUp } from "@/lib/remix/faceCrop";
+import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
+import { extractVideoFrames, probeDurationSeconds, videoSoundtrack } from "@/lib/remix/videoFrames";
+
+// Gemini 4 Argon: Google's flagship (GA 2026-10-13), the step up from 3.1 Pro; reads images, video and audio, structured JSON.
+const CHECK_MODEL = "gemini-4-argon";
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+
+export type CheckReference = PromptReference & {
+  storage_bucket: string;
+  storage_path: string;
+};
+
+const DOWNLOAD_TRIES = 3;
+/** A dropped connection is retried (up to 3 tries); a file that is too large is final. */
+async function download(bucket: string, path: string, maxBytes = MAX_IMAGE_BYTES): Promise<{ data: Buffer; mime: string }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { data, error } = await supabaseAdmin.storage.from(bucket).download(path);
+      if (error || !data) throw new Error("File could not be read for checking.");
+      if (data.size > maxBytes) throw new TooLargeToCheck();
+      const mime = (data.type || "image/png").split(";")[0];
+      return { data: Buffer.from(await data.arrayBuffer()), mime };
+    } catch (error) {
+      if (error instanceof TooLargeToCheck || attempt >= DOWNLOAD_TRIES) throw error;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+}
+class TooLargeToCheck extends Error {
+  constructor() {
+    super("File is too large to check.");
+  }
+}
+
+/**
+ * Listens to a generated video's own speech. Nobody speaking = no rating at all;
+ * a checker failure = "not_evaluated" (never a made-up result, never a paid retry).
+ */
+async function checkSpeech(video: Buffer, blueprint: Blueprint, threshold: number): Promise<Record<string, ElementCheck>> {
+  try {
+    const sound = await videoSoundtrack(video);
+    if (!sound) return {};
+    const lines = blueprint.texts?.find((t) => t.label === SPEECH_LABEL)?.content ?? null;
+    const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [
+        { text: "Sound of the generated video:" },
+        { inlineData: { mimeType: "audio/mpeg", data: sound.toString("base64") } },
+        { text: buildSpeechCheckPrompt(lines) },
+      ] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 1000, responseMimeType: "application/json" },
+    });
+    logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
+    const rated = parseVisualAnswer(result.response.text(), [SPEECH_ELEMENT], "ai_listening_check", threshold);
+    return rated[SPEECH_ELEMENT]?.verdict === "not_evaluated" ? {} : rated;
+  } catch (error) {
+    console.error("[remix/consistency] speech check failed", { message: (error as Error).message });
+    return notEvaluated([SPEECH_ELEMENT], "The listening check was unavailable for this result.", "ai_listening_check");
+  }
+}
+
+/**
+ * Checks a generated image against the references for every kept element in
+ * the blueprint. Failures of the checker itself never fail the job: affected
+ * elements are reported "not_evaluated" (and do not trigger paid retries).
+ */
+export async function validateRemixOutput(input: {
+  blueprint: Blueprint;
+  references: CheckReference[];
+  outputPath: string;
+}): Promise<ValidationOutcome> {
+  const plan = input.blueprint.validationPlan || {};
+  const elements = Object.keys(plan) as KeepElement[];
+  const threshold = input.blueprint.threshold ?? DEFAULT_CONSISTENCY_THRESHOLD;
+  // Videos are always rated for motion stability, even with nothing kept.
+  if (elements.length === 0 && input.blueprint.output.type !== "video") return { passed: true, weak: [], results: {} };
+
+  const refs = [...input.references].sort((a, b) => a.position - b.position);
+  if (input.blueprint.output.type === "audio") return validateAudioOutput(elements, refs, input.outputPath, threshold);
+  // Which reference (0-based) each element must match.
+  const sourceIndex = new Map(elements.map((e) => [e, sourceImageFor(e, refs) - 1]));
+  const isVideo = input.blueprint.output.type === "video";
+  const scene = needsSceneCheck(input.blueprint.output.type, elements, Object.keys(input.blueprint.modify || {}));
+  // Extra elements rated on the result itself (not against a reference).
+  const extra = [...(isVideo ? [MOTION_ELEMENT] : []), ...(scene ? [SCENE_ELEMENT] : [])];
+
+  // An edited video (videoEditRules.ts): its scene is checked against the ORIGINAL clip,
+  // frame for frame; only people and products are checked against their photos.
+  const editRef = isVideo ? (refs.find((r) => r.media === "video") ?? null) : null;
+  const editScene = editRef ? elements.filter((e) => !SUBJECT_ELEMENTS.includes(e)) : [];
+  // Elements whose source is a video reference cannot be compared yet (outside an edit).
+  const videoSourced = elements.filter((e) => !editScene.includes(e) && refs[sourceIndex.get(e)!]?.media === "video");
+  const checkable = elements.filter((e) => !videoSourced.includes(e) && !editScene.includes(e));
+  const preResults = notEvaluated(videoSourced, "Comparing against a video reference is not supported yet.");
+  if (checkable.length === 0 && !isVideo) return toValidationOutcome(preResults);
+
+  let generatedImages: Array<{ data: Buffer; mime: string }>;
+  let outputVideo: Buffer | null = null;
+  const refImages = new Map<number, { data: Buffer; mime: string }>();
+  try {
+    const output = await download(REMIX_OUTPUTS_BUCKET, input.outputPath, isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES);
+    if (isVideo) outputVideo = output.data;
+    generatedImages = isVideo
+      ? (await extractVideoFrames(output.data, VIDEO_CHECK_FRACTIONS)).map((data) => ({ data, mime: "image/png" }))
+      : [output];
+    for (const index of new Set(checkable.map((e) => sourceIndex.get(e)!))) {
+      const ref = refs[index];
+      if (ref) refImages.set(index, await download(ref.storage_bucket, ref.storage_path));
+    }
+  } catch (error) {
+    return toValidationOutcome({
+      ...preResults,
+      ...notEvaluated(checkable, `Files could not be loaded for checking: ${(error as Error).message}`),
+    });
+  }
+
+  // The video's own speech is listened to at the same time (not a laid track or the original clip's sound).
+  const ownSound = isVideo && outputVideo && (input.blueprint.output as { audio?: boolean }).audio !== false && !editRef && !refs.some((r) => r.media === "audio");
+  const speechCheck = ownSound ? checkSpeech(outputVideo!, input.blueprint, threshold) : null;
+
+  // The scene of an edit (original vs edit) is checked at the same time as the rest: faster, same result.
+  const editCheck =
+    editRef && editScene.length && outputVideo
+      ? checkEditedScene(editScene, editRef, outputVideo, generatedImages, input.blueprint.instruction ?? "", threshold)
+      : null;
+
+  // ── AI visual check (Gemini) for every kept element ──
+  const attached = [...refImages.keys()].sort((a, b) => a - b);
+  const imageNumber = new Map(attached.map((refIndex, i) => [refIndex, i + 1]));
+  const generatedNumbers = generatedImages.map((_, i) => attached.length + 1 + i);
+  // A person kept: face close-ups (result checkpoints + the photo), compared at the same scale.
+  const faceRef = checkable.find((e) => FACE_ELEMENTS.includes(e));
+  const faceCrops = faceRef ? await faceCloseUps(refImages.get(sourceIndex.get(faceRef)!), isVideo ? generatedImages.filter((_, i) => i % 2 === 0) : generatedImages) : null;
+
+  let results: Record<string, ElementCheck>;
+  try {
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+    attached.forEach((refIndex, i) => {
+      const img = refImages.get(refIndex)!;
+      parts.push({ text: `Image ${i + 1} (reference):` });
+      parts.push({ inlineData: { mimeType: img.mime, data: img.data.toString("base64") } });
+    });
+    generatedImages.forEach((img, i) => {
+      parts.push({ text: `Image ${generatedNumbers[i]} (${isVideo ? "generated video frame" : "generated"}):` });
+      parts.push({ inlineData: { mimeType: img.mime, data: img.data.toString("base64") } });
+    });
+    let next = attached.length + generatedImages.length + 1;
+    const faces = faceCrops?.generated.length ? { reference: null as number | null, generated: [] as number[] } : undefined;
+    if (faces && faceCrops) {
+      if (faceCrops.reference) {
+        faces.reference = next;
+        parts.push({ text: `Image ${next++} (reference face close-up):` }, { inlineData: { mimeType: "image/png", data: faceCrops.reference.toString("base64") } });
+      }
+      for (const crop of faceCrops.generated) {
+        faces.generated.push(next);
+        parts.push({ text: `Image ${next++} (generated face close-up):` }, { inlineData: { mimeType: "image/png", data: crop.toString("base64") } });
+      }
+    }
+    parts.push({
+      text: buildVisualCheckPrompt(
+        checkable.map((element) => ({
+          element,
+          referenceImage: imageNumber.get(sourceIndex.get(element)!) ?? 1,
+        })),
+        isVideo ? generatedNumbers : generatedNumbers[0],
+        { scene, faces },
+      ),
+    });
+
+    const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts }],
+      generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+    });
+    logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
+    const expected = [...checkable, ...extra];
+    results = { ...preResults, ...parseVisualAnswer(result.response.text(), expected, "ai_visual_check", threshold) };
+  } catch (error) {
+    console.error("[remix/consistency] visual check failed", { message: (error as Error).message });
+    results = { ...preResults, ...notEvaluated([...checkable, ...extra], "The AI visual check was unavailable for this result.") };
+  }
+
+  // ── Face match where planned ──
+  const faceElements = checkable.filter((e) => plan[e] === "face_match");
+  const matcher = getFaceMatcher();
+  for (const element of faceElements) {
+    const refImage = refImages.get(sourceIndex.get(element)!);
+    if (!matcher || !refImage) {
+      const visual = results[element];
+      if (visual?.method === "ai_visual_check" && visual.verdict !== "not_evaluated") {
+        results[element] = { ...visual, faceMatch: "not_configured" };
+      }
+      continue;
+    }
+    try {
+      const { score, threshold } = await matcher({ referenceImage: refImage.data, generatedImage: generatedImages[0].data });
+      results[element] = faceMatchVerdict(score, threshold);
+    } catch {
+      // Keep the visual check result when face matching fails.
+    }
+  }
+
+  if (editCheck) results = { ...results, ...(await editCheck) };
+  if (speechCheck) results = { ...results, ...(await speechCheck) };
+  return toValidationOutcome(results);
+}
+
+/** Elements judged on the face close-ups. */
+const FACE_ELEMENTS: readonly string[] = ["face", "character_identity", "hair"];
+
+/** Face close-ups of the photo and of each result checkpoint; none when no face is found. Never throws. */
+async function faceCloseUps(reference: { data: Buffer } | undefined, results: Array<{ data: Buffer }>) {
+  const [ref, ...generated] = await Promise.all([reference ? faceCloseUp(reference.data, "remix_consistency_check") : null, ...results.map((r) => faceCloseUp(r.data, "remix_consistency_check"))]);
+  return { reference: ref, generated: generated.filter((g): g is Buffer => !!g) };
+}
+
+/** The scene of an edited video, original frame vs the same moment of the edit. Never throws. */
+async function checkEditedScene(
+  elements: KeepElement[],
+  source: CheckReference,
+  outputVideo: Buffer,
+  editedFrames: Array<{ data: Buffer; mime: string }>,
+  request: string,
+  threshold: number,
+): Promise<Record<string, ElementCheck>> {
+  try {
+    const original = await download(source.storage_bucket, source.storage_path, MAX_VIDEO_BYTES);
+    const [outSeconds, srcSeconds] = await Promise.all([probeDurationSeconds(outputVideo), probeDurationSeconds(original.data)]);
+    if (!outSeconds || !srcSeconds) throw new Error("The video lengths could not be read.");
+    // The edit covers the start of the clip, so each check point maps to the same second of the original.
+    const fractions = VIDEO_CHECK_FRACTIONS.map((f) => Math.min(0.99, (f * outSeconds) / srcSeconds));
+    const originalFrames = await extractVideoFrames(original.data, fractions);
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+    const originalNumbers = originalFrames.map((_, i) => i + 1);
+    const editedNumbers = editedFrames.map((_, i) => originalFrames.length + i + 1);
+    originalFrames.forEach((data, i) => parts.push({ text: `Image ${i + 1} (original video):` }, { inlineData: { mimeType: "image/png", data: data.toString("base64") } }));
+    editedFrames.forEach((img, i) => parts.push({ text: `Image ${editedNumbers[i]} (edited video):` }, { inlineData: { mimeType: img.mime, data: img.data.toString("base64") } }));
+    parts.push({ text: buildEditCheckPrompt(elements, originalNumbers, editedNumbers, request) });
+    const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts }],
+      generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+    });
+    logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
+    return parseVisualAnswer(result.response.text(), elements, "ai_visual_check", threshold);
+  } catch (error) {
+    console.error("[remix/consistency] edit check failed", { message: (error as Error).message });
+    return notEvaluated(elements, "The original/edit comparison was unavailable for this result.");
+  }
+}
+
+// Gemini takes inline media up to ~20MB per request, so both tracks together must fit.
+const MAX_LISTENING_BYTES = 19 * 1024 * 1024;
+
+/** AI listening check: the source track vs the remix, per kept audio element. */
+async function validateAudioOutput(
+  elements: KeepElement[],
+  refs: CheckReference[],
+  outputPath: string,
+  threshold: number,
+): Promise<ValidationOutcome> {
+  const source = refs.find((r) => r.media === "audio");
+  if (!source) return toValidationOutcome(notEvaluated(elements, "No source track to compare with.", "ai_listening_check"));
+
+  let original: { data: Buffer; mime: string };
+  let remix: { data: Buffer; mime: string };
+  try {
+    original = await download(source.storage_bucket, source.storage_path);
+    remix = await download(REMIX_OUTPUTS_BUCKET, outputPath);
+  } catch (error) {
+    return toValidationOutcome(
+      notEvaluated(elements, `Audio could not be loaded for checking: ${(error as Error).message}`, "ai_listening_check"),
+    );
+  }
+  if (original.data.length + remix.data.length > MAX_LISTENING_BYTES) {
+    return toValidationOutcome(notEvaluated(elements, "These tracks are too long to check by listening.", "ai_listening_check"));
+  }
+
+  try {
+    const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
+    const result = await model.generateContent({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: "Audio 1 (original):" },
+            { inlineData: { mimeType: original.mime, data: original.data.toString("base64") } },
+            { text: "Audio 2 (generated remix):" },
+            { inlineData: { mimeType: remix.mime, data: remix.data.toString("base64") } },
+            { text: buildListeningCheckPrompt(elements) },
+          ],
+        },
+      ],
+      generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+    });
+    logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
+    return toValidationOutcome(parseVisualAnswer(result.response.text(), elements, "ai_listening_check", threshold));
+  } catch (error) {
+    console.error("[remix/consistency] listening check failed", { message: (error as Error).message });
+    return toValidationOutcome(notEvaluated(elements, "The AI listening check was unavailable for this result.", "ai_listening_check"));
+  }
+}

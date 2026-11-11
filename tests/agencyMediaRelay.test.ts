@@ -26,7 +26,8 @@ async function storage(): Promise<{ url: string; close: () => void }> {
     res.writeHead(200, { "content-type": "video/mp4", "content-length": String(BODY.length) });
     res.end(BODY);
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  // All interfaces: "localhost" may resolve to ::1 first (Windows), which a 127.0.0.1-only server refuses.
+  await new Promise<void>((resolve) => server.listen(0, resolve));
   const { port } = server.address() as AddressInfo;
   // "localhost" so the URL counts as remote and goes through a name lookup.
   return { url: `http://localhost:${port}/object.mp4`, close: () => server.close() };

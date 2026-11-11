@@ -1,0 +1,619 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowUp, Plus, Music, Film, Mic, MicOff, Upload, UserPlus, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon } from "lucide-react";
+import ChipMenu from "./ChipMenu";
+import Link from "next/link";
+import { MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
+import { AGENT_ASK_EVENT, AGENT_RESTORE_EVENT } from "./AgentChat";
+import { OPEN_LIBRARY_EVENT } from "./ReferenceStack";
+import { OPEN_SHEET_EVENT, sheetTitle } from "./CharacterSheet";
+import { promptIdeas } from "@/lib/remix/promptIdeas";
+import { suggestOutputType } from "@/lib/remix/workflowRules";
+import { QUALITY_INFO, QUALITY_TIERS, type QualityTier } from "@/lib/remix/qualityRules";
+import AdShowcase, { AdChips } from "./AdShowcase";
+import { AgentBadge, AgentPipeline } from "./AgentShowcase";
+import { remixFetch } from "@/lib/remix/clientApi";
+import type { Reference } from "./types";
+
+const TYPE_MS = 22;
+const HOLD_MS = 2600;
+const FALLBACK = ["a 10-second vertical ad of her holding the product", "make the motion smoother and add captions"];
+const SHOWN_ELEMENTS = 6;
+
+/**
+ * Ideas from the creator's own files, typed into the empty box one after
+ * another (free: built from the files' roles, no AI call). Tab takes the one shown.
+ */
+function useTypedIdea(references: Reference[], hasResult: boolean, active: boolean): string {
+  const ideas = promptIdeas(references, (suggestOutputType(references) ?? "video") as "image" | "video" | "audio");
+  const list = ideas.length ? ideas : hasResult ? [FALLBACK[1]] : [FALLBACK[0]];
+  const key = list.join("|");
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    if (!active) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const all = key.split("|");
+    let idea = 0;
+    let chars = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const target = all[idea];
+      if (reduced) {
+        setShown(target);
+        idea = (idea + 1) % all.length;
+        timer = setTimeout(tick, HOLD_MS * 2);
+        return;
+      }
+      chars += 1;
+      setShown(target.slice(0, chars));
+      if (chars < target.length) timer = setTimeout(tick, TYPE_MS);
+      else {
+        chars = 0;
+        idea = (idea + 1) % all.length;
+        timer = setTimeout(tick, HOLD_MS);
+      }
+    };
+    timer = setTimeout(tick, 300);
+    return () => clearTimeout(timer);
+  }, [key, active]);
+  return shown;
+}
+
+type Prices = Record<QualityTier, { video10s: number; image: number }>;
+
+/** Credits per quality, read once (shown before anything runs). */
+function useQualityPrices(): Prices | null {
+  const [prices, setPrices] = useState<Prices | null>(null);
+  useEffect(() => {
+    remixFetch<{ prices: Prices }>("/api/remix/quality-prices")
+      .then((r) => setPrices(r.prices))
+      .catch(() => setPrices(null));
+  }, []);
+  return prices;
+}
+
+/** What the creator fixed by hand; unset = Auto (the agent decides). */
+export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number };
+
+type Recent = { id: string; title: string; versions: number; latest: { media_type: string; preview_url: string | null } | null };
+
+/** The creator's latest results, for the start screen (read once). */
+function useRecent(active: boolean): Recent[] {
+  const [items, setItems] = useState<Recent[]>([]);
+  useEffect(() => {
+    if (!active) return;
+    remixFetch<{ projects: Recent[] }>("/api/remix/projects")
+      .then((r) => setItems(r.projects.filter((p) => p.versions > 0 && p.latest?.preview_url).slice(0, 8)))
+      .catch(() => setItems([]));
+  }, [active]);
+  return items;
+}
+
+const SHAPES = ["9:16", "16:9", "1:1", "4:3", "3:4"] as const;
+const SHAPE_HINTS: Record<string, string> = { "9:16": "Reels, TikTok", "16:9": "YouTube", "1:1": "Feed", "4:3": "Classic", "3:4": "Portrait" };
+const LENGTHS = [5, 10, 15, 20, 25, 30] as const;
+
+type SpeechCtor = new () => {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+/** Talk to the agent: the browser turns speech into words in the box (free, nothing is uploaded by us). */
+function useDictation(onText: (t: string) => void) {
+  const [listening, setListening] = useState(false);
+  const [rec, setRec] = useState<InstanceType<SpeechCtor> | null>(null);
+  // Said in plain words when it does not work, so the mic never fails silently.
+  const [problem, setProblem] = useState<string | null>(null);
+  const supported =
+    typeof window !== "undefined" &&
+    Boolean((window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: SpeechCtor }).webkitSpeechRecognition);
+  const toggle = () => {
+    if (listening && rec) {
+      rec.stop();
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    const r = new Ctor();
+    r.lang = navigator.language || "en-US";
+    r.interimResults = true;
+    r.continuous = false;
+    r.onresult = (e) => onText(Array.from(e.results).map((x) => x[0].transcript).join(" "));
+    r.onend = () => setListening(false);
+    r.onerror = (e) => {
+      setListening(false);
+      const code = e?.error ?? "";
+      setProblem(
+        code === "not-allowed" || code === "service-not-allowed"
+          ? "The microphone is blocked. Allow it for this site in the browser's address bar, then try again."
+          : code === "no-speech"
+            ? "Didn't catch that. Tap the mic and speak again."
+            : code === "audio-capture"
+              ? "No microphone found."
+              : code === "network"
+                ? "Speech typing needs an internet connection. Type instead, or try again."
+                : code === "aborted"
+                  ? null
+                  : "Speech typing stopped. Tap the mic to try again.",
+      );
+    };
+    setRec(r);
+    setProblem(null);
+    setListening(true);
+    r.start();
+  };
+  return { supported, listening, toggle, problem };
+}
+
+/**
+ * The studio's front door: the creator's elements and characters, what to
+ * make, visible settings (Type, Shape, Length, Quality) that start on Auto,
+ * and voice. The Kaizora Agent plans, makes and checks; anything set by hand
+ * here wins over its guess (Charles 2026-11-09: "where are the controls if the
+ * user does not trust the agent?").
+ */
+export default function AgentPrompt({
+  hasResult,
+  references,
+  initialText = "",
+  quality,
+  onQuality,
+  prefs,
+  onPrefs,
+  projectId,
+  onReferencesChanged,
+}: {
+  hasResult: boolean;
+  references: Reference[];
+  initialText?: string;
+  quality: QualityTier;
+  onQuality: (q: QualityTier) => void;
+  prefs: Prefs;
+  onPrefs: (p: Prefs) => void;
+  projectId: string;
+  /** A new character was added: reload the project's elements. */
+  onReferencesChanged: () => void | Promise<void>;
+}) {
+  // A hand-off (Decision Layer) arrives with its first prompt already written.
+  const [text, setText] = useState(initialText);
+  const idea = useTypedIdea(references, hasResult, !text);
+  // A message the agent could not take comes back here, so nothing typed is lost.
+  useEffect(() => {
+    const restore = (e: Event) => {
+      const value = (e as CustomEvent<string>).detail;
+      if (typeof value === "string") setText(value);
+    };
+    window.addEventListener(AGENT_RESTORE_EVENT, restore);
+    return () => window.removeEventListener(AGENT_RESTORE_EVENT, restore);
+  }, []);
+  const prices = useQualityPrices();
+  const recent = useRecent(!hasResult);
+  const [before, setBefore] = useState("");
+  const dictation = useDictation((spoken) => setText(`${before}${before && !before.endsWith(" ") ? " " : ""}${spoken}`));
+  const [newCharacter, setNewCharacter] = useState<string | null>(null);
+  const [charPrice, setCharPrice] = useState<number | null>(null);
+  const [charBusy, setCharBusy] = useState(false);
+  const [charError, setCharError] = useState<string | null>(null);
+  const openNewCharacter = () => {
+    setNewCharacter("");
+    setCharError(null);
+    remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/characters`)
+      .then((r) => setCharPrice(r.credits))
+      .catch(() => setCharPrice(null));
+  };
+  async function createCharacter() {
+    if (!newCharacter || newCharacter.trim().length < 5) return;
+    setCharBusy(true);
+    setCharError(null);
+    try {
+      const res = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/characters`, { body: { description: newCharacter.trim() } });
+      window.dispatchEvent(new Event("credits-updated"));
+      await onReferencesChanged();
+      setNewCharacter(null);
+      // Straight into its sheet, to name it and add direction.
+      if (res.reference?.id) window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: res.reference.id }));
+    } catch (err) {
+      setCharError(err instanceof Error ? err.message : "The character could not be made.");
+    } finally {
+      setCharBusy(false);
+    }
+  }
+  // Scrolled past the box (new project): a small message box waits at the bottom, gone again on the way back up.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxGone, setBoxGone] = useState(false);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || hasResult) {
+      setBoxGone(false);
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => setBoxGone(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasResult]);
+  const ask = (value = text.trim()) => {
+    if (!value) return;
+    window.dispatchEvent(new CustomEvent(AGENT_ASK_EVENT, { detail: value }));
+    setText("");
+  };
+  const addElements = () => window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
+  const openSheet = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: id }));
+  const shown = references.slice(0, SHOWN_ELEMENTS);
+  const more = references.length - shown.length;
+  const nameOf = (r: Reference) => (r.dna as { name?: string } | null)?.name || r.role;
+  const showLength = prefs.type !== "image";
+
+  // Type first: Auto lets the agent choose; Video or Image fixes it. Above the box on a new project, in the settings row after.
+  const typeTabs = (
+    <div role="radiogroup" aria-label="Type" className={`${hasResult ? "p-0.5 rounded-lg border border-white/10" : "mb-3 p-1 rounded-full bg-[#161618] border border-white/[0.06]"} flex w-fit items-center gap-0.5`}>
+      {([["auto", "Auto", Wand2], ["video", "Video", Video], ["image", "Image", ImageIcon]] as const).map(([v, label, Icon]) => {
+        const on = (prefs.type ?? "auto") === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onPrefs({ ...prefs, type: v === "auto" ? undefined : v })}
+            className={`flex items-center gap-1.5 text-[12px] transition-colors duration-200 ${hasResult ? "h-7 px-3 rounded-md" : "h-8 px-3.5 rounded-full"} ${
+              on ? (hasResult ? "bg-white/[0.12] text-white" : "bg-rose-600 text-white") : "text-gray-400 hover:text-white"
+            }`}
+          >
+            {!hasResult && <Icon className="w-3.5 h-3.5" aria-hidden />}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <section aria-label="Create" className={`relative mx-auto w-full ${hasResult ? "max-w-[920px]" : "max-w-4xl"}`}>
+      {/* An empty project asks one plain question; the agent does the rest. */}
+      {!hasResult && (
+        <>
+          <AgentBadge />
+          <h2 className="mb-4 text-2xl sm:text-[28px] font-semibold tracking-tight text-white">What would you like to create?</h2>
+        </>
+      )}
+
+      {!hasResult && typeTabs}
+
+      {/* Lights up only while the cursor is over it (Charles 2026-11-09, like his reference). */}
+      <div
+        ref={boxRef}
+        className={`rounded-2xl bg-[#151517] border border-white/10 focus-within:border-white/20 transition-[border-color,box-shadow] duration-300 hover:border-rose-500/60 hover:shadow-[0_0_0_1px_rgba(244,63,94,0.14),0_0_44px_rgba(244,63,94,0.14)] ${
+          hasResult ? "shadow-[0_8px_30px_rgba(0,0,0,0.35)]" : ""
+        }`}
+      >
+        <div className="flex items-start gap-2 px-3 pt-3">
+          <div className="flex flex-shrink-0 items-center gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={addElements}
+              aria-label="Add Elements & Characters"
+              title="Add Elements & Characters"
+              className={`flex items-center gap-1.5 h-8 rounded-lg border border-white/10 hover:bg-white/[0.06] text-[12px] text-gray-200 hover:text-white transition-colors duration-200 ${references.length ? "w-8 justify-center" : "px-2.5"}`}
+            >
+              <Plus className="w-4 h-4" aria-hidden />
+              {/* Named in full until the first one is added; then the thumbnails say it. */}
+              {!references.length && <span>Elements &amp; Characters</span>}
+            </button>
+            {shown.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => openSheet(r.id)}
+                title={`${nameOf(r)} · open its ${sheetTitle(r.role).toLowerCase()}`}
+                className="relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.06] hover:ring-1 hover:ring-white/40 transition-shadow duration-200"
+              >
+                {r.media_type === "image" && r.preview_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.preview_url} alt={`${nameOf(r)} element`} className="w-full h-full object-cover" />
+                ) : (
+                  <span className="grid place-items-center w-full h-full text-gray-300" aria-label={`${r.role} ${r.media_type}`}>
+                    {r.media_type === "audio" ? <Music className="w-3.5 h-3.5" /> : <Film className="w-3.5 h-3.5" />}
+                  </span>
+                )}
+                {(r.dna_status === "pending" || r.dna_status === "analyzing") && (
+                  <span className="absolute inset-0 bg-black/60 animate-pulse" aria-label="Reading" />
+                )}
+              </button>
+            ))}
+            {more > 0 && <span className="text-[11px] text-gray-400">+{more}</span>}
+          </div>
+          <textarea
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              // Grows with the words, up to a few lines.
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Tab" && !text && idea) {
+                e.preventDefault();
+                setText(idea);
+                return;
+              }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                ask();
+              }
+            }}
+            maxLength={MAX_MESSAGE_CHARS}
+            rows={1}
+            placeholder={dictation.listening ? "Listening… speak to the agent" : idea ? `${idea}  ⇥` : "Tell the agent what you want, or tap the mic and say it…"}
+            aria-label="Tell the Kaizora Agent what to make"
+            className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px]" : "min-h-[72px]"}`}
+          />
+          <div className="flex flex-shrink-0 items-center gap-2 self-start">
+            {dictation.supported && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!dictation.listening) setBefore(text);
+                  dictation.toggle();
+                }}
+                aria-pressed={dictation.listening}
+                aria-label={dictation.listening ? "Stop listening" : "Speak to the agent"}
+                title={dictation.listening ? "Stop listening" : "Speak to the agent"}
+                className={`grid place-items-center w-9 h-9 rounded-lg border transition-colors duration-200 ${
+                  dictation.listening ? "border-rose-500/60 bg-rose-600/15 text-rose-200" : "border-white/10 text-gray-300 hover:text-white hover:border-white/20"
+                }`}
+              >
+                {dictation.listening ? <MicOff className="w-4 h-4" aria-hidden /> : <Mic className="w-4 h-4" aria-hidden />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => ask()}
+              disabled={!text.trim()}
+              aria-label="Generate"
+              className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-[13px] font-medium text-white disabled:bg-white/[0.06] disabled:text-gray-400 transition-colors duration-200"
+            >
+              <span className="hidden sm:inline">Generate</span>
+              <ArrowUp className="w-4 h-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        {/* Visible settings: each starts on Auto (the agent picks); anything set here wins. */}
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-3 pt-2">
+          {hasResult && typeTabs}
+          <ChipMenu
+            label="Shape"
+            icon={<RectangleVertical className="w-3.5 h-3.5" />}
+            value={prefs.aspectRatio ?? null}
+            up={hasResult}
+            options={[{ value: null, label: "Auto", hint: "agent picks" }, ...SHAPES.map((s) => ({ value: s, label: s, hint: SHAPE_HINTS[s] }))]}
+            onChange={(v) => onPrefs({ ...prefs, aspectRatio: v ?? undefined })}
+          />
+          {showLength && (
+            <ChipMenu
+              label="Length"
+              icon={<Clock className="w-3.5 h-3.5" />}
+              value={prefs.duration ?? null}
+              up={hasResult}
+              options={[{ value: null, label: "Auto", hint: "agent picks" }, ...LENGTHS.map((l) => ({ value: l, label: `${l} s`, hint: l > 15 ? "Premium" : undefined }))]}
+              onChange={(v) => onPrefs({ ...prefs, duration: v ?? undefined })}
+            />
+          )}
+          <QualitySwitch value={quality} onChange={onQuality} prices={prices} />
+        </div>
+      </div>
+
+      {dictation.problem && (
+        <p role="status" className="mt-2 text-[12px] text-amber-200">{dictation.problem}</p>
+      )}
+
+      {!hasResult && <AdChips onPick={setText} />}
+
+      {!hasResult && (
+        <div className="mt-10 space-y-10">
+          {/* The agent, showcased: what it does, and its real track record for this creator. */}
+          <AgentPipeline active={!hasResult} />
+
+          {/* Ad types as picture/video cards, filled with the creator's own versions (an example until they have one). */}
+          <AdShowcase active={!hasResult} onPick={setText} />
+
+          {/* Your cast: every element with its sheet, plus a way to create a new character. */}
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-gray-300">Your elements &amp; characters</h3>
+            <div className="flex gap-3 overflow-x-auto pb-1">
+              {references.map((r) => (
+                <button key={r.id} type="button" onClick={() => openSheet(r.id)} className="group w-28 flex-shrink-0 text-left">
+                  <div className="aspect-[3/4] rounded-lg overflow-hidden bg-[#151517] border border-white/[0.08] group-hover:border-white/25 transition-colors duration-200">
+                    {r.media_type === "image" && r.preview_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.preview_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="grid place-items-center w-full h-full text-gray-400">{r.media_type === "audio" ? <Music className="w-5 h-5" /> : <Film className="w-5 h-5" />}</span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-[12px] text-white truncate">{nameOf(r)}</p>
+                  <p className="text-[11px] text-gray-400">Edit sheet</p>
+                </button>
+              ))}
+              <button type="button" onClick={addElements} className="group w-28 flex-shrink-0 text-left">
+                <div className="aspect-[3/4] rounded-lg grid place-items-center border border-dashed border-white/15 group-hover:border-white/30 transition-colors duration-200">
+                  <Upload className="w-5 h-5 text-gray-400 group-hover:text-white" aria-hidden />
+                </div>
+                <p className="mt-1.5 text-[12px] text-white">Add files</p>
+                <p className="text-[11px] text-gray-400">Photos, clips, audio</p>
+              </button>
+              <button type="button" onClick={openNewCharacter} className="group w-28 flex-shrink-0 text-left">
+                <div className="aspect-[3/4] rounded-lg grid place-items-center border border-dashed border-white/15 group-hover:border-white/30 transition-colors duration-200">
+                  <UserPlus className="w-5 h-5 text-gray-400 group-hover:text-white" aria-hidden />
+                </div>
+                <p className="mt-1.5 text-[12px] text-white">New character</p>
+                <p className="text-[11px] text-gray-400">Describe one</p>
+              </button>
+            </div>
+          </div>
+
+          {recent.length > 0 && (
+            <div>
+              <h3 className="mb-3 text-[13px] font-medium text-gray-300">Recent creations</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {recent.map((p) => (
+                  <Link key={p.id} href={`/remix/studio/${p.id}`} className="group block">
+                    <div className="aspect-[4/5] rounded-xl overflow-hidden bg-[#151517] border border-white/[0.08] group-hover:border-white/25 transition-colors duration-200">
+                      {p.latest?.media_type === "video" ? (
+                        <video
+                          src={p.latest.preview_url ?? undefined}
+                          muted
+                          loop
+                          playsInline
+                          preload="metadata"
+                          onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
+                          onMouseLeave={(e) => e.currentTarget.pause()}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                      ) : p.latest?.media_type === "audio" ? (
+                        <span className="grid place-items-center w-full h-full text-gray-400"><Music className="w-6 h-6" /></span>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.latest?.preview_url ?? ""} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-[12px] text-gray-300 group-hover:text-white truncate transition-colors duration-200">{p.title}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Same message, from anywhere down the page: sticks to the bottom once the box above has scrolled away. */}
+      {!hasResult && (
+        <div
+          data-floating-prompt
+          aria-hidden={!boxGone}
+          className={`sticky bottom-4 z-30 mx-auto mt-6 max-w-2xl transition-[opacity,transform] duration-300 ${
+            boxGone ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-3"
+          }`}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!text.trim()) return;
+              ask();
+              boxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
+            className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#151517] p-2 pl-2 shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-rose-500/60 transition-colors duration-300"
+          >
+            <button
+              type="button"
+              onClick={addElements}
+              tabIndex={boxGone ? 0 : -1}
+              aria-label="Add Elements & Characters"
+              title="Add Elements & Characters"
+              className="grid flex-shrink-0 place-items-center w-8 h-8 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.06] transition-colors duration-200"
+            >
+              <Plus className="w-4 h-4" aria-hidden />
+            </button>
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, MAX_MESSAGE_CHARS))}
+              tabIndex={boxGone ? 0 : -1}
+              placeholder="Tell the agent what you want…"
+              aria-label="Tell the Kaizora Agent what to make"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-white placeholder:text-gray-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim()}
+              tabIndex={boxGone ? 0 : -1}
+              aria-label="Generate"
+              className="grid flex-shrink-0 place-items-center w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 text-white disabled:bg-white/[0.06] disabled:text-gray-400 transition-colors duration-200"
+            >
+              <ArrowUp className="w-4 h-4" aria-hidden />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {newCharacter !== null && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4" onClick={() => !charBusy && setNewCharacter(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="newchar-title" onClick={(e) => e.stopPropagation()} className="kz-rise w-full max-w-lg rounded-xl bg-[#161618] border border-white/10 p-5 space-y-4">
+            <h3 id="newchar-title" className="text-[14px] font-medium text-white">New character</h3>
+            <p className="text-[12px] leading-relaxed text-gray-400">
+              Describe who you need. Kaizora makes an original person (never a real or famous one) as a clean full-body picture and adds it to your
+              elements &amp; characters, with its sheet open to name it.
+            </p>
+            <textarea
+              autoFocus
+              value={newCharacter}
+              disabled={charBusy}
+              onChange={(e) => setNewCharacter(e.target.value.slice(0, 500))}
+              rows={4}
+              placeholder="e.g. a woman in her 30s, short curly hair, denim jacket, warm smile"
+              className="w-full rounded-lg bg-[#111113] border border-white/10 focus:border-white/25 px-3 py-2 text-[13px] text-white placeholder:text-gray-400 focus:outline-none resize-none disabled:opacity-60"
+            />
+            {charError && <p role="alert" className="text-[12px] text-red-300">{charError}</p>}
+            <div className="flex items-center justify-end gap-2">
+              <span className="mr-auto text-[12px] text-gray-400">{charPrice === null ? "" : charPrice > 0 ? `${charPrice} credits` : "Free now"}</span>
+              <button type="button" disabled={charBusy} onClick={() => setNewCharacter(null)} className="h-9 px-3.5 rounded-lg text-[13px] text-gray-300 hover:text-white disabled:opacity-40">Cancel</button>
+              <button
+                type="button"
+                disabled={charBusy || newCharacter.trim().length < 5}
+                onClick={() => void createCharacter()}
+                className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
+              >
+                {charBusy ? "Making the character…" : "Create character"}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </section>
+  );
+}
+
+/** Credits per second of video, from the 10 s price (Charles: the creator sees the cost per second). */
+function perSecond(video10s: number): string {
+  const v = video10s / 10;
+  return `${Number.isInteger(v) ? v : v.toFixed(1)} cr/s`;
+}
+
+/** Budget / Standard / Premium, each with its credits per second of video (and per image). */
+function QualitySwitch({ value, onChange, prices }: { value: QualityTier; onChange: (q: QualityTier) => void; prices: Prices | null }) {
+  return (
+    <div role="radiogroup" aria-label="Quality" className="flex items-center gap-0.5 p-0.5 rounded-lg border border-white/10">
+      {QUALITY_TIERS.map((tier) => {
+        const on = tier === value;
+        const p = prices?.[tier];
+        const cost = p ? (p.video10s > 0 ? perSecond(p.video10s) : "free now") : null;
+        return (
+          <button
+            key={tier}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(tier)}
+            title={`${QUALITY_INFO[tier].summary}${p ? ` · video: ${perSecond(p.video10s)} (${p.video10s} credits for 10 s) · image: ${p.image} credits` : ""}`}
+            className={`flex items-baseline gap-1.5 h-7 px-2.5 rounded-md whitespace-nowrap transition-colors duration-200 ${
+              on ? "bg-white/[0.12] text-white" : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <span className="self-center text-[12px] font-medium">{QUALITY_INFO[tier].label}</span>
+            {cost && <span className="self-center text-[10px] tabular-nums text-gray-400">{cost}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

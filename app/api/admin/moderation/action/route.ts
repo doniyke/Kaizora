@@ -6,6 +6,7 @@ import {
   sendReportResolvedEmail,
 } from "@/lib/email";
 import { createNotification } from "@/lib/notifications";
+import { listingBlockOf } from "@/lib/remix/listingRules";
 
 async function getUserEmail(uid: string | null | undefined): Promise<string | null> {
   if (!uid) return null;
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     const { data: targetRow } = await supabaseAdmin
       .from(targetTable)
-      .select(`id, title, ${ownerCol}, is_public`)
+      .select(`id, title, ${ownerCol}, is_public${isPost ? "" : ", remix_data"}`)
       .eq("id", targetId)
       .single();
 
@@ -78,6 +79,15 @@ export async function POST(req: NextRequest) {
     const isUserReport = flag.source === "user_report";
 
     if (action === "approve") {
+      // A remix whose references don't allow resale can't be approved for the marketplace.
+      const block = isPost ? null : listingBlockOf((targetRow as { remix_data?: unknown } | null)?.remix_data);
+      if (block?.blocked) {
+        return NextResponse.json(
+          { error: "This remix can't be listed on the marketplace.", reasons: block.reasons, listingBlocked: true },
+          { status: 409 },
+        );
+      }
+
       // ── Approve: unhide the target ──
       await supabaseAdmin
         .from(targetTable)

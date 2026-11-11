@@ -33,6 +33,8 @@ interface ApiKeyRow {
   name: string;
   key_prefix: string;
   scopes: string[];
+  /** Clients the key is limited to; null or missing: every client. */
+  client_names?: string[] | null;
   last_used_at: string | null;
   created_at: string;
 }
@@ -460,6 +462,8 @@ function McpSettings() {
   const [scopes, setScopes] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[]>(["library:read", "decision:run"]);
+  const [clients, setClients] = useState<string[]>([]);
+  const [chosenClients, setChosenClients] = useState<string[]>([]);
   const [secret, setSecret] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -470,11 +474,12 @@ function McpSettings() {
 
   useEffect(() => {
     let cancelled = false;
-    agencyFetch<{ keys: ApiKeyRow[]; scopes: Record<string, string> }>("/api/agency/api-keys")
+    agencyFetch<{ keys: ApiKeyRow[]; scopes: Record<string, string>; clients?: string[] }>("/api/agency/api-keys")
       .then((data) => {
         if (cancelled) return;
         setKeys(data.keys);
         setScopes(data.scopes);
+        setClients(data.clients ?? []);
       })
       .catch((err: Error) => {
         if (!cancelled) setMessage(err.message);
@@ -488,9 +493,14 @@ function McpSettings() {
     event.preventDefault();
     setMessage(null);
     try {
-      const data = await postJson<{ secret: string }>("/api/agency/api-keys", { name: name || "MCP key", scopes: chosen });
+      const data = await postJson<{ secret: string }>("/api/agency/api-keys", {
+        name: name || "MCP key",
+        scopes: chosen,
+        ...(chosenClients.length ? { clients: chosenClients } : {}),
+      });
       setSecret(data.secret);
       setName("");
+      setChosenClients([]);
       load();
     } catch (err) {
       setMessage((err as Error).message);
@@ -582,6 +592,29 @@ function McpSettings() {
               </label>
             ))}
           </fieldset>
+          {clients.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-xs text-gray-400">Limit to clients (optional)</legend>
+              <p className="text-xs text-gray-500">
+                Leave all unticked for every client. A limited key only reaches those clients&apos; files and Remix projects, and can&apos;t use account-wide tools (overview, audit report, imports, saved cast).
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {clients.map((client) => (
+                  <label key={client} className="flex items-center gap-2 text-xs text-gray-300">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-red-500"
+                      checked={chosenClients.includes(client)}
+                      onChange={(e) =>
+                        setChosenClients((current) => (e.target.checked ? [...current, client] : current.filter((c) => c !== client)))
+                      }
+                    />
+                    <span className="text-white">{client}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <button type="submit" className={primaryButtonClass} disabled={chosen.length === 0}>
             Create key
           </button>
@@ -598,7 +631,7 @@ function McpSettings() {
                     {key.name} <span className="text-xs text-gray-500">{key.key_prefix}…</span>
                   </p>
                   <p className="text-xs text-gray-500">
-                    {key.scopes.join(", ")} · last used {relativeTime(key.last_used_at)}
+                    {key.scopes.join(", ")} · {key.client_names?.length ? `clients: ${key.client_names.join(", ")}` : "all clients"} · last used {relativeTime(key.last_used_at)}
                   </p>
                 </div>
                 <button type="button" className={dangerButtonClass} onClick={() => revoke(key)}>

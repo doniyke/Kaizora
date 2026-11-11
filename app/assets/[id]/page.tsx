@@ -1058,13 +1058,48 @@ export default function AssetDetailPage() {
                 <ParentAssetCard assetId={asset.id} />
 
                 {/* Remix Details */}
-                {asset.remix_data && (
+                {/* Remix Studio result: say so; its stems are for the owner only. */}
+                {asset.remix_type === "ai_project" && (
+                  <div className="mt-4 p-3 bg-black/20 border border-white/10 space-y-2">
+                    <div className="text-xs font-light text-gray-400 uppercase tracking-wider">
+                      Made in Remix Studio
+                    </div>
+                    {currentUserId === asset.owner_id &&
+                      Array.isArray(asset.remix_data?.stems) &&
+                      asset.remix_data.stems.length > 0 && (
+                        <div className="space-y-1">
+                          <p className="text-[11px] font-light text-gray-400">
+                            Stems (separated from this mix by AI, not regenerated):
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(asset.remix_data.stems as Array<{ stem: string; storagePath: string }>).map((s) => (
+                              <a
+                                key={s.stem}
+                                href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${s.storagePath}`}
+                                download
+                                className="px-2 py-1 text-[11px] border border-white/15 text-gray-200 hover:border-red-500/40"
+                              >
+                                {s.stem.charAt(0).toUpperCase() + s.stem.slice(1)}
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                {/* Crop / rotate remixes only: AI remixes have none of these fields. */}
+                {asset.remix_data &&
+                  (typeof asset.remix_data.rotation === "number" ||
+                    typeof asset.remix_data.scale === "number" ||
+                    asset.remix_data.flipH ||
+                    asset.remix_data.flipV) && (
                   <div className="mt-4 p-3 bg-black/20 border border-white/10">
                     <div className="text-xs font-light text-gray-600 uppercase tracking-wider mb-2">
                       Transform Details
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs font-light">
-                      {asset.remix_data.rotation !== 0 && (
+                      {typeof asset.remix_data.rotation === "number" && asset.remix_data.rotation !== 0 && (
                         <div className="text-gray-500">
                           Rotated:{" "}
                           <span className="text-white">
@@ -1072,7 +1107,7 @@ export default function AssetDetailPage() {
                           </span>
                         </div>
                       )}
-                      {asset.remix_data.scale !== 100 && (
+                      {typeof asset.remix_data.scale === "number" && asset.remix_data.scale !== 100 && (
                         <div className="text-gray-500">
                           Scaled:{" "}
                           <span className="text-white">

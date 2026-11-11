@@ -175,6 +175,19 @@
     @apply border-border outline-ring/50;
   }
 
+  /* Everything clickable shows the hand cursor (Tailwind v4 leaves buttons on the arrow). */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="range"]:not(:disabled),
+  label:has(> input:not(:disabled)) {
+    cursor: pointer;
+  }
+
   body {
     @apply bg-background text-foreground;
     color: rgb(244 244 245);
@@ -297,4 +310,51 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+/* ── Remix Studio: a slow, breathing light behind the stage (studio only) ── */
+@keyframes kz-drift-a {
+  0%, 100% { transform: translate3d(-8%, -6%, 0) scale(1); }
+  50% { transform: translate3d(10%, 8%, 0) scale(1.15); }
+}
+@keyframes kz-drift-b {
+  0%, 100% { transform: translate3d(12%, 10%, 0) scale(1.1); }
+  50% { transform: translate3d(-10%, -4%, 0) scale(0.95); }
+}
+@keyframes kz-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes kz-sheen {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.kz-orb-a { animation: kz-drift-a 26s ease-in-out infinite; }
+.kz-orb-b { animation: kz-drift-b 32s ease-in-out infinite; }
+.kz-rise { animation: kz-rise 0.3s ease-out both; }
+.kz-sheen-text {
+  background: linear-gradient(100deg, #f4f4f5 20%, #fb7185 40%, #f0abfc 50%, #f4f4f5 70%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: kz-sheen 7s linear infinite;
+}
+/* The agent's "online" dot (AgentBadge). */
+@keyframes kz-live { 0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); } 50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0); } }
+.kz-live { animation: kz-live 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kz-orb-a, .kz-orb-b, .kz-sheen-text, .kz-rise { animation: none; }
+  .kz-live { animation: none; }
+}
+
+/* kz-dark-select: native dropdown lists follow the dark theme (they showed white text on white). */
+select {
+  color-scheme: dark;
+}
+select option,
+select optgroup {
+  background-color: #111116;
+  color: #f3f4f6;
 }

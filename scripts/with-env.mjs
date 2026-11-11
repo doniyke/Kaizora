@@ -67,6 +67,8 @@ const child = spawn(command, commandArgs, {
     ...fileEnv,
   },
   stdio: "inherit",
+  // Windows needs a shell to resolve node_modules/.bin/*.cmd shims
+  shell: process.platform === "win32",
 });
 
 child.on("exit", (code, signal) => {

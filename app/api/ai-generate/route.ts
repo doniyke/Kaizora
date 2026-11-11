@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import Replicate from "replicate";
@@ -8,19 +9,36 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { logFalUsage, logReplicateUsage } from "@/lib/ai/genUsage";
 import sharp from "sharp";
-import { canAfford, forceDeduct } from "@/lib/credits";
-import { getRemixCreditActionKey } from "@/lib/creditPricing";
+import {
+  getActionCost,
+  refundCreditReservation,
+  reserveCredits,
+  settleCreditReservation,
+} from "@/lib/credits";
+import { remixCreditActionKey } from "@/lib/remix/pricing";
 import { maskSecret } from "@/lib/replicateDebug";
-import { uploadAudioTempAndGetSignedUrl } from "@/lib/audioTempStorage";
+import { requireRemixUser } from "@/lib/remix/auth";
+import { authorizeRemixSource } from "@/lib/remix/rights";
+import { fetchWithLimit } from "@/lib/remix/safeFetch";
+import { safeAudioFilterChain } from "@/lib/remix/audioFilters";
+import { applyAudioFilters } from "@/lib/remix/ffmpeg";
+import { storeRemixOutput, storeRemixOutputBuffer } from "@/lib/remix/outputStorage";
+import { isStoredRemixOutput, remixOutputKind } from "@/lib/remix/sourceAccess";
+
+// Source downloads are bounded: images match the studio's 50MB upload limit,
+// audio matches the app-wide 200MB upload ceiling.
+const MAX_SOURCE_IMAGE_BYTES = 50 * 1024 * 1024;
+const MAX_SOURCE_AUDIO_BYTES = 200 * 1024 * 1024;
 
 // Local thin wrappers so existing call sites don't need to import these.
-// The userId is captured from the outer route closure where available.
-let _currentRequestUserId: string | null = null;
+// The user id is scoped per request: a module-level variable would be
+// overwritten by concurrent requests and log usage against the wrong user.
+const requestUser = new AsyncLocalStorage<{ userId: string }>();
 function trackFalUsage(modelId: string, _amount: number, meta: any = {}) {
-  logFalUsage(modelId, { ...meta, user_id: _currentRequestUserId, feature: "remix_generation" });
+  logFalUsage(modelId, { ...meta, user_id: requestUser.getStore()?.userId ?? null, feature: "remix_generation" });
 }
 function trackReplicateUsage(modelId: string, _amount: number, meta: any = {}) {
-  logReplicateUsage(modelId, { ...meta, user_id: _currentRequestUserId, feature: "remix_generation" });
+  logReplicateUsage(modelId, { ...meta, user_id: requestUser.getStore()?.userId ?? null, feature: "remix_generation" });
 }
 
 const GEMINI_MODEL = AI_MODELS.pro;
@@ -262,13 +280,7 @@ async function resizeImage(
   maxSize: number = 1024,
 ): Promise<string> {
   try {
-    const response = await fetch(imageUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch image: ${response.statusText}`);
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const { buffer } = await fetchWithLimit(imageUrl, MAX_SOURCE_IMAGE_BYTES);
 
     const resizedBuffer = await sharp(buffer)
       .resize(maxSize, maxSize, {
@@ -394,22 +406,95 @@ async function upscaleImage(imageUrl: string): Promise<string> {
     return imageUrl;
   }
 }
-async function toBase64DataUri(url: string): Promise<string> {
-  try {
-    const res = await fetch(url);
-    const buf = Buffer.from(await res.arrayBuffer());
-    const mime = url.includes(".webp") ? "image/webp" : "image/jpeg";
-    return `data:${mime};base64,${buf.toString("base64")}`;
-  } catch {
-    return url;
-  }
-}
 // ============================================
 // MAIN API ROUTE
 // ============================================
 export async function POST(req: NextRequest) {
+  const auth = await requireRemixUser(req);
+  if (auth.response) return auth.response;
+  // Credits are charged to the verified session user, never a body-supplied id.
+  const userId = auth.userId;
+
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ success: false, error: "Invalid request body" }, { status: 400 });
+  }
+
+  // Remix rights are enforced here, not only in the UI: the caller must be
+  // allowed to remix the source asset, and the file must belong to it.
+  const access = await authorizeRemixSource(userId, body.sourceAssetId, body.imageUrl);
+  if (!access.ok) {
+    return NextResponse.json({ success: false, error: access.error }, { status: access.status });
+  }
+  if (!body.mode) {
+    return NextResponse.json({ success: false, error: "Missing mode parameter" }, { status: 400 });
+  }
+
+  // Credits are reserved atomically before any provider is called, priced on
+  // what the chosen model actually delivers, then settled or refunded below.
+  const actionKey = remixCreditActionKey(body.mode, body.selectedModel ?? "default", body.audioDuration);
+  const cost = await getActionCost(actionKey);
+  const reservation = await reserveCredits(userId, actionKey, cost, getRemixDescription(body.mode));
+  if (!reservation.success) {
+    return NextResponse.json(
+      { success: false, error: reservation.error, creditError: true },
+      { status: 402 },
+    );
+  }
+
+  let response: Response;
   try {
-    const body = await req.json();
+    // Usage tracking reads the user from this request's scope.
+    response = await requestUser.run({ userId }, () => generate(body));
+  } catch (error) {
+    await refundCreditReservation(reservation.reservationId, "unexpected error");
+    throw error;
+  }
+
+  const result = await response.json().catch(() => null);
+  const delivered =
+    response.ok && result?.success === true && typeof result.url === "string" && result.url.length > 0;
+
+  if (!delivered) {
+    await refundCreditReservation(reservation.reservationId, `${body.mode} generation failed`);
+    return NextResponse.json(result ?? { success: false, error: "AI generation failed" }, {
+      status: response.ok ? 502 : response.status,
+    });
+  }
+
+  // Keep every result in our storage: provider links expire, and the browser
+  // gets a short signed URL instead of a provider link or a base64 blob.
+  try {
+    if (!isStoredRemixOutput(result.url, userId)) {
+      const stored = await storeRemixOutput(
+        userId,
+        result.url,
+        remixOutputKind(result.url, null, body.mode),
+      );
+      result.url = stored.url;
+    }
+  } catch (error) {
+    console.error("[ai-generate] storing output failed", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    await refundCreditReservation(reservation.reservationId, "result could not be stored");
+    return NextResponse.json(
+      { success: false, error: "The result could not be saved. Your credits were refunded." },
+      { status: 502 },
+    );
+  }
+
+  // The 2-step video "scene" was just the input image as base64; never echo it.
+  delete result.sceneUrl;
+
+  await settleCreditReservation(reservation.reservationId);
+  return NextResponse.json(result);
+}
+
+// The raw request JSON, untyped as it was when parsed here directly.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function generate(body: any) {
+  try {
     const {
       imageUrl,
       prompt: userPrompt,
@@ -419,23 +504,8 @@ export async function POST(req: NextRequest) {
       quality = "balanced",
       lockCharacter = false,
       selectedModel = "default",
-      userId,
       audioDuration,
     } = body;
-
-    // Track user for usage logging
-    _currentRequestUserId = userId && userId !== "anonymous" ? userId : null;
-
-    // Pre-check credits based on content type (don't deduct yet)
-    const actionKey = getRemixCreditActionKey(mode, audioDuration);
-    let creditCost = 0;
-    if (userId && userId !== "anonymous") {
-      const check = await canAfford(userId, actionKey);
-      if (!check.affordable) {
-        return NextResponse.json({ error: `Insufficient credits. This action costs ${check.cost} credits but you have ${check.balance}.`, creditError: true }, { status: 402 });
-      }
-      creditCost = check.cost;
-    }
 
     // Validation
     if (!imageUrl) {
@@ -577,18 +647,7 @@ export async function POST(req: NextRequest) {
 
         resultUrl = await handleReplicateOutput(output, "audio");
 
-        // Deduct credits after successful generation
-
-
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-        }
-
-
+        trackReplicateUsage("meta/musicgen", 0.051);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -597,7 +656,6 @@ export async function POST(req: NextRequest) {
           prompt: enhancedPrompt,
           duration: `${duration} seconds`,
         });
-        trackReplicateUsage("meta/musicgen", 0.051);
       }
 
       if (audioType === "song") {
@@ -635,18 +693,6 @@ export async function POST(req: NextRequest) {
           stableAudioData?.audio?.url ||
           "";
 
-        // Deduct credits after successful generation
-
-
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-        }
-
-
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -672,18 +718,7 @@ export async function POST(req: NextRequest) {
 
         resultUrl = await handleReplicateOutput(output, "audio");
 
-        // Deduct credits after successful generation
-
-
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-        }
-
-
+        trackReplicateUsage("suno-ai/bark", 0.015);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -692,7 +727,6 @@ export async function POST(req: NextRequest) {
           prompt: audioPrompt,
           voiceType: voiceType,
         });
-        trackReplicateUsage("suno-ai/bark", 0.015);
       }
 
       if (audioType === "sfx") {
@@ -711,18 +745,7 @@ export async function POST(req: NextRequest) {
 
         resultUrl = await handleReplicateOutput(output, "audio");
 
-        // Deduct credits after successful generation
-
-
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-        }
-
-
+        trackReplicateUsage("meta/musicgen", 0.051);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -731,7 +754,6 @@ export async function POST(req: NextRequest) {
           prompt: audioPrompt,
           duration: `${duration} seconds`,
         });
-        trackReplicateUsage("meta/musicgen", 0.051);
       }
       if (audioType === "fullsong") {
         let enhancedPrompt = audioPrompt;
@@ -762,13 +784,7 @@ export async function POST(req: NextRequest) {
           minimaxMusicData?.audio?.url ||
           minimaxMusicData?.audio_file?.url ||
           "";
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
 
         return NextResponse.json({
           success: true,
@@ -797,14 +813,9 @@ export async function POST(req: NextRequest) {
           },
         );
         resultUrl = await handleReplicateOutput(output, "audio");
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
 
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
-
+        trackReplicateUsage("lucataco/ace-step", 0.036);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -812,7 +823,6 @@ export async function POST(req: NextRequest) {
           audioType: "acestep",
           prompt: audioPrompt,
         });
-        trackReplicateUsage("lucataco/ace-step", 0.036);
       }
       throw new Error("Invalid audio type");
     }
@@ -993,14 +1003,16 @@ Keep under 150 words. Return ONLY the music prompt.`,
           intent,
           resultUrl,
         });
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
 
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
+        // Log only the model that actually ran for this intent.
+        if (intent === "remix_vocal") {
+          trackReplicateUsage("sakemin/musicgen-remixer", 0.53);
+        } else if (intent === "remix_chord") {
+          trackReplicateUsage("sakemin/musicgen-chord", 0.32);
+        } else {
+          trackReplicateUsage("meta/musicgen", 0.051);
         }
-
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -1009,9 +1021,6 @@ Keep under 150 words. Return ONLY the music prompt.`,
           prompt: enhancedPrompt,
           duration: `${duration} seconds`,
         });
-          trackReplicateUsage("sakemin/musicgen-chord", 0.32);
-          trackReplicateUsage("sakemin/musicgen-remixer", 0.53);
-          trackReplicateUsage("meta/musicgen", 0.051);
       }
 
       // ── STEM SEPARATION ──
@@ -1073,18 +1082,6 @@ Keep under 150 words. Return ONLY the music prompt.`,
           resultUrl = String(stemUrl("vocals") || stemUrl("drums") || "");
         }
 
-        // Deduct credits after successful generation
-
-
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-        }
-
-
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -1112,14 +1109,9 @@ Keep under 150 words. Return ONLY the music prompt.`,
         );
 
         resultUrl = await handleReplicateOutput(output, "audio");
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
 
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
-
+        trackReplicateUsage("resemble-ai/resemble-enhance", 0.007);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -1127,7 +1119,6 @@ Keep under 150 words. Return ONLY the music prompt.`,
           intent: "enhance",
           prompt: audioPrompt,
         });
-        trackReplicateUsage("resemble-ai/resemble-enhance", 0.007);
       }
 
       // ── AUDIO SUPER RESOLUTION ──
@@ -1145,14 +1136,9 @@ Keep under 150 words. Return ONLY the music prompt.`,
         );
 
         resultUrl = await handleReplicateOutput(output, "audio");
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
 
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
-
+        trackReplicateUsage("sakemin/audiosr-long-audio", 0.10);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -1160,7 +1146,6 @@ Keep under 150 words. Return ONLY the music prompt.`,
           intent: "upscale",
           prompt: audioPrompt,
         });
-        trackReplicateUsage("sakemin/audiosr-long-audio", 0.10);
       }
 
       // ── EQ / MASTERING / EFFECTS (FFmpeg) ──
@@ -1194,92 +1179,45 @@ Examples:
                 content: `Generate FFmpeg filter for: "${audioPrompt}"`,
               },
             ], { max_tokens: 200, temperature: 0.3, feature: "ai_generate" });
-          ffmpegFilters = ffmpegGen.trim() || "";
-          // Clean up any markdown or quotes
-          ffmpegFilters = ffmpegFilters
-            .replace(/```/g, "")
-            .replace(/^["']|["']$/g, "")
-            .trim();
-          console.log("🎛️ FFmpeg filters:", ffmpegFilters);
+          ffmpegFilters = ffmpegGen || "";
         } catch (e) {
           console.error("FFmpeg filter generation failed:", e);
-          ffmpegFilters = "loudnorm=I=-14:TP=-1:LRA=11";
+          ffmpegFilters = "";
         }
 
-        if (!ffmpegFilters) {
-          ffmpegFilters = "loudnorm=I=-14:TP=-1:LRA=11";
+        // The chain is written by an LLM from the user's prompt, so it is
+        // untrusted: run it only if every filter is on the allowlist,
+        // otherwise fall back to loudness normalisation.
+        const safeChain = safeAudioFilterChain(ffmpegFilters);
+        if (safeChain.rejected) {
+          console.warn("🎛️ Generated filters rejected:", safeChain.rejected);
         }
+        ffmpegFilters = safeChain.filters;
+        console.log("🎛️ FFmpeg filters:", ffmpegFilters);
 
-        // Download the audio file
-        const audioResponse = await fetch(imageUrl);
-        if (!audioResponse.ok) {
-          throw new Error("Failed to download audio file for processing");
-        }
-        const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+        // Download the audio file (source URL was validated by authorizeRemixSource)
+        const { buffer: audioBuffer } = await fetchWithLimit(imageUrl, MAX_SOURCE_AUDIO_BYTES).catch(
+          () => {
+            throw new Error("Failed to download audio file for processing");
+          },
+        );
 
-        // Process with FFmpeg
-        const { execSync } = require("child_process");
-        const fs = require("fs");
-        const os = require("os");
-        const path = require("path");
+        // Process with FFmpeg — no shell, argument list only, private temp dir.
+        const { buffer: processedBuffer, applied } = await applyAudioFilters(
+          audioBuffer,
+          ffmpegFilters,
+        );
+        console.log("🎛️ FFmpeg applied:", applied);
 
-        const tmpDir = os.tmpdir();
-        const inputPath = path.join(tmpDir, `input_${Date.now()}.mp3`);
-        const outputPath = path.join(tmpDir, `output_${Date.now()}.mp3`);
-
-        fs.writeFileSync(inputPath, audioBuffer);
-
-        try {
-          const cmd = `ffmpeg -y -i "${inputPath}" -af "${ffmpegFilters}" -codec:a libmp3lame -q:a 2 "${outputPath}" 2>&1`;
-          console.log("🎛️ Running FFmpeg:", cmd);
-          execSync(cmd, { timeout: 60000 });
-        } catch (ffmpegError: any) {
-          console.error("FFmpeg failed:", ffmpegError.message);
-          // Fallback: just normalize
-          try {
-            execSync(
-              `ffmpeg -y -i "${inputPath}" -af "loudnorm=I=-14:TP=-1:LRA=11" -codec:a libmp3lame -q:a 2 "${outputPath}" 2>&1`,
-              { timeout: 60000 },
-            );
-          } catch (fallbackError) {
-            // If even normalization fails, copy original
-            fs.copyFileSync(inputPath, outputPath);
-          }
-        }
-
-        // Upload processed file to Supabase
-        const processedBuffer = fs.readFileSync(outputPath);
-        const processedFileName = `processed-${Date.now()}.mp3`;
-
-        const { path: storagePath, signedUrl } =
-          await uploadAudioTempAndGetSignedUrl(
-            processedFileName,
-            processedBuffer,
-            "audio/mpeg",
-          );
-        resultUrl = signedUrl;
-        console.log("🔐 Processed audio signed URL generated", {
-          storagePath,
-          inputSource: summarizeInputSource(resultUrl),
-        });
-
-        // Cleanup temp files
-        try {
-          fs.unlinkSync(inputPath);
-          fs.unlinkSync(outputPath);
-        } catch (e) {}
-
-        // Deduct credits after successful generation
-
-
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-        }
-
+        // Store straight into the user's outputs folder (no provider link here).
+        const { path: storagePath, url: storedUrl } = await storeRemixOutputBuffer(
+          requestUser.getStore()!.userId,
+          processedBuffer,
+          "audio",
+          "audio/mpeg",
+        );
+        resultUrl = storedUrl;
+        console.log("🔐 Processed audio stored", { storagePath });
 
         return NextResponse.json({
           success: true,
@@ -1309,13 +1247,7 @@ Examples:
         const fullSongData = fullSongRes.data as any;
         resultUrl =
           fullSongData?.audio?.url || fullSongData?.audio_file?.url || "";
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
 
         return NextResponse.json({
           success: true,
@@ -1343,14 +1275,9 @@ Examples:
           },
         );
         resultUrl = await handleReplicateOutput(output, "audio");
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
 
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
-
+        trackReplicateUsage("lucataco/ace-step", 0.036);
         return NextResponse.json({
           success: true,
           url: resultUrl,
@@ -1358,7 +1285,6 @@ Examples:
           intent: "text_to_song",
           prompt: audioPrompt,
         });
-        trackReplicateUsage("lucataco/ace-step", 0.036);
       }
       // ── FALLBACK: default to melody remix ──
       console.log("🎵 Fallback: MusicGen Melody...");
@@ -1399,14 +1325,9 @@ Examples:
       );
 
       resultUrl = await handleReplicateOutput(output, "audio");
-      // Deduct credits after successful generation
 
-      if (userId && userId !== "anonymous" && creditCost > 0) {
 
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-      }
-
+      trackReplicateUsage("meta/musicgen", 0.051);
       return NextResponse.json({
         success: true,
         url: resultUrl,
@@ -1415,7 +1336,6 @@ Examples:
         prompt: fallbackPrompt,
         duration: `${duration} seconds`,
       });
-      trackReplicateUsage("meta/musicgen", 0.051);
     }
     // ============================================
     // ANALYZE IMAGE (for all image modes)
@@ -1459,23 +1379,10 @@ Examples:
       trackFalUsage("fal-ai/flux/dev", 0.025, { width: 1024, height: 1024 });
       const fluxDevData = fluxDevRes.data as any;
       resultUrl = fluxDevData?.images?.[0]?.url || "";
-      resultUrl = await toBase64DataUri(resultUrl);
       // Optional upscaling
       if (upscale) {
         resultUrl = await upscaleImage(resultUrl);
       }
-
-      // Deduct credits after successful generation
-
-
-      if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-      }
-
 
       return NextResponse.json({
         success: true,
@@ -1511,23 +1418,10 @@ Examples:
       trackFalUsage("fal-ai/flux-pro/v1.1-ultra", 0.06);
       const fluxUltraData = fluxUltraRes.data as any;
       resultUrl = fluxUltraData?.images?.[0]?.url || "";
-      resultUrl = await toBase64DataUri(resultUrl);
       // Optional upscaling
       if (upscale) {
         resultUrl = await upscaleImage(resultUrl);
       }
-
-      // Deduct credits after successful generation
-
-
-      if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-      }
-
 
       return NextResponse.json({
         success: true,
@@ -1570,23 +1464,10 @@ Examples:
       trackFalUsage("fal-ai/flux-pro/v1.1", 0.05);
       const fluxProData = fluxProRes.data as any;
       resultUrl = fluxProData?.images?.[0]?.url || "";
-      resultUrl = await toBase64DataUri(resultUrl);
       // Optional upscaling
       if (upscale) {
         resultUrl = await upscaleImage(resultUrl);
       }
-
-      // Deduct credits after successful generation
-
-
-      if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-      }
-
 
       return NextResponse.json({
         success: true,
@@ -1619,15 +1500,8 @@ Examples:
       trackFalUsage("fal-ai/ideogram/v2/turbo", 0.05);
       const ideoData = ideoRes.data as any;
       resultUrl = ideoData?.images?.[0]?.url || "";
-      resultUrl = await toBase64DataUri(resultUrl);
       if (upscale) resultUrl = await upscaleImage(resultUrl);
-      // Deduct credits after successful generation
 
-      if (userId && userId !== "anonymous" && creditCost > 0) {
-
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-      }
 
       return NextResponse.json({
         success: true,
@@ -1664,23 +1538,16 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
         },
       );
       resultUrl = await handleReplicateOutput(output, "image");
-      resultUrl = await toBase64DataUri(resultUrl);
       if (upscale) resultUrl = await upscaleImage(resultUrl);
-      // Deduct credits after successful generation
 
-      if (userId && userId !== "anonymous" && creditCost > 0) {
 
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-      }
-
+      trackReplicateUsage("bytedance/flux-pulid", 0.019);
       return NextResponse.json({
         success: true,
         url: resultUrl,
         mode: "char",
         model: "pulid",
       });
-      trackReplicateUsage("bytedance/flux-pulid", 0.019);
     }
 
     // ============================================
@@ -1705,21 +1572,17 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
       );
       const klingData = klingRes.data as any;
       resultUrl = klingData?.video?.url || "";
-      // Deduct credits after successful generation
 
-      if (userId && userId !== "anonymous" && creditCost > 0) {
 
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-      }
-
+      trackFalUsage("fal-ai/kling-video/v2.1/pro/image-to-video", 0.07, {
+        duration_seconds: body.audioDuration === 10 ? 10 : 5,
+      });
       return NextResponse.json({
         success: true,
         url: resultUrl,
         mode: "video",
         model: "kling",
       });
-      trackFalUsage("fal-ai/kling-video/v2.1/pro/image-to-video", 0.07, { duration_seconds: 5 });
     }
 
     // ============================================
@@ -1748,9 +1611,6 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
 
       if (!resultUrl) throw new Error("SeedDance returned no video URL");
 
-      if (userId && userId !== "anonymous" && creditCost > 0) {
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-      }
 
       return NextResponse.json({
         success: true,
@@ -1804,9 +1664,6 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
 
       resultUrl = imgUrl;
 
-      if (userId && userId !== "anonymous" && creditCost > 0) {
-        await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-      }
 
       return NextResponse.json({
         success: true,
@@ -1834,13 +1691,7 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
         });
         trackReplicateUsage("luma/modify-video", 0.50, { duration: 6 });
         resultUrl = await handleReplicateOutput(output, "video");
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
 
         return NextResponse.json({
           success: true,
@@ -1867,13 +1718,7 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
         trackFalUsage("fal-ai/wan-i2v", 0.05, { duration_seconds: 5 });
         const wanData = wanRes.data as any;
         resultUrl = wanData?.video?.url || "";
-        // Deduct credits after successful generation
 
-        if (userId && userId !== "anonymous" && creditCost > 0) {
-
-          await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-        }
 
         return NextResponse.json({
           success: true,
@@ -1908,21 +1753,9 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
     );
 
     resultUrl = await handleReplicateOutput(output, "image");
-    resultUrl = await toBase64DataUri(resultUrl);
     console.log("✅ Generation complete");
 
-    // Deduct credits after successful generation
-
-
-    if (userId && userId !== "anonymous" && creditCost > 0) {
-
-
-      await forceDeduct(userId, creditCost, actionKey, getRemixDescription(mode));
-
-
-    }
-
-
+    trackReplicateUsage("stability-ai/sdxl", 0.0052);
     return NextResponse.json({
       success: true,
       url: resultUrl,
@@ -1930,7 +1763,6 @@ photorealistic, natural skin texture, DSLR photo, cinematic lighting
       prompt: finalPrompt,
       description: imageDescription,
     });
-    trackReplicateUsage("stability-ai/sdxl", 0.0052);
   } catch (error: any) {
     console.error("❌ Generation error:", getErrorLogPayload(error));
 

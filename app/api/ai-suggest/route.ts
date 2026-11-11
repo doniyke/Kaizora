@@ -2,11 +2,15 @@ import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { requireRemixUser } from "@/lib/remix/auth";
 
 const genAI = getGoogleAiClient();
 const MODEL = AI_MODELS.pro;
 
 export async function POST(req: NextRequest) {
+  const auth = await requireRemixUser(req);
+  if (auth.response) return auth.response;
+
   const { prompt, mode } = await req.json();
 
   try {

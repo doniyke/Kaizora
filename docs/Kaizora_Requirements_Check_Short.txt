@@ -1,0 +1,27 @@
+KAIZORA - REQUIREMENTS CHECK (30 Oct 2026)
+
+REMIX STUDIO: fully built
+- All 9 workflows built; 4 already tested live
+  (image, audio, image->video, image+audio->video).
+- All other requirements are built and tested: references, DNA, plan
+  and price, checks, retries, versions, presets, campaign sets, stems,
+  outputs, security and credits.
+- Added 30 Oct (the last missing items in the scope): captions,
+  voice cleanup, sound-effect separation, dubbing (with voice
+  consent, no lip-sync), narration from a script (stock AI
+  voices), B-roll packs; plus upscaling, shot
+  controls and saved cast. Built and tested in code, not live yet.
+
+AGENT ACCESS (MCP + CLI): built and tested live.
+
+MARKETPLACE (brand -> creator workflow in v1.0): mostly not built.
+Paused when the scope changed to Remix only.
+
+STILL TO TEST: the other 5 workflows plus a few small checks.
+About $5-6 in AI costs (less at 480p).
+
+DECISIONS NEEDED
+1. Build the marketplace now, or after Remix?
+2. Approve about $5-6 for testing?
+3. Compare with Higgsfield now?
+4. Classic studio: remove it or keep it?

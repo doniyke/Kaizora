@@ -1,11 +1,11 @@
 "use client";
 
+import type { LooseRow } from "@/app/remix/legacyTypes";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import {
   ArrowLeft,
-  Save,
   RotateCw,
   FlipHorizontal,
   FlipVertical,
@@ -13,6 +13,9 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { showGlobalToast } from "@/lib/globalToast";
+import { authJsonHeaders } from "@/lib/remix/clientAuth";
+import { normalizeRotation, transformOutputSize } from "@/lib/remix/transformGeometry";
 
 export default function TransformStudio() {
   const router = useRouter();
@@ -20,7 +23,7 @@ export default function TransformStudio() {
   const assetId = params?.id as string;
 
   const [loading, setLoading] = useState(true);
-  const [asset, setAsset] = useState<any>(null);
+  const [asset, setAsset] = useState<LooseRow>(null);
   const [saving, setSaving] = useState(false);
 
   const [rotation, setRotation] = useState(0);
@@ -64,20 +67,74 @@ export default function TransformStudio() {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
   }
 
+  // Renders rotate / flip / size into a real PNG, stores it via the server
+  // (rights re-checked there), then hands the stored result to the review page.
   const handleSave = async () => {
+    if (saving) return;
+    const sourceUrl = storageUrl(asset?.storage_path);
+    if (asset?.content_type !== "image" || !sourceUrl) {
+      showGlobalToast("error", "Transform supports images only.");
+      return;
+    }
+
     setSaving(true);
-    const transformData = {
-      rotation,
-      flipH,
-      flipV,
-      scale,
-      mode: "transform",
-    };
-    sessionStorage.setItem(`remix_${assetId}`, JSON.stringify(transformData));
-    setTimeout(() => {
-      setSaving(false);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new window.Image();
+        el.crossOrigin = "anonymous"; // keeps the canvas exportable
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Could not load the image."));
+        el.src = sourceUrl;
+      });
+
+      const size = transformOutputSize(img.naturalWidth, img.naturalHeight, rotation, scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = size.canvasWidth;
+      canvas.height = size.canvasHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Your browser could not render the image.");
+
+      // Same order as the preview: flip, then rotate, around the centre.
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((normalizeRotation(rotation) * Math.PI) / 180);
+      ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+      ctx.drawImage(img, -size.drawWidth / 2, -size.drawHeight / 2, size.drawWidth, size.drawHeight);
+
+      const res = await fetch("/api/remix/transform", {
+        method: "POST",
+        headers: await authJsonHeaders(),
+        body: JSON.stringify({
+          sourceAssetId: assetId,
+          image: canvas.toDataURL("image/png"),
+        }),
+      });
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.success) {
+        throw new Error(result?.error || "Could not save the transform.");
+      }
+
+      sessionStorage.setItem(
+        `remix_${assetId}`,
+        JSON.stringify({
+          mode: "transform",
+          aiMode: "transform",
+          modeLabel: "Transform",
+          modelLabel: "Manual edit",
+          generatedUrl: result.url,
+          rotation: normalizeRotation(rotation),
+          flipH,
+          flipV,
+          scale,
+        }),
+      );
       router.push(`/remix/review/${assetId}`);
-    }, 1500);
+    } catch (error) {
+      showGlobalToast(
+        "error",
+        error instanceof Error ? error.message : "Could not save the transform.",
+      );
+      setSaving(false);
+    }
   };
 
   if (loading) {
@@ -136,10 +193,11 @@ export default function TransformStudio() {
             </div>
             <button
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || asset.content_type !== "image"}
+              title={asset.content_type !== "image" ? "Transform supports images only" : undefined}
               className="px-4 py-1.5 bg-red-500 hover:bg-red-600 text-white text-xs font-light transition-colors disabled:opacity-50"
             >
-              {saving ? "..." : "Save"}
+              {saving ? "Saving…" : "Save"}
             </button>
           </div>
         </div>
@@ -153,6 +211,7 @@ export default function TransformStudio() {
             {!imageUrl ? (
               <div className="text-6xl">📦</div>
             ) : asset.content_type === "image" ? (
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage links, not optimisable by next/image
               <img
                 src={imageUrl}
                 alt={asset.title}
@@ -259,7 +318,7 @@ export default function TransformStudio() {
             {/* Zoom */}
             <div className="pt-2 border-t border-white/10">
               <div className="text-[10px] uppercase tracking-wider text-gray-600 mb-1.5 text-center">
-                Zoom {scale}%
+                Output size {scale}%
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <button

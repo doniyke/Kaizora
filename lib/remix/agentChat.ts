@@ -1,0 +1,498 @@
+import sharp from "sharp";
+import { supabaseAdmin } from "@/lib/supabaseServer";
+import { getGoogleAiClient } from "@/lib/ai/googleClient";
+import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { getActionCost, refundCreditReservation, reserveCredits, settleCreditReservation } from "@/lib/credits";
+import { ProjectError, loadProject } from "@/lib/remix/projects";
+import { analyzeWithRetry } from "@/lib/remix/autoAnalysis";
+import { NARRATION_LANGUAGES, NARRATION_VOICES } from "@/lib/remix/narrationRules";
+import { adFormatLabel, detectAdFormats, isAdFormat } from "@/lib/remix/adFormatRules";
+import { CAMPAIGN_MAX_VARIANTS } from "@/lib/remix/blueprintRules";
+import { AUTO_SPEND_DEFAULT } from "@/lib/remix/agentChatRules";
+import { randomUUID } from "node:crypto";
+import { createBlueprint } from "@/lib/remix/blueprints";
+import { getVersion } from "@/lib/remix/versions";
+import { probeVideoSize } from "@/lib/remix/videoFrames";
+import { remixVideoActionKey } from "@/lib/remix/pricing";
+import type { QualityTier } from "@/lib/remix/modelCatalog";
+import { LONG_VIDEO_DURATIONS, VIDEO_RESOLUTIONS } from "@/lib/remix/blueprintRules";
+import { offeredVideoLengths } from "@/lib/remix/videoLengthRules";
+import { VARIANT_RATIOS, keyframeFile, stillPath } from "@/lib/remix/variantRules";
+import { CHECKED_FRAME_FRACTIONS } from "@/lib/remix/checkRules";
+import { agentMakeStills, agentMakeVariant, agentRenameVersion } from "@/lib/remix/agentApi";
+import { PRICERS, runPaidTool, startPlannedJob } from "@/lib/remix/agentActions";
+import { recentMemory, rememberStart } from "@/lib/remix/agentMemory";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  MAX_TOOL_ROUNDS,
+  STUDIO_AGENT_MODEL,
+  buildPlanInput,
+  buildStudioAgentSystemPrompt,
+  planSummary,
+  studioAgentTools,
+  type ActionCard,
+  type PaidTool,
+  type StudioPrefs,
+} from "@/lib/remix/studioAgentRules";
+import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
+import { extractVideoFrames } from "@/lib/remix/videoFrames";
+import {
+  AGENT_CHAT_ACTION_KEY,
+  ATTACHED_IMAGE_WIDTH,
+  MAX_REFERENCE_IMAGES,
+  RESULT_VIDEO_FRAMES,
+  agentChatSchema,
+  buildProjectContext,
+  trimHistory,
+  type ContextReference,
+  type ContextVersion,
+} from "@/lib/remix/agentChatRules";
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
+
+type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
+
+/** A stored image, made small enough for the chat (JPEG, at most 768 px wide). */
+async function smallImage(bucket: string, path: string): Promise<Buffer | null> {
+  const { data, error } = await supabaseAdmin.storage.from(bucket).download(path);
+  if (error || !data || data.size > MAX_IMAGE_BYTES) return null;
+  return sharp(Buffer.from(await data.arrayBuffer()))
+    .rotate()
+    .resize({ width: ATTACHED_IMAGE_WIDTH, withoutEnlargement: true })
+    .jpeg({ quality: 80 })
+    .toBuffer()
+    .catch(() => null);
+}
+
+const jpegPart = (bytes: Buffer): Part => ({ inlineData: { mimeType: "image/jpeg", data: bytes.toString("base64") } });
+
+/** The price of one message (0 until the superadmin sets one). */
+export async function agentChatInfo() {
+  return { credits: await getActionCost(AGENT_CHAT_ACTION_KEY) };
+}
+
+const busyUsers = new Set<string>();
+
+/** The agent's playbook (agents/kaizora-agent.md), editable without code; read once, "" if missing. */
+let playbookText: string | null = null;
+function playbook(): string {
+  if (playbookText === null) {
+    try {
+      playbookText = readFileSync(join(process.cwd(), "agents", "kaizora-agent.md"), "utf8").slice(0, 20_000);
+    } catch {
+      playbookText = "";
+    }
+  }
+  return playbookText;
+}
+
+type ProjectRef = Awaited<ReturnType<typeof loadProject>>["references"][number];
+
+const ANALYSIS_WAIT_MS = 45_000;
+/** Waits for running analyses and retries failed or missing ones (free). True when anything changed. */
+async function settleAnalyses(userId: string, projectId: string, references: ProjectRef[]): Promise<boolean> {
+  const open = references.filter((r) => r.dna_status !== "ready" && ["image", "video", "audio"].includes(r.media_type ?? ""));
+  if (!open.length) return false;
+  await Promise.allSettled(
+    open.map(async (r) => {
+      const t = Date.now();
+      let status = r.dna_status;
+      while (status === "analyzing" && Date.now() - t < ANALYSIS_WAIT_MS) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const { data } = await supabaseAdmin.from("remix_references").select("dna_status").eq("id", r.id).maybeSingle();
+        status = data?.dna_status ?? null;
+      }
+      if (status !== "ready" && status !== "analyzing") await analyzeWithRetry(userId, projectId, r.id);
+    }),
+  );
+  return true;
+}
+
+/**
+ * The agent's tools, bound to one creator, one project and the selected
+ * result. Free ones run at once; paid ones only price and return a card.
+ */
+class AgentTools {
+  cards: ActionCard[] = [];
+  changed = false;
+  /** A generation the agent started itself (the canvas follows it). */
+  startedJob: Record<string, unknown> | null = null;
+  /** Credits the agent has committed for this message, against the creator's limit. */
+  private spent = 0;
+  constructor(
+    private userId: string,
+    private projectId: string,
+    private versionId: string | null,
+    private refs: ProjectRef[],
+    private limit: number,
+    private quality?: QualityTier,
+    private prefs?: StudioPrefs,
+  ) {}
+
+  /** Within the limit (what is left of it for this message), the agent runs the step itself. */
+  private canAutoSpend(credits: number) {
+    return credits <= this.limit - this.spent;
+  }
+
+  async run(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    try {
+      switch (name) {
+        case "plan_remix":
+          return await this.plan(args);
+        case "make_other_shapes":
+          return await this.shapes(args);
+        case "make_stills":
+          return { ok: true, stills: (await agentMakeStills(this.userId, { project_id: this.projectId, version_id: this.needVersion() })).stills.length };
+        case "rename_version": {
+          await agentRenameVersion(this.userId, { project_id: this.projectId, version_id: this.needVersion(), label: String(args.name ?? "").slice(0, 80) });
+          this.changed = true;
+          return { ok: true };
+        }
+        case "price_tool":
+          return await this.priceTool(args);
+        default:
+          return { ok: false, error: `Unknown tool ${name}.` };
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "That didn't work." };
+    }
+  }
+
+  private needVersion(): string {
+    if (!this.versionId) throw new ProjectError(400, "No result is selected yet. Make one first.");
+    return this.versionId;
+  }
+
+  /** One plan per ad type asked for (from the same files); otherwise one plan. */
+  private async plan(args: Record<string, unknown>) {
+    const asked = Array.isArray(args.ad_formats) ? args.ad_formats.filter(isAdFormat) : [];
+    // A fallback when the model didn't pass them: the types named in the creator's own words.
+    const formats = [...new Set(asked.length ? asked : args.revise_selected === true ? [] : detectAdFormats(String(args.instruction ?? "")))].slice(0, CAMPAIGN_MAX_VARIANTS);
+    if (formats.length <= 1) return this.planOne({ ...args, ad_format: formats[0] });
+    const results = [];
+    for (const [i, f] of formats.entries()) {
+      const campaign = { name: "Ad types", index: i + 1, total: formats.length, vary: "ad_format", value: adFormatLabel(f) };
+      results.push({ ad_type: adFormatLabel(f), ...(await this.planOne({ ...args, ad_format: f }, campaign)) });
+    }
+    return { ok: results.some((r) => r.ok), one_version_per_ad_type: results };
+  }
+
+  private async planOne(args: Record<string, unknown>, campaign?: Record<string, unknown>) {
+    const revising = args.revise_selected === true;
+    const parentVersionId = revising ? this.needVersion() : null;
+    const base = parentVersionId ? ((await getVersion(this.userId, this.projectId, parentVersionId)).refineInput as Record<string, unknown> | null) : null;
+    const input = {
+      ...buildPlanInput(args, {
+        refs: this.refs.map((r) => ({ role: r.role, media_type: r.media_type, dna_status: r.dna_status ?? "pending", dna: r.dna, duration_seconds: r.duration_seconds })),
+        mainShape: await mainShape(this.refs, args.output_type),
+        offeredLengths: await offeredLengthsNow(),
+        base,
+        quality: this.quality,
+        prefs: this.prefs,
+      }),
+      ...(campaign ? { campaign } : {}),
+    };
+    const result = await createBlueprint(this.userId, this.projectId, input);
+    if (!result.ok) {
+      return { ok: false, blocking: result.conflicts.map((c: { message: string }) => c.message), next: "Explain the problem to the creator in plain words and what to add or change." };
+    }
+    const stored = result.blueprint as { id: string; blueprint: { conflicts?: Array<{ severity: string; message: string }> } };
+    const card: ActionCard = {
+      id: randomUUID(),
+      kind: "generate",
+      planId: stored.id,
+      credits: result.estimate.reservedCredits,
+      minimum: result.estimate.minimumCredits,
+      summary: planSummary(input),
+      warnings: (stored.blueprint.conflicts ?? []).filter((c) => c.severity === "warning").map((c) => c.message),
+      parentVersionId,
+    };
+    this.cards.push(card);
+    if (this.canAutoSpend(card.credits)) {
+      try {
+        const { job, created } = await startPlannedJob(this.userId, this.projectId, card.planId, card.credits, parentVersionId);
+        if (created) await rememberStart({ ownerId: this.userId, projectId: this.projectId, jobId: (job as { id: string }).id, request: input.instruction, settings: { output: input.output, keep: input.keep, change: input.change } });
+        this.spent += card.credits;
+        this.startedJob = job as Record<string, unknown>;
+        card.auto = { status: "started", note: `Started — up to ${card.credits} credits held, within your limit.` };
+        return { ok: true, started_automatically: true, what: card.summary, up_to_credits: card.credits, if_first_passes: card.minimum, note: "Generation STARTED (within the creator's limit). Unused credits come back. The result appears on the canvas." };
+      } catch (error) {
+        card.auto = { status: "failed", note: error instanceof Error ? error.message : "It didn't start." };
+        return { ok: true, started_automatically: false, needs_click: true, reason: card.auto.note, up_to_credits: card.credits, note: "It could not start by itself; the card with the price is shown for the creator to press." };
+      }
+    }
+    return { ok: true, started_automatically: false, needs_click: true, what: card.summary, up_to_credits: card.credits, if_first_passes: card.minimum, note: `Above the creator's limit (${this.limit - this.spent} credits left): a Generate card with this price is shown. Nothing has started or been charged.` };
+  }
+
+  private async shapes(args: Record<string, unknown>) {
+    const version_id = this.needVersion();
+    const asked = Array.isArray(args.ratios) ? args.ratios.filter((r): r is string => (VARIANT_RATIOS as readonly string[]).includes(String(r))) : [];
+    const made: string[] = [];
+    for (const ratio of asked.length ? asked : VARIANT_RATIOS) {
+      try {
+        await agentMakeVariant(this.userId, { project_id: this.projectId, version_id, ratio });
+        made.push(ratio);
+      } catch {
+        // The result's own shape, or a crop that failed: skipped.
+      }
+    }
+    this.changed = made.length > 0;
+    return { ok: true, made };
+  }
+
+  private async priceTool(args: Record<string, unknown>) {
+    const tool = String(args.tool) as PaidTool;
+    const refNo = Number(args.reference_number);
+    const ref = Number.isInteger(refNo) ? this.refs.find((r) => r.position + 1 === refNo && r.media_type === "audio") : undefined;
+    // Narration makes a new audio file from words alone: no result or file is needed.
+    const target = tool === "narration" ? {} : ref ? { reference_id: ref.id } : { version_id: this.needVersion() };
+    const base = { project_id: this.projectId, ...target };
+    let call: Record<string, unknown>;
+    let label: string;
+    switch (tool) {
+      case "upscale":
+        call = args.factor ? { ...base, factor: Number(args.factor) === 4 ? 4 : 2 } : { ...base, level: args.level === "premium" ? "premium" : "standard", target: args.target === "1080p" ? "1080p" : "4k" };
+        // The size the creator asked for (it was always 4K, while the reply said 1080p: live test, 2026-11-05).
+        label = args.factor ? `Upscale ×${call.factor}` : `Upscale to ${call.target === "1080p" ? "1080p" : "4K"} (${call.level})`;
+        break;
+      case "captions":
+        call = { ...base, language: typeof args.language === "string" && args.language ? args.language : "auto", burn: args.burn !== false };
+        label = call.burn ? "Captions, burned into the video" : "Captions file";
+        break;
+      case "stems":
+        call = { ...base, mode: args.mode === "six" ? "six" : "four" };
+        label = `Split into ${call.mode === "six" ? 6 : 4} stems`;
+        break;
+      case "voice_clean":
+        call = base;
+        label = "Clean up the voice";
+        break;
+      case "sfx":
+        call = { ...base, sound: String(args.sound ?? "").slice(0, 80) };
+        label = `Separate "${call.sound}"`;
+        break;
+      case "narration": {
+        const voice = (NARRATION_VOICES as readonly string[]).includes(String(args.voice)) ? String(args.voice) : "Sarah";
+        const language = (NARRATION_LANGUAGES as readonly string[]).includes(String(args.language)) ? String(args.language) : "auto";
+        call = { ...base, script: String(args.script ?? "").trim().slice(0, 5000), voice, language };
+        if (!call.script) return { ok: false, error: "Narration needs the words to read." };
+        label = `Voiceover read by ${voice}`;
+        break;
+      }
+      default:
+        return { ok: false, error: "Unknown tool." };
+    }
+    const priced = (await PRICERS[tool](this.userId, call)) as { estimated_credits?: number; already_made?: boolean; already_split?: boolean };
+    if (priced.already_made || priced.already_split) return { ok: true, already_done: true, note: "It already exists; it is in the result's tabs." };
+    if (typeof priced.estimated_credits !== "number") return { ok: false, error: "No price came back." };
+    const card: ActionCard = { id: randomUUID(), kind: "tool", tool, args: call, credits: priced.estimated_credits, summary: label };
+    this.cards.push(card);
+    if (this.canAutoSpend(card.credits)) {
+      try {
+        await runPaidTool(this.userId, this.projectId, tool, call, card.credits);
+        this.spent += card.credits;
+        this.changed = true;
+        card.auto = { status: "done", note: card.credits ? `Done — ${card.credits} credits, within your limit.` : "Done." };
+        return { ok: true, done_automatically: true, credits: card.credits, note: "It RAN (within the creator's limit). The output is in the result's tabs." };
+      } catch (error) {
+        card.auto = { status: "failed", note: error instanceof Error ? error.message : "It didn't run." };
+        return { ok: true, done_automatically: false, needs_click: true, reason: card.auto.note, note: "It could not run by itself; the card is shown for the creator to try." };
+      }
+    }
+    return { ok: true, done_automatically: false, needs_click: true, credits: card.credits, note: "Above the creator's limit: a card with this price is shown. Nothing has been charged." };
+  }
+}
+
+const shapes = new Map<string, { width: number; height: number } | null>();
+
+/** Width and height of the main picture or clip (a video for video output), or null. Remembered per file. */
+async function mainShape(refs: ProjectRef[], outputType: unknown): Promise<{ width: number; height: number } | null> {
+  const video = refs.find((r) => r.media_type === "video");
+  const image = refs.find((r) => r.media_type === "image");
+  const main = (outputType === "image" ? image : video ?? image) ?? null;
+  if (!main) return null;
+  const key = `${main.storage_bucket}/${main.storage_path}`;
+  if (!shapes.has(key)) {
+    if (shapes.size > 500) shapes.clear();
+    shapes.set(key, await readShape(main));
+  }
+  return shapes.get(key) ?? null;
+}
+
+async function readShape(main: ProjectRef): Promise<{ width: number; height: number } | null> {
+  try {
+    const { data } = await supabaseAdmin.storage.from(main.storage_bucket).download(main.storage_path);
+    if (!data || data.size > MAX_VIDEO_BYTES) return null;
+    const bytes = Buffer.from(await data.arrayBuffer());
+    if (main.media_type === "video") return await probeVideoSize(bytes);
+    const meta = await sharp(bytes).rotate().metadata();
+    return meta.width && meta.height ? { width: meta.width, height: meta.height } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Video lengths on sale now (20–30 s only once the superadmin priced them). */
+async function offeredLengthsNow(): Promise<Record<string, number[]>> {
+  const prices = new Map<string, number>();
+  await Promise.all(
+    VIDEO_RESOLUTIONS.flatMap((res) => LONG_VIDEO_DURATIONS.map(async (d) => prices.set(`${res}:${d}`, await getActionCost(remixVideoActionKey(res, d))))),
+  );
+  return offeredVideoLengths((res, d) => prices.get(`${res}:${d}`) ?? 0);
+}
+
+/**
+ * One assistant reply about the creator's own project. The project, its
+ * references and the selected result are read here (owner-checked), and the
+ * images it talks about are attached for real; anything not attached is
+ * labelled so. It acts through tools: plans are priced and handed back as
+ * cards, free follow-ups run at once; it never spends (the creator confirms).
+ */
+export async function agentChatReply(userId: string, projectId: string, raw: unknown) {
+  const parsed = agentChatSchema.safeParse(raw ?? {});
+  if (!parsed.success) throw new ProjectError(400, "Write a message (up to 2,000 characters).");
+  if (busyUsers.has(userId)) throw new ProjectError(429, "The assistant is still answering. Wait for the reply.");
+  busyUsers.add(userId);
+  try {
+    let { project, references } = await loadProject(userId, projectId);
+    // Automatic: a file whose analysis failed or isn't finished is (re)analysed now, never handed back to the creator.
+    if (await settleAnalyses(userId, projectId, references)) ({ project, references } = await loadProject(userId, projectId));
+
+    // References: the first image references are attached; others are described by their analysis.
+    const parts: Part[] = [];
+    const contextRefs: ContextReference[] = [];
+    let attachedImages = 0;
+    for (const r of references) {
+      let attached = false;
+      if (r.media_type === "image" && attachedImages < MAX_REFERENCE_IMAGES) {
+        const img = await smallImage(r.storage_bucket, r.storage_path);
+        if (img) {
+          parts.push({ text: `Image ${r.position + 1} (reference #${r.position + 1}, role ${r.role}):` }, jpegPart(img));
+          attachedImages += 1;
+          attached = true;
+        }
+      }
+      contextRefs.push({ position: r.position, role: r.role, media_type: r.media_type, dna_status: r.dna_status ?? null, dna: r.dna ?? null, attached });
+    }
+
+    // The selected result: an image as is, a video as 3 frames, audio by its checks only.
+    let contextVersion: ContextVersion | null = null;
+    if (parsed.data.versionId) {
+      const { data: v, error } = await supabaseAdmin
+        .from("remix_versions")
+        .select("id, project_id, owner_id, media_type, output_path, validation, label, blueprint_id")
+        .eq("id", parsed.data.versionId)
+        .eq("project_id", project.id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!v || v.owner_id !== userId) throw new ProjectError(404, "Version not found.");
+      const { data: bp } = v.blueprint_id
+        ? await supabaseAdmin.from("remix_blueprints").select("blueprint").eq("id", v.blueprint_id).maybeSingle()
+        : { data: null };
+      let attached: ContextVersion["attached"] = "none";
+      if (v.media_type === "image") {
+        const img = await smallImage(REMIX_OUTPUTS_BUCKET, v.output_path);
+        if (img) {
+          parts.push({ text: "Selected result (generated image):" }, jpegPart(img));
+          attached = "image";
+        }
+      } else if (v.media_type === "video") {
+        const saved = (
+          await Promise.all(CHECKED_FRAME_FRACTIONS.map((fr) => smallImage(REMIX_OUTPUTS_BUCKET, stillPath(v.owner_id, v.id, keyframeFile(fr)))))
+        ).filter((b): b is Buffer => b !== null);
+        let frames: Array<{ data: Buffer; mime: string }> = saved.map((data) => ({ data, mime: "image/jpeg" }));
+        if (frames.length === 0) {
+          const { data: blob } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).download(v.output_path);
+          if (blob && blob.size <= MAX_VIDEO_BYTES) {
+            const extracted = await extractVideoFrames(Buffer.from(await blob.arrayBuffer()), RESULT_VIDEO_FRAMES, ATTACHED_IMAGE_WIDTH).catch(() => []);
+            frames = extracted.map((data) => ({ data, mime: "image/png" }));
+          }
+        }
+        if (frames.length) {
+          frames.forEach((fr, i) => parts.push({ text: `Selected result (generated video), frame ${i + 1} of ${frames.length}:` }, { inlineData: { mimeType: fr.mime, data: fr.data.toString("base64") } }));
+          attached = "frames";
+        }
+      }
+      contextVersion = {
+        label: v.label,
+        media_type: v.media_type,
+        checks: (v.validation as ContextVersion["checks"]) ?? null,
+        blueprint: (bp?.blueprint as ContextVersion["blueprint"]) ?? null,
+        attached,
+      };
+    }
+    parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, contextVersion, project.initial_plan ?? null) });
+    // What worked before for this creator (the agent learns from its own past work).
+    const memory = await recentMemory(userId);
+    if (memory) parts.push({ text: memory });
+
+    const history = trimHistory(parsed.data.messages);
+    const cost = await getActionCost(AGENT_CHAT_ACTION_KEY);
+    const reservation = await reserveCredits(userId, AGENT_CHAT_ACTION_KEY, cost, "Remix assistant message");
+    if (!reservation.success) throw new ProjectError(402, reservation.error);
+
+    let reply: string;
+    const actions: ActionCard[] = [];
+    let changed = false;
+    let startedJob: Record<string, unknown> | null = null;
+    try {
+      const model = getGoogleAiClient().getGenerativeModel({
+        model: STUDIO_AGENT_MODEL,
+        systemInstruction: `${buildStudioAgentSystemPrompt()}${playbook() ? `\n\n# Playbook (agents/kaizora-agent.md)\n${playbook()}` : ""}`,
+        // Gemini schema JSON (type names as strings); same shape the SDK types describe.
+        tools: studioAgentTools() as never,
+      });
+      const contents: Array<{ role: string; parts: unknown[] }> = [
+        { role: "user", parts },
+        { role: "model", parts: [{ text: "I have the project and the attached images. Tell me what to make or change." }] },
+        ...history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+      ];
+      const tools = new AgentTools(userId, project.id, parsed.data.versionId ?? null, references, parsed.data.autoSpendLimit ?? AUTO_SPEND_DEFAULT, parsed.data.quality, parsed.data.prefs);
+      reply = "";
+      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+        const result = await model.generateContent({ contents, generationConfig: { temperature: 0.5, maxOutputTokens: 4096 } } as never);
+        logGeminiUsage(result, { feature: "remix_agent_chat", model: STUDIO_AGENT_MODEL });
+        const modelParts: Array<Record<string, unknown>> = (result.response as { candidates?: Array<{ content?: { parts?: Array<Record<string, unknown>> } }> }).candidates?.[0]?.content?.parts ?? [];
+        const calls = modelParts.filter((p) => p.functionCall) as Array<{ functionCall: { name: string; args?: Record<string, unknown> } }>;
+        if (calls.length === 0 || round === MAX_TOOL_ROUNDS) {
+          reply = result.response.text().trim();
+          break;
+        }
+        // The model's turn is sent back as it came (Gemini needs its own call parts and signatures).
+        contents.push({ role: "model", parts: modelParts });
+        const responses = [];
+        for (const { functionCall } of calls) {
+          const output = await tools.run(functionCall.name, functionCall.args ?? {});
+          responses.push({ functionResponse: { name: functionCall.name, response: output } });
+        }
+        contents.push({ role: "user", parts: responses });
+      }
+      actions.push(...tools.cards);
+      changed = tools.changed;
+      startedJob = tools.startedJob;
+      if (!reply) reply = actions.length ? "Ready — check the card below." : "Done.";
+    } catch (error) {
+      await refundCreditReservation(reservation.reservationId, "remix assistant failed");
+      console.error("[remix/agent-chat] failed", { message: error instanceof Error ? error.message : String(error) });
+      throw new ProjectError(502, `The assistant could not answer. Try again.${reservation.reservationId ? " Your credits were refunded." : ""}`);
+    }
+    await settleCreditReservation(reservation.reservationId);
+
+    return {
+      reply,
+      actions,
+      changed,
+      job: startedJob,
+      charged: reservation.reservationId ? cost : 0,
+      sees: {
+        referenceImages: attachedImages,
+        result: contextVersion?.attached ?? "none",
+        notSeen: contextRefs.filter((r) => !r.attached).length,
+      },
+    };
+  } finally {
+    busyUsers.delete(userId);
+  }
+}

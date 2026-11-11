@@ -26,6 +26,7 @@ import {
   Brain,
   Gift,
   Buildings,
+  ArrowsClockwise,
 } from "phosphor-react";
 
 export default function SuperAdminLayout({
@@ -168,6 +169,18 @@ export default function SuperAdminLayout({
           >
             <Gift size={20} weight="duotone" />
             Welcome Credits
+          </a>
+          {/* Remix retry billing */}
+          <a
+            href="/superadmin/remix-billing"
+            className={`flex items-center gap-3 px-4 py-2 rounded-md transition-all ${
+              pathname?.startsWith("/superadmin/remix-billing")
+                ? "bg-white/10 text-white"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <ArrowsClockwise size={20} weight="duotone" />
+            Remix Retry Billing
           </a>
           {/* AI Models */}
           <a

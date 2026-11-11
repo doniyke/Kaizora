@@ -1,24 +1,22 @@
 "use client";
 
+import type { LooseRow } from "@/app/remix/legacyTypes";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import {
-  ArrowLeft,
   Save,
   Store,
   Download,
   Music,
   Sparkles,
   Lock,
-  Clock,
-  Ratio,
-  Zap,
   Loader2,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { normalizeLicenseSlug, type LicenseSlug } from "@/lib/licenses";
 import { showGlobalToast } from "@/lib/globalToast";
+import { authJsonHeaders } from "@/lib/remix/clientAuth";
 
 const LICENSE_RANK: Record<LicenseSlug, number> = {
   personal: 0,
@@ -28,7 +26,7 @@ const LICENSE_RANK: Record<LicenseSlug, number> = {
 
 declare global {
   interface Window {
-    __kaizoraDecisionLayerDrafts?: Record<string, any>;
+    __kaizoraDecisionLayerDrafts?: Record<string, LooseRow>;
   }
 }
 
@@ -38,48 +36,12 @@ export default function ReviewPage() {
   const assetId = params?.id as string;
 
   const [loading, setLoading] = useState(true);
-  const [asset, setAsset] = useState<any>(null);
+  const [asset, setAsset] = useState<LooseRow>(null);
   const [saving, setSaving] = useState(false);
   const [listingToMarketplace, setListingToMarketplace] = useState(false);
-  const [remixData, setRemixData] = useState<any>(null);
+  const [remixData, setRemixData] = useState<LooseRow>(null);
 
-  async function ensureAssetLicense(
-    assetIdToUpdate: string,
-    licenseSlug: LicenseSlug,
-  ) {
-    const { data: licenseType, error: licenseTypeError } = await supabase
-      .from("license_types")
-      .select("id")
-      .eq("slug", licenseSlug)
-      .eq("is_active", true)
-      .single();
-
-    if (licenseTypeError || !licenseType?.id) {
-      throw licenseTypeError || new Error(`Missing ${licenseSlug} license type`);
-    }
-
-    const { error: deleteError } = await supabase
-      .from("asset_licenses")
-      .delete()
-      .eq("asset_id", assetIdToUpdate);
-
-    if (deleteError) {
-      throw deleteError;
-    }
-
-    const { error: insertError } = await supabase.from("asset_licenses").insert({
-      asset_id: assetIdToUpdate,
-      license_type_id: licenseType.id,
-      price_override: null,
-      is_available: true,
-    });
-
-    if (insertError) {
-      throw insertError;
-    }
-  }
-
-  function logRemixMarketplace(tag: string, data?: any) {
+  function logRemixMarketplace(tag: string, data?: LooseRow) {
     try {
       console.info(`[remix review] ${tag}`, data ?? {});
       fetch("/api/debug/log", {
@@ -157,38 +119,6 @@ export default function ReviewPage() {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
   }
 
-  async function uploadFromUrl(
-    url: string,
-    userId: string,
-    contentType: string,
-  ): Promise<string | null> {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Failed to fetch");
-      const blob = await response.blob();
-      const ext =
-        contentType === "video"
-          ? "mp4"
-          : contentType === "audio"
-            ? "mp3"
-            : "png";
-      const mime =
-        contentType === "video"
-          ? "video/mp4"
-          : contentType === "audio"
-            ? "audio/mpeg"
-            : "image/png";
-      const fileName = `remixed/${userId}/${Date.now()}_${assetId}.${ext}`;
-      const { data, error } = await supabase.storage
-        .from("assets")
-        .upload(fileName, blob, { contentType: mime });
-      if (error) return null;
-      return data.path;
-    } catch {
-      return null;
-    }
-  }
-
   const detectContentType = (
     url: string,
     originalType: string,
@@ -229,8 +159,8 @@ export default function ReviewPage() {
           originLicense,
         });
       } else {
-        let purchasedLicenses: any[] | null = null;
-        let purchasedLicensesError: any = null;
+        let purchasedLicenses: LooseRow[] | null = null;
+        let purchasedLicensesError: LooseRow = null;
 
         const preferredPurchasedLicensesQuery = await supabase
           .from("purchased_licenses")
@@ -275,7 +205,7 @@ export default function ReviewPage() {
         const normalizedPurchasedSlugs = Array.from(
           new Set(
             (purchasedLicenses || [])
-              .map((row: any) => normalizeLicenseSlug(row?.license_slug))
+              .map((row: LooseRow) => normalizeLicenseSlug(row?.license_slug))
               .filter(Boolean),
           ),
         ) as LicenseSlug[];
@@ -283,7 +213,7 @@ export default function ReviewPage() {
         const licenseTypeIds = Array.from(
           new Set(
             (purchasedLicenses || [])
-              .map((row: any) => row?.license_type_id)
+              .map((row: LooseRow) => row?.license_type_id)
               .filter(Boolean),
           ),
         );
@@ -294,7 +224,7 @@ export default function ReviewPage() {
                 .from("license_types")
                 .select("id, slug")
                 .in("id", licenseTypeIds)
-            : { data: [], error: null as any };
+            : { data: [], error: null as LooseRow };
 
         if (licenseTypesError) {
           logRemixMarketplace("compute_lineage.license_types_error", {
@@ -306,7 +236,7 @@ export default function ReviewPage() {
         }
 
         const slugByLicenseTypeId = new Map(
-          (licenseTypeRows || []).map((row: any) => [
+          (licenseTypeRows || []).map((row: LooseRow) => [
             row.id,
             normalizeLicenseSlug(row.slug),
           ]),
@@ -315,10 +245,10 @@ export default function ReviewPage() {
         let strongestHeldLicense: LicenseSlug | null = null;
         for (const licenseRow of purchasedLicenses || []) {
           const directSlug = normalizeLicenseSlug(
-            (licenseRow as any)?.license_slug,
+            (licenseRow as LooseRow)?.license_slug,
           ) as LicenseSlug | undefined;
           const joinedSlug = slugByLicenseTypeId.get(
-            (licenseRow as any)?.license_type_id,
+            (licenseRow as LooseRow)?.license_type_id,
           ) as LicenseSlug | undefined;
           const slug = directSlug || joinedSlug;
           if (
@@ -346,7 +276,7 @@ export default function ReviewPage() {
           assetOriginLicense: asset.origin_license || null,
           purchasedLicenseSlugsDirect: normalizedPurchasedSlugs,
           purchasedLicenseTypeIds: licenseTypeIds,
-          purchasedLicenseSlugs: (licenseTypeRows || []).map((row: any) => ({
+          purchasedLicenseSlugs: (licenseTypeRows || []).map((row: LooseRow) => ({
             id: row.id,
             slug: row.slug,
           })),
@@ -360,7 +290,10 @@ export default function ReviewPage() {
     return { originCreatorId, originLicense };
   }
 
+  // Saving runs on the server (/api/remix/save), which re-checks remix rights
+  // and derives lineage itself, so neither can be skipped from the browser.
   const handleSaveToLibrary = async () => {
+    if (saving) return;
     setSaving(true);
     logRemixMarketplace("save_to_library.clicked", {
       assetId,
@@ -369,107 +302,45 @@ export default function ReviewPage() {
       hasGeneratedUrl: !!remixData?.generatedUrl,
     });
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        alert("Please log in");
-        setSaving(false);
-        return;
+      if (!remixData?.generatedUrl) {
+        throw new Error("Missing generated output. Generate the remix again and retry.");
       }
 
-      const generatedUrl = remixData?.generatedUrl;
-      const contentType = detectContentType(
-        generatedUrl || "",
-        asset.content_type,
-        remixData?.aiMode,
-      );
-      const uploadedPath = await uploadFromUrl(
-        generatedUrl,
-        user.id,
-        contentType,
-      );
+      const { generatedUrl, ...details } = remixData;
+      const res = await fetch("/api/remix/save", {
+        method: "POST",
+        headers: await authJsonHeaders(),
+        body: JSON.stringify({
+          sourceAssetId: assetId,
+          outputUrl: generatedUrl,
+          sourceContentType: asset?.content_type ?? null,
+          title: assetId === "new" ? asset?.title : undefined,
+          remixData: details,
+        }),
+      });
+      const result = await res.json().catch(() => null);
 
-      if (!uploadedPath) {
-        alert("Upload failed. Please try again.");
-        setSaving(false);
-        return;
-      }
-
-      // Lineage tags — who the remix's origin creator is + whether it's license-locked.
-      const { originCreatorId, originLicense } = await computeLineage(user.id);
-
-      const { data: insertedAsset, error } = await supabase
-        .from("assets")
-        .insert({
-        owner_id: user.id,
-        title: `${asset.title} (Remixed)`,
-        description: `Remixed with ${remixData?.modeLabel || "AI"} — ${remixData?.modelLabel || ""}`,
-        content_type: contentType,
-        storage_path: uploadedPath,
-        thumbnail_path: contentType === "image" ? uploadedPath : null,
-        is_public: false,
-        is_remix: true,
-        remix_type: "ai_regenerate",
-        remix_data: {
-          originalAssetId: asset.id,
-          ...remixData,
-        },
-        origin_creator_id: originCreatorId,
-        origin_license: originLicense,
-        })
-        .select("id")
-        .single();
-
-      if (error) {
-        logRemixMarketplace("save_to_library.insert_failed", {
-          assetId,
-          sourceAssetId: asset?.id ?? null,
-          userId: user.id,
-          message: error.message,
-        });
-        alert("Failed to save");
-        setSaving(false);
-        return;
-      }
-
-      if (insertedAsset?.id && originLicense === "commercial") {
-        await ensureAssetLicense(insertedAsset.id, "commercial");
+      if (!res.ok || !result?.success) {
+        throw new Error(result?.error || "Failed to save the remix. Please try again.");
       }
 
       logRemixMarketplace("save_to_library.inserted", {
         assetId,
         sourceAssetId: asset?.id ?? null,
-        derivedAssetId: insertedAsset?.id ?? null,
-        userId: user.id,
-        originCreatorId,
-        originLicense,
+        derivedAssetId: result.assetId ?? null,
       });
-
-      if (assetId !== "new") {
-        await supabase
-          .from("remix_relations")
-          .insert({
-            original_asset_id: asset.id,
-            derived_asset_id: insertedAsset?.id,
-          })
-          .then(() => {});
-
-        logRemixMarketplace("save_to_library.relation_inserted", {
-          assetId,
-          sourceAssetId: asset.id,
-          derivedAssetId: insertedAsset?.id ?? null,
-        });
-      }
 
       sessionStorage.removeItem(`remix_${assetId}`);
       router.push("/library");
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to save the remix. Please try again.";
       logRemixMarketplace("save_to_library.failed", {
         assetId,
         sourceAssetId: asset?.id ?? null,
+        message,
       });
-      alert("Failed to save");
+      showGlobalToast("error", message);
       setSaving(false);
     }
   };
@@ -645,7 +516,7 @@ export default function ReviewPage() {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch {
-      alert("Download failed");
+      showGlobalToast("error", "Download failed");
     }
   };
 
@@ -687,6 +558,7 @@ export default function ReviewPage() {
           <div className="flex items-center justify-center p-3 md:p-4 bg-white/[0.02]">
             <div className="w-full max-w-xs aspect-square bg-white/5 border border-white/10 overflow-hidden mx-auto">
               {asset.content_type === "image" && imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage links, not optimisable by next/image
                 <img
                   src={imageUrl}
                   alt="Original"
@@ -786,6 +658,7 @@ export default function ReviewPage() {
                   </div>
                 </div>
               ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage links, not optimisable by next/image
                 <img
                   src={generatedUrl}
                   alt="Generated"

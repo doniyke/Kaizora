@@ -1,0 +1,54 @@
+// Image generation for remix projects. When the provider key is missing no
+// generator is configured, and jobs fail honestly (and are refunded) instead
+// of pretending to produce a result.
+
+import type { Blueprint } from "@/lib/remix/blueprintRules";
+import type { CorrectionStrategy } from "@/lib/remix/pipeline";
+import { falImageGenerator } from "@/lib/remix/falImageGenerator";
+import { falVideoGenerator } from "@/lib/remix/falVideoGenerator";
+import { falAudioGenerator } from "@/lib/remix/falAudioGenerator";
+
+export type GenerationReference = {
+  id: string;
+  role: string;
+  position: number;
+  /** "image", "video" or "audio". */
+  media: string;
+  /** Length of a video/audio reference in seconds, when known. */
+  durationSeconds?: number | null;
+  /** A URL the provider can fetch (public or short-lived signed). */
+  url: string;
+  dna: unknown;
+};
+
+export type GenerationRequest = {
+  userId: string;
+  blueprint: Blueprint;
+  references: GenerationReference[];
+  attempt: number;
+  strategy: CorrectionStrategy | null;
+};
+
+export type GenerationResult = {
+  outputUrl: string;
+  provider: string;
+  /** The model that made the output. */
+  model: string;
+  costUsd?: number;
+  /** Models tried first that failed (outage or their own input limits), in order. */
+  fallbackFrom?: string[];
+};
+
+export type ImageGenerator = (request: GenerationRequest) => Promise<GenerationResult>;
+
+/** The configured image generator, or null when none is available yet. */
+export function getImageGenerator(): ImageGenerator | null {
+  return process.env.FAL_AI_KEY ? falImageGenerator : null;
+}
+
+/** The generator for a blueprint output type, or null when none is configured. */
+export function getGenerator(outputType: "image" | "video" | "audio"): ImageGenerator | null {
+  if (!process.env.FAL_AI_KEY) return null;
+  if (outputType === "audio") return falAudioGenerator;
+  return outputType === "video" ? falVideoGenerator : falImageGenerator;
+}

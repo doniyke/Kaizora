@@ -478,7 +478,7 @@ function LibraryPageContent() {
                         View
                       </button>
                       <button
-                        onClick={() => router.push(`/remix/select-mode/${asset.id}`)}
+                        onClick={() => router.push(`/remix/studio/new?asset=${asset.id}`)}
                         className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
                       >
                         <Wand2 className="h-4 w-4" />
