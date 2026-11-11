@@ -22,6 +22,7 @@ import {
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import { DEFAULT_PRICING_FAQS, type PricingFaq } from "@/lib/pricingFaqs";
+import { pricingPageRows } from "@/lib/remix/pricingPageRows";
 
 type AvailableCode = {
   code: string;
@@ -760,7 +761,7 @@ function PricingPageInner() {
           </h2>
 
           <div className="border border-white/10 overflow-hidden">
-            {actionCosts.map((item, idx) => {
+            {pricingPageRows(actionCosts).map((item, idx) => {
               const Icon = ICON_MAP[item.icon] || Zap;
               return (
                 <div
