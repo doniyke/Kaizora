@@ -203,3 +203,13 @@ for (const preset of PRESETS as P[]) {
     });
   }
 }
+
+test("Make changes on a video: the plan it starts from is accepted again (Charles 2026-11-11: error on retry)", () => {
+  for (const quality of ["budget", "standard", undefined]) {
+    const first = bp.buildBlueprint(plan({ output: { type: "video", aspectRatio: "9:16", duration: 10, quality } }), [imageRef("product")]);
+    assert.ok(first.ok);
+    const again = bp.blueprintInputSchema.safeParse({ ...blueprintToInput(first.blueprint), instruction: "a much longer request" });
+    assert.ok(again.success, again.success ? "" : JSON.stringify(again.error.issues[0]));
+    assert.deepEqual(again.data.output, first.blueprint.output);
+  }
+});
