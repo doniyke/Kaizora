@@ -70,7 +70,7 @@ export async function generateElementPicture(userId: string, projectId: string, 
     let reference;
     try {
       ensureConfigured();
-      const prompt = buildElementPrompt(kind, description, view);
+      const prompt = buildElementPrompt(kind, description, view, Boolean(sourceUrl));
       const input = sourceUrl
         ? { prompt, image_urls: [sourceUrl], aspect_ratio: ELEMENT_ASPECT[kind], num_images: 1 }
         : { prompt, aspect_ratio: ELEMENT_ASPECT[kind], num_images: 1 };

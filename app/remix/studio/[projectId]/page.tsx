@@ -415,7 +415,7 @@ function RemixCanvasPage() {
   return (
     // Full screen: the site navbar and footer are hidden here (lib/remix/studioPaths.ts).
     <main
-      className={`fixed inset-0 z-30 overflow-y-auto lg:overflow-hidden bg-[#0c0c0e] text-white flex flex-col lg:flex-row transition-[padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
+      className={`fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto lg:overflow-hidden bg-[#0c0c0e] text-white flex flex-col lg:flex-row transition-[padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
       // Drop photos, videos or audio anywhere: they become elements and characters.
       onDragOver={(e) => {
         if (!hasFiles(e)) return;

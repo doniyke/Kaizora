@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle } from "lucide-react";
+import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw } from "lucide-react";
 import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
@@ -405,8 +405,11 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
   useEffect(() => {
     remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/elements`).then((r) => setPrice(r.credits)).catch(() => setPrice(null));
   }, [projectId]);
-  const [phase, setPhase] = useState<"edit" | "generating" | "uploading" | "reading" | "saving">("edit");
+  const [phase, setPhase] = useState<"edit" | "generating" | "uploading" | "reading" | "review" | "saving">("edit");
   const [createdIds, setCreatedIds] = useState<string[]>([]);
+  // Which angle each generated picture shows, and the one being redone or removed.
+  const [viewOf, setViewOf] = useState<Record<string, number>>({});
+  const [working, setWorking] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const target = useRef(0);
   const saved = useRef(false);
@@ -429,6 +432,8 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
         });
         if (!res.reference?.id) throw new Error("The picture could not be made.");
         ids.push(res.reference.id);
+        const made = res.reference.id;
+        setViewOf((v) => ({ ...v, [made]: view }));
         setCreatedIds([...ids]);
         await onChange();
       } catch (err) {
@@ -437,7 +442,47 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       }
     }
     if (ids.length === 0) { setPhase("edit"); return; }
-    setPhase("reading");
+    // Charles 2026-11-11: "I have to reject the whole batch of 4 not one." The
+    // creator sees the pictures first and can redo or remove any single one.
+    setPhase("review");
+  }
+
+  /** Makes one picture again (same angle, copied from a kept picture so it stays the same), then drops the old one. */
+  async function redo(id: string) {
+    if (working) return;
+    setWorking(id);
+    try {
+      const view = viewOf[id] ?? 0;
+      const source = createdIds.find((x) => x !== id) ?? (view > 0 ? id : undefined);
+      const res = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/elements`, {
+        body: { kind, description: description.trim(), view, ...(source ? { fromReferenceId: source } : {}) },
+      });
+      const made = res.reference?.id;
+      if (!made) throw new Error("The picture could not be made.");
+      await remixFetch(`/api/remix/projects/${projectId}/references/${id}`, { method: "DELETE" });
+      setViewOf((v) => ({ ...v, [made]: view }));
+      setCreatedIds((ids) => ids.map((x) => (x === id ? made : x)));
+      await onChange();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "The picture could not be made.");
+    } finally {
+      setWorking(null);
+    }
+  }
+
+  /** Drops one picture and keeps the rest. */
+  async function removeOne(id: string) {
+    if (working || createdIds.length <= 1) return;
+    setWorking(id);
+    try {
+      await remixFetch(`/api/remix/projects/${projectId}/references/${id}`, { method: "DELETE" });
+      setCreatedIds((ids) => ids.filter((x) => x !== id));
+      await onChange();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "Could not remove it.");
+    } finally {
+      setWorking(null);
+    }
   }
 
   async function put(index: number, files: File[]) {
@@ -485,12 +530,13 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
 
   // Once the agent has read every photo: name them, then save the set to the library.
   const mine = createdIds.map((id) => references.find((r) => r.id === id)).filter(Boolean) as Reference[];
-  const allRead = phase === "reading" && mine.length === createdIds.length && mine.every((r) => r.dna_status === "ready" || r.dna_status === "failed");
-  useEffect(() => {
-    if (!allRead || saved.current) return;
+  const everyRead = mine.length === createdIds.length && mine.every((r) => r.dna_status === "ready" || r.dna_status === "failed");
+  const allRead = phase === "reading" && everyRead;
+  async function saveAll() {
+    if (saved.current) return;
     saved.current = true;
     setPhase("saving");
-    (async () => {
+    {
       try {
         for (const r of mine) {
           if (r.dna_status !== "ready") continue;
@@ -506,7 +552,10 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
         showGlobalToast("error", err instanceof Error ? err.message : "Could not save it to your library.");
         onDone();
       }
-    })();
+    }
+  }
+  useEffect(() => {
+    if (allRead) void saveAll();
   }, [allRead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase !== "edit") {
@@ -514,7 +563,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       <div className="flex-1 min-h-0 overflow-y-auto p-5" data-lenis-prevent>
         <div className="mx-auto max-w-2xl space-y-4">
           <p className="flex items-center gap-2 text-[14px] text-white">
-            <Dots /> {phase === "generating" ? `Making ${name.trim()}: picture ${Math.min(createdIds.length + 1, slotCount)} of ${slotCount}…` : phase === "uploading" ? "Uploading your photos…" : phase === "reading" ? `The agent is studying ${name.trim()}…` : "Saving to your library…"}
+            {phase !== "review" && <Dots />} {phase === "review" ? `Check ${name.trim()}: redo or remove any picture, then save.` : phase === "generating" ? `Making ${name.trim()}: picture ${Math.min(createdIds.length + 1, slotCount)} of ${slotCount}…` : phase === "uploading" ? "Uploading your photos…" : phase === "reading" ? `The agent is studying ${name.trim()}…` : "Saving to your library…"}
           </p>
           <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {(mode === "upload" ? filled.map((s) => s.url) : spec.slots.slice(0, phase === "generating" ? slotCount : createdIds.length).map((_, i) => mine[i]?.preview_url ?? null)).map((src, i) => {
@@ -539,12 +588,49 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
                       <span className="absolute inset-0 bg-black/40 grid place-items-center"><Dots size="lg" /></span>
                     )}
                   </div>
-                  <p className="text-[11px] text-gray-400 line-clamp-3">{dna?.subject || spec.slots[i] || "Photo"}</p>
+                  <p className="text-[11px] text-gray-400 line-clamp-3">{dna?.subject || spec.slots[r && mode === "generate" ? viewOf[r.id] ?? i : i] || "Photo"}</p>
+                  {phase === "review" && r && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void redo(r.id)}
+                        disabled={working !== null}
+                        className="flex flex-1 items-center justify-center gap-1.5 h-8 rounded-lg border border-white/10 text-[12px] text-gray-200 hover:text-white hover:border-white/25 disabled:opacity-40 transition-colors duration-200"
+                      >
+                        {working === r.id ? <Dots /> : <RotateCcw className="w-3 h-3" aria-hidden />} Redo{price ? ` · ${price} cr` : ""}
+                      </button>
+                      {createdIds.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => void removeOne(r.id)}
+                          disabled={working !== null}
+                          aria-label="Remove this picture"
+                          title="Remove this picture"
+                          className="grid place-items-center w-8 h-8 rounded-lg border border-white/10 text-gray-300 hover:text-red-300 hover:border-red-400/40 disabled:opacity-40 transition-colors duration-200"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
           <p className="text-[12px] text-gray-400">It learns the {kind === "character" ? "face, hair and build" : kind === "product" ? "shape, colours, label and logo" : kind === "clothing" ? "cut, fabric and details" : kind === "environment" ? "layout, light and objects" : "colours, light and mood"} from every photo so each shot keeps them the same.</p>
+          {phase === "review" && (
+            <div className="flex items-center justify-end gap-3">
+              {!everyRead && <span className="mr-auto text-[12px] text-gray-400">The agent is still studying the pictures…</span>}
+              <button
+                type="button"
+                onClick={() => void saveAll()}
+                disabled={!everyRead || working !== null}
+                className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
+              >
+                <Check className="w-3.5 h-3.5" aria-hidden /> Save {name.trim()}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );

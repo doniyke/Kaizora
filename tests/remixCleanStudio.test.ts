@@ -16,10 +16,10 @@ test("full screen only on the studio canvas (classic studio keeps the site chrom
     assert.equal(paths.isStudioCanvas(p), false, String(p));
   }
   const nav = read("../app/components/Navbar.tsx");
-  assert.match(nav, /return isStudioCanvas\(pathname\) \? null : <SiteNavbar \/>;/, "decided before the navbar's own hooks run");
+  assert.doesNotMatch(nav, /isStudioCanvas\(pathname\) \? null/, "the studio keeps the full site navbar (Charles 2026-11-11)");
   assert.match(read("../app/components/Footer.tsx"), /isStudioCanvas\(pathname\)\) return null;/);
   const page = read(`${D}page.tsx`);
-  assert.match(page, /className=\{`fixed inset-0 z-30 /);
+  assert.match(page, /className=\{`fixed inset-x-0 bottom-0 top-16 z-30 /, "the canvas starts under the navbar");
   assert.doesNotMatch(page, /sm:pr-\[420px\]/, "no side panel to make room for: the agent answers above the prompt bar");
   assert.match(page, /<StudioCredits userId=\{userId\} \/>/, "the balance moves into the studio bar");
   assert.doesNotMatch(page, /Remix Canvas · beta/);

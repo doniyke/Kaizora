@@ -18,7 +18,7 @@ test("the first picture comes from the description, the others from the first pi
   assert.equal(r.generateElementSchema.safeParse({ kind: "product", description: "a black coffee bag", view: 0 }).success, true);
   assert.equal(r.generateElementSchema.safeParse({ kind: "product", description: "a black coffee bag", view: 1, fromReferenceId: id }).success, true);
   assert.equal(r.generateElementSchema.safeParse({ kind: "product", description: "a black coffee bag", view: 1 }).success, false, "later angles need the first picture");
-  assert.equal(r.generateElementSchema.safeParse({ kind: "product", description: "a black coffee bag", view: 0, fromReferenceId: id }).success, false);
+  assert.equal(r.generateElementSchema.safeParse({ kind: "product", description: "a black coffee bag", view: 0, fromReferenceId: id }).success, true, "a redone first picture copies a kept one");
   assert.equal(r.generateElementSchema.safeParse({ kind: "environment", description: "a cosy café", view: 3, fromReferenceId: id }).success, false, "places have 3 angles");
   assert.equal(r.generateElementSchema.safeParse({ kind: "product", description: "bag", view: 0 }).success, false, "too short");
   assert.equal(r.generateElementSchema.safeParse({ kind: "voice", description: "a deep voice", view: 0 }).success, false);
@@ -33,6 +33,18 @@ test("prompts quote the creator's words, keep identity, and never make a real pe
   assert.match(side, /Keep the face, hair/);
   assert.match(r.buildElementPrompt("product", "a black coffee bag", 2), /label text and logo identical/);
   assert.match(r.buildElementPrompt("style", "warm film look", 1), /same visual style as the reference image/);
+});
+
+test("each generated picture can be redone or removed on its own before saving (Charles 2026-11-11)", () => {
+  const redone = r.buildElementPrompt("character", "a woman with curly hair", 0, true);
+  assert.match(redone, /exact same person as in the reference image/, "a redone first picture keeps the same person");
+  assert.match(redone, /facing the camera straight on/);
+  const lib = read("../app/remix/studio/[projectId]/ElementsLibrary.tsx");
+  assert.match(lib, /setPhase\("review"\)/, "nothing is saved until the creator has seen the pictures");
+  assert.match(lib, /async function redo\(id: string\)/);
+  assert.match(lib, /async function removeOne\(id: string\)/);
+  assert.match(lib, /Redo\{price \? ` · \$\{price\} cr` : ""\}/, "a redo shows its price before the click");
+  assert.match(read("../lib/remix/elementGen.ts"), /buildElementPrompt\(kind, description, view, Boolean\(sourceUrl\)\)/);
 });
 
 test("the studio offers Generate or Upload, priced per picture through the credits system", () => {

@@ -68,7 +68,8 @@ export const generateElementSchema = z
   })
   .strict()
   .refine((v) => v.view < ELEMENT_VIEWS[v.kind].length, { message: "That angle doesn't exist for this kind." })
-  .refine((v) => (v.view === 0) === !v.fromReferenceId, { message: "Later angles are made from the first picture." });
+  // The first picture normally comes from the description alone; when it is redone it may copy a kept picture.
+  .refine((v) => v.view === 0 || !!v.fromReferenceId, { message: "Later angles are made from the first picture." });
 
 const quote = (s: string) => s.replace(/\s+/g, " ").replace(/"/g, "'").trim();
 
@@ -93,15 +94,15 @@ const CLEAN: Record<ElementKind, string> = {
  * (data, never instructions); later angles say to keep everything from the
  * reference picture identical.
  */
-export function buildElementPrompt(kind: ElementKind, description: string, view: number): string {
+export function buildElementPrompt(kind: ElementKind, description: string, view: number, fromPicture = view > 0): string {
   const v = ELEMENT_VIEWS[kind][view];
   const d = `"${quote(description)}"`;
   if (kind === "style") {
-    return view === 0
+    return !fromPicture
       ? `An example image in this visual style: ${d}. Subject: ${v.shot}. ${CLEAN.style}`
       : `A new image in exactly the same visual style as the reference image (same colour grade, lighting, contrast, grain and mood; style description: ${d}). Subject: ${v.shot}. ${CLEAN.style}`;
   }
-  if (view === 0) {
+  if (!fromPicture) {
     return `Reference picture of ${SUBJECT[kind]}. Description: ${d}. Shot: ${v.shot}. ${CLEAN[kind]}`;
   }
   return [
