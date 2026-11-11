@@ -5,6 +5,7 @@
 // no source video to edit. Pure.
 
 import { SUBJECT_ELEMENTS } from "./checkRules.ts";
+import { autoVideoLength } from "./autoOutput.ts";
 
 export const VIDEO_EDIT_ENDPOINT = "kling/v4/video-to-video/edit";
 /** The edit model's limits on the source clip. */
@@ -22,12 +23,23 @@ type Ref = { role: string; media: string; position: number; url: string; duratio
 /** Roles whose photo becomes an element (a character or object put INTO the video). */
 const ELEMENT_ROLES = new Set(["character", "product", "clothing", "other"]);
 
-/** The clip to edit: the first video reference, when it fits the edit model. */
-export function editSource<R extends Ref>(refs: readonly R[]): R | null {
+/** The video lengths a creator can ask for (blueprintRules.ts VIDEO_DURATIONS). */
+const LENGTHS = [5, 10, 15, 20, 25, 30] as const;
+
+/**
+ * The clip to edit: the first video reference, when it fits the edit model.
+ * An edit is exactly as long as its clip, so when a clearly longer video is
+ * asked for (a 10 s ad from a 5 s clip: Charles, 2026-11-11) there is nothing
+ * to edit: a new video of the asked length is made, with the clip as a reference.
+ */
+export function editSource<R extends Ref>(refs: readonly R[], wantedSeconds?: number | null): R | null {
   const video = [...refs].sort((a, b) => a.position - b.position).find((r) => r.media === "video");
   if (!video) return null;
   const seconds = video.durationSeconds ?? 0;
-  return seconds >= EDIT_MIN_SECONDS ? video : null;
+  if (seconds < EDIT_MIN_SECONDS) return null;
+  const holds = autoVideoLength(seconds, LENGTHS);
+  if (wantedSeconds && holds && wantedSeconds > holds) return null;
+  return video;
 }
 
 export type EditPlan = {
