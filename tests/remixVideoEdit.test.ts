@@ -22,7 +22,16 @@ test("a clip is not edited when a clearly longer video is asked for: a new one i
   assert.equal(e.editSource([ref("motion", "video", 0, 7)], 10)?.role, "motion", "7 s clip at the 10 s length is still the clip itself");
   assert.equal(e.editSource([ref("motion", "video", 0, 26)], 30)?.role, "motion");
   assert.equal(e.editSource([ref("motion", "video", 0, 17)], 15)?.role, "motion", "shorter than the clip: edit, cut to length");
-  assert.match(read("../lib/remix/worker.ts"), /editSource\(references, blueprint\.output\.duration\)/);
+  assert.match(read("../lib/remix/worker.ts"), /editSource\(references, blueprint\.output\.duration, hasSpokenLines\(blueprint\.texts\)\)/);
+});
+
+test("a plan with lines to speak is made new, so the ad has its own voice and not the clip's sound (Charles 2026-11-11)", () => {
+  const clip = [ref("motion", "video", 0, 5.06), ref("product", "image", 1)];
+  assert.equal(e.hasSpokenLines([{ label: "Spoken lines", content: "This machine is a game changer." }]), true);
+  assert.equal(e.hasSpokenLines([{ label: "Slogan", content: "Max Out" }]), false);
+  assert.equal(e.hasSpokenLines(undefined), false);
+  assert.equal(e.editSource(clip, 5, true), null, "an edit keeps the clip's audio and cannot say the lines");
+  assert.equal(e.editSource(clip, 5, false)?.role, "motion", "nothing to say: the clip is still edited");
 });
 
 test("the edit changes only what was asked and keeps the rest of the original", () => {
@@ -45,7 +54,7 @@ test("the edit changes only what was asked and keeps the rest of the original", 
 
 test("wiring: a source video is edited first; a content refusal is final; the original sound is kept", () => {
   const g = read("../lib/remix/falVideoGenerator.ts");
-  const at = g.indexOf("const source = editSource(references, videoOutput.duration);");
+  const at = g.indexOf("const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts));");
   assert.ok(at > 0 && at < g.indexOf("const route = routeVideoModels({"), "edit before generating");
   assert.match(g, /if \(error instanceof PermanentRemixError\) throw error;/);
   assert.match(g, /fal\.subscribe\(VIDEO_EDIT_ENDPOINT,/);

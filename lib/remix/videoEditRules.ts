@@ -4,7 +4,7 @@
 // and timing stays the original's. A new video is generated only when there is
 // no source video to edit. Pure.
 
-import { SUBJECT_ELEMENTS } from "./checkRules.ts";
+import { SPEECH_LABEL, SUBJECT_ELEMENTS } from "./checkRules.ts";
 import { autoVideoLength } from "./autoOutput.ts";
 
 export const VIDEO_EDIT_ENDPOINT = "kling/v4/video-to-video/edit";
@@ -31,8 +31,11 @@ const LENGTHS = [5, 10, 15, 20, 25, 30] as const;
  * An edit is exactly as long as its clip, so when a clearly longer video is
  * asked for (a 10 s ad from a 5 s clip: Charles, 2026-11-11) there is nothing
  * to edit: a new video of the asked length is made, with the clip as a reference.
+ * An edit also keeps the clip's own sound, so a plan with lines to speak is made
+ * new too: the ad gets its own voice, not the reference's audio (Charles, 2026-11-11).
  */
-export function editSource<R extends Ref>(refs: readonly R[], wantedSeconds?: number | null): R | null {
+export function editSource<R extends Ref>(refs: readonly R[], wantedSeconds?: number | null, speaks = false): R | null {
+  if (speaks) return null;
   const video = [...refs].sort((a, b) => a.position - b.position).find((r) => r.media === "video");
   if (!video) return null;
   const seconds = video.durationSeconds ?? 0;
@@ -40,6 +43,11 @@ export function editSource<R extends Ref>(refs: readonly R[], wantedSeconds?: nu
   const holds = autoVideoLength(seconds, LENGTHS);
   if (wantedSeconds && holds && wantedSeconds > holds) return null;
   return video;
+}
+
+/** True when the plan has lines for someone to say (written by the agent or the creator). */
+export function hasSpokenLines(texts: ReadonlyArray<{ label: string; content: string }> | null | undefined): boolean {
+  return (texts ?? []).some((t) => t.label === SPEECH_LABEL && t.content.trim().length > 0);
 }
 
 export type EditPlan = {

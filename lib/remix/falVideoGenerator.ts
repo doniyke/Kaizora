@@ -26,7 +26,7 @@ import {
   talkingAvatarSource,
 } from "@/lib/remix/klingRules";
 import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
-import { VIDEO_EDIT_ENDPOINT, buildEditPlan, editCostUsd, editSource } from "@/lib/remix/videoEditRules";
+import { VIDEO_EDIT_ENDPOINT, buildEditPlan, editCostUsd, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -63,7 +63,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   // A source video is EDITED, not regenerated: only the requested changes, the rest stays the original.
   // If the edit can't run, a new video is made instead: that is recorded (never silent, §8).
   const fallbacks: string[] = [];
-  const source = editSource(references, videoOutput.duration);
+  const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts));
   if (source) {
     try {
       return await editVideo(request, references, source);

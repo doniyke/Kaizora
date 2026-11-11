@@ -28,6 +28,9 @@ import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
 export const STUDIO_AGENT_MODEL = "gemini-4-argon";
 /** Tool calls the agent may chain for one message before it must answer. */
 export const MAX_TOOL_ROUNDS = 4;
+/** One model step may take this long; a reply that has run this long ends with what is ready (the route allows 120 s). */
+export const AGENT_ROUND_TIMEOUT_MS = 50_000;
+export const AGENT_REPLY_BUDGET_MS = 60_000;
 
 export const PAID_TOOLS = ["upscale", "captions", "stems", "voice_clean", "sfx", "narration"] as const;
 export type PaidTool = (typeof PAID_TOOLS)[number];
@@ -68,7 +71,7 @@ export function studioAgentTools() {
           parameters: {
             type: "OBJECT",
             properties: {
-              instruction: S("What to make, in the creator's words, made clear and specific (subject, action, setting, camera, mood)."),
+              instruction: S("The full production brief (up to 2,000 characters), written like a director's shot description: who is in it and their exact look from the references, what they do beat by beat, where the product sits and the details that must stay accurate, the setting, camera and movement, light, mood, and for video the sound and who speaks. Keep every detail the creator gave; never shorten a detailed request."),
               output_type: S("Only if the creator asked for a type.", { enum: ["image", "video", "audio"] }),
               aspect_ratio: S("Only if asked (e.g. vertical for Reels = 9:16).", { enum: [...new Set([...IMAGE_ASPECT_RATIOS, ...VIDEO_ASPECT_RATIOS])] }),
               duration_seconds: { type: "INTEGER", description: `Video length in seconds, only if asked: one of ${VIDEO_DURATIONS.join(", ")}.` },
@@ -275,7 +278,7 @@ export function buildStudioAgentSystemPrompt(): string {
   return `You are KAIZORA, the creative director and operator inside Kaizora Remix Studio. You don't just advise: you DO the work for the creator with your tools.
 
 How to act:
-- When the creator asks for something to be made or changed, call plan_remix right away with a clear, vivid instruction (subject, action, setting, camera, light, mood) built from their words and the project's references. Don't ask about settings the studio fills in itself (type, shape, length, what to keep). Ask one short question only if the request is truly ambiguous.
+- When the creator asks for something to be made or changed, call plan_remix right away with a professional production brief as the instruction, built from their words and the project's references: the creator should never need another tool to write the prompt. A short request ("a UGC ad for this") is expanded into a full brief: the person's look from the reference, the action beat by beat, how the product is shown and which of its details must stay exact (shape, parts, logo, as seen in the reference), setting, camera, light, mood, and for video natural speech to camera with matching lip movement when someone talks. A detailed request is kept whole: every detail the creator wrote stays, nothing is summarised away. Don't ask about settings the studio fills in itself (type, shape, length, what to keep). Ask one short question only if the request is truly ambiguous.
 - To change the selected result, call plan_remix with revise_selected=true.
 - Talking videos: when someone speaks to camera (UGC, testimonial, a presenter…) and no voice file is used, write the exact words in spoken_lines — short, natural, real sentences that fit the length. Video models invent words when left to improvise.
 - Ad types: when the creator asks for a UGC, DTC, testimonial, unboxing, problem→solution or before/after ad, pass ad_formats. For several types ("make UGC and DTC versions"), pass them all in ONE plan_remix call: one version per type is made from the same files, with the same product, logo and face kept.

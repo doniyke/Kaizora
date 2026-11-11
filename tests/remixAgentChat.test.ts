@@ -114,3 +114,13 @@ test("Charles 2026-11-10: a Decision Layer hand-off is fixed automatically when 
   // A clip's thumbnail names its own sheet.
   assert.match(read("../app/remix/studio/[projectId]/AgentPrompt.tsx"), /open its \$\{sheetTitle\(r\.role\)\.toLowerCase\(\)\}/);
 });
+
+test("a slow assistant ends in time with what is ready, not a host error (Charles 2026-11-11: Request failed 502)", async () => {
+  const s = readFileSync(new URL("../lib/remix/agentChat.ts", import.meta.url), "utf8");
+  const rules = await import(new URL("../lib/remix/studioAgentRules.ts", import.meta.url).href);
+  // Worst case (a full first step, then a full second step) still fits the route's 120 s.
+  assert.ok(rules.AGENT_REPLY_BUDGET_MS + rules.AGENT_ROUND_TIMEOUT_MS <= 110_000);
+  assert.match(s, /withTimeLimit\(\s*model\.generateContent/);
+  assert.match(s, /Date\.now\(\) - startedAt > AGENT_REPLY_BUDGET_MS/);
+  assert.match(s, /round > 0 && error instanceof TimeLimitError\) return null/, "a card or started video already made is still returned");
+});
