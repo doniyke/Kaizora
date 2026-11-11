@@ -1,0 +1,72 @@
+// The public pricing page lists what credits cost. The Remix Studio has a price
+// row for every quality × resolution × length, so the page shows them as a few
+// plain lines (per second, per picture) instead of every row. Pure.
+
+export interface PricingRow {
+  id: string;
+  /** Small grey line under the title. */
+  action: string;
+  credits: number | string;
+  /** Title. */
+  note: string;
+  icon: string;
+}
+
+type CostRow = { id?: string; action: string; credits: number; note: string; icon: string };
+
+const RESOLUTIONS = ["480p", "720p", "1080p"] as const;
+const TIERS = [
+  { label: "Premium", suffix: "" },
+  { label: "Standard", suffix: "_standard" },
+  { label: "Budget", suffix: "_budget" },
+] as const;
+
+const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** Decision Layer and other rows as they are; every Remix row folded into a short Remix Studio list. */
+export function pricingPageRows(costs: CostRow[]): PricingRow[] {
+  const byAction = new Map(costs.map((c) => [c.action, Number(c.credits)]));
+  const priced = (action: string) => {
+    const credits = byAction.get(action);
+    return typeof credits === "number" && credits > 0 ? credits : null;
+  };
+
+  const rows: PricingRow[] = costs
+    .filter((c) => !c.action.startsWith("remix_"))
+    .map((c, i) => ({ id: c.id || `cost-${i}`, action: c.action, credits: c.credits, note: c.note, icon: c.icon }));
+
+  for (const tier of TIERS) {
+    const perSecond = RESOLUTIONS.map((res) => {
+      const five = priced(`remix_project_video_${res}_5s${tier.suffix}`);
+      return five === null ? null : { res, credits: five / 5 };
+    }).filter((v): v is { res: (typeof RESOLUTIONS)[number]; credits: number } => v !== null);
+    if (perSecond.length) {
+      rows.push({
+        id: `remix-video-${tier.label}`,
+        note: `Remix Studio — Video, ${tier.label}`,
+        action: `per second · ${perSecond.map((p) => p.res).join(" / ")}`,
+        credits: perSecond.map((p) => tidy(p.credits)).join(" / "),
+        icon: "Video",
+      });
+    }
+  }
+
+  for (const tier of TIERS) {
+    const base = priced(`remix_image_2k${tier.suffix}`) ?? priced(`remix_image${tier.suffix}`);
+    if (base === null) continue;
+    const fourK = priced(`remix_image_4k${tier.suffix}`);
+    rows.push({
+      id: `remix-image-${tier.label}`,
+      note: `Remix Studio — Image, ${tier.label}`,
+      action: `per picture${fourK !== null && fourK !== base ? ` · 4K: ${tidy(fourK)}` : ""}`,
+      credits: tidy(base),
+      icon: "Image",
+    });
+  }
+
+  const audio = priced("remix_project_audio");
+  if (audio !== null) {
+    rows.push({ id: "remix-audio", note: "Remix Studio — Audio", action: "per track", credits: tidy(audio), icon: "Music" });
+  }
+  return rows;
+}
