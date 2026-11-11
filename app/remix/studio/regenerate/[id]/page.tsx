@@ -1,5 +1,19 @@
+// The classic studio is switched off (2026-11-05): links to it (old bookmarks,
+// the Library) open the Remix Studio for the same asset instead. Its earlier
+// code is kept below, commented out, so it can be restored. To restore: delete
+// this redirect and uncomment the block (each "*\/" inside was a "*/").
+// The Decision Layer hand-off (/remix/studio/regenerate/new) is a separate page and is unchanged.
+import { redirect } from "next/navigation";
+
+export default async function ClassicStudioRedirect({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  redirect(`/remix/studio/new?asset=${encodeURIComponent(id)}`);
+}
+
+/* ===== Classic studio (commented out 2026-11-05) =====
 "use client";
 
+import type { LooseRow } from "@/app/remix/legacyTypes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -23,9 +37,10 @@ import AudioStudio from "@/app/components/AudioStudio";
 import InsufficientCreditsBadge from "@/app/components/InsufficientCreditsBadge";
 import CreditGate from "@/app/components/CreditGate";
 import { useCreditBalance, useActionCost } from "@/app/hooks/useCreditStatus";
-import { getRemixCreditActionKey } from "@/lib/creditPricing";
+import { remixCreditActionKey } from "@/lib/remix/pricing";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
+import { authJsonHeaders } from "@/lib/remix/clientAuth";
 
 export default function RegenerateStudio() {
   const router = useRouter();
@@ -33,8 +48,7 @@ export default function RegenerateStudio() {
   const assetId = params?.id as string;
 
   const [loading, setLoading] = useState(true);
-  const [asset, setAsset] = useState<any>(null);
-  const [currentUserId, setCurrentUserId] = useState<string>("anonymous");
+  const [asset, setAsset] = useState<LooseRow>(null);
   const [showSettings, setShowSettings] = useState(false);
 
   const [aiMode, setAiMode] = useState("variation");
@@ -51,11 +65,12 @@ export default function RegenerateStudio() {
   );
   const [audioDuration, setAudioDuration] = useState(8);
   const [audioModel, setAudioModel] = useState("stereo-large");
+  const [selectedModel, setSelectedModel] = useState("default");
 
   // Credits: disable generation when the user can't afford the current action.
   const creditBalance = useCreditBalance();
   const actionCost = useActionCost(
-    getRemixCreditActionKey(aiMode, audioDuration),
+    remixCreditActionKey(aiMode, selectedModel, audioDuration),
   );
   const creditsInsufficient =
     creditBalance !== null &&
@@ -72,7 +87,6 @@ export default function RegenerateStudio() {
 
   const [aspectRatio, setAspectRatio] = useState("1:1");
   const [lockCharacter, setLockCharacter] = useState(true);
-  const [selectedModel, setSelectedModel] = useState("default");
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [pendingDeleteIdx, setPendingDeleteIdx] = useState<number | null>(null);
   const [removingIdx, setRemovingIdx] = useState<number | null>(null);
@@ -180,7 +194,7 @@ export default function RegenerateStudio() {
           // Download files into File objects for local previews/composition.
           if (session.uploadedAssets?.length > 0) {
             const files = await Promise.all(
-              session.uploadedAssets.map(async (a: any) => {
+              session.uploadedAssets.map(async (a: LooseRow) => {
                 try {
                   const storagePath = a?.storagePath as string | undefined;
                   if (!storagePath) return null;
@@ -263,7 +277,6 @@ export default function RegenerateStudio() {
         router.push("/login?redirectTo=/remix");
         return;
       }
-      setCurrentUserId(user.id);
 
       const { data: assetData } = await supabase
         .from("assets")
@@ -369,7 +382,7 @@ export default function RegenerateStudio() {
         }
       }
       if (!finalImageUrl) {
-        alert("No image source found");
+        showGlobalToast("error", "No image source found");
         setGenerating(false);
         return;
       }
@@ -383,8 +396,9 @@ export default function RegenerateStudio() {
 
       const response = await fetch("/api/ai-generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await authJsonHeaders(),
         body: JSON.stringify({
+          sourceAssetId: assetId,
           imageUrl: finalImageUrl,
           prompt: aiMode === "style" ? selectedStyle : customPrompt,
 
@@ -404,7 +418,6 @@ export default function RegenerateStudio() {
           aspectRatio,
           selectedModel: aiMode === "char" ? "pulid" : selectedModel,
           lockCharacter,
-          userId: currentUserId,
           vidMode,
         }),
       });
@@ -439,11 +452,11 @@ export default function RegenerateStudio() {
         );
       } else {
         console.error("🔴 Generation failed:", result.error);
-        alert(`Generation failed: ${result.error}`);
+        showGlobalToast("error", `Generation failed: ${result.error}`);
       }
     } catch (error) {
       console.error("🔴 Generation error:", error);
-      alert("Failed to generate");
+      showGlobalToast("error", "Failed to generate");
     } finally {
       setGenerating(false);
     }
@@ -509,7 +522,7 @@ export default function RegenerateStudio() {
           const session = JSON.parse(raw);
           if (session.remixPlan) {
             const planId = uid();
-            setAgentMessages([
+            queueMicrotask(() => setAgentMessages([
               {
                 id: uid(),
                 role: "agent",
@@ -527,7 +540,7 @@ export default function RegenerateStudio() {
                 content:
                   "Your first prompt is pre-filled. Hit **Create** when ready, or ask me anything about the plan.",
               },
-            ]);
+            ]));
             return;
           }
         }
@@ -539,24 +552,27 @@ export default function RegenerateStudio() {
     // ─── Normal mode: stream greeting from API ───
     const greetingId = uid();
     let greetingStarted = false;
-    setShowTyping(true);
+    queueMicrotask(() => setShowTyping(true));
 
-    fetch("/api/creator-agent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        isGreeting: true,
-        userId: currentUserId,
-        context: {
-          assetTitle: asset?.title,
-          assetType: asset?.content_type,
-          currentMode: aiMode,
-          hasResult: false,
-        },
-        messages: [],
-      }),
-    })
+    authJsonHeaders()
+      .then((headers) =>
+        fetch("/api/creator-agent", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            isGreeting: true,
+            context: {
+              assetTitle: asset?.title,
+              assetType: asset?.content_type,
+              currentMode: aiMode,
+              hasResult: false,
+            },
+            messages: [],
+          }),
+        }),
+      )
       .then(async (res) => {
+        if (!res.ok) throw new Error("Agent greeting failed");
         const reader = res.body?.getReader();
         const decoder = new TextDecoder();
         let full = "";
@@ -595,18 +611,113 @@ export default function RegenerateStudio() {
         ]);
       });
   }, [asset]);
+  // Defined before the effects below use them (they were after the loading return).
+  const addAgentMessage = (
+    content: string,
+    actions?: Array<{
+      label: string;
+      icon: "refresh" | "external";
+      onClick: () => void;
+    }>,
+  ) => {
+    setShowTyping(true);
+    setTimeout(() => {
+      setShowTyping(false);
+      setAgentMessages((prev) => [
+        ...prev,
+        { id: uid(), role: "agent", content, actions },
+      ]);
+    }, 300);
+  };
+
+  const triggerSuccessAnalysis = () => {
+    const analysisId = uid();
+    setShowTyping(true);
+
+    authJsonHeaders()
+      .then((headers) =>
+        fetch("/api/creator-agent", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            isSuccessAnalysis: true,
+            context: {
+              assetTitle: asset?.title,
+              assetType: asset?.content_type,
+              currentMode: aiMode,
+              hasResult: true,
+              originalImageUrl: storageUrl(asset?.storage_path),
+              generatedImageUrl: generatedUrl,
+              prompt: customPrompt,
+              aspectRatio,
+              mode: aiMode,
+            },
+            messages: [],
+          }),
+        }),
+      )
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Agent analysis failed");
+        const reader = res.body?.getReader();
+        const decoder = new TextDecoder();
+        let full = "";
+        let insertedMessage = false;
+        if (reader) {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            full += decoder.decode(value, { stream: true });
+            if (!insertedMessage) {
+              insertedMessage = true;
+              setShowTyping(false);
+              setAgentMessages((prev) => [
+                ...prev,
+                { id: analysisId, role: "agent", content: full },
+              ]);
+              continue;
+            }
+            setAgentMessages((prev) =>
+              prev.map((m) =>
+                m.id === analysisId ? { ...m, content: full } : m,
+              ),
+            );
+          }
+        }
+        if (!insertedMessage) {
+          setShowTyping(false);
+          setAgentMessages((prev) => [
+            ...prev,
+            { id: analysisId, role: "agent", content: full || "Ready when you are." },
+          ]);
+        }
+      })
+      .catch(() => {
+        setShowTyping(false);
+        setAgentMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: analysisId,
+              role: "agent",
+              content:
+                "**Great result!** Try a variation or animate it with video mode.",
+            },
+          ],
+        );
+      });
+  };
+
   // Watch generation state for agent messages
   useEffect(() => {
+    // Deferred a tick: a state update straight inside an effect causes an extra render.
     if (generating) {
-      addAgentMessage(
-        `Starting ${aiMode === "video" ? "remix" : "regeneration"}…`,
-      );
+      queueMicrotask(() => addAgentMessage(`Starting ${aiMode === "video" ? "remix" : "regeneration"}…`));
     }
   }, [generating]);
 
   useEffect(() => {
     if (generatedUrl) {
-      triggerSuccessAnalysis();
+      queueMicrotask(() => triggerSuccessAnalysis());
     }
   }, [generatedUrl]);
 
@@ -744,10 +855,10 @@ export default function RegenerateStudio() {
       try {
         await validateImageFile(file);
         validFiles.push(file);
-      } catch (error: any) {
+      } catch (error) {
         showGlobalToast(
           "error",
-          `${file.name}: ${error?.message || "image does not meet upload requirements."}`,
+          `${file.name}: ${(error instanceof Error && error.message) || "image does not meet upload requirements."}`,
         );
       }
     }
@@ -781,100 +892,9 @@ export default function RegenerateStudio() {
 
   //
 
-  const addAgentMessage = (
-    content: string,
-    actions?: Array<{
-      label: string;
-      icon: "refresh" | "external";
-      onClick: () => void;
-    }>,
-  ) => {
-    setShowTyping(true);
-    setTimeout(() => {
-      setShowTyping(false);
-      setAgentMessages((prev) => [
-        ...prev,
-        { id: uid(), role: "agent", content, actions },
-      ]);
-    }, 300);
-  };
-
-  const triggerSuccessAnalysis = () => {
-    const analysisId = uid();
-    setShowTyping(true);
-
-    fetch("/api/creator-agent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        isSuccessAnalysis: true,
-        userId: currentUserId,
-        context: {
-          assetTitle: asset?.title,
-          assetType: asset?.content_type,
-          currentMode: aiMode,
-          hasResult: true,
-          originalImageUrl: storageUrl(asset?.storage_path),
-          generatedImageUrl: generatedUrl,
-          prompt: customPrompt,
-          aspectRatio,
-          mode: aiMode,
-        },
-        messages: [],
-      }),
-    })
-      .then(async (res) => {
-        const reader = res.body?.getReader();
-        const decoder = new TextDecoder();
-        let full = "";
-        let insertedMessage = false;
-        if (reader) {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            full += decoder.decode(value, { stream: true });
-            if (!insertedMessage) {
-              insertedMessage = true;
-              setShowTyping(false);
-              setAgentMessages((prev) => [
-                ...prev,
-                { id: analysisId, role: "agent", content: full },
-              ]);
-              continue;
-            }
-            setAgentMessages((prev) =>
-              prev.map((m) =>
-                m.id === analysisId ? { ...m, content: full } : m,
-              ),
-            );
-          }
-        }
-        if (!insertedMessage) {
-          setShowTyping(false);
-          setAgentMessages((prev) => [
-            ...prev,
-            { id: analysisId, role: "agent", content: full || "Ready when you are." },
-          ]);
-        }
-      })
-      .catch(() => {
-        setShowTyping(false);
-        setAgentMessages((prev) =>
-          [
-            ...prev,
-            {
-              id: analysisId,
-              role: "agent",
-              content:
-                "**Great result!** Try a variation or animate it with video mode.",
-            },
-          ],
-        );
-      });
-  };
 
   const parseMarkdown = (text: string) => {
-    const parts = text.split(/\*\*(.+?)\*\*/g);
+    const parts = text.split(/\*\*(.+?)\*\*\/g);
     return parts.map((part, i) =>
       i % 2 === 1 ? (
         <strong key={i} className="text-red-400">
@@ -908,10 +928,9 @@ export default function RegenerateStudio() {
     try {
       const res = await fetch("/api/creator-agent", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await authJsonHeaders(),
         body: JSON.stringify({
           messages: conversationHistory.current,
-          userId: currentUserId,
           context: {
             assetTitle: asset?.title,
             assetType: asset?.content_type,
@@ -987,21 +1006,20 @@ export default function RegenerateStudio() {
     try {
       const res = await fetch("/api/ai-suggest", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await authJsonHeaders(),
         body: JSON.stringify({
           prompt: customPrompt,
           mode: aiMode,
-          userId: currentUserId,
         }),
       });
       const data = await res.json();
       if (data.creditError) {
-        alert(data.error);
+        showGlobalToast("error", data.error);
         return;
       }
       if (data.suggestion) setCustomPrompt(data.suggestion);
     } catch {
-      alert("AI Suggest failed");
+      showGlobalToast("error", "AI Suggest failed");
     }
   };
 
@@ -1010,13 +1028,17 @@ export default function RegenerateStudio() {
     try {
       const res = await fetch("/api/ai-reverse", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageUrl, userId: currentUserId }),
+        headers: await authJsonHeaders(),
+        body: JSON.stringify({ imageUrl, sourceAssetId: assetId }),
       });
-      const data = await res.json();
-      if (data.description) setCustomPrompt(data.description);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        showGlobalToast("error", data?.error || "AI Reverse failed");
+        return;
+      }
+      if (data?.description) setCustomPrompt(data.description);
     } catch {
-      alert("AI Reverse failed");
+      showGlobalToast("error", "AI Reverse failed");
     }
   };
   //
@@ -1092,12 +1114,12 @@ export default function RegenerateStudio() {
               className="flex-1 overflow-y-auto space-y-5 pb-4 pr-1"
               data-lenis-prevent
             >
-              {/* Header */}
+              {/* Header *\/}
               <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
                 Controls
               </p>
 
-              {/* 1. Mode */}
+              {/* 1. Mode *\/}
               <div className="space-y-1.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                   Mode
@@ -1118,7 +1140,7 @@ export default function RegenerateStudio() {
                   ))}
                 </select>
               </div>
-              {/* Vid2Vid Edit Style */}
+              {/* Vid2Vid Edit Style *\/}
               {aiMode === "vid2vid" && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
@@ -1141,7 +1163,7 @@ export default function RegenerateStudio() {
                   </select>
                 </div>
               )}
-              {/* 2. Model */}
+              {/* 2. Model *\/}
               {MODEL_OPTIONS[aiMode]?.length > 1 && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
@@ -1170,14 +1192,14 @@ export default function RegenerateStudio() {
                   </div>
                 </div>
               )}
-              {/* 3. Composition Upload */}
+              {/* 3. Composition Upload *\/}
               {showComposition && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                     Composition
                   </p>
 
-                  {/* Preloaded asset */}
+                  {/* Preloaded asset *\/}
                   {asset && !clearedAsset && (
                     <div className="relative border border-red-600/60 rounded-none overflow-hidden bg-white/5">
                       <div className="aspect-video relative">
@@ -1253,7 +1275,7 @@ export default function RegenerateStudio() {
                       </button>
                     )}
 
-                  {/* Upload zone */}
+                  {/* Upload zone *\/}
                   {(clearedAsset || !asset) && uploadedFiles.length === 0 && (
                     <>
                       <button
@@ -1279,7 +1301,7 @@ export default function RegenerateStudio() {
                     </>
                   )}
 
-                  {/* Uploaded file list */}
+                  {/* Uploaded file list *\/}
                   {uploadedFiles.length > 0 && (
                     <div className="space-y-2">
                       {uploadedFiles.map((file, idx) => {
@@ -1414,7 +1436,7 @@ export default function RegenerateStudio() {
                 </div>
               )}
 
-              {/* 4. Prompt */}
+              {/* 4. Prompt *\/}
               <div className="space-y-1.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                   Prompt
@@ -1458,7 +1480,7 @@ export default function RegenerateStudio() {
                 </div>
               </div>
 
-              {/* 5. Aspect Ratio */}
+              {/* 5. Aspect Ratio *\/}
               {!["video", "vid2vid", "audio", "aud2aud"].includes(aiMode) && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
@@ -1483,7 +1505,7 @@ export default function RegenerateStudio() {
                 </div>
               )}
 
-              {/* 6. Duration */}
+              {/* 6. Duration *\/}
               {showDuration && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
@@ -1509,7 +1531,7 @@ export default function RegenerateStudio() {
               )}
             </div>
 
-            {/* 8. Create Button — sticky bottom */}
+            {/* 8. Create Button — sticky bottom *\/}
             <div className="pt-3 border-t border-white/10 mt-2">
               {generating && (
                 <div className="mb-2 space-y-1">
@@ -1543,7 +1565,7 @@ export default function RegenerateStudio() {
                 </div>
               )}
               <InsufficientCreditsBadge
-                actionKey={getRemixCreditActionKey(aiMode, audioDuration)}
+                actionKey={remixCreditActionKey(aiMode, selectedModel, audioDuration)}
                 className="mb-2 w-full justify-center"
               />
               <button
@@ -1569,12 +1591,12 @@ export default function RegenerateStudio() {
             className="md:col-span-2 relative flex flex-col bg-white/[0.02] border border-white/10 rounded-none overflow-hidden"
             style={{ minHeight: "280px" }}
           >
-            {/* ── Canvas Area ── */}
+            {/* ── Canvas Area ── *\/}
             <div
               className="flex-1 flex items-center justify-center p-3 md:p-6 overflow-y-auto"
               data-lenis-prevent
             >
-              {/* State 1: Generating */}
+              {/* State 1: Generating *\/}
               {generating && (
                 <div className="flex flex-col items-center gap-4">
                   <svg width="96" height="96" viewBox="0 0 96 96">
@@ -1623,7 +1645,7 @@ export default function RegenerateStudio() {
                 </div>
               )}
 
-              {/* State 2: Result ready */}
+              {/* State 2: Result ready *\/}
               {!generating && generatedUrl && (
                 <div className="w-full max-w-2xl mx-auto flex flex-col items-center gap-4">
                   {aiMode === "video" || aiMode === "vid2vid" ? (
@@ -1647,7 +1669,7 @@ export default function RegenerateStudio() {
                       className="w-full max-h-96 rounded-none border border-white/10 object-contain"
                     />
                   )}
-                  {/* Action row */}
+                  {/* Action row *\/}
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleUseGenerated}
@@ -1675,7 +1697,7 @@ export default function RegenerateStudio() {
                 </div>
               )}
 
-              {/* State 3: Empty */}
+              {/* State 3: Empty *\/}
               {!generating && !generatedUrl && (
                 <div className="flex flex-col items-center gap-3 text-center">
                   <div className="w-24 h-24 rounded-none flex items-center justify-center">
@@ -1691,7 +1713,7 @@ export default function RegenerateStudio() {
               )}
             </div>
 
-            {/* ── Floating Prompt Bar ── */}
+            {/* ── Floating Prompt Bar ── *\/}
             <div className="absolute bottom-4 left-4 right-4">
               <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/10 rounded-none px-3 py-2">
                 <input
@@ -1735,7 +1757,7 @@ export default function RegenerateStudio() {
             className="md:col-span-1 flex flex-col bg-white/[0.02] border border-white/10 rounded-none overflow-hidden md:h-full"
             style={{ height: "660px" }}
           >
-            {/* Header */}
+            {/* Header *\/}
             <div className="flex items-center gap-2 px-4 py-3 border-b border-white/10 flex-shrink-0">
               <div className="w-7 h-7 rounded-none flex items-center justify-center">
                 <Bot className="w-4 h-4 text-red-500" />
@@ -1745,7 +1767,7 @@ export default function RegenerateStudio() {
               </span>
             </div>
 
-            {/* Messages */}
+            {/* Messages *\/}
             <div
               ref={chatContainerRef}
               className="flex-1 overflow-y-auto  space-y-3 min-h-0"
@@ -1773,7 +1795,7 @@ export default function RegenerateStudio() {
                         ? parseMarkdown(msg.content)
                         : msg.content}
                     </div>
-                    {/* Action buttons */}
+                    {/* Action buttons *\/}
                     {msg.actions && msg.actions.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {msg.actions.map((action, i) => (
@@ -1796,7 +1818,7 @@ export default function RegenerateStudio() {
                 </div>
               ))}
 
-              {/* Typing indicator */}
+              {/* Typing indicator *\/}
               {showTyping && (
                 <div className="flex gap-2 justify-start">
                   <div className="w-6 h-6 rounded-none bg-red-600/20 flex items-center justify-center flex-shrink-0">
@@ -1815,7 +1837,7 @@ export default function RegenerateStudio() {
               )}
             </div>
 
-            {/* Input bar */}
+            {/* Input bar *\/}
             <div className="flex-shrink-0 border-t border-white/10 p-3">
               <div className="flex items-end gap-2">
                 <textarea
@@ -1852,3 +1874,5 @@ export default function RegenerateStudio() {
     </div>
   );
 }
+
+===== end of the classic studio ===== */

@@ -4,10 +4,11 @@ import Link from "next/link";
 import Image from "next/image";
 import logoSrc from "@/public/logo.png";
 import { usePathname } from "next/navigation";
+import { isStudioCanvas } from "@/lib/remix/studioPaths";
 
 export default function Footer() {
   const pathname = usePathname();
-  if (pathname?.startsWith("/superadmin")) return null;
+  if (pathname?.startsWith("/superadmin") || isStudioCanvas(pathname)) return null;
 
   return (
     <footer id="footer" className=" bg-black mt-24 backdrop-blur-sm">

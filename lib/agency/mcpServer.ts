@@ -6,6 +6,7 @@
 // server scoped to the API key's owner and scopes, which suits a horizontally
 // scaled app with no session store.
 
+import { after } from "next/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -27,11 +28,54 @@ import {
   setPrivacy,
   unlistAssets,
 } from "@/lib/agency/library";
+import { createRateLimiter, MCP_LIMITS } from "@/lib/agency/mcpRateLimit";
+import { serverLog } from "@/lib/debugLogs";
+import { ProjectError } from "@/lib/remix/projects";
+import { assetsInClientScope, remixClientRefusal } from "@/lib/agency/clientScope";
+import { ACCOUNT_WIDE_TOOLS, LIMITED_KEY_REFUSAL, clientScopeFrom, searchClientFilter, type ClientScope } from "@/lib/agency/clientScopeRules";
+import { runRemixWorker } from "@/lib/remix/worker";
+import {
+  agentAddCastToProject,
+  agentAddCastAngles,
+  agentDeleteCast,
+  agentRenameVersion,
+  agentUpdateReference,
+  agentListDeliverables,
+  agentMakeStills,
+  agentMakeVariant,
+  agentRemoveReference,
+  agentReorderReferences,
+  agentSaveVersion,
+  agentListCast,
+  agentSaveToCast,
+  agentStems,
+  agentUpscale,
+  agentCaptions,
+  agentDub,
+  agentNarration,
+  agentSfx,
+  agentVoiceClean,
+  agentAddReference,
+  agentAnalyzeReference,
+  agentConfirmJob,
+  agentCreateProject,
+  agentCreateReferenceUpload,
+  agentEstimateJob,
+  agentRequestRevision,
+  agentCreditStatus,
+  agentGetProject,
+  agentGetResult,
+  agentGetStatus,
+  agentListProjects,
+  agentListVersions,
+} from "@/lib/remix/agentApi";
 
 interface McpAuth {
   ownerId: string;
   keyId: string;
   scopes: Set<string>;
+  /** The clients this key is limited to (lib/agency/clientScopeRules.ts). */
+  clientScope: ClientScope;
 }
 
 async function authenticate(headers: Headers): Promise<McpAuth | null> {
@@ -40,7 +84,8 @@ async function authenticate(headers: Headers): Promise<McpAuth | null> {
 
   const { data } = await supabaseAdmin
     .from("enterprise_api_keys")
-    .select("id, owner_id, scopes, revoked_at, last_used_at")
+    // "*" so the endpoint keeps working before client_names exists (20261114): no column, no limit.
+    .select("*")
     .eq("key_hash", hashApiKey(key))
     .maybeSingle();
   if (!data || data.revoked_at) return null;
@@ -57,7 +102,7 @@ async function authenticate(headers: Headers): Promise<McpAuth | null> {
       .eq("id", data.id);
   }
 
-  return { ownerId: data.owner_id, keyId: data.id, scopes: new Set(data.scopes ?? []) };
+  return { ownerId: data.owner_id, keyId: data.id, scopes: new Set(data.scopes ?? []), clientScope: clientScopeFrom(data.client_names) };
 }
 
 function json(value: unknown) {
@@ -73,6 +118,9 @@ function buildServer(auth: McpAuth): McpServer {
   const allowed = (scope: ApiKeyScope) => auth.scopes.has(scope);
   const denied = (scope: ApiKeyScope) =>
     failure(`This API key does not have the "${scope}" scope. Create a key with it in Kaizora → Agency → Settings.`);
+  // Client-limited keys: account-wide tools are refused; single files must be one of the key's clients.
+  const accountWide = (tool: string) => (auth.clientScope.limited && ACCOUNT_WIDE_TOOLS.has(tool) ? failure(LIMITED_KEY_REFUSAL) : null);
+  const inScope = (assetIds: string[]) => assetsInClientScope(auth.ownerId, auth.clientScope, assetIds);
 
   server.registerTool(
     "search_library",
@@ -111,6 +159,8 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async (args) => {
       if (!allowed("library:read")) return denied("library:read");
+      const clientFilter = searchClientFilter(auth.clientScope, args.client);
+      if (!clientFilter.ok) return failure("This API key can't search that client.");
       const result = await searchLibrary(auth.ownerId, {
         q: args.query,
         modality: args.modality,
@@ -122,7 +172,8 @@ function buildServer(auth: McpAuth): McpServer {
         health: args.health,
         listingStatus: args.listing,
         visibility: args.visibility,
-        client: args.client,
+        client: clientFilter.client,
+        clients: clientFilter.clients,
         campaign: args.campaign,
         format: args.format,
         sort: args.sort,
@@ -144,6 +195,7 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ asset_id }) => {
       if (!allowed("library:read")) return denied("library:read");
+      if (!(await inScope([asset_id]))) return failure("No asset with that id in this library.");
       const detail = await getLibraryAsset(auth.ownerId, asset_id);
       return detail ? json(detail) : failure("No asset with that id in this library.");
     },
@@ -159,6 +211,8 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async () => {
       if (!allowed("library:read")) return denied("library:read");
+      const refusal = accountWide("get_library_overview");
+      if (refusal) return refusal;
       return json(await libraryOverview(auth.ownerId));
     },
   );
@@ -174,6 +228,8 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ days }) => {
       if (!allowed("library:read")) return denied("library:read");
+      const refusal = accountWide("get_audit_report");
+      if (refusal) return refusal;
       return json(await auditReport(auth.ownerId, { days }));
     },
   );
@@ -188,6 +244,8 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ limit }) => {
       if (!allowed("library:read")) return denied("library:read");
+      const refusal = accountWide("list_imports");
+      if (refusal) return refusal;
       return json(await listImports(auth.ownerId, limit ?? 20));
     },
   );
@@ -216,6 +274,8 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ connector_id, provider, location, label, keep_private, client, campaign }) => {
       if (!allowed("library:write")) return denied("library:write");
+      const refusal = accountWide("import_from_storage");
+      if (refusal) return refusal;
       const sourceConfig = provider === "dropbox" ? { path: location ?? "" } : { prefix: location ?? "" };
       try {
         const created = await createImport(auth.ownerId, {
@@ -245,6 +305,7 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ asset_id }) => {
       if (!allowed("decision:run")) return denied("decision:run");
+      if (!(await inScope([asset_id]))) return failure("No asset with that id in this library.");
       const queued = await requestAnalysis(auth.ownerId, asset_id);
       if (queued) kickWorker();
       return queued
@@ -263,6 +324,7 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ asset_id }) => {
       if (!allowed("listings:write")) return denied("listings:write");
+      if (!(await inScope([asset_id]))) return failure("No asset with that id in this library.");
       const outcome = await requestListing(auth.ownerId, asset_id);
       if (!outcome.ok) return failure(outcome.error);
       kickWorker();
@@ -280,6 +342,7 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ asset_id }) => {
       if (!allowed("listings:write")) return denied("listings:write");
+      if (!(await inScope([asset_id]))) return failure("That asset isn't listed.");
       const count = await unlistAssets(auth.ownerId, [asset_id]);
       return count > 0 ? json({ unlisted: true, asset_id }) : failure("That asset isn't listed.");
     },
@@ -298,6 +361,7 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async ({ asset_ids, private: isPrivate }) => {
       if (!allowed("library:write")) return denied("library:write");
+      if (!(await inScope(asset_ids))) return failure("One or more of those assets aren't in this library.");
       const updated = await setPrivacy(auth.ownerId, asset_ids, isPrivate);
       return json({ updated, private: isPrivate });
     },
@@ -314,11 +378,599 @@ function buildServer(auth: McpAuth): McpServer {
     },
     async () => {
       if (!allowed("library:read")) return denied("library:read");
+      const refusal = accountWide("get_agent_activity");
+      if (refusal) return refusal;
       return json(await agentsOverview(auth.ownerId));
     },
   );
 
+  registerRemixReadTools(server, auth);
+  registerRemixWriteTools(server, auth);
+
   return server;
+}
+
+// ── Remix Studio tools (docs/remix-mcp-contract.md) ─────────────────────────
+// Thin wrappers over lib/remix/agentApi.ts: scope check, per-key rate limit,
+// one audit log line per call, and only safe error text back to the agent.
+
+const remixReadLimiter = createRateLimiter(MCP_LIMITS.read, 60_000);
+const remixActionLimiter = createRateLimiter(MCP_LIMITS.action, 60_000);
+const remixConfirmLimiter = createRateLimiter(MCP_LIMITS.confirm, 60_000);
+
+type RemixToolAccess = { scope: "remix:read" | "remix:write"; limiter: typeof remixReadLimiter };
+const READ_ACCESS: RemixToolAccess = { scope: "remix:read", limiter: remixReadLimiter };
+
+type ToolResult = ReturnType<typeof json> | ReturnType<typeof failure>;
+
+async function runRemixTool(
+  auth: McpAuth,
+  tool: string,
+  args: Record<string, unknown>,
+  run: () => Promise<unknown>,
+  access: RemixToolAccess = READ_ACCESS,
+): Promise<ToolResult> {
+  const started = Date.now();
+  // Ids and the approved amount only: never prompts, file contents or links.
+  const resources = Object.fromEntries(
+    ["project_id", "job_id", "version_id", "plan_id", "reference_id", "asset_id", "library_asset_id", "subject_id", "expected_max_credits", "expected_credits"]
+      .filter((k) => typeof args[k] === "string" || typeof args[k] === "number")
+      .map((k) => [k, args[k]]),
+  );
+  const audit = (outcome: string, extra: Record<string, unknown> = {}) =>
+    serverLog("KAIZORA_LOG_MCP_AUDIT", outcome === "ok" ? "info" : "warn", "[mcp] remix tool call", {
+      keyId: auth.keyId, ownerId: auth.ownerId, tool, resources, outcome, ms: Date.now() - started, ...extra,
+    });
+
+  if (!auth.scopes.has(access.scope)) {
+    audit("denied_scope");
+    return failure(`This API key does not have the "${access.scope}" scope. Create a key with it in Kaizora → Agency → Settings.`);
+  }
+  const limit = access.limiter.take(auth.keyId);
+  if (!limit.ok) {
+    audit("rate_limited");
+    return failure(`Too many requests for this API key. Try again in ${limit.retryAfterSeconds} seconds.`);
+  }
+  try {
+    const clientRefusal = await remixClientRefusal(auth.ownerId, auth.clientScope, tool, args);
+    if (clientRefusal) {
+      audit("denied_client");
+      return failure(clientRefusal);
+    }
+    const result = await run();
+    audit("ok");
+    return json(result);
+  } catch (error) {
+    // Service errors (not found, invalid input) are written for people; anything else stays generic.
+    if (error instanceof ProjectError) {
+      audit("refused", { status: error.status });
+      return failure(error.message);
+    }
+    audit("error", { message: (error as Error)?.message?.slice(0, 200) });
+    return failure("Something went wrong. Please try again.");
+  }
+}
+
+function registerRemixReadTools(server: McpServer, auth: McpAuth) {
+  const read = { readOnlyHint: true, openWorldHint: false } as const;
+  const id = (what: string) => z.string().uuid().describe(what);
+
+  server.registerTool(
+    "list_remix_projects",
+    {
+      title: "List Remix Studio projects",
+      description: "Your Remix Studio projects, newest first, with any job still in progress. Read-only; costs nothing.",
+      inputSchema: { limit: z.number().int().min(1).max(50).optional() },
+      annotations: read,
+    },
+    async (args: { limit?: number }) => runRemixTool(auth, "list_remix_projects", args, () => agentListProjects(auth.ownerId, args, auth.clientScope)),
+  );
+
+  server.registerTool(
+    "get_remix_project",
+    {
+      title: "Get a Remix Studio project",
+      description:
+        "One project: its references (role, media type, Reference DNA status and content, a short-lived preview link) and any job in progress. Read-only.",
+      inputSchema: { project_id: id("Project id from list_remix_projects") },
+      annotations: read,
+    },
+    async (args: { project_id: string }) => runRemixTool(auth, "get_remix_project", args, () => agentGetProject(auth.ownerId, args)),
+  );
+
+  server.registerTool(
+    "get_remix_status",
+    {
+      title: "Get a remix job's status",
+      description:
+        "Truthful job state (queued, running, checking, correcting, done, failed), credits reserved and charged, automatic retries, the version id once done, and what to do next. Read-only.",
+      inputSchema: { job_id: id("Job id") },
+      annotations: read,
+    },
+    async (args: { job_id: string }) => runRemixTool(auth, "get_remix_status", args, () => agentGetStatus(auth.ownerId, args)),
+  );
+
+  server.registerTool(
+    "list_remix_versions",
+    {
+      title: "List a project's versions",
+      description: "Every version of a project as a branch tree, with check summaries. Read-only.",
+      inputSchema: { project_id: id("Project id") },
+      annotations: read,
+    },
+    async (args: { project_id: string }) => runRemixTool(auth, "list_remix_versions", args, () => agentListVersions(auth.ownerId, args)),
+  );
+
+  server.registerTool(
+    "get_remix_result",
+    {
+      title: "Get a remix result",
+      description:
+        "One version's output: a short-lived download link, media type, per-element AI check results, limitations and the metadata record. Read-only.",
+      inputSchema: { project_id: id("Project id"), version_id: id("Version id from get_remix_status or list_remix_versions") },
+      annotations: read,
+    },
+    async (args: { project_id: string; version_id: string }) => runRemixTool(auth, "get_remix_result", args, () => agentGetResult(auth.ownerId, args)),
+  );
+
+  server.registerTool(
+    "list_remix_deliverables",
+    {
+      title: "List a result's deliverables",
+      description:
+        "The social size crops (16:9, 9:16, 1:1, 4:5) and stills (thumbnail, poster, keyframes) already made for one result, with short-lived links. Crops and stills are cut from the result, not regenerated. Read-only.",
+      inputSchema: { project_id: id("Project id"), version_id: id("A result (version) id") },
+      annotations: read,
+    },
+    async (args: { project_id: string; version_id: string }) =>
+      runRemixTool(auth, "list_remix_deliverables", args, () => agentListDeliverables(auth.ownerId, args)),
+  );
+
+  server.registerTool(
+    "get_usage_or_credit_status",
+    {
+      title: "Credit balance",
+      description: "Your own available Kaizora credits. Read-only.",
+      inputSchema: {},
+      annotations: read,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "get_usage_or_credit_status", args, () => agentCreditStatus(auth.ownerId)),
+  );
+
+  server.registerTool(
+    "list_saved_cast",
+    {
+      title: "List saved characters and products",
+      description: "Characters, products and styles you saved to reuse across projects (name, kind, number of photos, a short-lived thumbnail link). Read-only.",
+      inputSchema: {},
+      annotations: read,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "list_saved_cast", args, () => agentListCast(auth.ownerId)),
+  );
+}
+
+// ── Remix actions (remix:write). Free except confirm_remix_job, which only
+// reserves credits after an explicit confirm of the exact estimate (Option A).
+function registerRemixWriteTools(server: McpServer, auth: McpAuth) {
+  const action: RemixToolAccess = { scope: "remix:write", limiter: remixActionLimiter };
+  const confirmAccess: RemixToolAccess = { scope: "remix:write", limiter: remixConfirmLimiter };
+  const free = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+  const id = (what: string) => z.string().uuid().describe(what);
+  // Plan fields are validated by the same rules as the studio; described here for the agent.
+  const plan = z
+    .record(z.string(), z.unknown())
+    .describe(
+      'The remix plan: { keep: ["face","hair",...], change: { location: "...", lighting: "..." }, add: ["..."], texts: [{label, content}], instruction: "...", fidelity: 0-100, threshold: 50-100, output: { type: "image"|"video"|"audio", aspectRatio, resolution, duration, quality?: "budget"|"standard"|"premium" (cheaper models first below premium; budget video is 480p) }, preset?, adFormat?: "ugc"|"dtc"|"testimonial"|"unboxing"|"problem_solution"|"before_after" (an ad type: how it is filmed and its beats; one plan per type) }',
+    );
+
+  server.registerTool(
+    "create_remix_project",
+    {
+      title: "Create a Remix Studio project",
+      description:
+        "A new, empty project. Free. Add references next. client: the agency client it is for; required when this API key is limited to several clients (one client is used by default).",
+      inputSchema: { title: z.string().max(200).optional(), client: z.string().max(80).optional() },
+      annotations: free,
+    },
+    async (args: { title?: string; client?: string }) =>
+      runRemixTool(auth, "create_remix_project", args, () => agentCreateProject(auth.ownerId, args, auth.clientScope), action),
+  );
+
+  server.registerTool(
+    "create_reference_upload",
+    {
+      title: "Get an upload link for a reference file",
+      description:
+        "A one-time link to PUT one image, video or audio file into your own private folder (images and audio up to 20MB, video up to 50MB). Free. Then call add_remix_reference with the returned upload_path.",
+      inputSchema: {
+        project_id: id("Project id"),
+        content_type: z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "audio/mpeg", "audio/wav", "audio/mp4"]),
+      },
+      annotations: free,
+    },
+    async (args: { project_id: string; content_type: string }) =>
+      runRemixTool(auth, "create_reference_upload", args, () => agentCreateReferenceUpload(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "add_remix_reference",
+    {
+      title: "Add a reference to a project",
+      description:
+        "Adds exactly one of: a Kaizora asset you own or have remix rights to (asset_id); a file from your agency library (library_asset_id, from search_library), with rights_confirmed: true; or a file you uploaded (upload_path), with rights_confirmed: true. rights_confirmed means the user owns the file or has the rights (and any consent from people in it). Library files return the library's rights_warnings: show them to the user. A voice recording needs voice_consent. Free. Rights are checked again before any paid job.",
+      inputSchema: {
+        project_id: id("Project id"),
+        asset_id: id("A Kaizora asset id").optional(),
+        library_asset_id: id("An agency library file id from search_library").optional(),
+        upload_path: z.string().max(300).optional().describe("upload_path from create_reference_upload"),
+        rights_confirmed: z.boolean().optional(),
+        role: z
+          .enum(["character", "product", "clothing", "environment", "style", "motion", "music", "voice", "other"])
+          .optional(),
+        voice_consent: z.enum(["self", "written_consent"]).optional(),
+      },
+      annotations: free,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "add_remix_reference", args, () => agentAddReference(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "analyze_remix_reference",
+    {
+      title: "Analyse a reference (Reference DNA)",
+      description:
+        "Describes what is in an image, video or audio reference so plans can say exactly what to keep. Analysis starts automatically when a reference is added; call this to re-analyse or to wait for it. Free. It is a description, not a guarantee (correct it with update_remix_reference).",
+      inputSchema: { project_id: id("Project id"), reference_id: id("Reference id") },
+      annotations: free,
+    },
+    async (args: { project_id: string; reference_id: string }) =>
+      runRemixTool(auth, "analyze_remix_reference", args, () => agentAnalyzeReference(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "estimate_remix_job",
+    {
+      title: "Plan a remix and get its price (charges nothing)",
+      description:
+        "Validates the plan exactly like the studio and returns plan_id, conflicts, limitations and estimated_max_credits (the most it can cost, including automatic retries). Nothing is charged. Show the estimate to your user and get their approval before confirm_remix_job.",
+      inputSchema: { project_id: id("Project id"), plan },
+      annotations: free,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "estimate_remix_job", args, () => agentEstimateJob(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "request_remix_revision",
+    {
+      title: "Plan a revision of a result (charges nothing)",
+      description:
+        "Starts from a finished version's plan, applies your changes (any of keep, change, add, texts, instruction, fidelity, threshold, output, preset, adFormat) and returns a new estimate like estimate_remix_job. Nothing is charged until confirm_remix_job with parent_version_id.",
+      inputSchema: { project_id: id("Project id"), version_id: id("The version to revise"), changes: plan },
+      annotations: free,
+    },
+    async (args: Record<string, unknown>) =>
+      runRemixTool(auth, "request_remix_revision", args, () => agentRequestRevision(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "confirm_remix_job",
+    {
+      title: "Start a paid remix job (after the user approved the estimate)",
+      description:
+        "SPENDS CREDITS. Only call this after your user approved the estimate. Reserves up to expected_max_credits (must equal the plan's estimate) and queues the job; unused retry credits and failed jobs are refunded. Repeating with the same idempotency_key returns the same job with no second charge. The job is accepted, not finished: poll get_remix_status.",
+      inputSchema: {
+        project_id: id("Project id"),
+        plan_id: id("plan_id from estimate_remix_job or request_remix_revision"),
+        confirm: z.literal(true),
+        expected_max_credits: z.number().int().min(0),
+        idempotency_key: z.string().min(16).max(100).describe("16–100 letters, digits, - or _; reuse it when retrying this same call"),
+        parent_version_id: id("For a revision: the version it revises").optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) =>
+      runRemixTool(
+        auth,
+        "confirm_remix_job",
+        args,
+        async () => {
+          const result = await agentConfirmJob(auth.ownerId, args);
+          // Start right away, as the studio does, instead of waiting for the cron.
+          if (result.newly_created) {
+            after(async () => {
+              try {
+                await runRemixWorker({ budgetMs: 55_000 });
+              } catch (error) {
+                console.error("[mcp] immediate remix worker run failed", error);
+              }
+            });
+          }
+          return result;
+        },
+        confirmAccess,
+      ),
+  );
+
+  server.registerTool(
+    "save_to_cast",
+    {
+      title: "Save references as a character or product",
+      description:
+        "Saves 1-5 image references of a project (e.g. several angles of one person or product) under a name, to reuse in other projects with add_cast_to_project. Free.",
+      inputSchema: {
+        project_id: id("Project id"),
+        reference_ids: z.array(z.string().uuid()).min(1).max(5),
+        name: z.string().min(1).max(60),
+        kind: z.enum(["character", "product", "clothing", "environment", "style", "other"]).optional(),
+      },
+      annotations: free,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "save_to_cast", args, () => agentSaveToCast(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "add_cast_to_project",
+    {
+      title: "Add a saved character or product to a project",
+      description:
+        "Adds the saved photos as ready references with their analysis (nothing is re-analysed). Library assets are re-checked for remix rights. Free.",
+      inputSchema: { project_id: id("Project id"), subject_id: id("Saved character or product id from list_saved_cast") },
+      annotations: free,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "add_cast_to_project", args, () => agentAddCastToProject(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "add_cast_angles",
+    {
+      title: "Add photos to a saved character or product",
+      description: "Adds 1-5 image references of a project (e.g. other angles) to a saved character or product (up to 5 photos in all). Free.",
+      inputSchema: { subject_id: id("Saved character or product id"), project_id: id("Project the photos come from"), reference_ids: z.array(z.string().uuid()).min(1).max(5) },
+      annotations: free,
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "add_cast_angles", args, () => agentAddCastAngles(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "delete_saved_cast",
+    {
+      title: "Delete a saved character or product",
+      description: "Deletes a saved character or product. Projects it was added to keep working (their photos are kept). Library assets are untouched. Free.",
+      inputSchema: { subject_id: id("Saved character or product id") },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "delete_saved_cast", args, () => agentDeleteCast(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "make_remix_variant",
+    {
+      title: "Crop a result to a social size",
+      description:
+        "Crops an image or video result to 16:9, 9:16, 1:1 or 4:5 (a crop of the result, not a new generation; labelled so). Free. Making the same size again replaces it.",
+      inputSchema: { project_id: id("Project id"), version_id: id("An image or video result"), ratio: z.enum(["16:9", "9:16", "1:1", "4:5"]) },
+      annotations: free,
+    },
+    async (args: { project_id: string; version_id: string; ratio: string }) =>
+      runRemixTool(auth, "make_remix_variant", args, () => agentMakeVariant(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "make_remix_stills",
+    {
+      title: "Extract a result's thumbnail, poster and keyframes",
+      description:
+        "Video: thumbnail, full-size poster and three keyframes extracted from the result. Image: a thumbnail. Extracted, never regenerated. Free.",
+      inputSchema: { project_id: id("Project id"), version_id: id("An image or video result") },
+      annotations: free,
+    },
+    async (args: { project_id: string; version_id: string }) =>
+      runRemixTool(auth, "make_remix_stills", args, () => agentMakeStills(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "save_remix_version",
+    {
+      title: "Save a result to the Library",
+      description:
+        "Saves a result privately to the Library, keeping its lineage and licensing (and its stems, if split). Says whether it may be listed on the marketplace and, if not, why. It does NOT list or publish anything. Free; saving again returns the same asset.",
+      inputSchema: { project_id: id("Project id"), version_id: id("A result (version) id") },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project_id: string; version_id: string }) =>
+      runRemixTool(auth, "save_remix_version", args, () => agentSaveVersion(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "reorder_remix_references",
+    {
+      title: "Reorder a project's references",
+      description:
+        "Sets the priority order of the project's references: list every reference id exactly once, most important first (the first of each role leads). Free.",
+      inputSchema: { project_id: id("Project id"), order: z.array(z.string().uuid()).min(1).max(14) },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project_id: string; order: string[] }) =>
+      runRemixTool(auth, "reorder_remix_references", args, () => agentReorderReferences(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "remove_remix_reference",
+    {
+      title: "Remove a reference from a project",
+      description:
+        "Takes a reference out of the project. Earlier results keep their record; the uploaded file itself is not deleted. Free.",
+      inputSchema: { project_id: id("Project id"), reference_id: id("The reference to remove") },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project_id: string; reference_id: string }) =>
+      runRemixTool(auth, "remove_remix_reference", args, () => agentRemoveReference(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "update_remix_reference",
+    {
+      title: "Change a reference's role or correct its analysis",
+      description:
+        "Sets a reference's role (character, product, clothing, environment, style, motion, music, voice, other — it must fit the media), corrects its analysis (dna: the corrected object from get_remix_project; validated like the AI's own, measured tempo/key are kept), or records voice consent (self | written_consent, only if your user confirmed it). Free.",
+      inputSchema: {
+        project_id: id("Project id"),
+        reference_id: id("The reference to change"),
+        role: z.string().max(40).optional(),
+        dna: z.record(z.string(), z.unknown()).optional(),
+        voice_consent: z.enum(["self", "written_consent"]).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) =>
+      runRemixTool(auth, "update_remix_reference", args, () => agentUpdateReference(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "rename_remix_version",
+    {
+      title: "Rename a result",
+      description: "Gives a result (version) a name, shown in the studio and used in the Library title when saved. Empty to clear. Free.",
+      inputSchema: { project_id: id("Project id"), version_id: id("A result (version) id"), label: z.string().max(80) },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project_id: string; version_id: string; label: string }) =>
+      runRemixTool(auth, "rename_remix_version", args, () => agentRenameVersion(auth.ownerId, args), action),
+  );
+
+  server.registerTool(
+    "split_remix_stems",
+    {
+      title: "Split audio into stems (price first; SPENDS CREDITS on confirm)",
+      description:
+        "Separates a finished audio result (version_id) or an audio reference (reference_id) into vocals, drums, bass and other (mode six adds guitar and piano), by AI separation. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with confirm: true and expected_credits. Refunded on failure; a result is split once.",
+      inputSchema: {
+        project_id: id("Project id"),
+        version_id: id("An audio result").optional(),
+        reference_id: id("An audio reference").optional(),
+        mode: z.enum(["four", "six"]).optional(),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "split_remix_stems", args, () => agentStems(auth.ownerId, args), confirmAccess),
+  );
+
+  server.registerTool(
+    "upscale_remix_result",
+    {
+      title: "Upscale an image or video result (price first; SPENDS CREDITS on confirm)",
+      description:
+        "AI upscaling of a result, never a new generation. Image: factor 2 or 4. Video (up to 15 s): level standard (fast) or premium (most detail) and target 1080p or 4k. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with the same options, confirm: true and expected_credits. Refunded on failure; each option is made once.",
+      inputSchema: {
+        project_id: id("Project id"),
+        version_id: id("An image or video result"),
+        factor: z.union([z.literal(2), z.literal(4)]).optional(),
+        level: z.enum(["standard", "premium"]).optional(),
+        target: z.enum(["1080p", "4k"]).optional(),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "upscale_remix_result", args, () => agentUpscale(auth.ownerId, args), confirmAccess),
+  );
+
+  server.registerTool(
+    "caption_remix_video",
+    {
+      title: "Caption a video result (price first; SPENDS CREDITS on confirm)",
+      description:
+        "Transcribes the speech of a video result by AI into caption files (SRT and VTT) and, with burn (default true), a copy of the video with the captions drawn on it. Check the words before publishing. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with the same options, confirm: true and expected_credits. Making captions again replaces them. Refunded on failure.",
+      inputSchema: {
+        project_id: id("Project id"),
+        version_id: id("A video result"),
+        language: z.string().max(5).optional().describe("Spoken language (ISO 639-1) or 'auto' (default)"),
+        burn: z.boolean().optional(),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "caption_remix_video", args, () => agentCaptions(auth.ownerId, args), confirmAccess),
+  );
+
+  server.registerTool(
+    "clean_remix_voice",
+    {
+      title: "Clean the voice of audio (price first; SPENDS CREDITS on confirm)",
+      description:
+        "AI voice isolation of an audio result (version_id) or an audio reference (reference_id): keeps the voice, removes background noise, music and room sound. A cleaned copy, not a new voice. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with confirm: true and expected_credits. Made once; refunded on failure.",
+      inputSchema: {
+        project_id: id("Project id"),
+        version_id: id("An audio result").optional(),
+        reference_id: id("An audio reference").optional(),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "clean_remix_voice", args, () => agentVoiceClean(auth.ownerId, args), confirmAccess),
+  );
+
+  server.registerTool(
+    "separate_remix_sound",
+    {
+      title: "Separate a named sound from audio (price first; SPENDS CREDITS on confirm)",
+      description:
+        "AI separation of the sound you name (2-80 characters, e.g. 'dog barking') from an audio result (version_id) or audio reference (reference_id): returns the sound alone and the track without it. Not regenerated: some leftover sound is normal. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with the same options, confirm: true and expected_credits. A new separation replaces the last; refunded on failure.",
+      inputSchema: {
+        project_id: id("Project id"),
+        version_id: id("An audio result").optional(),
+        reference_id: id("An audio reference").optional(),
+        sound: z.string().min(2).max(80),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "separate_remix_sound", args, () => agentSfx(auth.ownerId, args), confirmAccess),
+  );
+
+  server.registerTool(
+    "dub_remix_media",
+    {
+      title: "Dub audio or video into another language (needs voice consent; price first; SPENDS CREDITS on confirm)",
+      description:
+        "AI dubbing of the speech in an audio or video result (version_id) or reference (reference_id) into one language, spoken in a copy of the original voice. Lips are NOT re-synced. Set voice_consent: true ONLY if your user confirmed it is their voice or they have the speaker's permission; the consent is recorded with the dub. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with the same options, confirm: true and expected_credits. Each language is made once; refunded on failure.",
+      inputSchema: {
+        project_id: id("Project id"),
+        version_id: id("An audio or video result").optional(),
+        reference_id: id("An audio or video reference").optional(),
+        language: z.string().length(2).describe("Target language (ISO 639-1), e.g. es, fr, de, hi, ja"),
+        voice_consent: z.literal(true),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "dub_remix_media", args, () => agentDub(auth.ownerId, args), confirmAccess),
+  );
+
+  server.registerTool(
+    "narrate_remix_script",
+    {
+      title: "Narrate a script with a stock voice (price first; SPENDS CREDITS on confirm)",
+      description:
+        "Reads a script (up to 5,000 characters) aloud with an AI stock voice (ElevenLabs: Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Bill) and adds the audio to the project as a reference (up to 5 minutes). The user's own voice can't be used. Without confirm it only returns estimated_credits. Only after your user approved that price, call again with the same options, confirm: true and expected_credits. Refunded on failure.",
+      inputSchema: {
+        project_id: id("Project id"),
+        script: z.string().min(1).max(5000),
+        voice: z.string().max(20),
+        language: z.string().max(5).optional().describe("ISO 639-1, or 'auto' (default: the script's language)"),
+        confirm: z.literal(true).optional(),
+        expected_credits: z.number().int().min(0).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args: Record<string, unknown>) => runRemixTool(auth, "narrate_remix_script", args, () => agentNarration(auth.ownerId, args), confirmAccess),
+  );
 }
 
 export async function handleMcpRequest(request: Request): Promise<Response> {

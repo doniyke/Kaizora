@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const { buildRemixPrompt, referenceLabel } = await import(new URL("../lib/remix/promptBuilder.ts", import.meta.url).href);
+const bp = await import(new URL("../lib/remix/blueprintRules.ts", import.meta.url).href);
+const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+
+const face = { role: "character", position: 0, media: "image", dna: { subject: "woman", identity: { face: "oval" } } };
+const product = { role: "product", position: 1, media: "image", dna: { subject: "bottle" } };
+const dance = { role: "motion", position: 2, media: "video", dna: null };
+
+test("video model labels are numbered per kind; image model labels are unchanged", () => {
+  const refs = [face, dance, product];
+  assert.equal(referenceLabel(refs, 0, "video"), "@Image1");
+  assert.equal(referenceLabel(refs, 1, "video"), "@Video1");
+  assert.equal(referenceLabel(refs, 2, "video"), "@Image2");
+  assert.equal(referenceLabel(refs, 2, "image"), "image 3");
+});
+
+test("a video prompt uses @ labels and follows the motion reference", () => {
+  const built = bp.buildBlueprint(
+    bp.blueprintInputSchema.parse({ keep: ["face", "product"], change: { location: "rooftop" }, output: { type: "video" } }),
+    [
+      { id: "a", ...face, media_type: "image", dna_status: "ready" },
+      { id: "b", ...product, media_type: "image", dna_status: "ready" },
+      { id: "c", ...dance, media_type: "video", dna_status: "pending", duration_seconds: 6 },
+    ],
+  );
+  assert.equal(built.ok, true);
+  const p = buildRemixPrompt(built.blueprint, [face, product, dance], { strengthen: ["face"] }, "video");
+  assert.match(p, /^Create one video using the references\./);
+  assert.match(p, /- @Image1 \(character\): woman/);
+  assert.match(p, /- @Video1 \(motion\)/);
+  assert.match(p, /the face and facial features of the person from @Image1/);
+  assert.match(p, /the product's exact shape.* from @Image2/);
+  assert.match(p, /Follow the movement, pacing and camera motion of @Video1\./);
+  assert.match(p, /\(@Image1\)\. Match these exactly\./);
+  assert.doesNotMatch(p, /image \d/);
+});
+
+test("the video generator sends images and videos separately with the chosen settings", () => {
+  const src = read("../lib/remix/falVideoGenerator.ts");
+  assert.match(src, /refs\("image_urls", shot\.imageUrls\)/);
+  assert.match(src, /refs\("video_urls", shot\.videoUrls\)/);
+  assert.match(src, /duration: String\(shot\.seconds\)/);
+  assert.match(src, /imageUrls: images\.map\(\(r\) => r\.url\), videoUrls: videos\.map\(\(r\) => r\.url\)/, "one shot = the whole short video");
+  assert.match(src, /generate_audio: output\.audio/);
+  assert.match(src, /if \(!route\.ok\) throw new PermanentRemixError\(route\.reason\)/);
+});
+
+test("the worker picks the generator and storage kind from the output type", () => {
+  const worker = read("../lib/remix/worker.ts");
+  assert.match(worker, /const generator = getGenerator\(outputKind\);/);
+  assert.match(worker, /storeRemixOutput\(job\.owner_id, outputUrl, outputKind\)/);
+  assert.match(worker, /media_type: outputKind,/);
+  assert.match(worker, /media: r\.media_type,/);
+});

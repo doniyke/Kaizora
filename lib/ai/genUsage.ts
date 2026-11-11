@@ -10,6 +10,7 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 //   "compute_second" → cost per compute second (~runtime)
 //   "run"            → cost per run (single shot)
 //   "pixel_million"  → cost per million output pixels
+//   "kilo_character" → cost per 1,000 input characters (text to speech)
 export interface ModelPrice {
   provider: "fal" | "replicate" | "gemini";
   unit:
@@ -18,7 +19,8 @@ export interface ModelPrice {
     | "second"
     | "compute_second"
     | "run"
-    | "pixel_million";
+    | "pixel_million"
+    | "kilo_character";
   amount_usd: number;
   label?: string;
 }
@@ -29,11 +31,29 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "fal-ai/flux-pro/v1.1": { provider: "fal", unit: "image", amount_usd: 0.05, label: "Flux 1.1 Pro" },
   "fal-ai/flux-pro/v1.1-ultra": { provider: "fal", unit: "image", amount_usd: 0.06, label: "Flux 1.1 Pro Ultra" },
   "fal-ai/ideogram/v2/turbo": { provider: "fal", unit: "image", amount_usd: 0.05, label: "Ideogram v2 Turbo" },
-  "fal-ai/nano-banana-pro": { provider: "fal", unit: "image", amount_usd: 0.0398, label: "Nano Banana Pro" },
+  // fal.ai: $0.15 per image (same as the edit endpoint); also Remix "New character".
+  "fal-ai/nano-banana-pro": { provider: "fal", unit: "image", amount_usd: 0.15, label: "Nano Banana Pro" },
+  // Verified on fal.ai 2026-10-27: $0.15 per image; 4K is billed at double (logged as 2 units).
+  "fal-ai/nano-banana-pro/edit": { provider: "fal", unit: "image", amount_usd: 0.15, label: "Nano Banana Pro Edit (Remix projects)" },
+  // Billed per token; fal measured $0.0593 for a 2K image (2026-11-03). Logged at that typical rate.
+  "google/nano-banana-2.1/edit": { provider: "fal", unit: "image", amount_usd: 0.0593, label: "Nano Banana 2.1 Edit (Remix projects, backup)" },
   "fal-ai/kling-video/v2.1/pro/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.07, label: "Kling v2.5 Turbo Pro" },
   "fal-ai/minimax/hailuo-02/standard/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.045, label: "MiniMax Hailuo-02 Standard" },
   "fal-ai/wan-i2v": { provider: "fal", unit: "second", amount_usd: 0.05, label: "Wan 2.1 i2v" },
   "bytedance/seedance-2.0/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.3024, label: "SeedDance 2.0" },
+  // Verified on fal.ai 2026-10-27: 720p "$0.3024 / sec" ($0.1814 with a video reference; other resolutions priced per token).
+  // Verified on fal.ai 2026-10-27: "$0.0002 per second of generated audio".
+  "fal-ai/ace-step/audio-to-audio": { provider: "fal", unit: "second", amount_usd: 0.0002, label: "ACE-Step Audio Remix (Remix projects)" },
+  "bytedance/seedance-2.0/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.3024, label: "SeedDance 2.0 Reference (Remix projects, backup)" },
+  // Verified on fal.ai 2026-11-03: 720p "$0.4730 / sec" ($0.2838 with a video reference).
+  // Verified 2026-11-05: $0.094/s at 720p, billed on input + output (logged as 2× the output length).
+  "kling/v4/video-to-video/edit": { provider: "fal", unit: "second", amount_usd: 0.094, label: "Kling 4.0 Video Edit (Remix projects)" },
+  "kling/v4/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.157, label: "Kling 4.0 Reference to Video (Remix people, 720p; 1080p $0.235)" },
+  "fal-ai/kling-video/ai-avatar/v2/pro": { provider: "fal", unit: "second", amount_usd: 0.115, label: "Kling AI Avatar v2 Pro (Remix talking video, lip-sync)" },
+  "bytedance/seedance-2.5/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.473, label: "SeedDance 2.5 Reference (Remix projects)" },
+  // Remix Budget (always 480p), read on fal.ai 2026-11-07: $0.05/s at 480p for both.
+  "minimax/h3-max/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "MiniMax H3 Reference (Remix Budget, 480p)" },
+  "alibaba/wan-3.0/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "Wan 3.0 Reference (Remix Budget, 480p)" },
   "fal-ai/minimax-music": { provider: "fal", unit: "run", amount_usd: 0.035, label: "MiniMax Music" },
   "fal-ai/stable-audio": { provider: "fal", unit: "compute_second", amount_usd: 0.000575, label: "Stable Audio (fal)" },
   "fal-ai/demucs": { provider: "fal", unit: "second", amount_usd: 0.0007, label: "Demucs" },
@@ -52,10 +72,26 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "nightmareai/real-esrgan": { provider: "replicate", unit: "image", amount_usd: 0.002, label: "Real-ESRGAN" },
   "luma/modify-video": { provider: "replicate", unit: "pixel_million", amount_usd: 0.019, label: "Luma Modify Video" },
   "cjwbw/demucs": { provider: "replicate", unit: "run", amount_usd: 0.02, label: "Demucs (Replicate)" },
+  // Remix upscalers (verified on fal.ai 2026-10-30). Their prices depend on resolution, model and length,
+  // so the caller passes the run's USD cost as units (see lib/remix/upscaleRules.ts upscaleCostUsd).
+  "fal-ai/bytedance-upscaler/upscale/video": { provider: "fal", unit: "image", amount_usd: 1, label: "ByteDance Video Upscaler (Remix; units = USD)" },
+  "topaz/upscale/video/generative": { provider: "fal", unit: "image", amount_usd: 1, label: "Topaz Starlight video upscale (Remix; units = USD)" },
+  "topaz/upscale/image/precision": { provider: "fal", unit: "image", amount_usd: 1, label: "Topaz image upscale (Remix; units = USD)" },
+  // Remix audio and caption tools — prices as published on each fal model page, 2026-11-03.
+  // Whisper's page states "$0 per compute second": logged at that rate (runs are still counted).
+  "fal-ai/whisper": { provider: "fal", unit: "compute_second", amount_usd: 0, label: "Whisper captions (Remix)" },
+  // "$0.1 per minute" of audio.
+  "fal-ai/elevenlabs/audio-isolation": { provider: "fal", unit: "second", amount_usd: 0.1 / 60, label: "ElevenLabs voice isolation (Remix)" },
+  // "$0.05 per 30s of output audio" (one reranking candidate, the default Kaizora uses).
+  "fal-ai/sam-audio/separate": { provider: "fal", unit: "second", amount_usd: 0.05 / 30, label: "SAM Audio sound separation (Remix)" },
+  // "$0.6 per minute", rounded up to the whole minute: callers pass whole minutes in seconds.
+  "fal-ai/elevenlabs/dubbing": { provider: "fal", unit: "second", amount_usd: 0.6 / 60, label: "ElevenLabs dubbing (Remix)" },
+  // "$0.10 per 1,000 characters".
+  "fal-ai/elevenlabs/tts/eleven-v3": { provider: "fal", unit: "kilo_character", amount_usd: 0.1, label: "ElevenLabs v3 narration (Remix)" },
 };
 
 interface UsageMeta {
-  /** number of images, seconds of output, runs, megapixels, compute_seconds, or millions of pixels — depending on the model's billing unit */
+  /** number of images, seconds of output, runs, megapixels, compute_seconds, millions of pixels, or thousands of characters — depending on the model's billing unit */
   units?: number;
   duration_seconds?: number;
   width?: number;
@@ -97,6 +133,9 @@ function estimateCost(modelId: string, meta: UsageMeta = {}): number {
     }
     case "run":
       units = 1;
+      break;
+    case "kilo_character":
+      units = meta.units ?? 0;
       break;
   }
 

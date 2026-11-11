@@ -29,6 +29,8 @@ export interface LibraryFilters {
   visibility?: "private" | "listable" | null;
   /** Exact client / campaign name, or UNASSIGNED for files without one. */
   client?: string | null;
+  /** Only files of these clients (a client-limited API key); files without a client are left out. */
+  clients?: readonly string[] | null;
   campaign?: string | null;
   /** A format tag: motion, still, audio, 9:16, 16:9, 4k… */
   format?: string | null;
@@ -88,6 +90,7 @@ export async function searchLibrary(ownerId: string, filters: LibraryFilters) {
   else if (filters.visibility === "listable") query = query.eq("is_private", false);
   if (filters.client === UNASSIGNED) query = query.is("client_name", null);
   else if (filters.client) query = query.eq("client_name", filters.client);
+  if (filters.clients) query = query.in("client_name", [...filters.clients]);
   if (filters.campaign === UNASSIGNED) query = query.is("campaign_name", null);
   else if (filters.campaign) query = query.eq("campaign_name", filters.campaign);
   if (filters.format) query = query.contains("format_tags", [filters.format.toLowerCase()]);

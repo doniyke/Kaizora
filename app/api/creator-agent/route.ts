@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { requireRemixUser } from "@/lib/remix/auth";
 const genai = getGoogleAiClient();
 
 const MODE_KNOWLEDGE: Record<string, string> = {
@@ -26,10 +27,11 @@ Greet the user with sharp creative energy. Reference their specific asset and mo
 
 const SUCCESS_SYSTEM = `You are KAIZORA — an elite creative AI director with a razor-sharp eye for visual quality.
 
-You are reviewing the generated result like a senior art director would. Be direct, specific, and honest.
+You are reviewing the generation like a senior art director would. Be direct, specific, and honest.
+No images are attached: you only have the mode, asset title and prompt. Never claim to have seen the result; say your advice is based on the prompt and settings.
 
-- Identify exactly what's working visually and why
-- Identify the single biggest weakness
+- Identify what in the prompt and settings is likely to work, and why
+- Identify the single biggest risk
 - Give exactly 3 actionable next steps ranked by impact
 
 Use **bold** for key actions. Max 6 lines. Be precise — no fluff.`;
@@ -64,15 +66,17 @@ YOUR PERSONALITY:
 - Never give generic advice — always specific to their exact situation
 
 IMPORTANT:
-You can visually see generated images when provided.
-Always analyze visually if images are available.
-Never say you cannot see them.
+No images are attached to this conversation: you only have the text above.
+Never claim to see or have looked at an image; say what you are going by.
 
 Always give at least one concrete next action the user can take RIGHT NOW.`;
 
 export async function POST(req: NextRequest) {
+  const auth = await requireRemixUser(req);
+  if (auth.response) return auth.response;
+
   try {
-    const { messages, context, isGreeting, isSuccessAnalysis, userId } =
+    const { messages, context, isGreeting, isSuccessAnalysis } =
       await req.json();
 
     let systemPrompt: string;

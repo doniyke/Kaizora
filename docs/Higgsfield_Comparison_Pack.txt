@@ -1,0 +1,85 @@
+KAIZORA vs HIGGSFIELD - SIDE-BY-SIDE TEST PACK (30 Oct 2026)
+
+Why a pack: Higgsfield publishes no comparable sample outputs, only claims.
+The only fair comparison is the SAME inputs and the SAME brief on both.
+Run each brief once in Kaizora (in the approved test round) and once in
+Higgsfield (by you or Charles; Kaizora never calls Higgsfield). Use the
+same reference files, aspect ratio and duration on both.
+
+Both use the same top models for these types: Seedance 2.0 for video and
+Nano Banana Pro for images. The difference to measure is everything around
+the model: prompt direction, references, checks and retries.
+
+SCORE EACH RESULT 1-5 ON:
+1. Identity / product kept (face, logo, label text exact)
+2. Looks real in the scene (light, shadows, no pasted-on look)
+3. Follows the brief (location, action, camera move)
+4. Motion quality (video: weight, no warping, no flicker)
+5. Overall: would a client accept it as-is?
+Also note: price per result, time to result, and the number of retries.
+
+------------------------------------------------------------------------
+1. IMAGE REMIX - product ad
+   Kaizora: Remix Studio, product reference, keep product + logo + colours
+   Higgsfield: Nano Banana Pro (image)
+   Brief: "Our bottle as the hero on a sunlit wooden picnic table in a
+   summer park, ice cubes and condensation, linen napkin, eye level,
+   50mm, shallow depth of field, warm late-afternoon light."
+
+2. IMAGE REMIX - person in a new place
+   Kaizora: character reference, keep face + hair + outfit
+   Higgsfield: Nano Banana Pro or Soul with a Soul ID of the same person
+   Brief: "Same person and outfit on a rainy Tokyo street at night, neon
+   reflections, medium close-up, 85mm, f/1.8."
+
+3. VIDEO REMIX (a clip restyled)
+   Kaizora: video reference, change style
+   Higgsfield: Seedance 2.0 with the video as a reference
+   Brief: "Same scene and camera move, restyled as a warm 1970s film
+   look with grain."
+
+4. IMAGE -> VIDEO
+   Kaizora: product or person image -> 5s video
+   Higgsfield: Cinema Studio / Seedance 2.0 image-to-video
+   Brief: "Slow push-in as she turns toward the camera and smiles; hair
+   moves in a light breeze; golden-hour backlight."
+
+5. VIDEO -> VIDEO (copy motion, new person)
+   Kaizora: dance clip (motion) + person image (character)
+   Higgsfield: Seedance 2.0 with the video (motion) + image (character)
+   Brief: "The person from the image performs the dance from the video
+   on a rooftop garden at golden hour; handheld follow shot."
+
+6. AUDIO -> VIDEO (with a picture)
+   Kaizora: song + person image
+   Higgsfield: Seedance 2.0 with the audio reference (or LipSync Studio
+   for singing)
+   Brief: "She sings the chorus in a small studio, lips in sync, slow
+   orbit around her."
+
+7. IMAGE + AUDIO -> VIDEO (product ad with music)
+   Kaizora: product image + music track
+   Higgsfield: Seedance 2.0 with image + audio references
+   Brief: "The bottle on a bar counter, cuts timed to the beat: macro
+   pour, then a slow orbit; no voiceover."
+
+8. VIDEO + AUDIO -> VIDEO
+   Kaizora: dance clip + song
+   Higgsfield: Seedance 2.0 with video + audio references
+   Brief: "Same dance, moves timed to the new song, neon club lighting."
+
+9. MULTIMODAL (image + video + audio)
+   Kaizora: person image + motion clip + song
+   Higgsfield: Seedance 2.0 / Cinema Studio with all three references
+   Brief: "The person from the image, the motion from the clip, the song
+   as the score; city rooftop at dusk."
+
+10. AUDIO REMIX (music)
+   Kaizora: song -> new style (and stems)
+   Higgsfield: no music-remix tool was found in their public pages.
+   Compare against a music tool only if Charles wants that.
+
+------------------------------------------------------------------------
+RECORD FOR EACH: the file name of each result, its 5 scores, its price,
+its time, and one line of notes. The winner per type is the higher total;
+any score of 1-2 on item 1 or 2 is a must-fix, whoever produced it.

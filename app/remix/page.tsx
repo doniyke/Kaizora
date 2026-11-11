@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import type { LooseRow } from "@/app/remix/legacyTypes";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { Sparkles, Plus, Image, Video, Clock, Library } from "lucide-react";
+import { Sparkles, Plus, Image as ImageIcon, Clock } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLicenseRule, normalizeLicenseSlug } from "@/lib/licenses";
+import StudioProjects from "./StudioProjects";
 
 export default function RemixHub() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [recentRemixes, setRecentRemixes] = useState<any[]>([]);
-  const [user, setUser] = useState<any>(null);
+  const [recentRemixes, setRecentRemixes] = useState<LooseRow[]>([]);
+  const [, setUser] = useState<LooseRow>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -56,7 +58,7 @@ export default function RemixHub() {
       // ============================================
       // 3. Check which have remix permissions
       // ============================================
-      let remixableAssets: any[] = [];
+      let remixableAssets: LooseRow[] = [];
 
       if (purchasedAssetIds.length > 0) {
         // Get the licenses the user holds, then keep only those that allow
@@ -71,9 +73,9 @@ export default function RemixHub() {
 
         const remixableAssetIds = (licensesWithRemix || [])
           .filter((l) => {
-            const raw = Array.isArray((l as any).license_type)
-              ? (l as any).license_type[0]?.slug
-              : (l as any).license_type?.slug;
+            // Supabase returns the joined license type as one row or a list.
+            const lt = (l as { license_type?: { slug?: string } | Array<{ slug?: string }> | null }).license_type;
+            const raw = Array.isArray(lt) ? lt[0]?.slug : lt?.slug;
             return getLicenseRule(normalizeLicenseSlug(raw))?.canRemix;
           })
           .map((l) => l.asset_id);
@@ -115,19 +117,20 @@ export default function RemixHub() {
     if (!path) return null;
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${path}`;
   }
-  function renderThumbnail(asset: any) {
+  function renderThumbnail(asset: LooseRow) {
     const url = storageUrl(asset.storage_path);
 
     if (!url) {
       return (
         <div className="w-full h-full flex items-center justify-center bg-black">
-          <Image className="w-8 h-8 text-gray-600" />
+          <ImageIcon className="w-8 h-8 text-gray-600" aria-hidden />
         </div>
       );
     }
 
     if (asset.content_type === "image") {
       return (
+        // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage links, not optimisable by next/image
         <img
           src={url}
           alt={asset.title}
@@ -165,7 +168,7 @@ export default function RemixHub() {
       );
     }
 
-    const icons: any = {
+    const icons: Record<string, ReactNode> = {
       code: <div className="text-4xl">💻</div>,
       text: <div className="text-4xl">📄</div>,
       prompt: <div className="text-4xl">✨</div>,
@@ -174,7 +177,7 @@ export default function RemixHub() {
     return (
       <div className="w-full h-full flex items-center justify-center bg-black">
         {icons[asset.content_type] || (
-          <Image className="w-8 h-8 text-gray-600" />
+          <ImageIcon className="w-8 h-8 text-gray-600" aria-hidden />
         )}
       </div>
     );
@@ -219,10 +222,13 @@ export default function RemixHub() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-3 md:px-8 py-4 md:py-12">
-        {/* Recent Projects Section */}
+        {/* Remix Studio projects: reopen any project, or start a blank one */}
+        <StudioProjects />
+
+        {/* Library assets that can be remixed (own, or licensed with remix rights) */}
         <div className="mb-8 md:mb-16">
           <h2 className="text-xs uppercase tracking-wider text-gray-600 font-light mb-3 md:mb-6">
-            Recent Projects
+            Ready to remix from your Library
           </h2>
 
           {recentRemixes.length === 0 ? (
@@ -231,7 +237,7 @@ export default function RemixHub() {
               <div className="aspect-square bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-2 md:gap-3">
                 <Clock className="w-6 h-6 md:w-8 md:h-8 text-gray-600" />
                 <span className="text-gray-600 text-xs md:text-sm font-light">
-                  No recent projects
+                  Nothing to remix yet
                 </span>
               </div>
             </div>
@@ -241,7 +247,7 @@ export default function RemixHub() {
               {recentRemixes.map((asset) => (
                 <div
                   key={asset.id}
-                  onClick={() => router.push(`/remix/select-mode/${asset.id}`)}
+                  onClick={() => router.push(`/remix/studio/new?asset=${asset.id}`)}
                   className="group aspect-square bg-white/5 border border-white/10 hover:border-red-500/40 transition-all duration-500 overflow-hidden relative cursor-pointer"
                 >
                   {/* Real content */}

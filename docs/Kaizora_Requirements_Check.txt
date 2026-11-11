@@ -1,0 +1,238 @@
+KAIZORA - REQUIREMENTS CHECK BEFORE TESTING
+Date: 28 October 2026
+
+SUMMARY
+Everything in Remix Studio and agent access is built and checked against
+every written requirement. 4 of the 9 workflows are already live-tested,
+so the remaining test round is small: about $5-6 at 720p, less at 480p.
+The marketplace parts of the v1.0 document are mostly not built. They were
+paused by a scope decision and need Charles's decision.
+
+Checks run 28 Oct: 534 automated tests pass (the 2 failures predate this
+work and are unrelated), 0 type errors, the production build passes, and
+both new SQL files are confirmed on staging.
+
+
+1. AT A GLANCE
+------------------------------------------------------------------------
+Remix Studio - 9 workflows (v1.0 s21, master prompt s4)
+  Built: all 9
+  Live-tested: 4 of 9 (image, audio, image->video, image+audio->video)
+  Open: live run of the other 5
+
+Remix Studio - engine: references, DNA, plan, job, checks, retries,
+versions, saving (v1.0 s22-35, master prompt s5-12)
+  Built: yes   Live-tested: yes
+
+Remix Studio - presets, outputs, campaign sets, stems
+(v1.0 s36-38, master prompt s14-15)
+  Built: yes   Live-tested: campaign sets and stems yes
+  Open: crops and posters on a live result
+
+Remix Studio - security, credits, rights (master prompt s16-17)
+  Built: yes   Live-tested: yes
+
+Remix Studio - screens (master prompt s13)
+  Built: yes   Open: signed-in screen review
+
+Agent access - MCP + CLI (master prompt s22)
+  Built: yes   Live-tested: yes (one full paid run)
+  Open: a real third-party agent app connected
+
+Marketplace brand -> creator workflow (v1.0 s5-19, 39-51)
+  Built: mostly not. Paused by scope decision; needs Charles's call.
+
+
+2. REMIX STUDIO - REQUIREMENT BY REQUIREMENT
+------------------------------------------------------------------------
+Every Remix requirement is built. Two v1.0 items are built in an honest
+form that differs from the wording, and the limits are shown to creators.
+
+s21  Nine creation types, workflow detected from uploads
+     Built; 4 of 9 live-tested. The detected workflow is shown and the
+     creator can change the output. Audio -> video needs a picture or
+     clip (model limit, explained to the creator).
+
+s22-23  Uploads, multiple references, Reference Stack with roles
+     Built, live. Up to 14 references: image, video and audio, from
+     uploads, Library assets, the agency library and Decision Layer
+     files. The creator sets the order (which one leads), and each
+     reference shows where it came from.
+
+s24  Reference intelligence: image, video, audio
+     Built, live. Editable DNA for all three. Video is analysed from the
+     clip and its sound.
+
+s24  Audio BPM / key
+     Built. Measured from the sound and shown only when stable;
+     otherwise "not measured" with the reason. Not yet checked on real
+     songs.
+
+s25-26, 32-34  Keep / Change / Add, locks, Creative <-> Faithful
+     Built, live. Locks drive the real request and the checks. Fidelity
+     maps to tested prompt guidance (the model has no fidelity setting;
+     this is stated).
+
+s27  Blueprint incl. duration, resolution, aspect, frame rate
+     Built, live. The plan and price are shown before any charge. 24 fps
+     is recorded.
+
+s28-29  Hidden model routing, one Remix Job
+     Built, live. Real progress: queued -> running -> checking -> done.
+
+s30  Consistency score per element + overall fidelity
+     Built (honest form), live. AI ratings 0-100 per element, labelled
+     as AI judgements. The overall average is kept, with the weakest
+     element shown beside it. A new "fits the scene" check catches
+     subjects that look pasted on.
+
+s30  Motion checks, audio timing
+     Partly. Video is rated on motion stability across 3 frames.
+     Lip-sync and audio timing can't be measured with current tools
+     (stated).
+
+s31  Correction against a creator-set threshold
+     Built, live. At most 2 automatic retries, inside the approved price.
+
+s35, R13  Versions, branching, compare versions
+     Built. Earlier results are never overwritten. A result can be
+     compared with its references or with other versions.
+
+s36  Campaign DNA + multiple variations
+     Built, live. 2-6 variants of one plan, e.g. 6 fashion views or
+     3 locations.
+
+s37  Multimodal incl. text references
+     Built. Image + video + audio in one plan. Text is used as written
+     content (script, slogan).
+
+s38  Master, 16:9 / 9:16 / 1:1 / 4:5, keyframes, poster, thumbnail,
+     metadata
+     Built. Crops and extracted frames are labelled as not regenerated.
+
+s38  Audio: instrumental, voice, stems
+     Built, live. AI stem split into vocals, drums, bass and other; the
+     6-stem option adds guitar and piano. Sound effects can now be
+     separated too: name the sound, get it alone and the track
+     without it. Not live-tested yet.
+
+s58  Error handling
+     Built, live. Clear messages; failed jobs are refunded.
+
+--   Decision Layer hand-off unchanged
+     Built. Same route and session key. Files, prompt, plan and now the
+     suggested price are carried into the studio. The Decision Layer
+     code is untouched.
+
+--   Security, credits, rights, lineage
+     Built, live. Owner checks, no double charge, refunds, and listing
+     rules enforced in the database.
+
+
+3. AGENT ACCESS (MCP AND CLI)
+------------------------------------------------------------------------
+An agency's own AI agent (Claude, ChatGPT, Gemini or in-house) can run
+Remix Studio through Kaizora's MCP server. People can do the same with
+the "kaizora" command line. One paid run passed on staging: 20 credits
+were charged of 60 reserved, and every refusal case worked.
+
+- Submit jobs, pass references, set parameters, get results, track
+  status: built, live. 13 tools cover projects, uploads, Library and
+  agency-library files, analysis, price, start, status, results and
+  revisions.
+- Approval before spending: built, live. Pricing is free. Starting
+  needs a second call repeating the exact price. Repeats never charge
+  twice.
+- Customers bring their own agent: built. Any MCP-compatible agent
+  connects with a Kaizora API key. Kaizora does not host their model.
+- Permissions and safety: built, live. Agency accounts only; separate
+  read and write permissions, with write off by default; rate limits;
+  every call logged without its content.
+- CLI on the same backend: built, live. It shows the price and asks
+  "Reserve up to N credits? [y/N]". It has a script mode and exit
+  codes, and never shows the key.
+- Connection guide: built. Setup in 4 steps, tools and their costs,
+  known limits.
+- Decision Layer results for agents: not built. Needs approval (the
+  Decision Layer belongs to another team).
+- Customers' own AI provider keys stored in Kaizora: not built. Needs
+  a separate security design and approval.
+
+
+4. MARKETPLACE (v1.0 s5-19, 39-51)
+------------------------------------------------------------------------
+The brand -> creator workflow from v1.0 is mostly not built. On 28 Oct
+the later master prompt made Remix Studio the only area to build, so the
+marketplace was paused. Server groundwork exists (brief, matching, quote,
+delivery and payment logic, plus one SQL file), but it is not connected
+to any screen and the SQL has not been run.
+
+Only what Remix needs from the marketplace is done:
+- saving remixes with lineage;
+- listing rules;
+- the "Made in Remix Studio" label;
+- stems on the item page, for the owner;
+- the Decision Layer's suggested price as the starting listing price.
+
+s6-8    Brand submits a concept; AI briefs; approve, edit, regenerate,
+        reject; locked versioned brief ............. groundwork only
+s9-12   Matching, top 3 creators with reasons, creator outreach,
+        portfolio retrieval ........................ groundwork only
+s13     Creator website import (review before use) .. groundwork only
+s14-17  Selection, versioned quotes, 17 project
+        statuses ................................... groundwork only
+s18     Brand and creator agents talking on the
+        project .................................... not built
+s19     Open Remix Studio from a project with the
+        brief loaded ............................... not built
+s39-41  Creator review, brand review, watermarked
+        preview .................................... groundwork only
+s42-44  Final approval, payment release, exclusive
+        rights record .............................. groundwork only
+                                    (uses the existing Stripe Connect)
+s45     Social distribution ......................... not built
+                                    (integration point per s61)
+s46-50  Creator and brand profiles, performance data,
+        project data model, agent roles ............ groundwork only
+
+
+5. WHAT STILL NEEDS TESTING
+------------------------------------------------------------------------
+Because the rest is already proven live, the remaining Remix test round
+is about $5-6 of AI costs at 720p. Each job can also use up to 2
+automatic retries if a check comes back weak; unused retry credits are
+refunded. The round needs about 300 test credits on the staging test
+account, which has 110 now.
+
+Test                                                  Approx. AI cost
+Video remix (not yet run live)                        $0.90
+Video -> video (not yet run live)                     $0.90
+Audio -> video with a picture, plus a free check
+  that audio alone is refused                         $1.50
+Video + audio -> video (not yet run live)             $0.90
+Full multimodal: image + video + audio                $0.90
+Tempo and key on 2 real songs                         $0.20
+Crops, posters and keyframes on a live result         free
+30-second voice note (consent flow)                   $0.01
+Signed-in screen review                               free
+
+The video tests can run at 480p to halve the cost. They prove the
+workflows work, not final picture quality. A quality comparison with
+Higgsfield would be a separate, larger round using Charles's own sample
+files.
+
+
+6. DECISIONS NEEDED FROM CHARLES
+------------------------------------------------------------------------
+1. Marketplace: build the v1.0 brand -> creator workflow now, or ship
+   Remix Studio first and the marketplace as the next phase?
+2. Test round: approve about $5-6 for the remaining Remix tests? Should
+   any of his own sample files be used?
+3. Higgsfield comparison: wanted now? If yes, send 2-3 Higgsfield
+   results he considers the standard to beat.
+4. Weak "fits the scene" result: should it trigger an automatic retry?
+   That costs up to 2 more generations, within the approved price.
+5. Classic studio: remove it, or keep it as a secondary option behind
+   Remix Studio?
+6. Decision Layer results for agents: allow agents to read them? This
+   needs the Decision Layer team's agreement.

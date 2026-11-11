@@ -775,6 +775,13 @@ export async function POST(req: NextRequest) {
           await logWebhookEvent(eventType, eventId, "success", { piId: pi.id });
           break;
         }
+        if (pi.metadata?.kind === "mp_project" && pi.metadata?.project_id) {
+          // Marketplace project payment: confirmPayment re-checks the intent with Stripe and is idempotent.
+          const { confirmPayment } = await import("@/lib/marketplace/payments");
+          const result = await confirmPayment(null, pi.metadata.project_id);
+          await logWebhookEvent(eventType, eventId, "success", { piId: pi.id, mpProject: pi.metadata.project_id, result });
+          break;
+        }
         if (pi.metadata?.kind === "asset_purchase") {
           const feeDetails = await getPaymentIntentFeeDetails(pi.id);
           logMarketplacePayout("payment_intent.succeeded.received", {

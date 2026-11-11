@@ -1,0 +1,96 @@
+import { fal } from "@fal-ai/client";
+import { logFalUsage } from "@/lib/ai/genUsage";
+import { PermanentRemixError } from "@/lib/remix/pipeline";
+import { buildRemixPrompt, type PromptStrategy } from "@/lib/remix/promptBuilder";
+import { directPrompt } from "@/lib/remix/promptDirector";
+import { routeImageModels, type ImageModel } from "@/lib/remix/modelCatalog";
+import { runWithFallback } from "@/lib/remix/orchestrationRules";
+import { classifyProviderError } from "@/lib/remix/providerErrors";
+import { describeRejection } from "@/lib/remix/failureRules";
+import type { GenerationRequest, GenerationResult } from "@/lib/remix/generation";
+
+let configured = false;
+function ensureConfigured() {
+  if (!configured) {
+    fal.config({ credentials: process.env.FAL_AI_KEY! });
+    configured = true;
+  }
+}
+
+/** Stable per job + attempt so a retried attempt is reproducible, a correction is not. */
+function seedFor(request: GenerationRequest): number {
+  const base = `${request.userId}:${request.blueprint.instruction}:${request.attempt}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i++) hash = (hash * 31 + base.charCodeAt(i)) | 0;
+  return Math.abs(hash) % 2_147_483_647;
+}
+
+/**
+ * Multi-reference image generation on fal. Nano Banana Pro first; Nano Banana
+ * 2.1 takes over when Pro is down or refuses an input for its own limits
+ * (never after a content refusal). Errors left after the route are classified:
+ * bad input / refused content is permanent (job refunded), rate limits and
+ * outages are transient (job retried).
+ */
+export async function falImageGenerator(request: GenerationRequest): Promise<GenerationResult> {
+  const { output } = request.blueprint;
+  if (output.type !== "image") throw new PermanentRemixError("This blueprint is not an image remix.");
+  const route = routeImageModels({
+    referenceCount: request.references.length,
+    aspectRatio: output.aspectRatio,
+    resolution: output.resolution,
+    quality: output.quality,
+  });
+  if (!route.ok) throw new PermanentRemixError(route.reason);
+
+  const references = [...request.references].sort((a, b) => a.position - b.position);
+  const promptRefs = references.map((r) => ({ role: r.role, position: r.position, dna: r.dna as never }));
+  // An art director's brief leads the prompt; the rules are always appended whole.
+  const direction = await directPrompt(request.blueprint, promptRefs, "image");
+  const prompt = buildRemixPrompt(request.blueprint, promptRefs, request.strategy as PromptStrategy, "image", direction);
+
+  ensureConfigured();
+  const callModel = async (model: ImageModel): Promise<string> => {
+    const res = await fal.subscribe(model.endpoint, {
+      input: {
+        prompt,
+        image_urls: references.map((r) => r.url),
+        num_images: 1,
+        aspect_ratio: output.aspectRatio,
+        resolution: output.resolution,
+        output_format: "png",
+        ...(model.supportsSeed ? { seed: seedFor(request) } : {}),
+      } as never,
+      logs: false,
+    });
+    const url = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+    // An empty answer is the provider's fault, so the next model may try.
+    if (!url) throw Object.assign(new Error(`${model.endpoint} returned no image.`), { status: 502 });
+    return url;
+  };
+
+  let run: Awaited<ReturnType<typeof runWithFallback<ImageModel, string>>>;
+  try {
+    run = await runWithFallback(route.models, callModel);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (classifyProviderError(error) === "permanent") {
+      throw new PermanentRemixError(describeRejection(error, request.references, "image model").message);
+    }
+    throw new Error(`Image model temporarily unavailable: ${message}`);
+  }
+
+  void logFalUsage(run.model.endpoint, {
+    user_id: request.userId,
+    feature: "remix_project_generation",
+    // fal bills Pro's 4K at double the standard rate.
+    units: output.resolution === "4K" ? 2 : 1,
+  });
+  return {
+    outputUrl: run.result,
+    provider: run.model.provider,
+    model: run.model.endpoint,
+    costUsd: run.model.costUsdByResolution[output.resolution] ?? undefined,
+    ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
+  };
+}

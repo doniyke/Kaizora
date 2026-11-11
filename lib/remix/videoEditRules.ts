@@ -1,0 +1,108 @@
+// Absolute consistency for video remixes: when the creator remixes a video,
+// the ORIGINAL video is edited (Kling 4.0 Video Edit) and only the requested
+// changes are made; every other frame, movement, person, object, camera move
+// and timing stays the original's. A new video is generated only when there is
+// no source video to edit. Pure.
+
+import { SUBJECT_ELEMENTS } from "./checkRules.ts";
+
+export const VIDEO_EDIT_ENDPOINT = "kling/v4/video-to-video/edit";
+/** The edit model's limits on the source clip. */
+export const EDIT_MIN_SECONDS = 3;
+export const EDIT_MAX_SECONDS = 30;
+/** Edits always run at 1080p (faces and details stay sharp); the creator's credit price is unchanged. */
+export const EDIT_RESOLUTION = "1080p" as const;
+/** Characters/objects the edit model takes as elements. */
+export const EDIT_MAX_ELEMENTS = 7;
+/** fal price per second at 720p / 1080p; billed on input plus output (at least 2× the output). */
+export const EDIT_USD_PER_SECOND = { "720p": 0.094, "1080p": 0.141 } as const;
+
+type Ref = { role: string; media: string; position: number; url: string; durationSeconds?: number | null };
+
+/** Roles whose photo becomes an element (a character or object put INTO the video). */
+const ELEMENT_ROLES = new Set(["character", "product", "clothing", "other"]);
+
+/** The clip to edit: the first video reference, when it fits the edit model. */
+export function editSource<R extends Ref>(refs: readonly R[]): R | null {
+  const video = [...refs].sort((a, b) => a.position - b.position).find((r) => r.media === "video");
+  if (!video) return null;
+  const seconds = video.durationSeconds ?? 0;
+  return seconds >= EDIT_MIN_SECONDS ? video : null;
+}
+
+export type EditPlan = {
+  prompt: string;
+  /** Photos of what to put in (people, products, outfits), as elements. */
+  elements: string[];
+  /** Which of those elements are people (they also get a face close-up). */
+  people: string[];
+  /** Style or place photos, as plain references. */
+  imageUrls: string[];
+  /** How long the result is: the source's length, at most the plan's length. */
+  seconds: number;
+  resolution: "720p" | "1080p";
+};
+
+const sentence = (s: string) => {
+  const t = s.trim().replace(/\s+/g, " ");
+  return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : "";
+};
+
+/**
+ * What the edit model is told: change only what was asked, keep the rest of
+ * @Video1 identical. Each photo is named so the instruction can point at it.
+ */
+export function buildEditPlan(
+  input: { instruction: string; change: Record<string, string>; keep: string[]; output: { duration: number; resolution: string } },
+  refs: readonly Ref[],
+  source: Ref,
+): EditPlan {
+  const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
+  const elementRefs = images.filter((r) => ELEMENT_ROLES.has(r.role)).slice(0, EDIT_MAX_ELEMENTS);
+  const imageRefs = images.filter((r) => !elementRefs.includes(r));
+  const named = [
+    ...elementRefs.map((r, i) => `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`),
+    ...imageRefs.map((r, i) => `@Image${i + 1} shows the ${r.role === "environment" ? "place" : r.role} to match`),
+  ];
+  const changes = Object.entries(input.change)
+    .filter(([, v]) => v.trim())
+    .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v.trim()}`);
+  const keep = input.keep.map((k) => k.replace(/_/g, " "));
+  const prompt = [
+    "Edit @Video1.",
+    sentence(input.instruction) || "Apply the changes below.",
+    changes.length ? `Change only: ${changes.join("; ")}.` : "",
+    named.length ? `${named.join("; ")}.` : "",
+    `Keep everything else in @Video1 exactly identical: every person, face, body, pose and movement not being changed, the timing, camera framing and movement, background, objects, lighting and colours${keep.length ? `, and especially the ${keep.join(", ")}` : ""}.`,
+    // Hands and held objects are where edits smear (live tests, 2026-11-05: motion rated 75).
+    "Keep hands, fingers and anything held sharp and solid in every frame: no warping, smearing, extra fingers or objects disappearing.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const sourceSeconds = Math.min(source.durationSeconds ?? input.output.duration, EDIT_MAX_SECONDS);
+  return {
+    prompt,
+    elements: elementRefs.map((r) => r.url),
+    people: elementRefs.filter((r) => r.role === "character").map((r) => r.url),
+    imageUrls: imageRefs.map((r) => r.url),
+    seconds: Math.max(EDIT_MIN_SECONDS, Math.min(sourceSeconds, input.output.duration || sourceSeconds)),
+    // Always 1080p: at 720p faces came out slightly smoothed (rated "minor", 90); sharper
+    // detail is what lets a face read as the same person (approved 2026-11-05: +50% provider cost).
+    resolution: EDIT_RESOLUTION,
+  };
+}
+
+/**
+ * What an edit is retried for: only the people and products put in. The edit
+ * model redraws the whole frame, so small scene drift (a slightly lighter
+ * street) comes back the same on every try: retrying it only costs money
+ * (live test, 2026-11-05: two retries, no better).
+ */
+export function editRetryElements(weak: readonly string[]): string[] {
+  return weak.filter((w) => (SUBJECT_ELEMENTS as readonly string[]).includes(w));
+}
+
+/** Provider cost estimate (input + output, at least 2× the output). */
+export function editCostUsd(seconds: number, resolution: "720p" | "1080p"): number {
+  return Math.round(seconds * 2 * EDIT_USD_PER_SECOND[resolution] * 10000) / 10000;
+}

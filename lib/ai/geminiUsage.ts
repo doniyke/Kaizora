@@ -53,6 +53,24 @@ interface ModelPrice {
   highOutput: number;
 }
 
+// Gemini 4 Argon — Standard tier. Source: aistudio.google.com/docs/pricing (checked 2026-11-04).
+// Introductory through 2026-11-30: input $2 / output $10 / cached $0.10; from 2026-12-01: $4 / $20 / $0.20.
+// Audio input is not priced separately; no long-context tier.
+const ARGON_INTRO_ENDS = Date.parse("2026-12-01T00:00:00Z");
+const argonPrice = (input: number, output: number, cached: number): ModelPrice => ({
+  inputText: input,
+  inputAudio: input,
+  cachedInput: cached,
+  output,
+  highThreshold: Infinity,
+  highInputText: input,
+  highInputAudio: input,
+  highCachedInput: cached,
+  highOutput: output,
+});
+const ARGON_INTRO = argonPrice(2, 10, 0.1);
+const ARGON_STANDARD = argonPrice(4, 20, 0.2);
+
 const PRICING: Record<string, ModelPrice> = {
   // Gemini 3.1 Pro Preview — Standard tier. Source: ai.google.dev/pricing
   // ≤200k: input $2 / output $12 / cached (context) $0.20
@@ -134,7 +152,7 @@ function extractUsage(source: any): UsageBreakdown | null {
 
 // Exact-ish cost: prices each token component the way Google bills it.
 function estimateCost(model: string, u: UsageBreakdown): number {
-  const p = PRICING[model] || DEFAULT_PRICE;
+  const p = model === "gemini-4-argon" ? (Date.now() < ARGON_INTRO_ENDS ? ARGON_INTRO : ARGON_STANDARD) : PRICING[model] || DEFAULT_PRICE;
   const useHigh = u.input > p.highThreshold;
   const rInputText = useHigh ? p.highInputText : p.inputText;
   const rInputAudio = useHigh ? p.highInputAudio : p.inputAudio;

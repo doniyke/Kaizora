@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // A user_credits query that leaves a bucket out of its select does not error —
 // getCreditBuckets() just reads the missing bucket as 0 and reports a smaller
@@ -9,7 +10,8 @@ import { join, relative } from "node:path";
 // guard makes every file that feeds a user_credits row to getCreditBuckets()
 // select the shared CREDIT_BUCKET_COLUMNS list.
 
-const root = new URL("..", import.meta.url).pathname;
+// fileURLToPath, not .pathname: on Windows .pathname is "/D:/…", which broke the scan.
+const root = fileURLToPath(new URL("..", import.meta.url));
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

@@ -532,3 +532,99 @@ export async function forceDeduct(
 
   return { success: true, remaining: newBalance };
 }
+
+// ---------------------------------------------------------------------------
+// Reservations: reserve before a slow paid operation, then settle or refund.
+// Atomic in the database (see 20261027_remix_credit_reservations.sql), so
+// concurrent requests cannot both spend the same credits.
+// ---------------------------------------------------------------------------
+
+export type CreditReservation =
+  | { success: true; reservationId: string | null; remaining: number }
+  | { success: false; error: string; required?: number; balance?: number };
+
+/**
+ * Take `cost` credits now. Returns a reservation id to settle or refund later
+ * (null when nothing was charged: superadmins and free actions).
+ */
+export async function reserveCredits(
+  userId: string,
+  action: string,
+  cost: number,
+  description?: string,
+): Promise<CreditReservation> {
+  if (await isSuperadminUserId(userId)) {
+    return { success: true, reservationId: null, remaining: Number.POSITIVE_INFINITY };
+  }
+  if (cost <= 0) {
+    return { success: true, reservationId: null, remaining: await getBalance(userId) };
+  }
+
+  await syncAnnualSubscriptionCreditsByUserId(userId);
+
+  const { data, error } = await supabaseAdmin.rpc("kaizora_reserve_remix_credits", {
+    p_user_id: userId,
+    p_amount: cost,
+    p_action: action,
+    p_description: description ?? null,
+  });
+
+  if (error) {
+    console.error("Credit reservation error:", error);
+    return { success: false, error: "Could not reserve credits. Please try again." };
+  }
+
+  if (!data?.ok) {
+    const balance = Number(data?.balance ?? 0);
+    return {
+      success: false,
+      error: `Insufficient credits. This action costs ${cost} credits but you have ${balance}.`,
+      required: cost,
+      balance,
+    };
+  }
+
+  const remaining = Number(data.remaining ?? 0);
+  checkLowBalanceNotification(userId, remaining);
+  autoTopUpIfNeeded(userId, remaining);
+
+  return { success: true, reservationId: data.reservation_id as string, remaining };
+}
+
+/** Keep the reserved credits (the operation delivered its result). */
+export async function settleCreditReservation(reservationId: string | null): Promise<void> {
+  if (!reservationId) return;
+  const { error } = await supabaseAdmin.rpc("kaizora_settle_remix_credits", {
+    p_reservation_id: reservationId,
+  });
+  if (error) console.error("Credit settle error:", { reservationId, error });
+}
+
+/** Return reserved credits to the buckets they came from. Safe to call twice. */
+export async function refundCreditReservation(
+  reservationId: string | null,
+  reason: string,
+): Promise<void> {
+  if (!reservationId) return;
+  const { error } = await supabaseAdmin.rpc("kaizora_refund_remix_credits", {
+    p_reservation_id: reservationId,
+    p_reason: reason.slice(0, 200),
+  });
+  if (error) console.error("Credit refund error:", { reservationId, error });
+}
+
+/**
+ * Keep `keep` credits of a reservation and refund the rest to the buckets
+ * they came from (unused automatic retries). Safe to call twice.
+ */
+export async function settleCreditReservationPartial(
+  reservationId: string | null,
+  keep: number,
+): Promise<void> {
+  if (!reservationId) return;
+  const { error } = await supabaseAdmin.rpc("kaizora_settle_remix_credits_partial", {
+    p_reservation_id: reservationId,
+    p_keep: Math.max(0, Math.floor(keep)),
+  });
+  if (error) console.error("Credit partial settle error:", { reservationId, keep, error });
+}

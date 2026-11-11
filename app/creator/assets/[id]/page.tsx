@@ -148,7 +148,9 @@ export default function AssetDetailPage() {
       setNewTitle(a.title || "");
       setNewDescription(a.description || "");
       setNewContentType(a.content_type || "image");
-      setNewPrice(a.price_cents ? (a.price_cents / 100).toFixed(2) : "");
+      // A Remix Studio result from a Decision Layer hand-off starts from the price it suggested.
+      const dlPrice = a.remix_data?.decisionLayerPricing?.suggested_price ?? a.remix_data?.decisionLayerPricing?.honest_low ?? null;
+      setNewPrice(a.price_cents ? (a.price_cents / 100).toFixed(2) : typeof dlPrice === "number" ? dlPrice.toFixed(2) : "");
       setNewCategory(a.category || "");
       setNewSubcategory(a.subcategory || "");
       setNewAiModel(a.ai_model || "");
@@ -766,6 +768,11 @@ export default function AssetDetailPage() {
                     placeholder="0.00"
                   />
                 </div>
+                {asset?.remix_data?.decisionLayerPricing && (
+                  <p className="mt-1.5 text-[11px] font-light text-gray-400">
+                    Decision Layer suggested this price for the remix. Change it if you like; nothing is charged.
+                  </p>
+                )}
               </div>
 
               {/* Category — searchable across categories and subcategories

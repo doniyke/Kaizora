@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { clearBetaEmailCookie, setBetaEmailCookie } from "@/lib/betaAccess";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
+import { isStudioCanvas } from "@/lib/remix/studioPaths";
 import NotificationBell from "./NotificationBell";
 import MusicControl from "./kaizora/MusicControl";
 import MagneticNavLink from "./kaizora/MagneticNavLink";
@@ -42,14 +43,20 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
   { label: "Pricing", href: "/pricing" },
   { label: "Enterprise", href: "/enterprise" },
   { label: "Dashboard", href: "/creator", gated: true },
-  { label: "Remix Studio", href: "/remix", gated: true },
+  { label: "Remix Studio", href: "/remix/studio/new", gated: true },
 ];
 
 // Agency and Enterprise accounts are already customers: where everyone else
 // sees the Enterprise sales page, they get their library.
 const AGENCY_NAV_ITEM: PrimaryNavItem = { label: "Agency Library", href: "/agency", gated: true };
 
+/** The site navbar, except on the full-screen Remix Studio canvas. */
 export default function Navbar() {
+  const pathname = usePathname();
+  return isStudioCanvas(pathname) ? null : <SiteNavbar />;
+}
+
+function SiteNavbar() {
   const router = useRouter();
   const pathname = usePathname();
 
