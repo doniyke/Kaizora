@@ -47,7 +47,7 @@ export default function GeneratingCard({ job }: { job: Job }) {
         <div className="relative space-y-5">
           <div className="space-y-1 text-center">
             <p className="text-base font-semibold text-white">Kaizora Agent is {job.status === "correcting" ? "improving it" : "on it"}</p>
-            {elapsed !== null && <p className="text-xs tabular-nums text-gray-300">{clock(elapsed)}</p>}
+            {elapsed !== null && <p className="text-sm tabular-nums text-gray-200">Time so far {clock(elapsed)}</p>}
           </div>
 
           <ol className="space-y-2.5">

@@ -644,7 +644,8 @@ function RemixCanvasPage() {
               }}
             />
             <AgentPrompt
-              hasResult={versions.length > 0}
+              // Compact as soon as the agent is working: the home sections must never sit over the progress card (Charles 2026-11-11).
+              hasResult={!emptyStage}
               references={references}
               initialText={versions.length === 0 && !autoStart ? project.initial_instruction ?? "" : ""}
               quality={quality}
