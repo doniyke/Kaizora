@@ -27,6 +27,7 @@ import AgentPrompt, { type Prefs } from "./AgentPrompt";
 import CharacterSheet from "./CharacterSheet";
 import StudioCredits from "./StudioCredits";
 import StudioNav from "./StudioNav";
+import ProjectTitle from "./ProjectTitle";
 import StudioBackdrop from "./StudioBackdrop";
 import IntentPanel from "./IntentPanel";
 import CanvasView from "./CanvasView";
@@ -478,7 +479,17 @@ function RemixCanvasPage() {
           Remix Studio
         </span>
         <span className="hidden sm:inline text-gray-400" aria-hidden>/</span>
-        <h1 title={project.title} className="min-w-0 text-sm font-medium text-white truncate">{project.title}</h1>
+        <ProjectTitle
+          title={project.title}
+          onRename={async (title) => {
+            try {
+              const res = await remixFetch<{ project: Project }>(`/api/remix/projects/${project.id}`, { method: "PATCH", body: { title } });
+              setProject((p) => (p ? { ...p, title: res.project.title } : p));
+            } catch (err) {
+              showGlobalToast("error", err instanceof Error ? err.message : "Could not rename.");
+            }
+          }}
+        />
         <button
           type="button"
           onClick={() => setPanelOpen((v) => !v)}

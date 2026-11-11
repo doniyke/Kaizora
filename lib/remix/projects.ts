@@ -351,6 +351,22 @@ export async function latestBlankProject(userId: string) {
   return null;
 }
 
+/** The creator names their project (shown in the studio header and the Projects list). */
+export async function renameProject(userId: string, projectId: string, rawTitle: unknown) {
+  const project = await ownedProject(userId, assertUuid(projectId, "project id"));
+  const title = cleanText(rawTitle, 200);
+  if (!title) throw new ProjectError(400, "Give the project a name.");
+  if (title === project.title) return project;
+  const { data, error } = await supabaseAdmin
+    .from("remix_projects")
+    .update({ title, updated_at: new Date().toISOString() })
+    .eq("id", project.id)
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function loadProject(userId: string, projectId: string) {
   const project = await ownedProject(userId, assertUuid(projectId, "project id"));
   const { data: refs, error } = await supabaseAdmin
