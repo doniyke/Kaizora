@@ -103,7 +103,7 @@ test("UI pass (Charles 2026-11-07): credits per second, ad-type quick starts, sa
   const D = "../app/remix/studio/[projectId]/";
   const prompt = read(`${D}AgentPrompt.tsx`);
   assert.match(prompt, /cr\/s/, "the switch shows credits per second");
-  assert.match(prompt, /<AdShowcase active=\{!hasResult\} onPick=\{setText\} \/>/, "ad types as picture/video cards");
+  assert.match(prompt, /<AdShowcase active=\{!hasResult\} onPick=\{pickAd\} \/>/, "ad types as picture/video cards");
   const cards = read(`${D}AdShowcase.tsx`);
   assert.match(cards, /AD_FORMATS\.map/, "one card per ad type");
   assert.match(cards, /All 6 at once/);

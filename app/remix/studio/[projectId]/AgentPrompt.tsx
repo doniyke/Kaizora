@@ -13,6 +13,7 @@ import { promptIdeas } from "@/lib/remix/promptIdeas";
 import { suggestOutputType } from "@/lib/remix/workflowRules";
 import { QUALITY_INFO, QUALITY_TIERS, type QualityTier } from "@/lib/remix/qualityRules";
 import AdShowcase, { AdChips } from "./AdShowcase";
+import { adShortcutText } from "@/lib/remix/adFormatRules";
 import { AgentBadge, AgentPipeline } from "./AgentShowcase";
 import { remixFetch } from "@/lib/remix/clientApi";
 import type { Reference } from "./types";
@@ -186,6 +187,8 @@ export default function AgentPrompt({
 }) {
   // A hand-off (Decision Layer) arrives with its first prompt already written.
   const [text, setText] = useState(initialText);
+  // An ad type keeps what is already typed and turns it into that ad.
+  const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut));
   const idea = useTypedIdea(references, hasResult, !text);
   // A message the agent could not take comes back here, so nothing typed is lost.
   useEffect(() => {
@@ -417,7 +420,7 @@ export default function AgentPrompt({
         <p role="status" className="mt-2 text-[12px] text-amber-200">{dictation.problem}</p>
       )}
 
-      {!hasResult && <AdChips onPick={setText} />}
+      {!hasResult && <AdChips onPick={pickAd} />}
 
       {!hasResult && (
         <div className="mt-10 space-y-10">
@@ -425,7 +428,7 @@ export default function AgentPrompt({
           <AgentPipeline active={!hasResult} />
 
           {/* Ad types as picture/video cards, filled with the creator's own versions (an example until they have one). */}
-          <AdShowcase active={!hasResult} onPick={setText} />
+          <AdShowcase active={!hasResult} onPick={pickAd} />
 
           {/* Your cast: every element with its sheet, plus a way to create a new character. */}
           <div>
