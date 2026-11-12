@@ -442,7 +442,6 @@ function RemixCanvasPage() {
         </div>
       )}
       <StudioNav
-        userId={userId}
         homeActive={emptyStage}
         onHome={() => (emptyStage ? undefined : router.push("/remix/studio/new"))}
         panelOpen={panelOpen}
