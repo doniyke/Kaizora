@@ -16,7 +16,7 @@ import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
-import ReferenceStack, { ADD_ELEMENTS_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
+import ReferenceStack, { ADD_ELEMENTS_EVENT } from "./ReferenceStack";
 import ElementsLibrary from "./ElementsLibrary";
 import VaultPicker, { OPEN_VAULT_EVENT } from "./VaultPicker";
 import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from "@/lib/remix/qualityRules";
@@ -446,7 +446,6 @@ function RemixCanvasPage() {
         homeActive={emptyStage}
         onHome={() => (emptyStage ? undefined : router.push("/remix/studio/new"))}
         panelOpen={panelOpen}
-        onElements={() => window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT))}
         onVault={() => window.dispatchEvent(new CustomEvent(OPEN_VAULT_EVENT))}
         onAdvanced={() => {
           // A second click closes it again.
@@ -461,7 +460,6 @@ function RemixCanvasPage() {
             setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 320);
           }
         }}
-        elementCount={references.length}
       />
       <div className="relative z-10 flex flex-col flex-1 min-w-0 lg:min-h-0">
       <header className="relative z-10 flex items-center gap-3 px-5 h-14 flex-shrink-0">

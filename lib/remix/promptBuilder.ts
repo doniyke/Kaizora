@@ -209,6 +209,16 @@ export function buildRemixPrompt(
     head.push(`- ${capital(label(i))} (${ref.role}${support}): ${describe(ref)}`);
   });
 
+  // An outfit photo gives the garments only. When it showed someone wearing them, that person was
+  // put in the ad instead of the main character (Charles 2026-11-12).
+  const outfits = refs.map((r, i) => (r.role === "clothing" ? label(i) : null)).filter(Boolean).join(", ");
+  if (outfits) {
+    const lead = refs.findIndex((r) => r.role === "character");
+    const mover = refs.findIndex((r) => r.media === "video" && r.role === "motion");
+    const who = lead >= 0 ? `the main character from ${label(lead)}` : mover >= 0 ? `the person in ${label(mover)}` : "the main character";
+    head.push("", `Outfit: take only the garments from ${outfits}. ${capital(who)} wears them, with their own face, hair and body. Ignore any person, model or mannequin shown wearing the outfit: they never appear.`);
+  }
+
   const keep = Object.keys(blueprint.preserve) as KeepElement[];
   if (keep.length) {
     head.push("", "Keep exactly:");

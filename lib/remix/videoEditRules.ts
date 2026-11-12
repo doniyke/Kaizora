@@ -80,8 +80,14 @@ export function buildEditPlan(
   const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
   const elementRefs = images.filter((r) => ELEMENT_ROLES.has(r.role)).slice(0, EDIT_MAX_ELEMENTS);
   const imageRefs = images.filter((r) => !elementRefs.includes(r));
+  const hasCharacter = elementRefs.some((r) => r.role === "character");
   const named = [
-    ...elementRefs.map((r, i) => `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`),
+    // An outfit photo gives the garments only: the person in the video wears them (Charles 2026-11-12).
+    ...elementRefs.map((r, i) =>
+      r.role === "clothing"
+        ? `@Element${i + 1} is the outfit: put only its garments on ${hasCharacter ? "the character" : "the person already in @Video1"}, keeping that person's own face, hair and body, and ignore anyone shown wearing it in the photo`
+        : `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`,
+    ),
     ...imageRefs.map((r, i) => `@Image${i + 1} shows the ${r.role === "environment" ? "place" : r.role} to match`),
   ];
   const changes = Object.entries(input.change)

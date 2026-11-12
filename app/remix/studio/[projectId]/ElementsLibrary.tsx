@@ -11,7 +11,7 @@ import { validateImageFile } from "@/lib/imageValidation";
 import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
 import { MAX_SUBJECT_FILES } from "@/lib/remix/savedSubjectRules";
 import { ELEMENT_VIEWS } from "@/lib/remix/elementGenRules";
-import { ADD_ELEMENTS_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
+import { ADD_ELEMENTS_EVENT, NEW_CHARACTER_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
 import { OPEN_SHEET_EVENT } from "./CharacterSheet";
 import type { SavedSubject } from "./CastPanel";
 import type { Reference } from "./types";
@@ -291,6 +291,13 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
 
               <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4 text-[12px] text-gray-400">
                 Need a video clip, music or a voice instead?
+                <button
+                  type="button"
+                  onClick={() => { onClose(); window.dispatchEvent(new CustomEvent(NEW_CHARACTER_EVENT)); }}
+                  className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-white/10 text-gray-200 hover:text-white hover:border-white/25"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden /> Describe a character
+                </button>
                 <button
                   type="button"
                   onClick={() => { onClose(); window.dispatchEvent(new CustomEvent(ADD_ELEMENTS_EVENT)); }}

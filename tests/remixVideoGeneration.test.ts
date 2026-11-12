@@ -76,3 +76,15 @@ test("a longer or talking video is built new from the clip, not a copy of it (Ch
     assert.doesNotMatch(p, /Follow the movement, pacing and camera motion/);
   }
 });
+
+test("an outfit photo gives only the garments; the main character wears them (Charles 2026-11-12)", async () => {
+  const src = (f: string) => readFileSync(fileURLToPath(new URL(`../lib/remix/${f}`, import.meta.url)), "utf8");
+  assert.match(src("promptBuilder.ts"), /Outfit: take only the garments from \$\{outfits\}/);
+  assert.match(src("promptBuilder.ts"), /Ignore any person, model or mannequin shown wearing the outfit: they never appear\./);
+  assert.match(src("studioAgentRules.ts"), /Never cast the person, model or mannequin shown in an outfit photo/);
+  const { buildEditPlan } = await import(new URL("../lib/remix/videoEditRules.ts", import.meta.url).href);
+  const ref = (role: string, media: string, position: number) => ({ id: role + position, role, media, position, url: `https://x/${role}${position}`, durationSeconds: media === "video" ? 5 : null });
+  const video = ref("motion", "video", 0);
+  const plan = buildEditPlan({ instruction: "put her in this outfit", change: {}, keep: [], output: { duration: 5, resolution: "720p" } }, [video, ref("clothing", "image", 1)], video);
+  assert.match(plan.prompt, /@Element1 is the outfit: put only its garments on the person already in @Video1, keeping that person's own face, hair and body, and ignore anyone shown wearing it in the photo/);
+});

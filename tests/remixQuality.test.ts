@@ -235,7 +235,10 @@ test("Elements & Characters opens a real library, not the file picker (Charles 2
   const lib = src("ElementsLibrary.tsx");
   // Every way in opens the library.
   assert.match(src("AgentPrompt.tsx"), /addElements = \(\) => window\.dispatchEvent\(new CustomEvent\(OPEN_LIBRARY_EVENT\)\)/);
-  assert.match(src("page.tsx"), /onElements=\{\(\) => window\.dispatchEvent\(new CustomEvent\(OPEN_LIBRARY_EVENT\)\)\}/);
+  // Only two ways in: the text box and manual settings (Charles 2026-11-12).
+  assert.doesNotMatch(src("StudioNav.tsx"), /Elements & Characters/);
+  assert.doesNotMatch(src("AgentPrompt.tsx"), />Add files</);
+  assert.match(src("AgentPrompt.tsx"), /references\/\$\{r\.id\}`, \{ method: "DELETE" \}/, "elements can be removed from the text box");
   assert.match(src("page.tsx"), /<ElementsLibrary /);
   assert.match(src("ReferenceStack.tsx"), /onClick=\{\(\) => window\.dispatchEvent\(new CustomEvent\(OPEN_LIBRARY_EVENT\)\)\}/);
   // The library: types, saved items, one-click use, guided creation with the agent reading every photo.
@@ -247,4 +250,5 @@ test("Elements & Characters opens a real library, not the file picker (Charles 2
   assert.match(lib, /rightsConfirmed: true, role: kind/);
   // Files that aren't photos still have a way in.
   assert.match(lib, /Upload any file/);
+  assert.match(lib, /Describe a character/);
 });

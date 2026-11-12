@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Home, FolderOpen, Users, Image as ImageIcon, Zap, ArrowLeft, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
+import { Home, FolderOpen, Image as ImageIcon, Zap, ArrowLeft, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
 import { useCreditBalance } from "./StudioCredits";
 
 const COLLAPSED_KEY = "kaizora_studio_nav_collapsed";
@@ -18,19 +18,15 @@ export default function StudioNav({
   onHome,
   homeActive,
   panelOpen,
-  onElements,
   onVault,
   onAdvanced,
-  elementCount,
 }: {
   userId: string;
   onHome: () => void;
   homeActive: boolean;
   panelOpen: boolean;
-  onElements: () => void;
   onVault: () => void;
   onAdvanced: () => void;
-  elementCount: number;
 }) {
   // The studio renders after sign-in on the client, so the saved choice can be read at once.
   const [collapsed, setCollapsed] = useState(() => {
@@ -59,8 +55,7 @@ export default function StudioNav({
       { label: "My Vault", icon: ImageIcon, onClick: onVault },
     ],
     [
-      { label: "Elements & Characters", icon: Users, active: panelOpen, badge: elementCount || undefined, onClick: onElements },
-      { label: "Manual settings", icon: SlidersHorizontal, onClick: onAdvanced },
+      { label: "Manual settings", icon: SlidersHorizontal, active: panelOpen, onClick: onAdvanced },
     ],
   ];
 
