@@ -3,6 +3,7 @@ import { requireRemixUser } from "@/lib/remix/auth";
 import { createJob } from "@/lib/remix/jobs";
 import { projectErrorResponse } from "@/lib/remix/projects";
 import { runRemixWorker } from "@/lib/remix/worker";
+import { rememberPlan } from "@/lib/remix/agentMemory";
 
 /**
  * POST /api/remix/projects/[id]/jobs — start generation for an approved blueprint.
@@ -21,6 +22,12 @@ export async function POST(
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
     const { job, created } = await createJob(auth.userId, id, body ?? {});
+
+    // The agent learns from work started with the studio's own button too.
+    const started = job as { id?: string; blueprint_id?: string } | null;
+    if (created && started?.id && started.blueprint_id) {
+      await rememberPlan({ ownerId: auth.userId, projectId: id, jobId: started.id, planId: started.blueprint_id });
+    }
 
     // Start right away instead of waiting for the next cron tick.
     if (created) {

@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Home, FolderOpen, Image as ImageIcon, Zap, ArrowLeft, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
-import { useCreditBalance } from "./StudioCredits";
+import { Home, FolderOpen, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
 
 const COLLAPSED_KEY = "kaizora_studio_nav_collapsed";
 
@@ -14,14 +13,12 @@ type Item = { label: string; icon: typeof Home; active?: boolean; badge?: number
  * on the left, the work on the right. Wide screens only; it folds to icons.
  */
 export default function StudioNav({
-  userId,
   onHome,
   homeActive,
   panelOpen,
   onVault,
   onAdvanced,
 }: {
-  userId: string;
   onHome: () => void;
   homeActive: boolean;
   panelOpen: boolean;
@@ -46,7 +43,6 @@ export default function StudioNav({
       return !c;
     });
   };
-  const balance = useCreditBalance(userId);
 
   const groups: Item[][] = [
     [
@@ -124,25 +120,6 @@ export default function StudioNav({
         ))}
       </div>
 
-      <div className="p-2 space-y-1.5">
-        <Link
-          href="/credits"
-          className={`flex items-center gap-2 h-9 rounded-lg border border-white/[0.08] text-[12px] text-gray-200 tabular-nums hover:border-white/20 transition-colors duration-200 ${collapsed ? "justify-center" : "px-2.5"}`}
-          aria-label="Credit balance"
-          title={collapsed ? `${balance ?? "…"} credits` : undefined}
-        >
-          <Zap className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" aria-hidden />
-          {!collapsed && <span>{balance === null ? "…" : `${balance} credits`}</span>}
-        </Link>
-        <Link
-          href="/"
-          className={`flex items-center gap-2 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 text-[12px] font-medium text-white transition-colors duration-200 ${collapsed ? "justify-center" : "px-2.5"}`}
-          aria-label={collapsed ? "Back to Kaizora" : undefined}
-        >
-          <ArrowLeft className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
-          {!collapsed && "Back to Kaizora"}
-        </Link>
-      </div>
     </nav>
   );
 }

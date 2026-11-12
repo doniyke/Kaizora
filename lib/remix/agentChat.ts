@@ -21,7 +21,7 @@ import { VARIANT_RATIOS, keyframeFile, stillPath } from "@/lib/remix/variantRule
 import { CHECKED_FRAME_FRACTIONS } from "@/lib/remix/checkRules";
 import { agentMakeStills, agentMakeVariant, agentRenameVersion } from "@/lib/remix/agentApi";
 import { PRICERS, runPaidTool, startPlannedJob } from "@/lib/remix/agentActions";
-import { recentMemory, rememberStart } from "@/lib/remix/agentMemory";
+import { recentMemory, rememberPlan } from "@/lib/remix/agentMemory";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -215,7 +215,7 @@ class AgentTools {
     if (this.canAutoSpend(card.credits)) {
       try {
         const { job, created } = await startPlannedJob(this.userId, this.projectId, card.planId, card.credits, parentVersionId);
-        if (created) await rememberStart({ ownerId: this.userId, projectId: this.projectId, jobId: (job as { id: string }).id, request: input.instruction, settings: { output: input.output, keep: input.keep, change: input.change } });
+        if (created) await rememberPlan({ ownerId: this.userId, projectId: this.projectId, jobId: (job as { id: string }).id, planId: card.planId });
         this.spent += card.credits;
         this.startedJob = job as Record<string, unknown>;
         card.auto = { status: "started", note: `Started — up to ${card.credits} credits held, within your limit.` };

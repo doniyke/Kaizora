@@ -90,10 +90,32 @@ export function dressSource<R extends Ref>(refs: readonly R[]): { character: R; 
   return character && outfits.length ? { character, outfits } : null;
 }
 
-export function dressPrompt(outfitCount: number): string {
+/**
+ * A NEW video (not an edit) with outfit photos: the person who wears them, as one picture made first,
+ * so every video wears the outfit the same way (with many photos at once the video model sometimes
+ * dropped the outfit). The person is the character photo, or else the main person in the first clip.
+ */
+export function dressCast<R extends Ref>(refs: readonly R[]): { person: R | null; clip: R | null; outfits: R[] } | null {
+  const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
+  const outfits = images.filter((r) => r.role === "clothing");
+  if (!outfits.length) return null;
+  const person = images.find((r) => r.role === "character") ?? null;
+  const clip = person ? null : refs.filter((r) => r.media === "video").sort((a, b) => a.position - b.position)[0] ?? null;
+  return person || clip ? { person, clip, outfits } : null;
+}
+
+/** The references a new video is made from once the person is dressed: the dressed picture in place of the person and the outfits. */
+export function withDressedPerson<R extends Ref & { id: string; dna?: unknown }>(refs: readonly R[], cast: { person: R | null; outfits: R[] }, dressedUrl: string): R[] {
+  const dressed = cast.person ? { ...cast.person, url: dressedUrl } : { ...cast.outfits[0], id: `${cast.outfits[0].id}-dressed`, role: "character", url: dressedUrl, dna: {} };
+  return [...refs.filter((r) => r !== cast.person && !cast.outfits.includes(r)), dressed].sort((a, b) => a.position - b.position);
+}
+
+export function dressPrompt(outfitCount: number, fromFrame = false): string {
   const outfit = outfitCount > 1 ? `images 2 to ${outfitCount + 1}` : "image 2";
   return [
-    "Image 1 is the person. Show this exact same person, with an identical face, hair, skin tone, age and build,",
+    fromFrame
+      ? "Image 1 is a frame from a video: the person is the main person in it. Show this exact same person, with an identical face, hair, skin tone, age and build,"
+      : "Image 1 is the person. Show this exact same person, with an identical face, hair, skin tone, age and build,",
     `wearing the garments from ${outfit}. Take only the garments from ${outfit}:`,
     "ignore any person, model or mannequin shown wearing them.",
     "Full body, standing, facing the camera, the face clearly visible and sharp, plain light grey studio background, soft even light.",

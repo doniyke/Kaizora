@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
-import { joinVideos, lastVideoFrame, prepareEditClip, trimMedia } from "@/lib/remix/videoFrames";
+import { extractVideoFrames, joinVideos, lastVideoFrame, prepareEditClip, trimMedia } from "@/lib/remix/videoFrames";
 import { SHOT_MAX_SECONDS, planShots, referenceWindow, shotInstruction } from "@/lib/remix/longVideoRules";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
@@ -26,7 +26,7 @@ import {
   talkingAvatarSource,
 } from "@/lib/remix/klingRules";
 import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
-import { DRESS_MODEL, VIDEO_EDIT_ENDPOINT, buildEditPlan, dressPrompt, dressSource, editCostUsd, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
+import { DRESS_MODEL, VIDEO_EDIT_ENDPOINT, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -55,8 +55,8 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   if (output.type !== "video") throw new PermanentRemixError("This blueprint is not a video remix.");
   const videoOutput: VideoOutput = output;
 
-  const references = [...request.references].sort((a, b) => a.position - b.position);
-  const images = references.filter((r) => r.media === "image");
+  let references = [...request.references].sort((a, b) => a.position - b.position);
+  let images = references.filter((r) => r.media === "image");
   const videos = references.filter((r) => r.media === "video");
   const audios = references.filter((r) => r.media === "audio");
 
@@ -74,6 +74,10 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
     }
   }
+  // A new video with outfit photos: the person wearing them is made first, as one picture.
+  references = await dressForNewVideo(request.userId, references);
+  images = references.filter((r) => r.media === "image");
+
   const disclosed = (r: GenerationResult): GenerationResult =>
     fallbacks.length ? { ...r, fallbackFrom: [...fallbacks, ...(r.fallbackFrom ?? [])] } : r;
 
@@ -182,6 +186,32 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
     };
   }
   return generateInShots(request, { prompt, images, videos, audios, generateShot });
+  }
+}
+
+/** The person dressed in the outfit photos, as one picture in their place (unchanged when it can't be made). */
+async function dressForNewVideo(userId: string, references: GenerationRequest["references"]): Promise<GenerationRequest["references"]> {
+  const cast = dressCast(references);
+  if (!cast) return references;
+  try {
+    ensureConfigured();
+    let personUrl = cast.person?.url ?? null;
+    if (!personUrl && cast.clip) {
+      const [frame] = await extractVideoFrames(await fetchBuffer(cast.clip.url), [0.3]);
+      personUrl = await fal.storage.upload(new Blob([new Uint8Array(frame)], { type: "image/png" }));
+    }
+    if (!personUrl) return references;
+    const res = await fal.subscribe(DRESS_MODEL, {
+      input: { prompt: dressPrompt(cast.outfits.length, !cast.person), image_urls: [personUrl, ...cast.outfits.map((o) => o.url)], aspect_ratio: "9:16", num_images: 1 } as never,
+      logs: false,
+    });
+    const dressedUrl = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+    if (!dressedUrl) throw new Error("no picture");
+    void logFalUsage(DRESS_MODEL, { user_id: userId, feature: "remix_project_video", units: 1 });
+    return withDressedPerson(references, cast, dressedUrl);
+  } catch (error) {
+    console.warn("[remix/video] the person could not be dressed first:", error instanceof Error ? error.message : error);
+    return references;
   }
 }
 

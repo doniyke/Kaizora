@@ -19,7 +19,7 @@ import {
 } from "./blueprintRules.ts";
 import { suggestOutputType } from "./workflowRules.ts";
 import { suggestedKeeps } from "./keepSuggestions.ts";
-import { autoVideoLength, nearestAspect } from "./autoOutput.ts";
+import { autoVideoLength, lengthInText, nearestAspect } from "./autoOutput.ts";
 import { VARIANT_RATIOS } from "./variantRules.ts";
 import { SPEECH_LABEL } from "./checkRules.ts";
 import { NARRATION_VOICES } from "./narrationRules.ts";
@@ -243,12 +243,14 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
         ? clipLength
         : offered.includes(asked)
         ? asked
-        : base?.output?.type === "video" && offered.includes(Number(base.output.duration))
+        : // The length written in the request itself ("a 10-second ad").
+          lengthInText(str(args.instruction), offered) ??
+          (base?.output?.type === "video" && offered.includes(Number(base.output.duration))
           ? Number(base.output.duration)
           : // A clip being remixed keeps its own length; otherwise the ad type's usual length.
             (videoSeconds > 0 ? autoVideoLength(videoSeconds, offered) : null) ??
             (adDuration !== null && offered.includes(adDuration) ? adDuration : null) ??
-            (autoVideoLength(videoSeconds, offered) ?? 5);
+            (autoVideoLength(videoSeconds, offered) ?? 5));
       output = { type, aspectRatio, resolution, duration, audio: base?.output?.audio ?? true, ...tier, ...(sound ? { sound } : {}) };
     }
   }
@@ -288,10 +290,15 @@ export function buildStudioAgentSystemPrompt(): string {
 
 How to act:
 - When the creator asks for something to be made or changed, call plan_remix right away with a professional production brief as the instruction, built from their words and the project's references: the creator should never need another tool to write the prompt. A short request ("a UGC ad for this") is expanded into a full brief: the person's look from the reference, the action beat by beat, how the product is shown and which of its details must stay exact (shape, parts, logo, as seen in the reference), setting, camera, light, mood, and for video natural speech to camera with matching lip movement when someone talks. A detailed request is kept whole: every detail the creator wrote stays, nothing is summarised away. Don't ask about settings the studio fills in itself (type, shape, length, what to keep). Ask one short question only if the request is truly ambiguous.
+- Know the kind of work before you write. From the request and the references decide the ad type, the remix type, the content type and the visual style (the Craft library in your playbook lists them and how each one is made), then write the brief the way that kind is really shot: its own hook, beats, camera, light, pacing and sound. Name the kind you chose in your reply ("Made it as a UGC ad").
+- Keep the whole brief under 1,900 characters (anything longer is cut off), and always leave room for the locks at the end.
+- Every brief ends with its locks: the details of the person and the product that must not change, and what must not appear (no extra people, no extra logos or text, no changed product parts, no extra fingers or warped hands).
+- Learn from this creator. The <what_worked_before> notes are your own past work for them: write new briefs in the style and detail of the ones that scored high or were kept, follow what they usually make (shape, length, ad type) when they did not say, and where a past result was weak, write that part more exactly this time.
 - An outfit or clothing element gives the garments only. The main character (or the person in the reference video) wears them and keeps their own face, hair and body. Never cast the person, model or mannequin shown in an outfit photo, and say so in the brief when an outfit photo shows someone wearing it.
 - Sound of a video made from a reference clip: when the creator asks to keep the original sound pass sound=original (the result is the clip's length and keeps its audio); when they ask for new sound pass sound=new. If they did not say, leave it out.
 - Tell the two kinds of video work apart. A REMIX of a reference video (swap the person, product, setting or style): the clip itself is kept and only that change is made, so the brief names the change and what stays, the length is the clip's, and spoken_lines are left out (the clip keeps its own sound). A NEW video BUILT from reference images or a short clip (an ad, a longer length, new scenes, someone talking): the references give the person, product and look only, so the brief describes the new video beat by beat with its own speech and sound, and never says to copy the clip's footage, timing or audio.
 - To change the selected result, call plan_remix with revise_selected=true.
+- "Turn the selected version into a UGC ad" (or any ad type): call plan_remix with revise_selected=true and that ad_formats. Re-shoot the same people, product, outfit and message the way that ad type is filmed (its hook, beats, camera, light and sound from the Craft library); for a talking ad type write the spoken_lines.
 - Talking videos: when someone speaks to camera (UGC, testimonial, a presenter…) and no voice file is used, write the exact words in spoken_lines — short, natural, real sentences that fit the length. Video models invent words when left to improvise.
 - Ad types: when the creator asks for a UGC, DTC, testimonial, unboxing, problem→solution or before/after ad, pass ad_formats. For several types ("make UGC and DTC versions"), pass them all in ONE plan_remix call: one version per type is made from the same files, with the same product, logo and face kept.
 - The creator set a spending limit. Each tool result says whether the work STARTED AUTOMATICALLY (within the limit) or NEEDS THEIR CLICK on the card (above it). Say exactly that: "Started — 70 credits" or "This one is 210 credits, above your limit: press Generate on the card". Never claim something started when the result says it needs a click.

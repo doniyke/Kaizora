@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw } from "lucide-react";
+import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw, Pencil, BookmarkPlus, Film } from "lucide-react";
 import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
 import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
+import { VIDEO_REFERENCE_LIMITS } from "@/lib/remix/blueprintRules";
 import { MAX_SUBJECT_FILES } from "@/lib/remix/savedSubjectRules";
 import { ELEMENT_VIEWS } from "@/lib/remix/elementGenRules";
 import { ADD_ELEMENTS_EVENT, NEW_CHARACTER_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
@@ -189,6 +190,7 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
           <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
             <InThisAd references={references} />
 
+
             <section aria-label="Your library" className="px-5 pb-6">
               <div className="sticky top-0 z-10 -mx-5 px-5 pt-4 pb-3 bg-[#131315] flex flex-wrap items-center gap-2">
                 <div role="tablist" aria-label="Filter by type" className="flex flex-wrap gap-1">
@@ -218,6 +220,12 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
                 </label>
               </div>
 
+              {/* The tab's own kind in this ad, ready to edit or save (Charles 2026-11-12: "When I click on characters,
+                  products, outfits, places, styles, the elements should be there as well so that I can edit if needed"). */}
+              {tab !== "all" && (
+                <AdElementsOfKind kind={tab} projectId={projectId} references={references} onSaved={() => { load(); window.dispatchEvent(new Event("kaizora:cast-changed")); }} />
+              )}
+              <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-400">Your library{tab !== "all" ? ` · ${KINDS[tab].plural.toLowerCase()}` : ""}</p>
               <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 <li>
                   <button
@@ -230,6 +238,23 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
                     <span className="px-3 text-center text-[11px] text-gray-400">{tab === "all" ? "Character, product, outfit, place or style" : KINDS[tab].blurb}</span>
                   </button>
                 </li>
+                {/* A character taken from a clip in this ad (Charles 2026-11-12: "I don't see where I can build the character sheet from the reference video"). */}
+                {(tab === "all" || tab === "character") && references.filter((r) => r.media_type === "video").map((clip) => (
+                  <li key={`clip-${clip.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: clip.id }))}
+                      className="group relative flex w-full aspect-[3/4] flex-col justify-end overflow-hidden rounded-xl border border-dashed border-white/15 bg-black text-left hover:border-rose-400/60 transition-colors duration-200"
+                    >
+                      {clip.preview_url && <video src={clip.preview_url} muted preload="metadata" className="absolute inset-0 w-full h-full object-cover opacity-60" />}
+                      <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/95 to-transparent" aria-hidden />
+                      <span className="relative p-2.5">
+                        <span className="flex items-center gap-1.5 text-[13px] font-medium text-white"><Film className="w-3.5 h-3.5" aria-hidden /> Character from clip</span>
+                        <span className="block text-[11px] text-gray-300">Makes the person in this clip into a character with all angles</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
                 {subjects === null && (
                   <li className="col-span-full grid place-items-center py-10"><Dots size="lg" /></li>
                 )}
@@ -285,7 +310,7 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
               </ul>
               {subjects !== null && shown.length === 0 && (
                 <p className="mt-4 text-[12px] text-gray-400">
-                  {query ? "Nothing matches that name." : tab === "all" ? "Your library is empty. Create your first character or product: it's saved for every ad." : `No ${KINDS[tab].plural.toLowerCase()} yet.`}
+                  {query ? "Nothing matches that name." : tab === "all" ? "Your library is empty. Create your first character or product: it's saved for every ad." : `No ${KINDS[tab].plural.toLowerCase()} saved in your library yet.`}
                 </p>
               )}
 
@@ -320,7 +345,10 @@ function InThisAd({ references }: { references: Reference[] }) {
   if (references.length === 0) return null;
   return (
     <section aria-label="In this ad" className="px-5 pt-4">
-      <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-400">In this ad · {references.length}/{MAX_REFERENCES_PER_PROJECT}</p>
+      <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-400" title="Every picture counts, including each angle of a character, product or outfit">
+        In this ad · {references.filter((r) => r.media_type === "image").length} pictures, {references.filter((r) => r.media_type === "video").length} clips, {references.filter((r) => r.media_type === "audio").length} sounds
+        <span className="normal-case tracking-normal text-gray-400"> · a video uses up to {VIDEO_REFERENCE_LIMITS.images} pictures, {VIDEO_REFERENCE_LIMITS.videos} clips and {VIDEO_REFERENCE_LIMITS.audios} sounds ({VIDEO_REFERENCE_LIMITS.total} in all); a picture up to {MAX_REFERENCES_PER_PROJECT}. Each angle counts as one.</span>
+      </p>
       <ul className="flex gap-2 overflow-x-auto pb-3">
         {references.map((r) => {
           const dna = r.dna as { name?: string; subject?: string; quality?: string } | null;
@@ -353,6 +381,98 @@ function InThisAd({ references }: { references: Reference[] }) {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * One kind's elements in this ad (pictures of the same named element shown as one), each opened in
+ * its sheet to edit, or saved to the library when it isn't there yet.
+ */
+function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind; projectId: string; references: Reference[]; onSaved: () => void }) {
+  const [saving, setSaving] = useState<string | null>(null);
+  const groups = useMemo(() => {
+    const map = new Map<string, Reference[]>();
+    for (const r of references) {
+      if (r.role !== kind || r.media_type !== "image") continue;
+      const name = ((r.dna as { name?: string } | null)?.name ?? "").trim();
+      const key = name ? `name:${name.toLowerCase()}` : `id:${r.id}`;
+      map.set(key, [...(map.get(key) ?? []), r]);
+    }
+    return [...map.values()];
+  }, [references, kind]);
+  const spec = KINDS[kind];
+  const Icon = spec.icon;
+
+  async function save(group: Reference[]) {
+    const first = group[0];
+    const name = ((first.dna as { name?: string } | null)?.name ?? "").trim() || `${spec.label} ${references.filter((r) => r.role === kind).indexOf(first) + 1}`;
+    setSaving(first.id);
+    try {
+      await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: group.map((r) => r.id), name, kind } });
+      showGlobalToast("success", `${name} is saved to your library.`);
+      onSaved();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "Could not save it to your library.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <section aria-label={`${spec.plural} in this ad`} className="pb-6">
+      <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-400">{spec.plural} in this ad · {groups.length}</p>
+      {groups.length === 0 ? (
+        <p className="text-[12px] text-gray-400">No {spec.plural.toLowerCase()} in this ad yet. Create one below, or use one from your library.</p>
+      ) : (
+        <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {groups.map((group) => {
+            const first = group[0];
+            const dna = first.dna as { name?: string; subject?: string } | null;
+            return (
+              <li key={first.id} className="group">
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: first.id }))}
+                  title={dna?.subject || undefined}
+                  className="relative block w-full aspect-[3/4] overflow-hidden rounded-xl bg-[#1a1a1d] border border-white/[0.06] group-hover:border-white/20 transition-colors duration-200"
+                >
+                  {first.preview_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={first.preview_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                  ) : (
+                    <span className="absolute inset-0 grid place-items-center text-gray-400"><Icon className="w-8 h-8" aria-hidden /></span>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 to-transparent" aria-hidden />
+                  <span className="absolute inset-x-0 bottom-0 p-2.5 text-left">
+                    <span className="block text-[13px] font-medium text-white truncate">{dna?.name || spec.label}</span>
+                    <span className="flex items-center gap-1 text-[11px] text-gray-300"><Icon className="w-3 h-3" aria-hidden /> {group.length} picture{group.length === 1 ? "" : "s"} · in this ad</span>
+                  </span>
+                </button>
+                <div className="mt-2 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: first.id }))}
+                    className="flex flex-1 items-center justify-center gap-1.5 h-8 rounded-lg bg-white/[0.06] hover:bg-white hover:text-black text-[12px] font-medium text-white transition-colors duration-200"
+                  >
+                    <Pencil className="w-3.5 h-3.5" aria-hidden /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void save(group)}
+                    disabled={saving !== null}
+                    aria-label="Save to your library"
+                    title="Save to your library, to use in other ads"
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-white/10 text-gray-200 hover:text-white hover:border-white/25 disabled:opacity-40"
+                  >
+                    {saving === first.id ? <Dots /> : <BookmarkPlus className="w-3.5 h-3.5" aria-hidden />}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

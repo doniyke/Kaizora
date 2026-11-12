@@ -23,6 +23,7 @@ import { editRetryElements, editSource, hasSpokenLines } from "@/lib/remix/video
 import { maybeRunOutputRetention } from "@/lib/remix/retention";
 import { autoShapes, autoStills } from "@/lib/remix/variants";
 import { rememberOutcome } from "@/lib/remix/agentMemory";
+import { weakNote } from "@/lib/remix/agentMemoryRules";
 import { overallFidelity } from "@/lib/remix/checkRules";
 import {
   PermanentRemixError,
@@ -144,6 +145,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
     const editing = blueprint.output.type === "video" && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts), blueprint.output.sound);
     let versionId: string | null = null;
     let lastValidation: Record<string, unknown> | null = null;
+    let lastModel: string | null = null;
     // Each try's backup models, kept with its stored file so every version shows only its own (§8).
     const fallbacksByUrl = new Map<string, string[]>();
     const result = await runRemixPipeline(
@@ -158,6 +160,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
             async () => {
               const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy });
               if (r.fallbackFrom?.length) fallbacksByUrl.set(r.outputUrl, r.fallbackFrom);
+              lastModel = r.model ?? null;
               return r;
             },
             (r) => ({ provider: r.provider, model: r.model, cost_usd: r.costUsd ?? null, ...(r.fallbackFrom ? { output: { fallback_from: r.fallbackFrom } } : {}) }),
@@ -246,6 +249,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
       status: result.passed ? "done" : "weak",
       fidelity: overallFidelity(lastValidation as never),
       versionId,
+      model: lastModel,
+      // What was weakest, so the next brief writes that part more exactly.
+      note: result.passed ? null : weakNote(lastValidation as never),
     });
     if (versionId && outputKind !== "audio") {
       await autoStills(job.owner_id, job.project_id, versionId);

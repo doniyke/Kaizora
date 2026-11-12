@@ -157,11 +157,11 @@ export default function AdShowcase({ active, onPick }: { active: boolean; onPick
 }
 
 /** Quick shortcuts under the box (one per ad type, with its picture); a tap writes the request. */
-export function AdChips({ onPick }: { onPick: (text: string) => void }) {
+export function AdChips({ onPick, compact = false }: { onPick: (text: string) => void; compact?: boolean }) {
   // Pointing at a chip shows what that ad type looks like (Charles 2026-11-09, from his reference).
   const [peek, setPeek] = useState<AdFormat | null>(null);
   return (
-    <div className="mt-4 flex flex-col items-center gap-2.5">
+    <div className={`${compact ? "mt-2" : "mt-4"} flex flex-col items-center gap-2.5`}>
       <div role="group" aria-label="Ad shortcuts" className="flex flex-wrap justify-center gap-2">
         {AD_FORMATS.map((format) => (
           <div
@@ -186,7 +186,7 @@ export function AdChips({ onPick }: { onPick: (text: string) => void }) {
               <div
                 role="tooltip"
                 data-peek={format}
-                className="kz-peek pointer-events-none absolute left-1/2 top-full z-40 mt-2 w-40 -translate-x-1/2 overflow-hidden rounded-xl border border-white/10 bg-[#161618] shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+                className={`kz-peek pointer-events-none absolute left-1/2 ${compact ? "bottom-full mb-2" : "top-full mt-2"} z-40 w-40 -translate-x-1/2 overflow-hidden rounded-xl border border-white/10 bg-[#161618] shadow-[0_16px_40px_rgba(0,0,0,0.55)]`}
               >
                 <video
                   src={AD_EXAMPLES[format].video}
@@ -207,13 +207,13 @@ export function AdChips({ onPick }: { onPick: (text: string) => void }) {
           </div>
         ))}
       </div>
-      <button
+      {!compact && <button
         type="button"
         onClick={() => document.getElementById("ad-types")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         className="text-[12px] text-gray-400 hover:text-white transition-colors duration-200"
       >
         More ad types
-      </button>
+      </button>}
     </div>
   );
 }

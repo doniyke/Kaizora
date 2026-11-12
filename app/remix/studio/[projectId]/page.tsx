@@ -442,7 +442,6 @@ function RemixCanvasPage() {
         </div>
       )}
       <StudioNav
-        userId={userId}
         homeActive={emptyStage}
         onHome={() => (emptyStage ? undefined : router.push("/remix/studio/new"))}
         panelOpen={panelOpen}
@@ -655,7 +654,20 @@ function RemixCanvasPage() {
             />
           </div>
           {/* Every version as a strip under the stage, each with its consistency score. */}
-          <VersionList versions={versions} selectedId={selectedVersion} onSelect={setSelectedVersion} />
+          <VersionList
+            projectId={project.id}
+            versions={versions}
+            selectedId={selectedVersion}
+            onSelect={setSelectedVersion}
+            onDeleted={async (id) => {
+              const left = await loadVersions();
+              // The shown version was deleted: show the newest one left (or the empty stage).
+              if (id === selectedVersion) {
+                const all = (function flat(n: VersionNode[]): VersionNode[] { return n.flatMap((v) => [v, ...flat(v.children)]); })(left);
+                setSelectedVersion(all.sort((a, b) => b.number - a.number)[0]?.id ?? null);
+              }
+            }}
+          />
         </section>
 
       </div>

@@ -4,7 +4,7 @@
 // never blocks or fails a job.
 
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { formatMemory, type MemoryRow } from "@/lib/remix/agentMemoryRules";
+import { MEMORY_ROWS, formatMemory, memoryOfPlan, type MemoryRow } from "@/lib/remix/agentMemoryRules";
 
 const TABLE = "remix_agent_memory";
 
@@ -18,6 +18,20 @@ export async function rememberStart(row: { ownerId: string; projectId: string; j
       request: row.request.slice(0, 2000),
       settings: row.settings ?? {},
     });
+  } catch {
+    // Memory is optional.
+  }
+}
+
+/**
+ * A job started from a stored plan (the agent itself, a card, or the studio's own
+ * Generate button): its brief and settings are remembered, so the agent learns
+ * from all of the creator's work.
+ */
+export async function rememberPlan(row: { ownerId: string; projectId: string; jobId: string; planId: string }) {
+  try {
+    const { data } = await supabaseAdmin.from("remix_blueprints").select("blueprint").eq("id", row.planId).maybeSingle();
+    await rememberStart({ ownerId: row.ownerId, projectId: row.projectId, jobId: row.jobId, ...memoryOfPlan(data?.blueprint as never) });
   } catch {
     // Memory is optional.
   }
@@ -52,11 +66,11 @@ export async function rememberKept(versionId: string) {
 }
 
 /** The creator's recent agent work, as short lines for the agent ("" when there is none). */
-export async function recentMemory(ownerId: string, limit = 8): Promise<string> {
+export async function recentMemory(ownerId: string, limit = MEMORY_ROWS): Promise<string> {
   try {
     const { data } = await supabaseAdmin
       .from(TABLE)
-      .select("request, settings, outcome, fidelity, model, kept, created_at")
+      .select("request, settings, outcome, fidelity, model, kept, created_at, note")
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: false })
       .limit(limit);
