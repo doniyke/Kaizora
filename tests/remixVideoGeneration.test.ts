@@ -87,4 +87,7 @@ test("an outfit photo gives only the garments; the main character wears them (Ch
   const video = ref("motion", "video", 0);
   const plan = buildEditPlan({ instruction: "put her in this outfit", change: {}, keep: [], output: { duration: 5, resolution: "720p" } }, [video, ref("clothing", "image", 1)], video);
   assert.match(plan.prompt, /@Element1 is the outfit: put only its garments on the person already in @Video1, keeping that person's own face, hair and body, and ignore anyone shown wearing it in the photo/);
+  // With a character too: the character replaces the clip's person and wears the outfit (live test 2026-11-12).
+  const cast = buildEditPlan({ instruction: "my character in this outfit", change: {}, keep: [], output: { duration: 5, resolution: "720p" } }, [video, ref("character", "image", 1), ref("clothing", "image", 2)], video);
+  assert.match(cast.prompt, /@Element1 is the character: replace the main person in @Video1 with @Element1 \(the same face, hair and skin as @Element1\); @Element2 is the outfit: put only its garments on @Element1, who keeps the face, hair and body of @Element1/);
 });

@@ -87,13 +87,19 @@ export function buildEditPlan(
   const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
   const elementRefs = images.filter((r) => ELEMENT_ROLES.has(r.role)).slice(0, EDIT_MAX_ELEMENTS);
   const imageRefs = images.filter((r) => !elementRefs.includes(r));
-  const hasCharacter = elementRefs.some((r) => r.role === "character");
+  const lead = elementRefs.findIndex((r) => r.role === "character");
+  const dressed = elementRefs.some((r) => r.role === "clothing");
   const named = [
     // An outfit photo gives the garments only: the person in the video wears them (Charles 2026-11-12).
     ...elementRefs.map((r, i) =>
       r.role === "clothing"
-        ? `@Element${i + 1} is the outfit: put only its garments on ${hasCharacter ? "the character" : "the person already in @Video1"}, keeping that person's own face, hair and body, and ignore anyone shown wearing it in the photo`
-        : `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`,
+        ? lead >= 0
+          ? `@Element${i + 1} is the outfit: put only its garments on @Element${lead + 1}, who keeps the face, hair and body of @Element${lead + 1}, and ignore anyone shown wearing it in the photo`
+          : `@Element${i + 1} is the outfit: put only its garments on the person already in @Video1, keeping that person's own face, hair and body, and ignore anyone shown wearing it in the photo`
+        : r.role === "character" && dressed
+          // Named as a replacement: with an outfit beside it, "the character to use" left the clip's own person in (live test 2026-11-12).
+          ? `@Element${i + 1} is the character: replace the main person in @Video1 with @Element${i + 1} (the same face, hair and skin as @Element${i + 1})`
+          : `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`,
     ),
     ...imageRefs.map((r, i) => `@Image${i + 1} shows the ${r.role === "environment" ? "place" : r.role} to match`),
   ];
