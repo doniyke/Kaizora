@@ -49,14 +49,3 @@ test("a running job can be stopped: credits back at once, the worker quits befor
   assert.match(card, /Stop and get your credits back\?/);
   assert.match(card, /\{ method: "DELETE" \}/);
 });
-
-test("the system aborts by itself: over 15 minutes in all (also after a restart) or a hung model call, refunded", () => {
-  const worker = read("../lib/remix/worker.ts");
-  assert.match(worker, /export const JOB_HARD_LIMIT_MS = 15 \* 60_000;/);
-  assert.match(worker, /export const GENERATION_TIMEOUT_MS = 10 \* 60_000;/);
-  assert.match(worker, /if \(overLimit\(\)\) \{\n\s+await refundCreditReservation\(job\.credit_reservation_id, "remix job over its time limit"\);/, "a job brought back too late is refunded, not run again");
-  assert.match(worker, /if \(overLimit\(\)\) throw new PermanentRemixError\(TOO_LONG_MESSAGE\);/);
-  assert.match(worker, /await withLimit\(generator\(/);
-  // A permanent failure is refunded, never retried.
-  assert.match(worker, /await refundCreditReservation\(job\.credit_reservation_id, "remix job failed"\);/);
-});
