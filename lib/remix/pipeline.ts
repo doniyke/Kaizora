@@ -50,9 +50,13 @@ export type PipelineResult = {
  */
 export async function runRemixPipeline(
   deps: PipelineDeps,
-  options: { maxRetries: number; candidates?: number },
+  options: { maxRetries: number; candidates?: number; timeBudgetMs?: number; now?: () => number },
 ): Promise<PipelineResult> {
   const maxRetries = Math.max(0, Math.floor(options.maxRetries));
+  // A retry starts only if, at the pace of the last try, it ends within the time budget
+  // (Charles 2026-11-12: "This has been building nonstop for 20 mins. This can't happen.").
+  const now = options.now ?? (() => Date.now());
+  const started = now();
   // Versions made side by side in each round (candidateRules.ts); each try has its own number.
   const candidates = Math.max(1, Math.floor(options.candidates ?? 1));
   let attempt = 0;
@@ -68,6 +72,7 @@ export async function runRemixPipeline(
       attempt === 0 ? "Generating your remix" : `Improving${focus} (retry ${attempt} of ${maxRetries})`,
     );
     const tries = Array.from({ length: candidates }, (_, c) => attempt * candidates + c);
+    const roundStarted = now();
     const round = await Promise.all(
       tries.map(async (tryNo) => {
         const { outputUrl } = await deps.generate(tryNo, strategy);
@@ -85,6 +90,8 @@ export async function runRemixPipeline(
 
     if (round.some((t) => t.validation.passed)) break;
 
+    const roundMs = now() - roundStarted;
+    if (options.timeBudgetMs && now() - started + roundMs > options.timeBudgetMs) break; // no time for another try: show the best
     const next = attempt < maxRetries ? deps.planCorrection(best!.validation.weak, attempt, best!.validation) : null;
     if (!next) break; // out of retries or no supported correction: show the best
     strategy = next;

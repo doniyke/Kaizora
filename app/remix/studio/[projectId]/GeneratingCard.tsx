@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Square } from "lucide-react";
+import Dots from "./Dots";
+import { remixFetch } from "@/lib/remix/clientApi";
+import { showGlobalToast } from "@/lib/globalToast";
 import type { Job } from "./types";
 
 // The agent's own steps, shown live. A job exists only after the agent has read the
@@ -32,6 +35,20 @@ export default function GeneratingCard({ job }: { job: Job }) {
   const current = STEPS.findIndex((s) => s.statuses.includes(job.status));
   // The improve step only shows once a retry is actually running.
   const steps = STEPS.filter((s) => s.key !== "fix" || job.status === "correcting" || job.auto_retries_used > 0);
+  // Charles 2026-11-12: "How can I stop it." Stopping refunds the credits; the card goes when the job updates.
+  const [stopping, setStopping] = useState(false);
+  const [asking, setAsking] = useState(false);
+  async function stop() {
+    setStopping(true);
+    try {
+      const res = await remixFetch<{ stopped: boolean }>(`/api/remix/jobs/${job.id}`, { method: "DELETE" });
+      showGlobalToast("success", res.stopped ? "Stopped. Your credits were refunded." : "It had just finished.");
+      window.dispatchEvent(new Event("credits-updated"));
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "Could not stop it.");
+      setStopping(false);
+    }
+  }
 
   return (
     <div role="status" aria-live="polite" className="relative h-full flex items-center justify-center p-6 overflow-hidden">
@@ -72,6 +89,25 @@ export default function GeneratingCard({ job }: { job: Job }) {
             })}
           </ol>
 
+          <div className="flex justify-center">
+            {asking ? (
+              <span className="flex items-center gap-2 text-[12px] text-gray-200">
+                Stop and get your credits back?
+                <button type="button" onClick={() => void stop()} disabled={stopping} className="h-7 px-3 rounded-lg bg-red-600 text-white disabled:opacity-50">
+                  {stopping ? <Dots /> : "Stop"}
+                </button>
+                <button type="button" onClick={() => setAsking(false)} disabled={stopping} className="h-7 px-2 text-gray-300 hover:text-white">Keep going</button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAsking(true)}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/15 text-[12px] text-gray-200 hover:text-white hover:border-white/30 transition-colors duration-200"
+              >
+                <Square className="w-3 h-3 fill-current" aria-hidden /> Stop
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
