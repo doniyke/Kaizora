@@ -127,3 +127,37 @@ test("Enhance: the agent writes a pro prompt from any idea ('I had to get a prom
   assert.match(ui, /aria-label="Undo enhance"/);
   assert.match(read("../lib/remix/promptEnhance.ts"), /recentMemory\(userId\)/, "learns from this creator's past work");
 });
+
+test("an enhanced prompt sent to the agent is planned as is, and never ends in 'could not answer'", async () => {
+  const e = await import(new URL("../lib/remix/promptEnhanceRules.ts", import.meta.url).href);
+  const brief = 'FORMAT: 15s, 9:16, UGC ad.\nSOURCES OF TRUTH:\nKaela: face.\nSHOTS:\n0-2s: hook.\nPERFORMANCE: Upbeat. She says: "This changed my routine." Then: "Try it."\nLOOK: daylight.\nAVOID: extra people.';
+  assert.equal(e.isFullBrief(brief), true);
+  assert.equal(e.isFullBrief("make a ugc ad for the gym machine"), false);
+  assert.equal(e.isFullBrief("What is FORMAT: in a brief?"), false, "one header is not a brief");
+  assert.equal(e.briefSpokenLines(brief), "This changed my routine. Try it.");
+  assert.equal(e.briefSpokenLines("PERFORMANCE: calm, no speech.\nSHOTS: x"), null);
+  const agent = await import(new URL("../lib/remix/studioAgentRules.ts", import.meta.url).href);
+  assert.match(agent.buildStudioAgentSystemPrompt(), /call plan_remix at once with that message as the instruction WORD FOR WORD/);
+  assert.deepEqual(e.briefPlanArgs(brief), { instruction: brief, output_type: "video", aspect_ratio: "9:16", duration_seconds: 15, spoken_lines: "This changed my routine. Try it." });
+  assert.equal(e.briefPlanArgs("FORMAT: 4:5 product photo, studio still.\nSHOTS: x\nLOOK: y").output_type, "image");
+  const chat = read("../lib/remix/agentChat.ts");
+  assert.match(chat, /const direct = isFullBrief\(lastUser\);/);
+  assert.match(chat, /for \(let round = 0; !direct && round <= MAX_TOOL_ROUNDS; round\+\+\)/, "no model call for a full brief");
+  assert.match(chat, /await tools\.run\("plan_remix", direct \? briefPlanArgs\(lastUser\)/);
+});
+
+test("a request to make something never ends in 'could not answer'; the chat turns alternate", async () => {
+  const r = await import(new URL("../lib/remix/agentChatRules.ts", import.meta.url).href);
+  assert.equal(r.isMakeRequest("Replace the person in the reference video with the character Kaela. Keep the clothing."), true);
+  assert.equal(r.isMakeRequest("make it a night scene"), true);
+  assert.equal(r.isMakeRequest("Why did it change the clothes?"), false, "a question never starts a paid video");
+  assert.equal(r.isMakeRequest("what does fidelity mean"), false);
+  assert.deepEqual(
+    r.mergeTurns([{ role: "user", content: "a" }, { role: "assistant", content: "Started." }, { role: "assistant", content: "Stopped." }, { role: "user", content: "b" }]),
+    [{ role: "user", content: "a" }, { role: "assistant", content: "Started.\n\nStopped." }, { role: "user", content: "b" }],
+  );
+  const chat = read("../lib/remix/agentChat.ts");
+  assert.match(chat, /if \(round === 0 && isMakeRequest\(lastUser\)\) \{/);
+  assert.match(chat, /\.\.\.mergeTurns\(history\)\.map/);
+  assert.match(chat, /direct \? briefPlanArgs\(lastUser\) : \{ instruction: lastUser\.slice\(0, 2000\) \}/);
+});

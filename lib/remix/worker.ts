@@ -19,7 +19,7 @@ import { validateRemixOutput } from "@/lib/remix/consistency";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { missingReferenceMessage, type FailureReference } from "@/lib/remix/failureRules";
 import { glitchCorrection, planCorrection } from "@/lib/remix/correction";
-import { editRetryElements, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
+import { editRetryElements, editSource, editingDetail, hasSpokenLines } from "@/lib/remix/videoEditRules";
 import { modelReferences } from "@/lib/remix/sheetRules";
 import { maybeRunOutputRetention } from "@/lib/remix/retention";
 import { autoShapes, autoStills } from "@/lib/remix/variants";
@@ -117,6 +117,10 @@ async function processJob(job: RemixJobRow): Promise<void> {
   const heartbeat = setInterval(() => {
     void updateJob(job.id, { heartbeat_at: new Date().toISOString() });
   }, HEARTBEAT_MS);
+  // Every finished render (Charles 2026-11-12: "Why are we being charged by Fal when nothing is
+  // rendered"): stopped while it is being checked, the render already paid for is still kept.
+  const made: Array<{ path: string; validation: ValidationOutcome | null }> = [];
+  let keepOnStop: (() => Promise<void>) | null = null;
 
   try {
     const { data: bp, error: bpError } = await supabaseAdmin
@@ -154,6 +158,27 @@ async function processJob(job: RemixJobRow): Promise<void> {
     );
 
     const editing = blueprint.output.type === "video" && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts), blueprint.output.sound);
+    // Stopped after a render finished: the best one is kept as a version (credits were already refunded).
+    keepOnStop = async () => {
+      if (!made.length) return;
+      const checked = made.filter((m) => m.validation);
+      const best = checked.length
+        ? checked.reduce((a, b) => (b.validation!.weak.length < a.validation!.weak.length ? b : a))
+        : made[made.length - 1];
+      const { error } = await supabaseAdmin.from("remix_versions").insert({
+        project_id: job.project_id,
+        owner_id: job.owner_id,
+        parent_version_id: job.parent_version_id,
+        job_id: job.id,
+        blueprint_id: job.blueprint_id,
+        media_type: outputKind,
+        output_path: best.path,
+        validation: best.validation?.results ?? null,
+        label: campaignVersionLabel(blueprint.campaign) ?? autoVersionLabel(blueprint.instruction),
+      });
+      if (error) throw new Error(error.message);
+      await updateJob(job.id, { status_detail: "Stopped. What was already made is kept as a version; your credits were refunded." });
+    };
     let versionId: string | null = null;
     let lastValidation: Record<string, unknown> | null = null;
     let lastModel: string | null = null;
@@ -163,7 +188,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
       {
         setStatus: async (status: JobStatus, detail: string) => {
           if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
-          await updateJob(job.id, { status, status_detail: detail, heartbeat_at: new Date().toISOString() });
+          // A clip edit says how long it usually takes, so it isn't stopped as "stuck".
+          const shown = status === "running" && editing && blueprint.output.type === "video" ? editingDetail(Math.min(blueprint.output.duration, references.find((r) => r.media === "video")?.durationSeconds ?? blueprint.output.duration)) : detail;
+          await updateJob(job.id, { status, status_detail: shown, heartbeat_at: new Date().toISOString() });
         },
         generate: (attempt, strategy) =>
           recordStep(
@@ -182,6 +209,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
         store: (outputUrl, attempt) =>
           recordStep(job.id, "store", attempt, async () => {
             const stored = await storeRemixOutput(job.owner_id, outputUrl, outputKind);
+            made.push({ path: stored.path, validation: null });
             return { path: stored.path };
           }, (stored) => ({ output: { path: stored.path, fallback_from: fallbacksByUrl.get(outputUrl) ?? [] } })),
         // AI visual checks (+ face match once a provider is configured).
@@ -206,7 +234,11 @@ async function processJob(job: RemixJobRow): Promise<void> {
                 })),
               }),
             (outcome) => ({ output: { passed: outcome.passed, weak: outcome.weak } }),
-          ),
+          ).then((outcome) => {
+            const item = made.find((m) => m.path === path);
+            if (item) item.validation = outcome;
+            return outcome;
+          }),
         // Bounded by maxRetries in the pipeline; only kept elements are corrected.
         // An edited video is retried only for the people/products put in (videoEditRules.ts).
         // A clear motion glitch also gets a fresh take (correction.ts); small softness is only shown.
@@ -276,6 +308,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
   } catch (error) {
     // Already refunded and marked by stopJob: nothing more to do.
     if (error instanceof JobStoppedError) {
+      if (keepOnStop) await keepOnStop().catch((e) => console.error("[remix/worker] could not keep the render on stop", e instanceof Error ? e.message : e));
       await rememberOutcome(job.id, { status: "failed", fidelity: null, versionId: null, note: "stopped by the creator" }).catch(() => {});
       return;
     }

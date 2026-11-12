@@ -65,6 +65,8 @@ export default function GeneratingCard({ job }: { job: Job }) {
           <div className="space-y-1 text-center">
             <p className="text-base font-semibold text-white">Kaizora Agent is {job.status === "correcting" ? "improving it" : "on it"}</p>
             {elapsed !== null && <p className="text-sm tabular-nums text-gray-200">Time so far {clock(elapsed)}</p>}
+            {/* How long a clip edit usually takes, so it isn't stopped as "stuck" (Charles 2026-11-12). */}
+            {job.status_detail?.startsWith("Editing every frame") && <p className="text-[12px] text-gray-400">{job.status_detail}</p>}
           </div>
 
           <ol className="space-y-2.5">
@@ -92,7 +94,7 @@ export default function GeneratingCard({ job }: { job: Job }) {
           <div className="flex justify-center">
             {asking ? (
               <span className="flex items-center gap-2 text-[12px] text-gray-200">
-                Stop and get your credits back?
+                Stop? Credits come back; anything already made is kept.
                 <button type="button" onClick={() => void stop()} disabled={stopping} className="h-7 px-3 rounded-lg bg-red-600 text-white disabled:opacity-50">
                   {stopping ? <Dots /> : "Stop"}
                 </button>

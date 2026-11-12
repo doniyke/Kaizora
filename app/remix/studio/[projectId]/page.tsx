@@ -326,6 +326,21 @@ function RemixCanvasPage() {
       await loadVersions();
       if (res.version) setSelectedVersion(res.version.id);
       if (res.job.status === "failed") showGlobalToast("error", friendlyFailure(res.job.status_detail));
+      // Stopped: a render already made is saved a moment later; look for it for a short while.
+      if (res.job.status === "cancelled") {
+        void (async () => {
+          const before = new Set(flattenVersions(await loadVersions()).map((x) => x.id));
+          for (let i = 0; i < 12; i++) {
+            await new Promise((r) => setTimeout(r, 10_000));
+            const added = flattenVersions(await loadVersions()).find((x) => !before.has(x.id));
+            if (added) {
+              setSelectedVersion(added.id);
+              showGlobalToast("success", "Kept the video that was already made.");
+              return;
+            }
+          }
+        })();
+      }
       // Campaign sets queue several jobs: follow the next one still running.
       const { activeJob } = await loadProject();
       if (activeJob && activeJob.id !== jobId) setJob(activeJob);

@@ -80,3 +80,37 @@ export function parseEnhanced(text: string): { kind: string; prompt: string } | 
   const fitted = body.length <= room ? body : body.slice(0, room).replace(/\n[^\n]*$/, "").trim();
   return { kind, prompt: `${fitted}${avoid}` };
 }
+
+const BRIEF_SECTIONS = ["FORMAT:", "SOURCES OF TRUTH:", "SHOTS:", "PERFORMANCE:", "LOOK:", "SOUND:", "AVOID:"];
+
+/** A message that is already a full production brief (written by Enhance, or by hand in that shape). */
+export function isFullBrief(text: string): boolean {
+  return BRIEF_SECTIONS.filter((h) => new RegExp(`(^|\n)\\s*${h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(text)).length >= 3;
+}
+
+/** The words someone says in a brief: the quoted text on its PERFORMANCE line, or null. */
+export function briefSpokenLines(text: string): string | null {
+  const line = text.match(/(^|\n)\s*PERFORMANCE:([^\n]*)/i)?.[2] ?? "";
+  const quoted = [...line.matchAll(/["“]([^"”]{3,})["”]/g)].map((m) => m[1].trim());
+  return quoted.length ? quoted.join(" ").slice(0, 600) : null;
+}
+
+/**
+ * The plan for a full brief, read from the brief itself: its FORMAT line gives the type, shape and
+ * length, its PERFORMANCE line the spoken words. Planned without the model (a full brief needs no
+ * rewriting; rewriting it took ~50 s and could time out: "The assistant could not answer").
+ */
+export function briefPlanArgs(text: string): Record<string, unknown> {
+  const format = text.match(/(^|\n)\s*FORMAT:([^\n]*)/i)?.[2] ?? "";
+  const shape = format.match(/\b(9:16|16:9|1:1|4:5|3:4|4:3|21:9|2:3|3:2)\b/)?.[1];
+  const seconds = Number(format.match(/\b(\d{1,2})\s*(?:-\s*)?(?:s|sec|secs|seconds?)\b/i)?.[1] ?? NaN);
+  const image = /\b(image|photo|still|poster|picture)\b/i.test(format) && !/\bvideo\b/i.test(format);
+  const spoken = briefSpokenLines(text);
+  return {
+    instruction: text.slice(0, 2000),
+    output_type: image ? "image" : "video",
+    ...(shape ? { aspect_ratio: shape } : {}),
+    ...(!image && Number.isFinite(seconds) ? { duration_seconds: seconds } : {}),
+    ...(spoken && !image ? { spoken_lines: spoken } : {}),
+  };
+}
