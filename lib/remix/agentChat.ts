@@ -23,6 +23,7 @@ import { agentMakeStills, agentMakeVariant, agentRenameVersion } from "@/lib/rem
 import { PRICERS, runPaidTool, startPlannedJob } from "@/lib/remix/agentActions";
 import { recentMemory, rememberPlan } from "@/lib/remix/agentMemory";
 import { playbook, smallImage } from "@/lib/remix/agentContext";
+import { briefPlanArgs, isFullBrief } from "@/lib/remix/promptEnhanceRules";
 import {
   AGENT_REPLY_BUDGET_MS,
   AGENT_ROUND_TIMEOUT_MS,
@@ -45,6 +46,8 @@ import {
   RESULT_VIDEO_FRAMES,
   agentChatSchema,
   buildProjectContext,
+  isMakeRequest,
+  mergeTurns,
   trimHistory,
   type ContextReference,
   type ContextVersion,
@@ -349,13 +352,16 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
     // Automatic: a file whose analysis failed or isn't finished is (re)analysed now, never handed back to the creator.
     if (await settleAnalyses(userId, projectId, references)) ({ project, references } = await loadProject(userId, projectId));
 
+    // A full brief (Enhance) is planned without the model, so nothing is prepared for it.
+    const lastUser = [...parsed.data.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    const direct = isFullBrief(lastUser);
     // References: the first image references are attached; others are described by their analysis.
     const parts: Part[] = [];
     const contextRefs: ContextReference[] = [];
     let attachedImages = 0;
     for (const r of references) {
       let attached = false;
-      if (r.media_type === "image" && attachedImages < MAX_REFERENCE_IMAGES) {
+      if (!direct && r.media_type === "image" && attachedImages < MAX_REFERENCE_IMAGES) {
         const img = await smallImage(r.storage_bucket, r.storage_path);
         if (img) {
           parts.push({ text: `Image ${r.position + 1} (reference #${r.position + 1}, role ${r.role}):` }, jpegPart(img));
@@ -368,7 +374,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
 
     // The selected result: an image as is, a video as 3 frames, audio by its checks only.
     let contextVersion: ContextVersion | null = null;
-    if (parsed.data.versionId) {
+    if (parsed.data.versionId && !direct) {
       const { data: v, error } = await supabaseAdmin
         .from("remix_versions")
         .select("id, project_id, owner_id, media_type, output_path, validation, label, blueprint_id")
@@ -436,7 +442,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
       const contents: Array<{ role: string; parts: unknown[] }> = [
         { role: "user", parts },
         { role: "model", parts: [{ text: "I have the project and the attached images. Tell me what to make or change." }] },
-        ...history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+        ...mergeTurns(history).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       ];
       const tools = new AgentTools(userId, project.id, parsed.data.versionId ?? null, references, parsed.data.autoSpendLimit ?? AUTO_SPEND_DEFAULT, parsed.data.quality, parsed.data.prefs);
       reply = "";
@@ -444,7 +450,11 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
       // each step has a time limit, and once the whole reply runs long it ends with what is ready.
       const startedAt = Date.now();
       let slow = false;
-      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+      // A full brief (Enhance) needs no rewriting: if the model is slow or fails on it, it is planned
+      // directly (Charles 2026-11-12: "Having this issue when using enhanced prompt").
+      let asWritten = false;
+      // A full brief is planned at once, without the model (seconds instead of ~50, never a time-out).
+      for (let round = 0; !direct && round <= MAX_TOOL_ROUNDS; round++) {
         if (round > 0 && Date.now() - startedAt > AGENT_REPLY_BUDGET_MS) {
           slow = true;
           break;
@@ -455,10 +465,16 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         ).catch((error) => {
           // After a tool already ran, what it made (a priced card, a started video) is still returned.
           if (round > 0 && error instanceof TimeLimitError) return null;
+          // The first answer failed or was too slow on a request to make something: planned as written.
+          if (round === 0 && isMakeRequest(lastUser)) {
+            console.warn("[remix/agent-chat] first answer failed, planning the request as written:", error instanceof Error ? error.message : error);
+            asWritten = true;
+            return null;
+          }
           throw error;
         });
         if (!result) {
-          slow = true;
+          slow = !asWritten;
           break;
         }
         logGeminiUsage(result, { feature: "remix_agent_chat", model: STUDIO_AGENT_MODEL });
@@ -476,6 +492,14 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
           responses.push({ functionResponse: { name: functionCall.name, response: output } });
         }
         contents.push({ role: "user", parts: responses });
+      }
+      if (direct || asWritten) {
+        const out = await tools.run("plan_remix", direct ? briefPlanArgs(lastUser) : { instruction: lastUser.slice(0, 2000) });
+        reply = tools.startedJob
+          ? "Started your video from your prompt. It appears on the canvas when ready."
+          : out.ok === false
+            ? `I couldn't plan that: ${String(out.error ?? (out as { blocking?: string[] }).blocking?.join(" ") ?? "try again")}`
+            : "";
       }
       actions.push(...tools.cards);
       changed = tools.changed;
