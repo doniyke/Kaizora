@@ -70,3 +70,22 @@ test("an element's preview in the side panel can be removed (Charles 2026-11-10:
   assert.match(stack, /<div className="absolute z-\[2\] top-1\.5 right-1\.5 flex gap-1">/);
   assert.match(stack, /className="absolute inset-0 z-\[1\]"/);
 });
+
+test("a character can be pulled from a reference video (Charles 2026-11-11)", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const ok = (v: unknown) => r.generateElementSchema.safeParse(v).success;
+  assert.equal(ok({ kind: "character", description: "a woman dancing", view: 0, fromVideoReferenceId: id }), true);
+  assert.equal(ok({ kind: "product", description: "a woman dancing", view: 0, fromVideoReferenceId: id }), false, "characters only");
+  assert.equal(ok({ kind: "character", description: "a woman dancing", view: 1, fromVideoReferenceId: id }), false, "later angles come from the first picture");
+  const p = r.buildCharacterFromVideoPrompt('she "spins" twice');
+  assert.match(p, /frames from one video \(what it shows: "she 'spins' twice"\)/, "the creator's words stay quoted data");
+  assert.match(p, /exact same main person seen in those frames/);
+  assert.match(p, /never a different or invented person/);
+  assert.deepEqual([...r.VIDEO_CHARACTER_VIEWS], [0, 2, 1, 3], "face first, then full body");
+  const gen = read("../lib/remix/elementGen.ts");
+  assert.match(gen, /clip\.media_type !== "video"\) throw new ProjectError\(404/);
+  assert.ok(gen.indexOf("reserveCredits(") < gen.indexOf("extractVideoFrames(clipBytes"), "credits are held before the work, refunded on failure");
+  const sheet = read("../app/remix/studio/[projectId]/CharacterSheet.tsx");
+  assert.match(sheet, /Make character sheet from this clip/);
+  assert.match(sheet, /fromVideoReferenceId: ref\.id/);
+});

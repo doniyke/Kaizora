@@ -65,8 +65,13 @@ export const generateElementSchema = z
     view: z.number().int().min(0).max(3),
     /** The first picture of this element, for every later angle. */
     fromReferenceId: z.string().uuid().optional(),
+    /** A video in this project: its main person becomes the first picture of a character (Charles 2026-11-11). */
+    fromVideoReferenceId: z.string().uuid().optional(),
   })
   .strict()
+  .refine((v) => !v.fromVideoReferenceId || (v.kind === "character" && v.view === 0 && !v.fromReferenceId), {
+    message: "Only the first picture of a character is taken from a video.",
+  })
   .refine((v) => v.view < ELEMENT_VIEWS[v.kind].length, { message: "That angle doesn't exist for this kind." })
   // The first picture normally comes from the description alone; when it is redone it may copy a kept picture.
   .refine((v) => v.view === 0 || !!v.fromReferenceId, { message: "Later angles are made from the first picture." });
@@ -110,6 +115,22 @@ export function buildElementPrompt(kind: ElementKind, description: string, view:
     kind === "character" ? "Keep the face, hair, skin tone, build, age and clothes identical." : kind === "product" ? "Keep the shape, proportions, colours, materials, label text and logo identical." : kind === "clothing" ? "Keep the cut, colours, fabric, print and every detail identical." : "Keep the architecture, furniture, materials, colours and light identical.",
     `Shot: ${v.shot}.`,
     CLEAN[kind],
+  ].join(" ");
+}
+
+/** Moments of the clip shown to the image model (early, middle, late), so it sees the person from more than one side. */
+export const VIDEO_CHARACTER_FRAMES = [0.15, 0.5, 0.85] as const;
+/** Pictures made for a character taken from a video, in order: the face first, then the rest from that picture. */
+export const VIDEO_CHARACTER_VIEWS = [0, 2, 1, 3] as const;
+
+/** The first picture of a character taken from a video: the same person as in its frames, on a clean background. */
+export function buildCharacterFromVideoPrompt(description: string): string {
+  return [
+    `The reference images are frames from one video (what it shows: "${quote(description)}").`,
+    "Make a clean reference picture of the exact same main person seen in those frames.",
+    "Keep the face, hair, skin tone, build, age and clothes identical; never a different or invented person.",
+    `Shot: ${ELEMENT_VIEWS.character[0].shot}.`,
+    CLEAN.character,
   ].join(" ");
 }
 
