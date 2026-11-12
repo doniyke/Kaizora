@@ -90,5 +90,5 @@ test("a character can be pulled from a reference video (Charles 2026-11-11)", ()
   assert.match(sheet, /new CustomEvent\(CHARACTER_FROM_CLIP_EVENT, \{ detail: ref\.id \}\)/, "opens the full character builder");
   const lib = read("../app/remix/studio/[projectId]/ElementsLibrary.tsx");
   assert.match(lib, /const firstFrom = fromClip \? \{ fromVideoReferenceId: fromClip\.id \} : \{\};/);
-  assert.match(lib, /\.\.\.\(ids\[0\] \? \{ fromReferenceId: ids\[0\] \} : firstFrom\)/, "the first angle from the clip, the rest from it");
+  assert.match(lib, /\.\.\.\(source \? \{ fromReferenceId: source \} : ids\[0\] \? \{ fromReferenceId: ids\[0\] \} : firstFrom\)/, "the first angle from the clip, the rest from it");
 });
