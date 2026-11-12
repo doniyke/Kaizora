@@ -49,6 +49,8 @@ type RemixJobRow = {
   attempts: number;
   max_attempts: number;
   credit_reservation_id: string | null;
+  /** When the creator asked for it: the hard limit counts from here, across restarts. */
+  created_at?: string | null;
 };
 
 
@@ -108,8 +110,37 @@ async function recordStep<T>(
 class JobStoppedError extends Error {}
 /** How long a job may keep improving its result before the best try is shown. */
 export const JOB_TIME_BUDGET_MS = 8 * 60_000;
+/**
+ * The system finds the error and aborts the build itself (Charles 2026-11-12: "The system needs to be
+ * able to identify an error and abort the build"): a job past this, counted from the request and across
+ * server restarts, is stopped and refunded, never started again; one model call past its own limit too.
+ */
+export const JOB_HARD_LIMIT_MS = 15 * 60_000;
+export const GENERATION_TIMEOUT_MS = 10 * 60_000;
+export const TOO_LONG_MESSAGE = "Stopped automatically: it was taking too long. Your credits were refunded.";
+
+/** The work, or a permanent failure once it runs past `ms` (the job is then refunded, not retried). */
+function withLimit<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new PermanentRemixError(message)), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
 
 async function processJob(job: RemixJobRow): Promise<void> {
+  const requested = job.created_at ? new Date(job.created_at).getTime() : Date.now();
+  const overLimit = () => Date.now() - requested > JOB_HARD_LIMIT_MS;
+  // Brought back after a restart but already too old: refunded, not run (and paid for) again.
+  if (overLimit()) {
+    await refundCreditReservation(job.credit_reservation_id, "remix job over its time limit");
+    await updateJob(job.id, {
+      status: "failed", status_detail: TOO_LONG_MESSAGE, error: "over the job time limit",
+      charged_credits: 0, finished_at: new Date().toISOString(), locked_by: null,
+    });
+    await rememberOutcome(job.id, { status: "failed", fidelity: null, versionId: null, note: "over the time limit" }).catch(() => {});
+    return;
+  }
   const stopped = async () => {
     const { data } = await supabaseAdmin.from("remix_jobs").select("status").eq("id", job.id).maybeSingle();
     return data?.status === "cancelled";
@@ -163,6 +194,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
       {
         setStatus: async (status: JobStatus, detail: string) => {
           if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
+          if (overLimit()) throw new PermanentRemixError(TOO_LONG_MESSAGE);
           await updateJob(job.id, { status, status_detail: detail, heartbeat_at: new Date().toISOString() });
         },
         generate: (attempt, strategy) =>
@@ -171,7 +203,8 @@ async function processJob(job: RemixJobRow): Promise<void> {
             "generate",
             attempt,
             async () => {
-              const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy });
+              // A model call that hangs is cut off: the job is refunded instead of waiting forever.
+              const r = await withLimit(generator({ userId: job.owner_id, blueprint, references, attempt, strategy }), GENERATION_TIMEOUT_MS, TOO_LONG_MESSAGE);
               if (r.fallbackFrom?.length) fallbacksByUrl.set(r.outputUrl, r.fallbackFrom);
               lastModel = r.model ?? null;
               return r;
