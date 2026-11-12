@@ -651,7 +651,11 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
   const [mode, setMode] = useState<"generate" | "upload">("generate");
   // From a clip: who to take is optional; the clip's own description is the starting point.
   const [description, setDescription] = useState(() => (fromClip ? String((fromClip.dna as { subject?: string } | null)?.subject ?? "").slice(0, 500) : ""));
-  const desc = () => (fromClip && description.trim().length < 5 ? "the main person in this clip" : description.trim());
+  // A character built from one uploaded photo (Charles 2026-11-12: "upload an image and the agent builds that character").
+  const onePhoto = kind === "character";
+  const fromPhoto = useRef<string | null>(null);
+  const desc = () =>
+    description.trim().length >= 5 ? description.trim() : fromClip ? "the main person in this clip" : fromPhoto.current ? "the person in the reference photo" : description.trim();
   // Where the first picture comes from: the clip's frames, or the description.
   const firstFrom = fromClip ? { fromVideoReferenceId: fromClip.id } : {};
   const [price, setPrice] = useState<number | null>(null);
@@ -678,14 +682,15 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
   const picturesAfter = references.filter((r) => r.media_type === "image").length + slotCount;
 
   /** The first picture from the description, then every other angle from that picture, one by one. */
-  async function generate() {
-    if (!canGenerate) return;
+  async function generate(source: string | null = null) {
+    if (!source && !canGenerate) return;
     setPhase("generating");
     const ids: string[] = [];
     for (let view = 0; view < slotCount; view++) {
       try {
         const res = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/elements`, {
-          body: { kind, description: desc(), view, ...(ids[0] ? { fromReferenceId: ids[0] } : firstFrom) },
+          // From an uploaded photo: every angle from that photo (closest likeness); otherwise from the first picture.
+          body: { kind, description: desc(), view, ...(source ? { fromReferenceId: source } : ids[0] ? { fromReferenceId: ids[0] } : firstFrom) },
         });
         if (!res.reference?.id) throw new Error("The picture could not be made.");
         ids.push(res.reference.id);
@@ -698,7 +703,12 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
         break;
       }
     }
-    if (ids.length === 0) { setPhase("edit"); return; }
+    if (source) {
+      // The angles now carry the person; the raw upload leaves the ad (it often has a busy background).
+      if (ids.length) await remixFetch(`/api/remix/projects/${projectId}/references/${source}`, { method: "DELETE" }).catch(() => {});
+      await onChange();
+    }
+    if (ids.length === 0) { setPhase("edit"); setMode(source ? "upload" : mode); return; }
     // Charles 2026-11-11: "I have to reject the whole batch of 4 not one." The
     // creator sees the pictures first and can redo or remove any single one.
     setPhase("review");
@@ -757,6 +767,32 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       next[i] = { file, url: URL.createObjectURL(file) };
     }
     setSlots(next);
+  }
+
+  /** One photo of the character: uploaded, then every angle and the sheet are built from it. */
+  async function buildFromPhoto() {
+    const photo = filled[0];
+    if (!photo || phase !== "edit" || !name.trim() || !rights || slotCount > room) return;
+    try { window.localStorage.setItem(rightsKey, "yes"); } catch { /* asked again next time */ }
+    setPhase("uploading");
+    try {
+      const ext = (photo.file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+      const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from("remix-references").upload(path, photo.file, { contentType: photo.file.type });
+      if (error) throw new Error(error.message);
+      const res = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/references`, {
+        body: { storagePath: path, rightsConfirmed: true, role: kind },
+      });
+      const id = res.reference?.id;
+      if (!id) throw new Error("The photo could not be added.");
+      fromPhoto.current = id;
+      // The progress and review show the pictures being built, as for a described character.
+      setMode("generate");
+      await generate(id);
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "Upload failed.");
+      setPhase("edit");
+    }
   }
 
   async function create() {
@@ -1007,10 +1043,19 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       <div className="flex-1 min-h-0 overflow-y-auto p-5" data-lenis-prevent>
         <div className="grid lg:grid-cols-[1fr_260px] gap-6">
           <div>
-            <p className="mb-1 text-[13px] text-white">Add {slotCount === 3 ? "1 to 3" : `1 to ${slotCount}`} photos <span className="text-gray-400">· more angles = more consistent results</span></p>
-            <p className="mb-4 text-[12px] text-gray-400">{spec.tip}</p>
+            {onePhoto ? (
+              <>
+                <p className="mb-1 text-[13px] text-white">Upload one photo of the character</p>
+                <p className="mb-4 text-[12px] text-gray-400">Kaizora builds every angle (face, side profile, full body, another angle) and the character sheet from it. A clear, well-lit photo of the face works best.</p>
+              </>
+            ) : (
+              <>
+                <p className="mb-1 text-[13px] text-white">Add {slotCount === 3 ? "1 to 3" : `1 to ${slotCount}`} photos <span className="text-gray-400">· more angles = more consistent results</span></p>
+                <p className="mb-4 text-[12px] text-gray-400">{spec.tip}</p>
+              </>
+            )}
             <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {slots.map((s, i) => (
+              {(onePhoto ? slots.slice(0, 1) : slots).map((s, i) => (
                 <li key={i}>
                   <div
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -1029,14 +1074,14 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
                       ) : (
                         <>
                           <ImagePlus className="w-6 h-6 text-gray-400 group-hover:text-rose-300" aria-hidden />
-                          <span className="text-[12px] text-gray-300">{spec.slots[i]}</span>
-                          {i === 0 && <span className="text-[10px] text-rose-300">Most important</span>}
+                          <span className="text-[12px] text-gray-300">{onePhoto ? "The character's photo" : spec.slots[i]}</span>
+                          {i === 0 && !onePhoto && <span className="text-[10px] text-rose-300">Most important</span>}
                         </>
                       )}
                     </button>
                     {s && (
                       <>
-                        <span className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-[11px] text-white truncate">{spec.slots[i]}</span>
+                        <span className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-[11px] text-white truncate">{onePhoto ? "The character's photo" : spec.slots[i]}</span>
                         <button
                           type="button"
                           onClick={() => { URL.revokeObjectURL(s.url); setSlots((all) => all.map((x, j) => (j === i ? null : x))); }}
@@ -1061,20 +1106,35 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
                 I own these photos or have the rights (and any needed consent from people shown) to use them.
               </label>
             )}
-            {filled.length > room && <p className="text-[12px] text-red-400">This ad has room for {Math.max(room, 0)} more photo{room === 1 ? "" : "s"}.</p>}
+            {(onePhoto ? slotCount > room : filled.length > room) && <p className="text-[12px] text-red-400">This ad has room for {Math.max(room, 0)} more photo{room === 1 ? "" : "s"}.</p>}
           </div>
         </div>
       </div>
       <footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06]">
-        <span className="text-[12px] text-gray-400">{filled.length}/{slotCount} photos{sheetKind ? ` + a sheet${price !== null ? ` (${price} credits)` : ""}` : ""} · saved to your library and added to this ad</span>
-        <button
-          type="button"
-          onClick={() => void create()}
-          disabled={!canCreate}
-          className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
-        >
-          <Upload className="w-3.5 h-3.5" aria-hidden /> Upload {spec.label.toLowerCase()}
-        </button>
+        <span className="text-[12px] text-gray-400">
+          {onePhoto
+            ? `1 photo → ${slotCount} pictures + a sheet${price !== null ? ` · ${(slotCount + 1) * price} credits` : ""} · saved to your library and added to this ad`
+            : `${filled.length}/${slotCount} photos${sheetKind ? ` + a sheet${price !== null ? ` (${price} credits)` : ""}` : ""} · saved to your library and added to this ad`}
+        </span>
+        {onePhoto ? (
+          <button
+            type="button"
+            onClick={() => void buildFromPhoto()}
+            disabled={phase !== "edit" || !filled[0] || !name.trim() || !rights || slotCount > room}
+            className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden /> Build character
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void create()}
+            disabled={!canCreate}
+            className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
+          >
+            <Upload className="w-3.5 h-3.5" aria-hidden /> Upload {spec.label.toLowerCase()}
+          </button>
+        )}
       </footer>
       </>
       )}

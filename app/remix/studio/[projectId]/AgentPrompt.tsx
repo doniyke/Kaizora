@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon } from "lucide-react";
+import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2 } from "lucide-react";
+import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
 import { MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
@@ -188,6 +189,38 @@ export default function AgentPrompt({
 }) {
   // A hand-off (Decision Layer) arrives with its first prompt already written.
   const [text, setText] = useState(initialText);
+  // Enhance (Charles 2026-11-12: "I had to get a prompt from ChatGPT because the agent prompt was not advanced enough"):
+  // the agent rewrites the idea into a production-ready prompt, in the box, to read or edit before Generate.
+  const [enhancing, setEnhancing] = useState(false);
+  // The box grows with what is in it, also when the agent writes there (Enhance), up to a few lines (then it scrolls).
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [text]);
+  const [beforeEnhance, setBeforeEnhance] = useState<string | null>(null);
+  async function enhance() {
+    if (enhancing) return;
+    setEnhancing(true);
+    try {
+      const res = await remixFetch<{ kind: string; prompt: string; learnedFrom: number }>(`/api/remix/projects/${projectId}/agent/enhance`, {
+        body: { text, output: { type: prefs.type, aspectRatio: prefs.aspectRatio, duration: prefs.duration } },
+      });
+      setBeforeEnhance(text);
+      setText(res.prompt);
+      window.dispatchEvent(new Event("credits-updated"));
+      showGlobalToast(
+        "success",
+        `Written as ${res.kind ? `a ${res.kind}` : "a full brief"}${res.learnedFrom ? `, using what worked in ${res.learnedFrom} of your past pieces` : ""}. Edit anything, then Generate.`,
+      );
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "The prompt could not be written.");
+    } finally {
+      setEnhancing(false);
+    }
+  }
   // An ad type keeps what is already typed and turns it into that ad.
   // With a result open and nothing typed, it turns that result into the ad type.
   const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut, hasResult));
@@ -368,13 +401,10 @@ export default function AgentPrompt({
             {more > 0 && <span className="text-[11px] text-gray-400">+{more}</span>}
           </div>
           <textarea
+            ref={box}
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              // Grows with the words, up to a few lines.
-              e.target.style.height = "auto";
-              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-            }}
+            onChange={(e) => setText(e.target.value)}
+            data-lenis-prevent
             onKeyDown={(e) => {
               if (e.key === "Tab" && !text && idea) {
                 e.preventDefault();
@@ -393,6 +423,28 @@ export default function AgentPrompt({
             className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px]" : "min-h-[72px]"}`}
           />
           <div className="flex flex-shrink-0 items-center gap-2 self-start">
+            {beforeEnhance !== null && !enhancing && (
+              <button
+                type="button"
+                onClick={() => { setText(beforeEnhance); setBeforeEnhance(null); }}
+                aria-label="Undo enhance"
+                title="Back to what you wrote"
+                className="grid place-items-center w-9 h-9 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors duration-200"
+              >
+                <Undo2 className="w-4 h-4" aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void enhance()}
+              disabled={enhancing}
+              aria-label="Enhance: the agent writes a pro prompt from your idea"
+              title="The agent turns your idea into a pro prompt (ad type, shots, lines, look, sound), using your elements and what worked before"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/10 text-[13px] text-gray-200 hover:text-white hover:border-white/25 disabled:opacity-60 transition-colors duration-200"
+            >
+              {enhancing ? <Dots /> : <Sparkles className="w-4 h-4" aria-hidden />}
+              <span className="hidden sm:inline">{enhancing ? "Writing…" : "Enhance"}</span>
+            </button>
             {dictation.supported && (
               <button
                 type="button"

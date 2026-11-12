@@ -54,7 +54,8 @@ test("the playbook exists and leads with absolute consistency and the hook-first
 
 test("wiring: the agent reads its playbook and memory; every start, outcome and keep is recorded", () => {
   const chat = read("../lib/remix/agentChat.ts");
-  assert.match(chat, /readFileSync\(join\(process\.cwd\(\), "agents", "kaizora-agent\.md"\), "utf8"\)/);
+  assert.match(read("../lib/remix/agentContext.ts"), /readFileSync\(join\(process\.cwd\(\), "agents", "kaizora-agent\.md"\), "utf8"\)/);
+  assert.match(chat, /import \{ playbook, smallImage \} from "@\/lib\/remix\/agentContext";/);
   assert.match(chat, /const memory = await recentMemory\(userId\);/);
   assert.match(chat, /if \(created\) await rememberPlan\(/);
   assert.match(read("../app/api/remix/projects/[id]/agent/confirm/route.ts"), /await rememberPlan\(/);

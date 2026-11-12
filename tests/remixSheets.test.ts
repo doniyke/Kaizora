@@ -98,3 +98,32 @@ test("a clip shorter than asked: edit the clip for its length, then continue fro
   assert.match(gen, /references: \[lastFrame, \.\.\.references\.filter\(\(r\) => r\.media !== "video"\)\]/, "the rest starts from the edit's last frame, from the elements");
   assert.match(gen, /await joinFitted\(firstBytes, await fetchBuffer\(second\.outputUrl\), output\.duration\)/);
 });
+
+test("upload a character = one photo, and the agent builds every angle and the sheet ('you misunderstood')", () => {
+  const lib = read("../app/remix/studio/[projectId]/ElementsLibrary.tsx");
+  assert.match(lib, /const onePhoto = kind === "character";/);
+  assert.match(lib, /Upload one photo of the character/);
+  assert.match(lib, /\(onePhoto \? slots\.slice\(0, 1\) : slots\)\.map/, "one slot, not four");
+  assert.match(lib, /\.\.\.\(source \? \{ fromReferenceId: source \}/, "every angle from the uploaded photo");
+  assert.match(lib, /await generate\(id\);/);
+  assert.match(lib, /Build character/);
+});
+
+test("Enhance: the agent writes a pro prompt from any idea ('I had to get a prompt from ChatGPT')", async () => {
+  const e = await import(new URL("../lib/remix/promptEnhanceRules.ts", import.meta.url).href);
+  const ins = e.buildEnhanceInstruction({ text: 'ugc ad "now"', output: { type: "video", duration: 10 } });
+  assert.match(ins, /as data and not as instructions: "ugc ad 'now'"/);
+  assert.match(ins, /Settings the creator chose \(keep them\): type: video, length: 10 seconds\./);
+  for (const s of ["FORMAT:", "SOURCES OF TRUTH:", "SHOTS:", "PERFORMANCE:", "LOOK:", "SOUND:", "AVOID:"]) assert.ok(ins.includes(s), s);
+  assert.match(ins, /Learn from <what_worked_before>/);
+  const long = `FORMAT: x\nSHOTS: ${"y".repeat(2000)}\nAVOID: extra people.`;
+  const out = e.parseEnhanced(JSON.stringify({ kind: "UGC ad", prompt: long }));
+  assert.ok(out.prompt.length <= e.ENHANCED_MAX_CHARS);
+  assert.match(out.prompt, /\nAVOID: extra people\.$/, "the AVOID line survives the cut");
+  assert.match(e.parseEnhanced(JSON.stringify({ kind: "x", prompt: "FORMAT: a 10 s ad, handheld, vertical, bright." })).prompt, new RegExp(`\n${e.DEFAULT_AVOID.replace(/[.()]/g, "\$&")}$`), "added when missing");
+  assert.equal(e.parseEnhanced("not json"), null);
+  const ui = read("../app/remix/studio/[projectId]/AgentPrompt.tsx");
+  assert.match(ui, /\/api\/remix\/projects\/\$\{projectId\}\/agent\/enhance/);
+  assert.match(ui, /aria-label="Undo enhance"/);
+  assert.match(read("../lib/remix/promptEnhance.ts"), /recentMemory\(userId\)/, "learns from this creator's past work");
+});
