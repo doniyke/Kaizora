@@ -65,7 +65,7 @@ test("audio-to-video prompts label audio and ask for lip-sync", () => {
 
 test("wiring: audio generator, audio URLs for video, real lengths, listening check", () => {
   assert.match(read("../lib/remix/generation.ts"), /if \(outputType === "audio"\) return falAudioGenerator;/);
-  assert.match(read("../lib/remix/falVideoGenerator.ts"), /audioUrls: audios\.map\(\(r\) => r\.url\)/);
+  assert.match(read("../lib/remix/falVideoGenerator.ts"), /audioUrls: sounds\.map\(\(r\) => r\.url\)/);
   assert.match(read("../lib/remix/worker.ts"), /durationSeconds: r\.duration_seconds,/);
   assert.match(read("../lib/remix/consistency.ts"), /if \(input\.blueprint\.output\.type === "audio"\) return validateAudioOutput/);
 });

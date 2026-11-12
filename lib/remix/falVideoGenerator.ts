@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
-import { extractVideoFrames, joinVideos, lastVideoFrame, prepareEditClip, trimMedia } from "@/lib/remix/videoFrames";
+import { extractVideoFrames, joinFitted, joinVideos, lastVideoFrame, prepareEditClip, trimMedia, videoSize } from "@/lib/remix/videoFrames";
 import { SHOT_MAX_SECONDS, planShots, referenceWindow, shotInstruction } from "@/lib/remix/longVideoRules";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
@@ -26,7 +26,10 @@ import {
   talkingAvatarSource,
 } from "@/lib/remix/klingRules";
 import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
-import { DRESS_MODEL, VIDEO_EDIT_ENDPOINT, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
+import { SPEECH_LABEL } from "@/lib/remix/checkRules";
+import { shouldUseStudioVoice, wantsSpeech } from "@/lib/remix/voiceRules";
+import { makeStudioVoice } from "@/lib/remix/studioVoice";
+import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, aspectOf, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -73,6 +76,19 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       console.warn("[remix/video] edit unavailable, generating instead:", error instanceof Error ? error.message : error);
       fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
     }
+  } else {
+    // The clip is shorter than asked: the clip edited for its length, then the rest from the elements.
+    const speaks = hasSpokenLines(request.blueprint.texts) || wantsSpeech(request.blueprint.instruction);
+    const extend = extendPlan(references, videoOutput.duration, speaks, videoOutput.sound);
+    if (extend) {
+      try {
+        return await editThenContinue(request, references, extend);
+      } catch (error) {
+        if (error instanceof PermanentRemixError) throw error;
+        console.warn("[remix/video] clip + continuation unavailable, generating instead:", error instanceof Error ? error.message : error);
+        fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
+      }
+    }
   }
   // A new video with outfit photos: the person wearing them is made first, as one picture.
   references = await dressForNewVideo(request.userId, references);
@@ -106,22 +122,38 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   async function generateWithSeedance(): Promise<GenerationResult> {
   const output = videoOutput;
+  // A studio voice, made first (voiceRules.ts): the model animates the mouth to it and it is the sound.
+  const lines = request.blueprint.texts?.find((t) => t.label === SPEECH_LABEL)?.content ?? null;
+  const studio = shouldUseStudioVoice({ audio: output.audio, sound: output.sound, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
+    ? await makeStudioVoice({
+        userId: request.userId,
+        lines,
+        brief: request.blueprint.instruction ?? "",
+        personPhotoUrl: images.find((r) => r.role === "character")?.url ?? null,
+        seconds: output.duration,
+      })
+    : null;
+  const voiceRef = studio ? { id: "studio-voice", role: "voice", position: references.length + 100, media: "audio", durationSeconds: output.duration, url: studio.url, dna: null } : null;
+  const sounds = voiceRef ? [voiceRef] : audios;
+  const sources = voiceRef ? [...references, voiceRef] : references;
+  const withVoiceCost = (r: GenerationResult): GenerationResult =>
+    studio && r.costUsd != null ? { ...r, costUsd: Math.round((r.costUsd + studio.costUsd) * 10000) / 10000 } : r;
   const route = routeVideoModels({
     imageCount: images.length,
     videoCount: videos.length,
-    audioCount: audios.length,
+    audioCount: sounds.length,
     aspectRatio: output.aspectRatio,
     resolution: output.resolution,
     duration: output.duration,
     videoSeconds: videos.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
-    audioSeconds: audios.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
+    audioSeconds: sounds.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
     quality: output.quality,
   });
   if (!route.ok) throw new PermanentRemixError(route.reason);
 
   // Labels (@Image1/@Video1/@Audio1) follow the per-kind order the URLs are sent
   // in, the same for every Seedance version, so one prompt serves the whole route.
-  const promptRefs = references.map((r) => ({ role: r.role, position: r.position, media: r.media, durationSeconds: r.durationSeconds, dna: r.dna as never }));
+  const promptRefs = sources.map((r) => ({ role: r.role, position: r.position, media: r.media, durationSeconds: r.durationSeconds, dna: r.dna as never }));
   // Timed shots with camera moves lead the prompt; the rules are always appended whole.
   const direction = await directPrompt(request.blueprint, promptRefs, "video");
   const prompt = buildRemixPrompt(request.blueprint, promptRefs, request.strategy as PromptStrategy, "video", direction);
@@ -173,20 +205,68 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   // One shot: as before. Longer: anchored shots, joined.
   if (output.duration <= SHOT_MAX_SECONDS) {
-    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: videos.map((r) => r.url), audioUrls: audios.map((r) => r.url), seconds: output.duration });
+    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: videos.map((r) => r.url), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
     void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
     // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
-    const outputUrl = run.droppedAudio ? await layTrack(request.userId, run.result, audios[0].url, output.duration) : run.result;
-    return {
+    // A studio voice is always laid over too: the clean track, never the model's copy of it.
+    const outputUrl = studio
+      ? await layTrack(request.userId, run.result, studio.mixUrl, output.duration)
+      : run.droppedAudio ? await layTrack(request.userId, run.result, sounds[0].url, output.duration) : run.result;
+    return withVoiceCost({
       outputUrl,
       provider: run.model.provider,
       model: run.model.endpoint,
       costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration, videos.length > 0) ?? undefined,
       ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
-    };
+    });
   }
-  return generateInShots(request, { prompt, images, videos, audios, generateShot });
+  const long = await generateInShots(request, { prompt, images, videos, audios: sounds, generateShot });
+  // The joined shots carry the dry voice; the finished sound (voice + room) goes over them.
+  return withVoiceCost(studio ? { ...long, outputUrl: await layTrack(request.userId, long.outputUrl, studio.mixUrl, output.duration) } : long);
   }
+}
+
+/**
+ * The creator's clip edited for its own length (exact likeness), then the rest made
+ * from the elements starting at the edit's last frame, joined and cut to the length asked for.
+ */
+async function editThenContinue(
+  request: GenerationRequest,
+  references: GenerationRequest["references"],
+  plan: { clip: GenerationRequest["references"][number]; rest: number },
+): Promise<GenerationResult> {
+  const output = request.blueprint.output as VideoOutput;
+  const first = await editVideo(request, references, plan.clip);
+  const firstBytes = await fetchBuffer(first.outputUrl);
+  const size = await videoSize(firstBytes);
+  ensureConfigured();
+  const frameUrl = await fal.storage.upload(new Blob([new Uint8Array(await lastVideoFrame(firstBytes))], { type: "image/png" }));
+  const lastFrame = {
+    id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null, url: frameUrl,
+    dna: { subject: "the last frame of the previous clip: the video continues from exactly this moment, the same person, clothes, place and light" },
+  };
+  const second = await falVideoGenerator({
+    ...request,
+    references: [lastFrame, ...references.filter((r) => r.media !== "video")],
+    blueprint: {
+      ...request.blueprint,
+      instruction: `${request.blueprint.instruction ?? ""}\n\n${CONTINUATION_NOTE}`.trim(),
+      output: { ...output, duration: plan.rest, ...(size ? { aspectRatio: aspectOf(size.width, size.height) } : {}) },
+    } as GenerationRequest["blueprint"],
+  });
+  const joined = await joinFitted(firstBytes, await fetchBuffer(second.outputUrl), output.duration);
+  const path = `${request.userId}/edits/${randomUUID()}.mp4`;
+  const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, joined, { contentType: "video/mp4" });
+  if (error) throw new Error(`Joined video upload failed: ${error.message}`);
+  const outputUrl = await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60);
+  if (!outputUrl) throw new Error("Joined video link failed.");
+  return {
+    outputUrl,
+    provider: "fal",
+    model: `${first.model} + ${second.model}`,
+    costUsd: first.costUsd != null && second.costUsd != null ? Math.round((first.costUsd + second.costUsd) * 10000) / 10000 : first.costUsd,
+    ...(second.fallbackFrom?.length ? { fallbackFrom: second.fallbackFrom } : {}),
+  };
 }
 
 /** The person dressed in the outfit photos, as one picture in their place (unchanged when it can't be made). */

@@ -20,6 +20,7 @@ import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { missingReferenceMessage, type FailureReference } from "@/lib/remix/failureRules";
 import { glitchCorrection, planCorrection } from "@/lib/remix/correction";
 import { editRetryElements, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
+import { modelReferences } from "@/lib/remix/sheetRules";
 import { maybeRunOutputRetention } from "@/lib/remix/retention";
 import { autoShapes, autoStills } from "@/lib/remix/variants";
 import { rememberOutcome } from "@/lib/remix/agentMemory";
@@ -130,8 +131,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
       .eq("project_id", job.project_id)
       .order("position", { ascending: true });
     if (refsError) throw new Error(refsError.message);
+    // An element with a sheet is sent as its sheet and first picture (sheetRules.ts).
     const references = await Promise.all(
-      (refs || []).map(async (r) => ({
+      modelReferences(refs || []).map(async (r) => ({
         id: r.id,
         role: r.role,
         position: r.position,

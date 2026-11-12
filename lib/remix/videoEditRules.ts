@@ -6,6 +6,7 @@
 
 import { SPEECH_LABEL, SUBJECT_ELEMENTS } from "./checkRules.ts";
 import { autoVideoLength } from "./autoOutput.ts";
+import { isSheet, nameKey } from "./sheetRules.ts";
 
 export const VIDEO_EDIT_ENDPOINT = "kling/v4/video-to-video/edit";
 /** The edit model's limits on the source clip. */
@@ -50,6 +51,40 @@ export function editSource<R extends Ref>(
   const holds = autoVideoLength(seconds, LENGTHS);
   if (wantedSeconds && holds && wantedSeconds > holds) return null;
   return video;
+}
+
+/**
+ * The creator's clip is shorter than the video asked for (Charles 2026-11-12: "Build a video directly
+ * from the reference video, which it did very well at first, and be able to switch over to elements
+ * when needed while keeping utmost consistency"): the clip is edited for its own length, then the rest
+ * is made from the elements, starting from the edit's last frame. Not for a speaking video (the voice
+ * would not match the clip's mouth) or when new sound was asked for. `rest` is a length the models make
+ * (5, 10, 15…); the joined video is cut to the length asked for.
+ */
+export function extendPlan<R extends Ref>(
+  refs: readonly R[],
+  wantedSeconds: number | null | undefined,
+  speaks: boolean,
+  sound?: "original" | "new" | null,
+): { clip: R; rest: number } | null {
+  if (!wantedSeconds || speaks || sound === "new") return null;
+  const video = [...refs].sort((a, b) => a.position - b.position).find((r) => r.media === "video");
+  const seconds = video?.durationSeconds ?? 0;
+  if (!video || seconds < EDIT_MIN_SECONDS || seconds >= wantedSeconds) return null;
+  const missing = wantedSeconds - seconds;
+  if (missing < 1.5) return null;
+  return { clip: video, rest: Math.min(15, Math.ceil(missing / 5) * 5) };
+}
+
+/** What the part made from the elements is told, on top of the brief. */
+export const CONTINUATION_NOTE =
+  "This clip continues a video: the reference marked as the last frame of the previous clip is exactly where it starts. Same person, face, clothes, products, place, light and colour grade; no cut, no change of look.";
+
+/** The nearest offered aspect ratio for a picture size. */
+export function aspectOf(width: number, height: number): string {
+  const options: Array<[string, number]> = [["16:9", 16 / 9], ["4:3", 4 / 3], ["1:1", 1], ["3:4", 3 / 4], ["9:16", 9 / 16]];
+  const r = width / Math.max(1, height);
+  return options.reduce((best, o) => (Math.abs(o[1] - r) < Math.abs(best[1] - r) ? o : best))[0];
 }
 
 /** True when the plan has lines for someone to say (written by the agent or the creator). */
@@ -99,15 +134,20 @@ export function dressCast<R extends Ref>(refs: readonly R[]): { person: R | null
   const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
   const outfits = images.filter((r) => r.role === "clothing");
   if (!outfits.length) return null;
-  const person = images.find((r) => r.role === "character") ?? null;
+  const person = images.find((r) => r.role === "character" && !isSheet(r)) ?? null;
   const clip = person ? null : refs.filter((r) => r.media === "video").sort((a, b) => a.position - b.position)[0] ?? null;
   return person || clip ? { person, clip, outfits } : null;
 }
 
 /** The references a new video is made from once the person is dressed: the dressed picture in place of the person and the outfits. */
 export function withDressedPerson<R extends Ref & { id: string; dna?: unknown }>(refs: readonly R[], cast: { person: R | null; outfits: R[] }, dressedUrl: string): R[] {
-  const dressed = cast.person ? { ...cast.person, url: dressedUrl } : { ...cast.outfits[0], id: `${cast.outfits[0].id}-dressed`, role: "character", url: dressedUrl, dna: {} };
-  return [...refs.filter((r) => r !== cast.person && !cast.outfits.includes(r)), dressed].sort((a, b) => a.position - b.position);
+  // The photo now shows the new clothes: its old description (which names the old clothes) is dropped, the identity kept.
+  const identity = (cast.person?.dna as { name?: string; identity?: unknown } | null | undefined) ?? null;
+  const dna = { ...(identity?.name ? { name: identity.name } : {}), ...(identity?.identity ? { identity: identity.identity } : {}), dressed_in_outfit: true };
+  const dressed = cast.person ? { ...cast.person, url: dressedUrl, dna } : { ...cast.outfits[0], id: `${cast.outfits[0].id}-dressed`, role: "character", url: dressedUrl, dna };
+  // Their sheet showed the old clothes: the dressed picture replaces it too.
+  const oldSheet = (r: R) => !!cast.person && isSheet(r) && r.role === cast.person.role && nameKey((r.dna as { name?: string } | null)?.name) === nameKey(identity?.name);
+  return [...refs.filter((r) => r !== cast.person && !cast.outfits.includes(r) && !oldSheet(r)), dressed].sort((a, b) => a.position - b.position);
 }
 
 export function dressPrompt(outfitCount: number, fromFrame = false): string {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw, Pencil, BookmarkPlus, Film } from "lucide-react";
+import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw, Pencil, BookmarkPlus, Film, LayoutPanelLeft } from "lucide-react";
 import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
@@ -12,8 +12,9 @@ import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
 import { VIDEO_REFERENCE_LIMITS } from "@/lib/remix/blueprintRules";
 import { MAX_SUBJECT_FILES } from "@/lib/remix/savedSubjectRules";
 import { ELEMENT_VIEWS } from "@/lib/remix/elementGenRules";
+import { isSheet } from "@/lib/remix/sheetRules";
 import { ADD_ELEMENTS_EVENT, NEW_CHARACTER_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
-import { OPEN_SHEET_EVENT } from "./CharacterSheet";
+import { CHARACTER_FROM_CLIP_EVENT, OPEN_SHEET_EVENT } from "./CharacterSheet";
 import type { SavedSubject } from "./CastPanel";
 import type { Reference } from "./types";
 
@@ -75,20 +76,33 @@ type Props = { projectId: string; userId: string; references: Reference[]; onCha
 
 export default function ElementsLibrary(props: Props) {
   const [open, setOpen] = useState(false);
+  // A clip whose person becomes a character (from the motion sheet's button).
+  const [clipId, setClipId] = useState<string | null>(null);
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = () => { setClipId(null); setOpen(true); };
+    const fromClip = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (typeof id === "string") { setClipId(id); setOpen(true); }
+    };
     window.addEventListener(OPEN_LIBRARY_EVENT, show);
-    return () => window.removeEventListener(OPEN_LIBRARY_EVENT, show);
+    window.addEventListener(CHARACTER_FROM_CLIP_EVENT, fromClip);
+    return () => {
+      window.removeEventListener(OPEN_LIBRARY_EVENT, show);
+      window.removeEventListener(CHARACTER_FROM_CLIP_EVENT, fromClip);
+    };
   }, []);
   if (!open || typeof document === "undefined") return null;
-  return <LibraryDialog {...props} onClose={() => setOpen(false)} />;
+  return <LibraryDialog key={clipId ?? "library"} {...props} startClipId={clipId} onClose={() => { setOpen(false); setClipId(null); }} />;
 }
 
-function LibraryDialog({ projectId, userId, references, onChange, onClose }: Props & { onClose: () => void }) {
+function LibraryDialog({ projectId, userId, references, onChange, onClose, startClipId = null }: Props & { onClose: () => void; startClipId?: string | null }) {
   const [subjects, setSubjects] = useState<SavedSubject[] | null>(null);
   const [tab, setTab] = useState<"all" | Kind>("all");
   const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState<Kind | "choose" | null>(null);
+  const [creating, setCreating] = useState<Kind | "choose" | null>(startClipId ? "character" : null);
+  // The clip a new character is taken from (Charles 2026-11-12: "generate all the character angles from the clip").
+  const [fromClip, setFromClip] = useState<string | null>(startClipId);
+  const clipRef = creating === "character" && fromClip ? references.find((r) => r.id === fromClip && r.media_type === "video") ?? null : null;
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
 
@@ -160,12 +174,12 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
       >
         <header className="flex items-center gap-3 px-5 h-14 flex-shrink-0 border-b border-white/[0.06]">
           {creating && (
-            <button type="button" onClick={() => setCreating(creating === "choose" ? null : "choose")} aria-label="Back" className="p-1 -ml-1 text-gray-400 hover:text-white">
+            <button type="button" onClick={() => { setCreating(creating === "choose" || clipRef ? null : "choose"); setFromClip(null); }} aria-label="Back" className="p-1 -ml-1 text-gray-400 hover:text-white">
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
           <h2 id="library-title" className="text-[15px] font-medium text-white">
-            {creating === "choose" ? "Create new" : creating ? `New ${KINDS[creating].label.toLowerCase()}` : "Elements & Characters"}
+            {creating === "choose" ? "Create new" : clipRef ? "Character from clip" : creating ? `New ${KINDS[creating].label.toLowerCase()}` : "Elements & Characters"}
           </h2>
           {!creating && <span className="hidden sm:inline text-[12px] text-gray-400">· saved once, used in every ad, kept the same in every shot</span>}
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto p-1 text-gray-400 hover:text-white">
@@ -177,14 +191,15 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
           <ChooseKind onPick={setCreating} />
         ) : creating ? (
           <CreateElement
-            key={creating}
+            key={`${creating}-${clipRef?.id ?? ""}`}
             kind={creating}
+            fromClip={clipRef}
             projectId={projectId}
             userId={userId}
             references={references}
             room={room}
             onChange={onChange}
-            onDone={() => { setCreating(null); setTab("all"); load(); window.dispatchEvent(new Event("kaizora:cast-changed")); }}
+            onDone={() => { setCreating(null); setFromClip(null); setTab("all"); load(); window.dispatchEvent(new Event("kaizora:cast-changed")); }}
           />
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
@@ -243,7 +258,7 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
                   <li key={`clip-${clip.id}`}>
                     <button
                       type="button"
-                      onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: clip.id }))}
+                      onClick={() => { setFromClip(clip.id); setCreating("character"); }}
                       className="group relative flex w-full aspect-[3/4] flex-col justify-end overflow-hidden rounded-xl border border-dashed border-white/15 bg-black text-left hover:border-rose-400/60 transition-colors duration-200"
                     >
                       {clip.preview_url && <video src={clip.preview_url} muted preload="metadata" className="absolute inset-0 w-full h-full object-cover opacity-60" />}
@@ -281,7 +296,8 @@ function LibraryDialog({ projectId, userId, references, onChange, onClose }: Pro
                           type="button"
                           onClick={() => setConfirming(s.id)}
                           aria-label={`Delete ${s.name} from your library`}
-                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/70 text-gray-300 hover:text-red-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                          title="Delete from your library"
+                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/70 text-gray-200 hover:text-red-400 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -391,6 +407,34 @@ function InThisAd({ references }: { references: Reference[] }) {
  */
 function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind; projectId: string; references: Reference[]; onSaved: () => void }) {
   const [saving, setSaving] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [sheeting, setSheeting] = useState<string | null>(null);
+  const [price, setPrice] = useState<number | null>(null);
+  useEffect(() => {
+    remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/elements`).then((r) => setPrice(r.credits)).catch(() => setPrice(null));
+  }, [projectId]);
+  const sheetKind = kind === "character" || kind === "clothing";
+  // The outfits in this ad, by name: what a character can be put in (Charles 2026-11-12: "dictate which character and what they're supposed to be wearing").
+  const outfits = useMemo(
+    () => [...new Set(references.filter((r) => r.role === "clothing").map((r) => ((r.dna as { name?: string } | null)?.name ?? "").trim()).filter(Boolean))],
+    [references],
+  );
+
+  /** The element's sheet, a character optionally in an outfit; replaces its old sheet. */
+  async function makeSheet(name: string, wears?: string | null) {
+    setSheeting(name);
+    try {
+      await remixFetch(`/api/remix/projects/${projectId}/sheets`, { body: { kind, name, ...(kind === "character" ? { wears: wears || null } : {}) } });
+      window.dispatchEvent(new Event("credits-updated"));
+      showGlobalToast("success", wears ? `${name} is now wearing ${wears}.` : `${name}'s sheet is ready.`);
+      onSaved();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "The sheet could not be made.");
+    } finally {
+      setSheeting(null);
+    }
+  }
   const groups = useMemo(() => {
     const map = new Map<string, Reference[]>();
     for (const r of references) {
@@ -409,13 +453,29 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
     const name = ((first.dna as { name?: string } | null)?.name ?? "").trim() || `${spec.label} ${references.filter((r) => r.role === kind).indexOf(first) + 1}`;
     setSaving(first.id);
     try {
-      await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: group.map((r) => r.id), name, kind } });
+      const ordered = [...group.filter((r) => isSheet(r as never)), ...group.filter((r) => !isSheet(r as never))];
+      await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: ordered.map((r) => r.id), name, kind } });
       showGlobalToast("success", `${name} is saved to your library.`);
       onSaved();
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not save it to your library.");
     } finally {
       setSaving(null);
+    }
+  }
+
+  /** Takes every picture of this element out of the ad (the library keeps its own copy). */
+  async function removeFromAd(group: Reference[]) {
+    setRemoving(group[0].id);
+    try {
+      for (const r of group) await remixFetch(`/api/remix/projects/${projectId}/references/${r.id}`, { method: "DELETE" });
+      showGlobalToast("success", "Removed from this ad.");
+      setAsking(null);
+      onSaved();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "Could not remove it.");
+    } finally {
+      setRemoving(null);
     }
   }
 
@@ -427,8 +487,13 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
       ) : (
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {groups.map((group) => {
-            const first = group[0];
+            const sheet = group.find((r) => isSheet(r as never)) ?? null;
+            const pictures = group.filter((r) => r !== sheet);
+            const first = pictures[0] ?? group[0];
+            const shown = sheet ?? first;
             const dna = first.dna as { name?: string; subject?: string } | null;
+            const name = (dna?.name ?? "").trim();
+            const wearing = ((sheet?.dna as { wears?: string } | null)?.wears ?? "").trim();
             return (
               <li key={first.id} className="group">
                 <button
@@ -437,16 +502,16 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
                   title={dna?.subject || undefined}
                   className="relative block w-full aspect-[3/4] overflow-hidden rounded-xl bg-[#1a1a1d] border border-white/[0.06] group-hover:border-white/20 transition-colors duration-200"
                 >
-                  {first.preview_url ? (
+                  {shown.preview_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={first.preview_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    <img src={shown.preview_url} alt="" className={`absolute inset-0 w-full h-full object-cover ${sheet ? "object-top" : ""}`} />
                   ) : (
                     <span className="absolute inset-0 grid place-items-center text-gray-400"><Icon className="w-8 h-8" aria-hidden /></span>
                   )}
                   <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 to-transparent" aria-hidden />
                   <span className="absolute inset-x-0 bottom-0 p-2.5 text-left">
                     <span className="block text-[13px] font-medium text-white truncate">{dna?.name || spec.label}</span>
-                    <span className="flex items-center gap-1 text-[11px] text-gray-300"><Icon className="w-3 h-3" aria-hidden /> {group.length} picture{group.length === 1 ? "" : "s"} · in this ad</span>
+                    <span className="flex items-center gap-1 text-[11px] text-gray-300"><Icon className="w-3 h-3" aria-hidden /> {pictures.length} picture{pictures.length === 1 ? "" : "s"}{sheet ? " + sheet" : ""} · in this ad</span>
                   </span>
                 </button>
                 <div className="mt-2 flex gap-1.5">
@@ -467,7 +532,64 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
                   >
                     {saving === first.id ? <Dots /> : <BookmarkPlus className="w-3.5 h-3.5" aria-hidden />}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setAsking(first.id)}
+                    disabled={removing !== null}
+                    aria-label={`Remove ${dna?.name || spec.label} from this ad`}
+                    title="Remove from this ad"
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-white/10 text-gray-200 hover:text-red-300 hover:border-red-400/40 disabled:opacity-40"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                  </button>
                 </div>
+                {sheetKind && (
+                  name ? (
+                    <div className="mt-1.5 space-y-1.5">
+                      {kind === "character" && outfits.length > 0 && (
+                        <label className="flex items-center gap-1.5 text-[11px] text-gray-300">
+                          <Shirt className="w-3.5 h-3.5 flex-shrink-0 text-gray-400" aria-hidden />
+                          <span className="flex-shrink-0">Wearing</span>
+                          <select
+                            value={wearing}
+                            onChange={(e) => void makeSheet(name, e.target.value || null)}
+                            disabled={sheeting !== null}
+                            aria-label={`What ${name} wears`}
+                            className="min-w-0 flex-1 h-7 rounded-md bg-[#1a1a1d] border border-white/10 px-1.5 text-[11px] text-white disabled:opacity-50"
+                          >
+                            <option value="">Own clothes</option>
+                            {outfits.map((o) => <option key={o} value={o}>{o}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {sheeting === name ? (
+                        <p className="flex items-center gap-1.5 text-[11px] text-gray-300" role="status"><Dots /> Making the sheet…</p>
+                      ) : !sheet ? (
+                        <button
+                          type="button"
+                          onClick={() => void makeSheet(name, null)}
+                          disabled={sheeting !== null}
+                          className="flex w-full items-center justify-center gap-1.5 h-7 rounded-lg border border-white/10 text-[11px] text-gray-200 hover:text-white hover:border-white/25 disabled:opacity-40"
+                        >
+                          <LayoutPanelLeft className="w-3.5 h-3.5" aria-hidden /> Make sheet{price ? ` · ${price} cr` : ""}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-gray-400">Name it (Edit) to make its sheet.</p>
+                  )
+                )}
+                {asking === first.id && (
+                  <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-black/60 px-2 py-1.5">
+                    <span className="text-[11px] text-white">Remove {group.length} picture{group.length === 1 ? "" : "s"}?</span>
+                    <span className="flex gap-1">
+                      <button type="button" onClick={() => void removeFromAd(group)} disabled={removing !== null} className="h-6 px-2 rounded bg-red-600 text-[11px] text-white disabled:opacity-50">
+                        {removing === first.id ? <Dots /> : "Remove"}
+                      </button>
+                      <button type="button" onClick={() => setAsking(null)} className="h-6 px-2 rounded text-[11px] text-gray-300 hover:text-white">Keep</button>
+                    </span>
+                  </div>
+                )}
               </li>
             );
           })}
@@ -513,8 +635,8 @@ type Slot = { file: File; url: string } | null;
  * the agent reads every photo and the result is saved to the library (and is
  * already in this ad).
  */
-function CreateElement({ kind, projectId, userId, references, room, onChange, onDone }: {
-  kind: Kind; projectId: string; userId: string; references: Reference[]; room: number;
+function CreateElement({ kind, projectId, userId, references, room, onChange, onDone, fromClip = null }: {
+  kind: Kind; projectId: string; userId: string; references: Reference[]; room: number; fromClip?: Reference | null;
   onChange: () => Promise<void> | void; onDone: () => void;
 }) {
   const spec = KINDS[kind];
@@ -527,12 +649,18 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
   });
   // Charles 2026-11-10: "Should be generate or upload."
   const [mode, setMode] = useState<"generate" | "upload">("generate");
-  const [description, setDescription] = useState("");
+  // From a clip: who to take is optional; the clip's own description is the starting point.
+  const [description, setDescription] = useState(() => (fromClip ? String((fromClip.dna as { subject?: string } | null)?.subject ?? "").slice(0, 500) : ""));
+  const desc = () => (fromClip && description.trim().length < 5 ? "the main person in this clip" : description.trim());
+  // Where the first picture comes from: the clip's frames, or the description.
+  const firstFrom = fromClip ? { fromVideoReferenceId: fromClip.id } : {};
   const [price, setPrice] = useState<number | null>(null);
   useEffect(() => {
     remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/elements`).then((r) => setPrice(r.credits)).catch(() => setPrice(null));
   }, [projectId]);
-  const [phase, setPhase] = useState<"edit" | "generating" | "uploading" | "reading" | "review" | "saving">("edit");
+  const [phase, setPhase] = useState<"edit" | "generating" | "uploading" | "reading" | "review" | "sheet" | "saving">("edit");
+  // Characters and outfits get a sheet: every view in one picture (Charles 2026-11-12).
+  const sheetKind = kind === "character" || kind === "clothing";
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   // Which angle each generated picture shows, and the one being redone or removed.
   const [viewOf, setViewOf] = useState<Record<string, number>>({});
@@ -545,7 +673,9 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
 
   const filled = slots.filter(Boolean) as NonNullable<Slot>[];
   const canCreate = phase === "edit" && filled.length > 0 && name.trim().length > 0 && rights && filled.length <= room;
-  const canGenerate = phase === "edit" && description.trim().length >= 5 && name.trim().length > 0 && slotCount <= room;
+  const canGenerate = phase === "edit" && (fromClip !== null || description.trim().length >= 5) && name.trim().length > 0 && slotCount <= room;
+  // A video uses up to 9 pictures; say plainly when this one would take the ad over.
+  const picturesAfter = references.filter((r) => r.media_type === "image").length + slotCount;
 
   /** The first picture from the description, then every other angle from that picture, one by one. */
   async function generate() {
@@ -555,7 +685,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
     for (let view = 0; view < slotCount; view++) {
       try {
         const res = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/elements`, {
-          body: { kind, description: description.trim(), view, ...(ids[0] ? { fromReferenceId: ids[0] } : {}) },
+          body: { kind, description: desc(), view, ...(ids[0] ? { fromReferenceId: ids[0] } : firstFrom) },
         });
         if (!res.reference?.id) throw new Error("The picture could not be made.");
         ids.push(res.reference.id);
@@ -582,7 +712,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       const view = viewOf[id] ?? 0;
       const source = createdIds.find((x) => x !== id) ?? (view > 0 ? id : undefined);
       const res = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/elements`, {
-        body: { kind, description: description.trim(), view, ...(source ? { fromReferenceId: source } : {}) },
+        body: { kind, description: desc(), view, ...(source ? { fromReferenceId: source } : view === 0 ? firstFrom : {}) },
       });
       const made = res.reference?.id;
       if (!made) throw new Error("The picture could not be made.");
@@ -671,7 +801,21 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
             method: "PATCH", body: { dna: { ...(r.dna ?? {}), name: name.trim(), edited_by_creator: true } },
           });
         }
-        await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: createdIds, name: name.trim(), kind } });
+        let sheetId: string | null = null;
+        if (sheetKind) {
+          setPhase("sheet");
+          try {
+            const made = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/sheets`, { body: { kind, name: name.trim() } });
+            sheetId = made.reference?.id ?? null;
+            window.dispatchEvent(new Event("credits-updated"));
+            await onChange();
+          } catch (err) {
+            showGlobalToast("error", `The sheet could not be made (${err instanceof Error ? err.message : "error"}). ${name.trim()} is saved without it; make it later from the card.`);
+          }
+          setPhase("saving");
+        }
+        // The sheet leads, so it is the library card's picture.
+        await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: sheetId ? [sheetId, ...createdIds] : createdIds, name: name.trim(), kind } });
         await onChange();
         showGlobalToast("success", `${name.trim()} is saved to your library and in this ad.`);
         onDone();
@@ -682,7 +826,10 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
     }
   }
   useEffect(() => {
-    if (allRead) void saveAll();
+    if (!allRead) return;
+    // Next tick, not inside the effect itself (saveAll sets state); saved.current stops a second run.
+    const t = setTimeout(() => void saveAll(), 0);
+    return () => clearTimeout(t);
   }, [allRead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase !== "edit") {
@@ -690,7 +837,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       <div className="flex-1 min-h-0 overflow-y-auto p-5" data-lenis-prevent>
         <div className="mx-auto max-w-2xl space-y-4">
           <p className="flex items-center gap-2 text-[14px] text-white">
-            {phase !== "review" && <Dots />} {phase === "review" ? `Check ${name.trim()}: redo or remove any picture, then save.` : phase === "generating" ? `Making ${name.trim()}: picture ${Math.min(createdIds.length + 1, slotCount)} of ${slotCount}…` : phase === "uploading" ? "Uploading your photos…" : phase === "reading" ? `The agent is studying ${name.trim()}…` : "Saving to your library…"}
+            {phase !== "review" && <Dots />} {phase === "review" ? `Check ${name.trim()}: redo or remove any picture, then save.` : phase === "generating" ? `Making ${name.trim()}: picture ${Math.min(createdIds.length + 1, slotCount)} of ${slotCount}…` : phase === "uploading" ? "Uploading your photos…" : phase === "reading" ? `The agent is studying ${name.trim()}…` : phase === "sheet" ? `Making ${name.trim()}'s sheet: every angle in one picture…` : "Saving to your library…"}
           </p>
           <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {(mode === "upload" ? filled.map((s) => s.url) : spec.slots.slice(0, phase === "generating" ? slotCount : createdIds.length).map((_, i) => mine[i]?.preview_url ?? null)).map((src, i) => {
@@ -778,7 +925,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="px-5 pt-4">
+      {!fromClip && <div className="px-5 pt-4">
         <div role="tablist" aria-label="Generate or upload" className="inline-flex rounded-xl border border-white/10 bg-[#1a1a1d] p-1">
           {([["generate", "Generate", Sparkles], ["upload", "Upload", Upload]] as const).map(([m, text, Icon]) => (
             <button
@@ -793,20 +940,28 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
             </button>
           ))}
         </div>
-      </div>
+      </div>}
       {mode === "generate" ? (
         <>
           <div className="flex-1 min-h-0 overflow-y-auto p-5" data-lenis-prevent>
             <div className="grid lg:grid-cols-[1fr_260px] gap-6">
               <div className="space-y-4">
+                {fromClip && (
+                  <div className="flex items-start gap-4">
+                    {fromClip.preview_url && (
+                      <video src={fromClip.preview_url} muted controls loop playsInline preload="metadata" className="w-32 aspect-[3/4] flex-shrink-0 rounded-xl bg-black object-cover" />
+                    )}
+                    <p className="text-[13px] leading-relaxed text-gray-200">Kaizora takes the person from this clip and makes every angle of them, so they look the same in every shot. If the clip has more than one person, say which one below.</p>
+                  </div>
+                )}
                 <label className="block space-y-1.5">
-                  <span className="text-[13px] text-white">Describe the {spec.label.toLowerCase()}</span>
+                  <span className="text-[13px] text-white">{fromClip ? <>Who to take from the clip <span className="text-gray-400">(optional)</span></> : `Describe the ${spec.label.toLowerCase()}`}</span>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value.slice(0, 500))}
                     rows={4}
-                    autoFocus
-                    placeholder={spec.describe}
+                    autoFocus={!fromClip}
+                    placeholder={fromClip ? "e.g. the woman in the black jacket" : spec.describe}
                     className="w-full resize-none rounded-lg bg-[#1a1a1d] border border-white/10 focus:border-white/25 px-3 py-2.5 text-[13px] text-white placeholder:text-gray-400 focus:outline-none"
                   />
                 </label>
@@ -824,23 +979,26 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
                     ))}
                   </ul>
                 </div>
-                {kind === "character" && <p className="text-[11px] text-gray-400">Always an original person, never a real or famous one.</p>}
+                {kind === "character" && !fromClip && <p className="text-[11px] text-gray-400">Always an original person, never a real or famous one.</p>}
               </div>
               <div className="space-y-4">
                 {nameField}
                 {slotCount > room && <p className="text-[12px] text-red-400">This ad has room for {Math.max(room, 0)} more picture{room === 1 ? "" : "s"}.</p>}
+                {slotCount <= room && picturesAfter > VIDEO_REFERENCE_LIMITS.images && (
+                  <p className="text-[12px] text-amber-200">This ad will have {picturesAfter} pictures. A video uses up to {VIDEO_REFERENCE_LIMITS.images}, so remove {picturesAfter - VIDEO_REFERENCE_LIMITS.images} before making a video (pictures are fine).</p>
+                )}
               </div>
             </div>
           </div>
           <footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06]">
-            <span className="text-[12px] text-gray-400">{slotCount} pictures{price !== null ? ` · ${slotCount * price} credits` : ""} · saved to your library and added to this ad</span>
+            <span className="text-[12px] text-gray-400">{slotCount} pictures{sheetKind ? " + a sheet" : ""}{price !== null ? ` · ${(slotCount + (sheetKind ? 1 : 0)) * price} credits` : ""} · saved to your library and added to this ad</span>
             <button
               type="button"
               onClick={() => void generate()}
               disabled={!canGenerate}
               className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
             >
-              <Sparkles className="w-3.5 h-3.5" aria-hidden /> Generate {spec.label.toLowerCase()}
+              <Sparkles className="w-3.5 h-3.5" aria-hidden /> {fromClip ? "Make character from clip" : `Generate ${spec.label.toLowerCase()}`}
             </button>
           </footer>
         </>
@@ -908,7 +1066,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
         </div>
       </div>
       <footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06]">
-        <span className="text-[12px] text-gray-400">{filled.length}/{slotCount} photos · saved to your library and added to this ad</span>
+        <span className="text-[12px] text-gray-400">{filled.length}/{slotCount} photos{sheetKind ? ` + a sheet${price !== null ? ` (${price} credits)` : ""}` : ""} · saved to your library and added to this ad</span>
         <button
           type="button"
           onClick={() => void create()}

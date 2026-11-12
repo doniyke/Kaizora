@@ -3,6 +3,7 @@
 // deterministically (no LLM), so it is exact, testable and free; the
 // generation step later turns it into a model prompt. Pure — no server imports.
 
+import { modelReferences } from "./sheetRules.ts";
 import { z } from "zod";
 import { LENGTH_TOLERANCE_SECONDS, roleFitsMedia } from "./projectRules.ts";
 import { PRESET_IDS, getPreset, presetConflicts } from "./presets.ts";
@@ -443,11 +444,14 @@ export function detectConflicts(input: BlueprintInput, refs: BlueprintReference[
   }
   if (input.output.type === "video") {
     const L = VIDEO_REFERENCE_LIMITS;
-    if (imageRefs.length > L.images || videoRefs.length > L.videos || audioRefs.length > L.audios || refs.length > L.total) {
+    // Counted as the model gets them: an element with a sheet takes its sheet and first picture only.
+    const sent = modelReferences(refs);
+    const sentImages = sent.filter((r) => r.media_type === "image").length;
+    if (sentImages > L.images || videoRefs.length > L.videos || audioRefs.length > L.audios || sent.length > L.total) {
       conflicts.push({
         code: "too_many_video_references",
         severity: "blocking",
-        message: videoLimitMessage({ images: imageRefs.length, videos: videoRefs.length, audios: audioRefs.length, total: refs.length }),
+        message: videoLimitMessage({ images: sentImages, videos: videoRefs.length, audios: audioRefs.length, total: sent.length }),
       });
     }
     if (audioRefs.length > 0) {

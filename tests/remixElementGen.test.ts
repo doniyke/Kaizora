@@ -86,6 +86,9 @@ test("a character can be pulled from a reference video (Charles 2026-11-11)", ()
   assert.match(gen, /clip\.media_type !== "video"\) throw new ProjectError\(404/);
   assert.ok(gen.indexOf("reserveCredits(") < gen.indexOf("extractVideoFrames(clipBytes"), "credits are held before the work, refunded on failure");
   const sheet = read("../app/remix/studio/[projectId]/CharacterSheet.tsx");
-  assert.match(sheet, /Make character sheet from this clip/);
-  assert.match(sheet, /fromVideoReferenceId: ref\.id/);
+  assert.match(sheet, /Make character from this clip/);
+  assert.match(sheet, /new CustomEvent\(CHARACTER_FROM_CLIP_EVENT, \{ detail: ref\.id \}\)/, "opens the full character builder");
+  const lib = read("../app/remix/studio/[projectId]/ElementsLibrary.tsx");
+  assert.match(lib, /const firstFrom = fromClip \? \{ fromVideoReferenceId: fromClip\.id \} : \{\};/);
+  assert.match(lib, /\.\.\.\(ids\[0\] \? \{ fromReferenceId: ids\[0\] \} : firstFrom\)/, "the first angle from the clip, the rest from it");
 });

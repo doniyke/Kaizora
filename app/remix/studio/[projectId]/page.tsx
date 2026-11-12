@@ -21,7 +21,7 @@ import ElementsLibrary from "./ElementsLibrary";
 import VaultPicker, { OPEN_VAULT_EVENT } from "./VaultPicker";
 import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from "@/lib/remix/qualityRules";
 import NarrationBar from "./NarrationBar";
-import AgentChat, { AGENT_ASK_EVENT } from "./AgentChat";
+import AgentChat, { AGENT_ASK_EVENT, AGENT_HIDE_EVENT } from "./AgentChat";
 import { HAND_OFF_AUTO_FIX } from "@/lib/remix/agentChatRules";
 import AgentPrompt, { type Prefs } from "./AgentPrompt";
 import CharacterSheet from "./CharacterSheet";
@@ -575,7 +575,12 @@ function RemixCanvasPage() {
 
         <section aria-label="Canvas" className="order-first lg:order-none relative lg:min-h-0 lg:overflow-hidden flex flex-col">
           {/* Room under the floating bar, and beside the versions column, so nothing hides behind them. */}
-          <div className={`lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pb-40 ${versions.length ? "lg:pl-24" : ""}`} data-lenis-prevent>
+          {/* A click on the canvas folds the agent's thread away, so the result is never stuck behind it. */}
+          <div
+            className={`lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pb-40 ${versions.length ? "lg:pl-24" : ""}`}
+            data-lenis-prevent
+            onPointerDown={() => window.dispatchEvent(new Event(AGENT_HIDE_EVENT))}
+          >
           <CanvasView
             projectId={projectId}
             versions={flattenVersions(versions)}
