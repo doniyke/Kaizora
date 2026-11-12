@@ -268,3 +268,13 @@ export function editRetryElements(weak: readonly string[]): string[] {
 export function editCostUsd(seconds: number, resolution: "720p" | "1080p"): number {
   return Math.round(seconds * 2 * EDIT_USD_PER_SECOND[resolution] * 10000) / 10000;
 }
+
+/** About how many minutes the clip edit takes, so a long edit is not taken for a stuck one. */
+export function expectedEditMinutes(seconds: number): number {
+  return Math.max(2, Math.round(1.5 + 0.38 * Math.max(0, seconds)));
+}
+
+/** What the progress card says while a clip is edited. */
+export function editingDetail(seconds: number): string {
+  return `Editing every frame of your ${Math.round(seconds)} s clip: usually about ${expectedEditMinutes(seconds)} min`;
+}
