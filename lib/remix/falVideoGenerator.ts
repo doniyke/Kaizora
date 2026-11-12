@@ -29,7 +29,7 @@ import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/
 import { SPEECH_LABEL } from "@/lib/remix/checkRules";
 import { shouldUseStudioVoice, wantsSpeech } from "@/lib/remix/voiceRules";
 import { makeStudioVoice } from "@/lib/remix/studioVoice";
-import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, aspectOf, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
+import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, asksForNewClothes, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -467,6 +467,8 @@ async function editVideo(
   // If that picture can't be made, both photos go in as before.
   let planRefs = references;
   const faceOf = new Map<string, string>();
+  // Pictures of the character in the clip's own clothes: their photo (other clothes) is never sent with them.
+  const inClipClothes = new Set<string>();
   const dress = dressSource(references);
   if (dress) {
     try {
@@ -484,6 +486,28 @@ async function editVideo(
     } catch (error) {
       console.warn("[remix/video] character could not be dressed first:", error instanceof Error ? error.message : error);
     }
+  } else {
+    // Only the person changes (Charles 2026-11-12: "it changed the character and clothing"): the
+    // character is first put in the clothes of the clip's person, then that picture goes in.
+    const character = references.filter((r) => r.media === "image" && r.role === "character").sort((a, b) => a.position - b.position)[0];
+    if (character && !asksForNewClothes(bp.instruction ?? "", bp.modify ?? {})) {
+      try {
+        const [frame] = await extractVideoFrames(await fetchBuffer(source.url), [0.3]);
+        const frameUrl = await fal.storage.upload(new Blob([new Uint8Array(frame)], { type: "image/png" }));
+        const res = await fal.subscribe(DRESS_MODEL, {
+          input: { prompt: keepClipClothesPrompt(), image_urls: [character.url, frameUrl], aspect_ratio: "9:16", num_images: 1 } as never,
+          logs: false,
+        });
+        const dressedUrl = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+        if (!dressedUrl) throw new Error("no picture");
+        void logFalUsage(DRESS_MODEL, { user_id: request.userId, feature: "remix_project_video", units: 1 });
+        faceOf.set(dressedUrl, character.url);
+        inClipClothes.add(dressedUrl);
+        planRefs = references.map((r) => (r === character ? { ...r, url: dressedUrl } : r));
+      } catch (error) {
+        console.warn("[remix/video] character could not be put in the clip's clothes first:", error instanceof Error ? error.message : error);
+      }
+    }
   }
   const plan = buildEditPlan(
     { instruction: bp.instruction ?? "", change: bp.modify ?? {}, keep: Object.keys(bp.preserve ?? {}), output: bp.output },
@@ -498,10 +522,14 @@ async function editVideo(
   const elements = await Promise.all(
     plan.elements.map(async (url) => {
       if (!plan.people.includes(url)) return { frontal_image_url: url, reference_image_urls: [url] };
-      // The face comes from the creator's own photo, not from the dressed picture.
-      const face = await fetchBuffer(faceOf.get(url) ?? url).then((b) => faceCloseUp(b, "remix_project_video")).catch(() => null);
+      // The face comes from the creator's own photo, not from the dressed picture (in the clip's clothes:
+      // from that picture, since a close-up of the photo can carry its clothes, e.g. a hood).
+      const face = await fetchBuffer(inClipClothes.has(url) ? url : faceOf.get(url) ?? url).then((b) => faceCloseUp(b, "remix_project_video")).catch(() => null);
       if (!face) return { frontal_image_url: url, reference_image_urls: [url] };
       const faceUrl = await fal.storage.upload(new Blob([new Uint8Array(face)], { type: "image/png" }));
+      // Only the person changes: their face alone, so their photo's clothes aren't copied in.
+      if (plan.faceOnly) return { frontal_image_url: faceUrl, reference_image_urls: [faceUrl] };
+      if (inClipClothes.has(url)) return { frontal_image_url: faceUrl, reference_image_urls: [url, faceUrl] };
       return { frontal_image_url: faceUrl, reference_image_urls: faceOf.has(url) ? [url, faceOf.get(url)!, faceUrl] : [url, faceUrl] };
     }),
   );

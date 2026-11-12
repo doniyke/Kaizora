@@ -98,6 +98,8 @@ export type EditPlan = {
   elements: string[];
   /** Which of those elements are people (they also get a face close-up). */
   people: string[];
+  /** Only the person changes: people are sent as their face alone, so the clip's clothes stay. */
+  faceOnly?: boolean;
   /** Style or place photos, as plain references. */
   imageUrls: string[];
   /** How long the result is: the source's length, at most the plan's length. */
@@ -123,6 +125,20 @@ export function dressSource<R extends Ref>(refs: readonly R[]): { character: R; 
   const character = images.find((r) => r.role === "character");
   const outfits = images.filter((r) => r.role === "clothing");
   return character && outfits.length ? { character, outfits } : null;
+}
+
+/**
+ * Only the person changes in an edit: the character, in the clothes the clip's person wears, made first
+ * as one picture (image 1 the character, image 2 a frame of the clip). Sending just their face still let
+ * their photo's clothes through (live test 2026-11-12: a yellow hood became a yellow hoodie).
+ */
+export function keepClipClothesPrompt(): string {
+  return [
+    "Image 1 is the person. Show this exact same person, with an identical face, hair, skin tone, age and build,",
+    "wearing exactly the clothes worn by the main person in image 2 (a frame from a video): the same garments, colours, prints, logos and fit.",
+    "Take only the clothes from image 2, never that person's face or hair; nothing of image 1's clothes.",
+    "Full body, standing, facing the camera, the face clearly visible and sharp, plain light grey studio background, soft even light.",
+  ].join(" ");
 }
 
 /**
@@ -166,6 +182,17 @@ export function dressPrompt(outfitCount: number, fromFrame = false): string {
  * What the edit model is told: change only what was asked, keep the rest of
  * @Video1 identical. Each photo is named so the instruction can point at it.
  */
+/**
+ * The request asks for different clothes (Charles 2026-11-12: "I asked the agent to change the
+ * character but it changed the character and clothing"): an outfit to change, or words like
+ * "change her jacket", "wearing a red dress", "new outfit". "Keep her clothes" is not a change.
+ */
+export function asksForNewClothes(instruction: string, change: Record<string, string> = {}): boolean {
+  if (Object.entries(change).some(([k, v]) => /cloth|outfit|wardrobe|costume/i.test(k) && v.trim())) return true;
+  const t = instruction.replace(/\b(keep|same|original|own|unchanged|identical)\b[^.;,]{0,40}\b(cloth\w*|outfit|wardrobe|jacket|shirt|uniform)\b/gi, " ");
+  return /\b(change|swap|replace|switch|new|different|another)\b[^.;,]{0,30}\b(cloth\w*|outfit|wardrobe|costume|jacket|shirt|top|dress|uniform|hoodie|t-shirt)\b|\b(wearing|wears|dressed in|put (?:her|him|them) in)\b/i.test(t);
+}
+
 export function buildEditPlan(
   input: { instruction: string; change: Record<string, string>; keep: string[]; output: { duration: number; resolution: string } },
   refs: readonly Ref[],
@@ -178,6 +205,8 @@ export function buildEditPlan(
   const imageRefs = images.filter((r) => !elementRefs.includes(r));
   const lead = elementRefs.findIndex((r) => r.role === "character");
   const outfit = elementRefs.some((r) => r.role === "clothing");
+  // Only the person changes: the character is given as a face, and the clip's clothes stay.
+  const faceOnly = lead >= 0 && !outfit && !dressed && !asksForNewClothes(input.instruction, input.change);
   const named = [
     // An outfit photo gives the garments only: the person in the video wears them (Charles 2026-11-12).
     ...elementRefs.map((r, i) =>
@@ -190,6 +219,8 @@ export function buildEditPlan(
         : r.role === "character" && outfit
           // Named as a replacement: with an outfit beside it, "the character to use" left the clip's own person in (live test 2026-11-12).
           ? `@Element${i + 1} is the character: replace the main person in @Video1 with @Element${i + 1} (the same face, hair and skin as @Element${i + 1})`
+        : r.role === "character" && faceOnly
+          ? `@Element${i + 1} is the new person: replace only the face, hair, skin and body of the main person in @Video1 with @Element${i + 1}; they keep wearing exactly the clothes from @Video1, every garment, colour, print and logo unchanged`
           : `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`,
     ),
     ...imageRefs.map((r, i) => `@Image${i + 1} shows the ${r.role === "environment" ? "place" : r.role} to match`),
@@ -197,7 +228,7 @@ export function buildEditPlan(
   const changes = Object.entries(input.change)
     .filter(([, v]) => v.trim())
     .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v.trim()}`);
-  const keep = input.keep.map((k) => k.replace(/_/g, " "));
+  const keep = [...new Set([...input.keep.map((k) => k.replace(/_/g, " ")), ...(faceOnly ? ["clothing"] : [])])];
   const prompt = [
     "Edit @Video1.",
     sentence(input.instruction) || "Apply the changes below.",
@@ -214,6 +245,7 @@ export function buildEditPlan(
     prompt,
     elements: elementRefs.map((r) => r.url),
     people: elementRefs.filter((r) => r.role === "character").map((r) => r.url),
+    faceOnly,
     imageUrls: imageRefs.map((r) => r.url),
     seconds: Math.max(EDIT_MIN_SECONDS, Math.min(sourceSeconds, input.output.duration || sourceSeconds)),
     // Always 1080p: at 720p faces came out slightly smoothed (rated "minor", 90); sharper

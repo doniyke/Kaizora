@@ -43,8 +43,9 @@ test("the edit changes only what was asked and keeps the rest of the original", 
   );
   assert.match(plan.prompt, /^Edit @Video1\. Replace the woman in blue with the person from the photo\./);
   assert.match(plan.prompt, /Change only: location: rooftop at sunset\./);
-  assert.match(plan.prompt, /@Element1 is the character to use; @Image1 shows the style to match\./);
-  assert.match(plan.prompt, /Keep everything else in @Video1 exactly identical: .* and especially the face\./);
+  // Only the person changes (Charles 2026-11-12): the clip's clothes stay.
+  assert.match(plan.prompt, /@Element1 is the new person: replace only the face, hair, skin and body of the main person in @Video1 with @Element1; they keep wearing exactly the clothes from @Video1, every garment, colour, print and logo unchanged; @Image1 shows the style to match\./);
+  assert.match(plan.prompt, /Keep everything else in @Video1 exactly identical: .* and especially the face, clothing\./);
   assert.deepEqual(plan.elements, ["u-character"]);
   assert.deepEqual(plan.imageUrls, ["u-style"]);
   assert.equal(plan.seconds, 15, "never longer than the plan");
@@ -119,4 +120,32 @@ test("sound choice: original keeps the clip (an edit), new makes a new video (Ch
   assert.equal(plan.output.duration, 5);
   const picked = buildPlanInput({ instruction: "swap the jacket" }, { refs, offeredLengths: {}, prefs: { sound: "new" } });
   assert.equal(picked.output.sound, "new", "the chip under the prompt");
+});
+
+test("changing the character keeps the clip's clothes ('it changed the character and clothing')", async () => {
+  const e = await import(new URL("../lib/remix/videoEditRules.ts", import.meta.url).href);
+  assert.equal(e.asksForNewClothes("Replace the person in the video with the person from the photo, keeping their face exactly the same"), false);
+  assert.equal(e.asksForNewClothes("Swap the woman for Kaela and keep her clothes the same"), false);
+  assert.equal(e.asksForNewClothes("Replace her with Kaela wearing a red dress"), true);
+  assert.equal(e.asksForNewClothes("change her jacket to a black hoodie"), true);
+  assert.equal(e.asksForNewClothes("x", { clothing: "a white tee" }), true);
+  const clip = { id: "v", role: "motion", media: "video", position: 0, url: "https://x/v", durationSeconds: 5 };
+  const kaela = { id: "c", role: "character", media: "image", position: 1, url: "https://x/c" };
+  const input = { instruction: "Replace the person in the video with the person from the photo", change: {}, keep: [], output: { duration: 5, resolution: "1080p" } };
+  const plan = e.buildEditPlan(input, [clip, kaela], clip);
+  assert.equal(plan.faceOnly, true);
+  assert.match(plan.prompt, /replace only the face, hair, skin and body of the main person in @Video1 with @Element1; they keep wearing exactly the clothes from @Video1/);
+  assert.match(plan.prompt, /especially the clothing/);
+  assert.equal(e.buildEditPlan({ ...input, instruction: "Replace her with Kaela wearing a red dress" }, [clip, kaela], clip).faceOnly, false, "new clothes asked: the whole photo");
+  assert.equal(e.buildEditPlan(input, [clip, kaela, { id: "o", role: "clothing", media: "image", position: 2, url: "https://x/o" }], clip).faceOnly, false, "an outfit photo: it is worn");
+  assert.match(read("../lib/remix/falVideoGenerator.ts"), /if \(plan\.faceOnly\) return \{ frontal_image_url: faceUrl, reference_image_urls: \[faceUrl\] \};/);
+});
+
+test("only the person changes: the character is first put in the clip person's clothes, then edited in", async () => {
+  const e = await import(new URL("../lib/remix/videoEditRules.ts", import.meta.url).href);
+  assert.match(e.keepClipClothesPrompt(), /^Image 1 is the person\..*wearing exactly the clothes worn by the main person in image 2 \(a frame from a video\)/);
+  assert.match(e.keepClipClothesPrompt(), /nothing of image 1's clothes/);
+  const gen = read("../lib/remix/falVideoGenerator.ts");
+  assert.match(gen, /if \(character && !asksForNewClothes\(bp\.instruction \?\? "", bp\.modify \?\? \{\}\)\) \{/);
+  assert.match(gen, /image_urls: \[character\.url, frameUrl\]/);
 });
