@@ -26,7 +26,7 @@ import {
   talkingAvatarSource,
 } from "@/lib/remix/klingRules";
 import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
-import { VIDEO_EDIT_ENDPOINT, buildEditPlan, editCostUsd, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
+import { DRESS_MODEL, VIDEO_EDIT_ENDPOINT, buildEditPlan, dressPrompt, dressSource, editCostUsd, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -352,12 +352,35 @@ async function editVideo(
   source: GenerationRequest["references"][number],
 ): Promise<GenerationResult> {
   const bp = request.blueprint as unknown as { instruction: string; modify?: Record<string, string>; preserve?: Record<string, string>; output: { duration: number; resolution: string } };
+  ensureConfigured();
+  // A character plus an outfit: one picture of the character wearing it, used as a single element.
+  // If that picture can't be made, both photos go in as before.
+  let planRefs = references;
+  const faceOf = new Map<string, string>();
+  const dress = dressSource(references);
+  if (dress) {
+    try {
+      const res = await fal.subscribe(DRESS_MODEL, {
+        input: { prompt: dressPrompt(dress.outfits.length), image_urls: [dress.character.url, ...dress.outfits.map((o) => o.url)], aspect_ratio: "9:16", num_images: 1 } as never,
+        logs: false,
+      });
+      const dressedUrl = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+      if (!dressedUrl) throw new Error("no picture");
+      void logFalUsage(DRESS_MODEL, { user_id: request.userId, feature: "remix_project_video", units: 1 });
+      faceOf.set(dressedUrl, dress.character.url);
+      planRefs = references
+        .filter((r) => !dress.outfits.includes(r))
+        .map((r) => (r === dress.character ? { ...r, url: dressedUrl } : r));
+    } catch (error) {
+      console.warn("[remix/video] character could not be dressed first:", error instanceof Error ? error.message : error);
+    }
+  }
   const plan = buildEditPlan(
     { instruction: bp.instruction ?? "", change: bp.modify ?? {}, keep: Object.keys(bp.preserve ?? {}), output: bp.output },
-    references,
+    planRefs,
     source,
+    faceOf.size > 0,
   );
-  ensureConfigured();
   // Always a prepared clip: cut to length, ≤1080p-class size, 30 fps (4K phone files make the model fail).
   const clip = await prepareEditClip(await fetchBuffer(source.url), plan.seconds);
   const videoUrl = await fal.storage.upload(new Blob([new Uint8Array(clip)], { type: "video/mp4" }));
@@ -365,10 +388,11 @@ async function editVideo(
   const elements = await Promise.all(
     plan.elements.map(async (url) => {
       if (!plan.people.includes(url)) return { frontal_image_url: url, reference_image_urls: [url] };
-      const face = await fetchBuffer(url).then((b) => faceCloseUp(b, "remix_project_video")).catch(() => null);
+      // The face comes from the creator's own photo, not from the dressed picture.
+      const face = await fetchBuffer(faceOf.get(url) ?? url).then((b) => faceCloseUp(b, "remix_project_video")).catch(() => null);
       if (!face) return { frontal_image_url: url, reference_image_urls: [url] };
       const faceUrl = await fal.storage.upload(new Blob([new Uint8Array(face)], { type: "image/png" }));
-      return { frontal_image_url: faceUrl, reference_image_urls: [url, faceUrl] };
+      return { frontal_image_url: faceUrl, reference_image_urls: faceOf.has(url) ? [url, faceOf.get(url)!, faceUrl] : [url, faceUrl] };
     }),
   );
   let resultUrl = "";

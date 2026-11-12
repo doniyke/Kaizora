@@ -90,4 +90,14 @@ test("an outfit photo gives only the garments; the main character wears them (Ch
   // With a character too: the character replaces the clip's person and wears the outfit (live test 2026-11-12).
   const cast = buildEditPlan({ instruction: "my character in this outfit", change: {}, keep: [], output: { duration: 5, resolution: "720p" } }, [video, ref("character", "image", 1), ref("clothing", "image", 2)], video);
   assert.match(cast.prompt, /@Element1 is the character: replace the main person in @Video1 with @Element1 \(the same face, hair and skin as @Element1\); @Element2 is the outfit: put only its garments on @Element1, who keeps the face, hair and body of @Element1/);
+  // The working way: one picture of the character wearing the outfit goes in as a single element.
+  const { dressSource, dressPrompt } = await import(new URL("../lib/remix/videoEditRules.ts", import.meta.url).href);
+  const pair = dressSource([video, ref("character", "image", 1), ref("clothing", "image", 2)]);
+  assert.equal(pair.character.role, "character");
+  assert.equal(pair.outfits.length, 1);
+  assert.equal(dressSource([video, ref("clothing", "image", 1)]), null, "no character: the clip's person wears it");
+  assert.match(dressPrompt(1), /ignore any person, model or mannequin shown wearing them/);
+  const one = buildEditPlan({ instruction: "my character in this outfit", change: {}, keep: [], output: { duration: 5, resolution: "720p" } }, [video, ref("character", "image", 1)], video, true);
+  assert.match(one.prompt, /replace the main person in @Video1 with @Element1 \(the same face, hair and skin as @Element1\), wearing exactly the clothes @Element1 wears in the photo/);
+  assert.match(src("falVideoGenerator.ts"), /dressSource\(references\)/);
 });
