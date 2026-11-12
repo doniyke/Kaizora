@@ -150,3 +150,35 @@ export async function getJob(userId: string, jobId: string) {
   const { owner_id, ...publicJob } = job;
   return { job: publicJob, version: version ?? null };
 }
+
+/** A job that is still queued or running. */
+const UNFINISHED = ["queued", "running", "checking", "correcting"] as const;
+
+/**
+ * Stops a job the creator no longer wants (Charles 2026-11-12: "This has been building nonstop for
+ * 20 mins ... How can I stop it"). It is marked stopped and its credits come back at once; the
+ * worker sees it before its next step and quits without making a version. A model call already
+ * running at the provider finishes there, but nothing new starts.
+ */
+export async function stopJob(userId: string, jobId: string) {
+  const { data: job, error } = await supabaseAdmin
+    .from("remix_jobs")
+    .select("id, owner_id, status, credit_reservation_id")
+    .eq("id", assertUuid(jobId, "job id"))
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!job || job.owner_id !== userId) throw new ProjectError(404, "Job not found.");
+  if (!(UNFINISHED as readonly string[]).includes(job.status)) return { stopped: false, status: job.status as string };
+  // Only an unfinished job is stopped, so a job that just finished keeps its result and charge.
+  const { data: stopped, error: stopError } = await supabaseAdmin
+    .from("remix_jobs")
+    .update({ status: "cancelled", status_detail: "Stopped. Your credits were refunded.", charged_credits: 0, finished_at: new Date().toISOString(), locked_by: null })
+    .eq("id", job.id)
+    .in("status", UNFINISHED as unknown as string[])
+    .select("id")
+    .maybeSingle();
+  if (stopError) throw new Error(stopError.message);
+  if (!stopped) return { stopped: false, status: "done" };
+  await refundCreditReservation(job.credit_reservation_id, "remix job stopped by the creator");
+  return { stopped: true, status: "cancelled" };
+}

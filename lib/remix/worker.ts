@@ -104,7 +104,16 @@ async function recordStep<T>(
   }
 }
 
+/** The creator stopped the job (jobs.ts stopJob): it was refunded and marked there; the worker just quits. */
+class JobStoppedError extends Error {}
+/** How long a job may keep improving its result before the best try is shown. */
+export const JOB_TIME_BUDGET_MS = 8 * 60_000;
+
 async function processJob(job: RemixJobRow): Promise<void> {
+  const stopped = async () => {
+    const { data } = await supabaseAdmin.from("remix_jobs").select("status").eq("id", job.id).maybeSingle();
+    return data?.status === "cancelled";
+  };
   const heartbeat = setInterval(() => {
     void updateJob(job.id, { heartbeat_at: new Date().toISOString() });
   }, HEARTBEAT_MS);
@@ -152,8 +161,10 @@ async function processJob(job: RemixJobRow): Promise<void> {
     const fallbacksByUrl = new Map<string, string[]>();
     const result = await runRemixPipeline(
       {
-        setStatus: (status: JobStatus, detail: string) =>
-          updateJob(job.id, { status, status_detail: detail, heartbeat_at: new Date().toISOString() }),
+        setStatus: async (status: JobStatus, detail: string) => {
+          if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
+          await updateJob(job.id, { status, status_detail: detail, heartbeat_at: new Date().toISOString() });
+        },
         generate: (attempt, strategy) =>
           recordStep(
             job.id,
@@ -205,6 +216,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
         // The best try, plus any other try that passed every check (pipeline.ts): those
         // first, best-effort; the best one last, so it is the newest and the one on screen.
         createVersion: async ({ path, validation, best }) => {
+          if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
           const { data, error } = await supabaseAdmin
             .from("remix_versions")
             .insert({
@@ -228,10 +240,12 @@ async function processJob(job: RemixJobRow): Promise<void> {
           return { versionId: data.id };
         },
       },
-      { maxRetries: estimate.maxRetries ?? 0, candidates: (estimate as { candidates?: number }).candidates ?? 1 },
+      { maxRetries: estimate.maxRetries ?? 0, candidates: (estimate as { candidates?: number }).candidates ?? 1, timeBudgetMs: JOB_TIME_BUDGET_MS },
     );
 
     const keep = creditsToKeep(estimate, result.retriesUsed);
+    // Stopped at the very end: stopJob already refunded, so nothing is charged.
+    if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
     await settleCreditReservationPartial(job.credit_reservation_id, keep);
     await updateJob(job.id, {
       status: "done",
@@ -260,6 +274,11 @@ async function processJob(job: RemixJobRow): Promise<void> {
       await autoShapes(job.owner_id, job.project_id, versionId);
     }
   } catch (error) {
+    // Already refunded and marked by stopJob: nothing more to do.
+    if (error instanceof JobStoppedError) {
+      await rememberOutcome(job.id, { status: "failed", fidelity: null, versionId: null, note: "stopped by the creator" }).catch(() => {});
+      return;
+    }
     const message = error instanceof Error ? error.message : String(error);
     const permanent = error instanceof PermanentRemixError;
 

@@ -109,7 +109,9 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     const text =
       job.status === "done"
         ? `Done — it's on the canvas. ${job.charged_credits} credits charged${job.auto_retries_used ? ` (including ${job.auto_retries_used} automatic fix${job.auto_retries_used === 1 ? "" : "es"})` : ""}${job.reserved_credits > job.charged_credits ? `; ${job.reserved_credits - job.charged_credits} came back` : ""}. ${job.status_detail && job.status_detail !== "Ready" ? job.status_detail + ". " : ""}Other shapes, the poster and frames are being made now. Tell me what to change next.`
-        : `${friendlyFailure(job.status_detail)} Credits refunded. Want me to try again differently?`;
+        : job.status === "cancelled"
+          ? "Stopped. Your credits were refunded. Tell me what to change and I'll make it again."
+          : `${friendlyFailure(job.status_detail)} Credits refunded. Want me to try again differently?`;
     setMessages((m) => [...m, { role: "assistant", content: text }]);
     // A finished result is shown, not covered: the thread folds to its one-line bar ("Done — it's on the canvas…").
     setOpen(job.status !== "done");
