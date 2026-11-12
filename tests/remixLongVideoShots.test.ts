@@ -42,7 +42,7 @@ test("shots after the first continue from the previous last frame, same look", (
 test("wiring: long videos go shot by shot, joined, with the music unbroken", () => {
   const g = read("../lib/remix/falVideoGenerator.ts");
   assert.match(g, /if \(output\.duration <= SHOT_MAX_SECONDS\)/, "short videos: one shot, as before");
-  assert.match(g, /return generateInShots\(request,/);
+  assert.match(g, /const long = await generateInShots\(request,/);
   assert.match(g, /lastFrameUrl = await put\(`shot-\$\{shot\.index\}-last\.png`, await lastVideoFrame\(clip\)/);
   assert.match(g, /const imageUrls = \[\.\.\.ctx\.images\.map\(\(r\) => r\.url\), \.\.\.\(lastFrameUrl \? \[lastFrameUrl\] : \[\]\)\];/);
   assert.match(g, /const joined = await joinVideos\(clips, track\);/);

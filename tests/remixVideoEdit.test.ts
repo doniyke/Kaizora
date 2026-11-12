@@ -86,7 +86,7 @@ test("a song refused as a 'copy' gets one more take without it, then the song is
   assert.match(g, /const COPYRIGHT_REFUSAL = \/copyright\/i;/);
   assert.match(g, /!shot\.audioUrls\.length \|\| !COPYRIGHT_REFUSAL\.test\(error\.message\)\) throw error;/, "only this refusal, only with a song");
   assert.match(g, /generateShotOnce\(\{ \.\.\.shot, audioUrls: \[\], prompt: shot\.prompt\.replace\(\/@Audio\\d\+\/g, "the music"\) \}\)/);
-  assert.match(g, /run\.droppedAudio \? await layTrack\(request\.userId, run\.result, audios\[0\]\.url, output\.duration\) : run\.result/);
+  assert.match(g, /run\.droppedAudio \? await layTrack\(request\.userId, run\.result, sounds\[0\]\.url, output\.duration\) : run\.result/);
 });
 
 test("each version shows only its own try's backup-model note (§8)", () => {

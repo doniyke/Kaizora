@@ -26,6 +26,9 @@ import {
   talkingAvatarSource,
 } from "@/lib/remix/klingRules";
 import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
+import { SPEECH_LABEL } from "@/lib/remix/checkRules";
+import { shouldUseStudioVoice } from "@/lib/remix/voiceRules";
+import { makeStudioVoice } from "@/lib/remix/studioVoice";
 import { DRESS_MODEL, VIDEO_EDIT_ENDPOINT, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
@@ -106,22 +109,38 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   async function generateWithSeedance(): Promise<GenerationResult> {
   const output = videoOutput;
+  // A studio voice, made first (voiceRules.ts): the model animates the mouth to it and it is the sound.
+  const lines = request.blueprint.texts?.find((t) => t.label === SPEECH_LABEL)?.content ?? null;
+  const studio = shouldUseStudioVoice({ audio: output.audio, sound: output.sound, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
+    ? await makeStudioVoice({
+        userId: request.userId,
+        lines,
+        brief: request.blueprint.instruction ?? "",
+        personPhotoUrl: images.find((r) => r.role === "character")?.url ?? null,
+        seconds: output.duration,
+      })
+    : null;
+  const voiceRef = studio ? { id: "studio-voice", role: "voice", position: references.length + 100, media: "audio", durationSeconds: output.duration, url: studio.url, dna: null } : null;
+  const sounds = voiceRef ? [voiceRef] : audios;
+  const sources = voiceRef ? [...references, voiceRef] : references;
+  const withVoiceCost = (r: GenerationResult): GenerationResult =>
+    studio && r.costUsd != null ? { ...r, costUsd: Math.round((r.costUsd + studio.costUsd) * 10000) / 10000 } : r;
   const route = routeVideoModels({
     imageCount: images.length,
     videoCount: videos.length,
-    audioCount: audios.length,
+    audioCount: sounds.length,
     aspectRatio: output.aspectRatio,
     resolution: output.resolution,
     duration: output.duration,
     videoSeconds: videos.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
-    audioSeconds: audios.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
+    audioSeconds: sounds.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
     quality: output.quality,
   });
   if (!route.ok) throw new PermanentRemixError(route.reason);
 
   // Labels (@Image1/@Video1/@Audio1) follow the per-kind order the URLs are sent
   // in, the same for every Seedance version, so one prompt serves the whole route.
-  const promptRefs = references.map((r) => ({ role: r.role, position: r.position, media: r.media, durationSeconds: r.durationSeconds, dna: r.dna as never }));
+  const promptRefs = sources.map((r) => ({ role: r.role, position: r.position, media: r.media, durationSeconds: r.durationSeconds, dna: r.dna as never }));
   // Timed shots with camera moves lead the prompt; the rules are always appended whole.
   const direction = await directPrompt(request.blueprint, promptRefs, "video");
   const prompt = buildRemixPrompt(request.blueprint, promptRefs, request.strategy as PromptStrategy, "video", direction);
@@ -173,19 +192,24 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   // One shot: as before. Longer: anchored shots, joined.
   if (output.duration <= SHOT_MAX_SECONDS) {
-    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: videos.map((r) => r.url), audioUrls: audios.map((r) => r.url), seconds: output.duration });
+    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: videos.map((r) => r.url), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
     void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
     // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
-    const outputUrl = run.droppedAudio ? await layTrack(request.userId, run.result, audios[0].url, output.duration) : run.result;
-    return {
+    // A studio voice is always laid over too: the clean track, never the model's copy of it.
+    const outputUrl = studio
+      ? await layTrack(request.userId, run.result, studio.mixUrl, output.duration)
+      : run.droppedAudio ? await layTrack(request.userId, run.result, sounds[0].url, output.duration) : run.result;
+    return withVoiceCost({
       outputUrl,
       provider: run.model.provider,
       model: run.model.endpoint,
       costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration, videos.length > 0) ?? undefined,
       ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
-    };
+    });
   }
-  return generateInShots(request, { prompt, images, videos, audios, generateShot });
+  const long = await generateInShots(request, { prompt, images, videos, audios: sounds, generateShot });
+  // The joined shots carry the dry voice; the finished sound (voice + room) goes over them.
+  return withVoiceCost(studio ? { ...long, outputUrl: await layTrack(request.userId, long.outputUrl, studio.mixUrl, output.duration) } : long);
   }
 }
 

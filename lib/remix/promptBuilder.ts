@@ -177,6 +177,30 @@ export function referenceLabel(refs: PromptReference[], index: number, target: "
 }
 
 /**
+ * Which reference decides what: the person, their clothes, the products, the
+ * place and the movement. A dressed character photo (the outfit already on
+ * them) decides the clothes too.
+ */
+export function sourcesOfTruth(refs: PromptReference[], label: (i: number) => string): string[] {
+  const all = (pred: (r: PromptReference) => boolean) => refs.map((r, i) => (pred(r) ? label(i) : null)).filter((x): x is string => Boolean(x));
+  const lead = refs.findIndex((r) => r.role === "character" && r.media !== "video" && r.media !== "audio");
+  const clip = refs.findIndex((r) => r.media === "video" && r.role === "motion");
+  const dressed = lead >= 0 && (refs[lead].dna as { dressed_in_outfit?: boolean } | null)?.dressed_in_outfit === true;
+  const out: string[] = [];
+  if (lead >= 0) out.push(`- The person (face, hair, skin, body, age): ${label(lead)}${clip >= 0 ? `, never the person in ${label(clip)}` : ""}.`);
+  else if (clip >= 0) out.push(`- The person (face, hair, skin, body, age): the person in ${label(clip)}.`);
+  const outfits = all((r) => r.role === "clothing");
+  if (dressed) out.push(`- Their clothes: exactly what they wear in ${label(lead)}, every garment, colour and logo; no other clothing.`);
+  else if (outfits.length) out.push(`- Their clothes: the garments in ${outfits.join(", ")}; no other clothing.`);
+  const products = all((r) => r.role === "product");
+  if (products.length) out.push(`- The product (shape, colours, label, logo): ${products.join(", ")}.`);
+  const places = all((r) => r.role === "environment");
+  if (places.length) out.push(`- The place: ${places.join(", ")}.`);
+  if (clip >= 0) out.push(`- Movement, framing and camera: ${label(clip)}${lead >= 0 ? " (its movement only)" : ""}.`);
+  return out;
+}
+
+/**
  * `direction` is the prompt director's brief (see promptDirector.ts). It
  * leads the prompt; the rules below it are always kept whole.
  */
@@ -217,6 +241,13 @@ export function buildRemixPrompt(
     const mover = refs.findIndex((r) => r.media === "video" && r.role === "motion");
     const who = lead >= 0 ? `the main character from ${label(lead)}` : mover >= 0 ? `the person in ${label(mover)}` : "the main character";
     head.push("", `Outfit: take only the garments from ${outfits}. ${capital(who)} wears them, with their own face, hair and body. Ignore any person, model or mannequin shown wearing the outfit: they never appear.`);
+  }
+
+  // The source of truth for each element (Charles 2026-11-12: "pin point what the agent considers the
+  // source of truth for every element"). The references win over any words in the Direction.
+  const truth = sourcesOfTruth(refs, label);
+  if (truth.length) {
+    head.push("", "Source of truth for each element (the references win over anything the Direction says about how they look):", ...truth);
   }
 
   const keep = Object.keys(blueprint.preserve) as KeepElement[];

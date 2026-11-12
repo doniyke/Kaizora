@@ -106,7 +106,10 @@ export function dressCast<R extends Ref>(refs: readonly R[]): { person: R | null
 
 /** The references a new video is made from once the person is dressed: the dressed picture in place of the person and the outfits. */
 export function withDressedPerson<R extends Ref & { id: string; dna?: unknown }>(refs: readonly R[], cast: { person: R | null; outfits: R[] }, dressedUrl: string): R[] {
-  const dressed = cast.person ? { ...cast.person, url: dressedUrl } : { ...cast.outfits[0], id: `${cast.outfits[0].id}-dressed`, role: "character", url: dressedUrl, dna: {} };
+  // The photo now shows the new clothes: its old description (which names the old clothes) is dropped, the identity kept.
+  const identity = (cast.person?.dna as { name?: string; identity?: unknown } | null | undefined) ?? null;
+  const dna = { ...(identity?.name ? { name: identity.name } : {}), ...(identity?.identity ? { identity: identity.identity } : {}), dressed_in_outfit: true };
+  const dressed = cast.person ? { ...cast.person, url: dressedUrl, dna } : { ...cast.outfits[0], id: `${cast.outfits[0].id}-dressed`, role: "character", url: dressedUrl, dna };
   return [...refs.filter((r) => r !== cast.person && !cast.outfits.includes(r)), dressed].sort((a, b) => a.position - b.position);
 }
 

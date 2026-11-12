@@ -7,12 +7,12 @@ import Dots from "./Dots";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { ROLES_FOR_MEDIA } from "@/lib/remix/projectRules";
-import { ELEMENT_VIEWS, VIDEO_CHARACTER_VIEWS } from "@/lib/remix/elementGenRules";
-import { VIDEO_REFERENCE_LIMITS } from "@/lib/remix/blueprintRules";
 import type { Reference } from "./types";
 
 /** Opens the sheet for one element (detail: the reference id). */
 export const OPEN_SHEET_EVENT = "kaizora-open-sheet";
+/** Opens the library's character builder with a clip as the source (detail: the clip's reference id). */
+export const CHARACTER_FROM_CLIP_EVENT = "kaizora-character-from-clip";
 
 const ROLE_NAMES: Record<string, string> = {
   character: "Person / character",
@@ -71,16 +71,11 @@ export default function CharacterSheet({ projectId, references, onSaved }: { pro
   }, [openId]);
 
   if (!ref || typeof document === "undefined") return null;
-  // Room for new pictures in this project (a video ad takes 9 pictures, 12 files in all).
-  const room = Math.min(
-    VIDEO_REFERENCE_LIMITS.total - references.length,
-    VIDEO_REFERENCE_LIMITS.images - references.filter((r) => r.media_type === "image").length,
-  );
-  return <SheetBody key={`${ref.id}-${ref.dna_status}`} projectId={projectId} reference={ref} room={room} onClose={() => setOpenId(null)} onSaved={onSaved} />;
+  return <SheetBody key={`${ref.id}-${ref.dna_status}`} projectId={projectId} reference={ref} onClose={() => setOpenId(null)} onSaved={onSaved} />;
 }
 
 /** The form itself; it starts from the element's current role and analysis. */
-function SheetBody({ projectId, reference: ref, room, onClose, onSaved }: { projectId: string; reference: Reference; room: number; onClose: () => void; onSaved: () => void | Promise<void> }) {
+function SheetBody({ projectId, reference: ref, onClose, onSaved }: { projectId: string; reference: Reference; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const dna = (ref.dna ?? null) as (Dna & Motion) | null;
   const ready = ref.dna_status === "ready";
   const [role, setRole] = useState(ref.role);
@@ -128,44 +123,6 @@ function SheetBody({ projectId, reference: ref, room, onClose, onSaved }: { proj
       showGlobalToast("error", err instanceof Error ? err.message : "Could not save the sheet.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  // The person in a clip, made into a character with its own sheet (Charles 2026-11-11:
-  // "pull the character from the reference video ... all angles").
-  const views = VIDEO_CHARACTER_VIEWS.slice(0, Math.max(0, room));
-  const [price, setPrice] = useState<number | null>(null);
-  const [making, setMaking] = useState<string | null>(null);
-  useEffect(() => {
-    if (!clip) return;
-    let live = true;
-    remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/elements`)
-      .then((r) => live && setPrice(r.credits))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [clip, projectId]);
-  async function pullCharacter() {
-    const description = (subject.trim() || "the main person in this clip").slice(0, 500);
-    let firstId: string | null = null;
-    try {
-      for (const [i, view] of views.entries()) {
-        setMaking(`Making picture ${i + 1} of ${views.length}: ${ELEMENT_VIEWS.character[view].label.toLowerCase()}…`);
-        const res: { reference?: { id?: string } | null } = await remixFetch(`/api/remix/projects/${projectId}/elements`, {
-          body: { kind: "character", description, view, ...(firstId ? { fromReferenceId: firstId } : { fromVideoReferenceId: ref.id }) },
-        });
-        window.dispatchEvent(new Event("credits-updated"));
-        if (!firstId) firstId = res.reference?.id ?? null;
-        if (!firstId) break;
-      }
-    } catch (err) {
-      showGlobalToast("error", err instanceof Error ? err.message : "The character could not be made.");
-    } finally {
-      setMaking(null);
-      await onSaved();
-      // Straight to the new character's own sheet, to name it and change anything.
-      if (firstId) window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: firstId }));
     }
   }
 
@@ -299,25 +256,20 @@ function SheetBody({ projectId, reference: ref, room, onClose, onSaved }: { proj
                     className={`${field} resize-none`}
                   />
                 </label>
+                {/* Every angle of the person in this clip (Charles 2026-11-12: "This is just the motion sheet.
+                    This doesn't allow me to generate all the character angles from the clip"). */}
                 <div className="rounded-lg border border-white/10 p-3 space-y-2">
                   <p className="text-[12px] text-gray-300">Character in this clip</p>
                   <p className="text-[11px] leading-relaxed text-gray-400">
-                    {views.length > 0
-                      ? `Kaizora takes the person from this clip and makes ${views.length === 1 ? "1 clean picture" : `${views.length} clean pictures`} (${views.map((v) => ELEMENT_VIEWS.character[v].label.toLowerCase()).join(", ")}). They are added as a character with its own sheet you can edit.`
-                      : "This project is full. Remove an element to make room for the character's pictures."}
+                    Kaizora takes the person from this clip and makes every angle of them: face, side profile, full body and another angle. You check each picture, name them, and they are saved to your library and added to this ad.
                   </p>
-                  {making ? (
-                    <p className="flex items-center gap-2 text-[12px] text-gray-200" role="status"><Dots /> {making}</p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void pullCharacter()}
-                      disabled={views.length === 0 || busy}
-                      className="h-8 px-3 rounded-lg border border-white/15 text-[12px] text-white hover:bg-white/[0.06] disabled:opacity-40 transition-colors duration-200"
-                    >
-                      Make character sheet from this clip{price !== null && views.length > 0 ? ` · ${price * views.length} credits` : ""}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => { onClose(); window.dispatchEvent(new CustomEvent(CHARACTER_FROM_CLIP_EVENT, { detail: ref.id })); }}
+                    className="h-8 px-3 rounded-lg border border-white/15 text-[12px] text-white hover:bg-white/[0.06] transition-colors duration-200"
+                  >
+                    Make character from this clip
+                  </button>
                 </div>
               </>
             )}

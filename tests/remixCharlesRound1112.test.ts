@@ -86,7 +86,10 @@ test("each element tab shows that kind in this ad, to edit or save; a character 
   assert.match(lib, /\{tab !== "all" && \(\s*<AdElementsOfKind kind=\{tab\}/);
   assert.match(lib, /<Pencil className="w-3\.5 h-3\.5" aria-hidden \/> Edit/);
   assert.match(lib, /Character from clip/);
-  assert.match(lib, /new CustomEvent\(OPEN_SHEET_EVENT, \{ detail: clip\.id \}\)/);
+  // Charles 2026-11-12 (2): "This is just the motion sheet ... generate all the character angles from the clip."
+  assert.match(lib, /onClick=\{\(\) => \{ setFromClip\(clip\.id\); setCreating\("character"\); \}\}/, "the card opens the 4-angle builder, not the motion sheet");
+  assert.match(lib, /clipRef \? "Character from clip"/);
+  assert.match(lib, /Make character from clip/);
 });
 
 test("an ad type turns the open result into that ad ('convert whatever I'm working on to UGC')", () => {
@@ -108,4 +111,12 @@ test("the side panel no longer repeats the navbar's credits and Back to Kaizora"
   const nav = read(`${STUDIO}StudioNav.tsx`);
   assert.doesNotMatch(nav, /Back to Kaizora/);
   assert.doesNotMatch(nav, /useCreditBalance/);
+});
+
+test("a character (or any element) can be deleted: always-visible bin, and removal from the ad ('I couldn't delete it')", () => {
+  const lib = read(`${STUDIO}ElementsLibrary.tsx`);
+  assert.doesNotMatch(lib, /lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 transition-opacity"\n?\s*>\s*<Trash2 className="w-3\.5 h-3\.5" \/>/, "the library bin is not hidden until hover");
+  assert.match(lib, /title="Delete from your library"/);
+  assert.match(lib, /aria-label=\{`Remove \$\{dna\?\.name \|\| spec\.label\} from this ad`\}/);
+  assert.match(lib, /for \(const r of group\) await remixFetch\(`\/api\/remix\/projects\/\$\{projectId\}\/references\/\$\{r\.id\}`, \{ method: "DELETE" \}\);/);
 });
