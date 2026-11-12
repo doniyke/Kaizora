@@ -25,6 +25,8 @@ import { recentMemory, rememberStart } from "@/lib/remix/agentMemory";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  AGENT_REPLY_BUDGET_MS,
+  AGENT_ROUND_TIMEOUT_MS,
   MAX_TOOL_ROUNDS,
   STUDIO_AGENT_MODEL,
   buildPlanInput,
@@ -343,6 +345,19 @@ async function offeredLengthsNow(): Promise<Record<string, number[]>> {
   return offeredVideoLengths((res, d) => prices.get(`${res}:${d}`) ?? 0);
 }
 
+class TimeLimitError extends Error {}
+
+/** The promise's result, or a TimeLimitError once the limit passes (the slow call is left behind). */
+function withTimeLimit<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TimeLimitError("The assistant took too long.")), ms);
+    work.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 /**
  * One assistant reply about the creator's own project. The project, its
  * references and the selected result are read here (owner-checked), and the
@@ -451,8 +466,27 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
       ];
       const tools = new AgentTools(userId, project.id, parsed.data.versionId ?? null, references, parsed.data.autoSpendLimit ?? AUTO_SPEND_DEFAULT, parsed.data.quality, parsed.data.prefs);
       reply = "";
+      // A slow model must not hang the request until the host cuts it ("Request failed (502)", Charles 2026-11-11):
+      // each step has a time limit, and once the whole reply runs long it ends with what is ready.
+      const startedAt = Date.now();
+      let slow = false;
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-        const result = await model.generateContent({ contents, generationConfig: { temperature: 0.5, maxOutputTokens: 4096 } } as never);
+        if (round > 0 && Date.now() - startedAt > AGENT_REPLY_BUDGET_MS) {
+          slow = true;
+          break;
+        }
+        const result = await withTimeLimit(
+          model.generateContent({ contents, generationConfig: { temperature: 0.5, maxOutputTokens: 4096 } } as never),
+          AGENT_ROUND_TIMEOUT_MS,
+        ).catch((error) => {
+          // After a tool already ran, what it made (a priced card, a started video) is still returned.
+          if (round > 0 && error instanceof TimeLimitError) return null;
+          throw error;
+        });
+        if (!result) {
+          slow = true;
+          break;
+        }
         logGeminiUsage(result, { feature: "remix_agent_chat", model: STUDIO_AGENT_MODEL });
         const modelParts: Array<Record<string, unknown>> = (result.response as { candidates?: Array<{ content?: { parts?: Array<Record<string, unknown>> } }> }).candidates?.[0]?.content?.parts ?? [];
         const calls = modelParts.filter((p) => p.functionCall) as Array<{ functionCall: { name: string; args?: Record<string, unknown> } }>;
@@ -472,7 +506,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
       actions.push(...tools.cards);
       changed = tools.changed;
       startedJob = tools.startedJob;
-      if (!reply) reply = actions.length ? "Ready — check the card below." : "Done.";
+      if (!reply) reply = startedJob ? "Started — it appears on the canvas when ready." : actions.length ? "Ready — check the card below." : slow ? "That took too long to answer. Try again." : "Done.";
     } catch (error) {
       await refundCreditReservation(reservation.reservationId, "remix assistant failed");
       console.error("[remix/agent-chat] failed", { message: error instanceof Error ? error.message : String(error) });

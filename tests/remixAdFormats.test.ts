@@ -87,3 +87,14 @@ test("the agent makes one version per ad type, from the same files", () => {
   assert.match(c, /const formats = \[\.\.\.new Set\(asked\.length \? asked : args\.revise_selected === true \? \[\] : detectAdFormats\(String\(args\.instruction \?\? ""\)\)\)\]\.slice\(0, CAMPAIGN_MAX_VARIANTS\);/);
   assert.match(c, /const campaign = \{ name: "Ad types", index: i \+ 1, total: formats\.length, vary: "ad_format", value: adFormatLabel\(f\) \};/);
 });
+
+test("an ad-type shortcut converts what is already typed instead of replacing it (Charles 2026-11-11)", () => {
+  const ugc = "A 10-second UGC ad with my characters and products";
+  const dtc = "A 10-second DTC ad with my characters and products";
+  assert.equal(ad.adShortcutText("", ugc), ugc, "nothing typed: the shortcut's own request");
+  assert.equal(ad.adShortcutText("she works out on the Max Out machine", ugc), "A 10-second UGC ad: she works out on the Max Out machine");
+  assert.equal(ad.adShortcutText("A 10-second UGC ad: she works out on the Max Out machine", dtc), "A 10-second DTC ad: she works out on the Max Out machine", "another type swaps, never stacks");
+  assert.equal(ad.adShortcutText(ugc, dtc), dtc, "a shortcut's own sentence is simply replaced");
+  assert.equal(ad.adShortcutText("my gym ad", "Make all 6 ad types from my characters and products"), "Make all 6 ad types: my gym ad");
+  assert.deepEqual(ad.detectAdFormats(ad.adShortcutText("she works out", ugc)), ["ugc"]);
+});

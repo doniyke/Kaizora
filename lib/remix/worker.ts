@@ -19,7 +19,7 @@ import { validateRemixOutput } from "@/lib/remix/consistency";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { missingReferenceMessage, type FailureReference } from "@/lib/remix/failureRules";
 import { glitchCorrection, planCorrection } from "@/lib/remix/correction";
-import { editRetryElements, editSource } from "@/lib/remix/videoEditRules";
+import { editRetryElements, editSource, hasSpokenLines } from "@/lib/remix/videoEditRules";
 import { maybeRunOutputRetention } from "@/lib/remix/retention";
 import { autoShapes, autoStills } from "@/lib/remix/variants";
 import { rememberOutcome } from "@/lib/remix/agentMemory";
@@ -141,7 +141,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
       })),
     );
 
-    const editing = blueprint.output.type === "video" && !!editSource(references);
+    const editing = blueprint.output.type === "video" && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts), blueprint.output.sound);
     let versionId: string | null = null;
     let lastValidation: Record<string, unknown> | null = null;
     // Each try's backup models, kept with its stored file so every version shows only its own (§8).

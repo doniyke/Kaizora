@@ -804,6 +804,24 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
             Generate sound
           </label>
               )}
+              {input.output.type === "video" && references.some((r) => r.media_type === "video") && (
+        <label className="block col-span-2">
+          <span className="text-[10px] uppercase tracking-wider text-gray-400">Sound of your clip</span>
+          <select
+            value={input.output.sound ?? ""}
+            onChange={(e) => {
+              if (input.output.type !== "video") return;
+              const sound = e.target.value === "original" || e.target.value === "new" ? e.target.value : undefined;
+              edit({ output: { ...input.output, sound, ...(sound === "new" ? { audio: true } : {}) } });
+            }}
+            className="mt-1 w-full bg-white/[0.05] focus:bg-white/[0.08] rounded-lg text-xs px-2 py-1.5 focus:outline-none"
+          >
+            <option value="">Auto</option>
+            <option value="original">Keep original sound (same length as the clip)</option>
+            <option value="new">Generate new sound</option>
+          </select>
+        </label>
+              )}
             </div>
           )}
 

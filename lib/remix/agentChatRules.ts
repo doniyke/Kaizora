@@ -51,6 +51,7 @@ export const agentChatSchema = z
         type: z.enum(["image", "video"]).optional(),
         aspectRatio: z.string().regex(/^\d{1,2}:\d{1,2}$/).optional(),
         duration: z.number().int().min(1).max(60).optional(),
+        sound: z.enum(["original", "new"]).optional(),
       })
       .strict()
       .optional(),

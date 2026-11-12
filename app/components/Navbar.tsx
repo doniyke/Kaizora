@@ -14,7 +14,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { clearBetaEmailCookie, setBetaEmailCookie } from "@/lib/betaAccess";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
-import { isStudioCanvas } from "@/lib/remix/studioPaths";
 import NotificationBell from "./NotificationBell";
 import MusicControl from "./kaizora/MusicControl";
 import MagneticNavLink from "./kaizora/MagneticNavLink";
@@ -51,10 +50,12 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
 // sees the Enterprise sales page, they get their library.
 const AGENCY_NAV_ITEM: PrimaryNavItem = { label: "Agency Library", href: "/agency", gated: true };
 
-/** The site navbar, except on the full-screen Remix Studio canvas. */
+/**
+ * The site navbar. The Remix Studio shows it too, above its canvas
+ * (Charles 2026-11-11: "Why doesn't the remix studio have the full navbar").
+ */
 export default function Navbar() {
-  const pathname = usePathname();
-  return isStudioCanvas(pathname) ? null : <SiteNavbar />;
+  return <SiteNavbar />;
 }
 
 function SiteNavbar() {

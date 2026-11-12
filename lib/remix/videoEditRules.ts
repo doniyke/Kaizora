@@ -4,7 +4,8 @@
 // and timing stays the original's. A new video is generated only when there is
 // no source video to edit. Pure.
 
-import { SUBJECT_ELEMENTS } from "./checkRules.ts";
+import { SPEECH_LABEL, SUBJECT_ELEMENTS } from "./checkRules.ts";
+import { autoVideoLength } from "./autoOutput.ts";
 
 export const VIDEO_EDIT_ENDPOINT = "kling/v4/video-to-video/edit";
 /** The edit model's limits on the source clip. */
@@ -22,12 +23,38 @@ type Ref = { role: string; media: string; position: number; url: string; duratio
 /** Roles whose photo becomes an element (a character or object put INTO the video). */
 const ELEMENT_ROLES = new Set(["character", "product", "clothing", "other"]);
 
-/** The clip to edit: the first video reference, when it fits the edit model. */
-export function editSource<R extends Ref>(refs: readonly R[]): R | null {
+/** The video lengths a creator can ask for (blueprintRules.ts VIDEO_DURATIONS). */
+const LENGTHS = [5, 10, 15, 20, 25, 30] as const;
+
+/**
+ * The clip to edit: the first video reference, when it fits the edit model.
+ * An edit is exactly as long as its clip, so when a clearly longer video is
+ * asked for (a 10 s ad from a 5 s clip: Charles, 2026-11-11) there is nothing
+ * to edit: a new video of the asked length is made, with the clip as a reference.
+ * An edit also keeps the clip's own sound, so a plan with lines to speak is made
+ * new too: the ad gets its own voice, not the reference's audio (Charles, 2026-11-11).
+ */
+export function editSource<R extends Ref>(
+  refs: readonly R[],
+  wantedSeconds?: number | null,
+  speaks = false,
+  /** The creator's choice: "original" keeps the clip's sound (an edit), "new" has sound made (a new video). */
+  sound?: "original" | "new" | null,
+): R | null {
+  if (sound === "new") return null;
+  if (speaks && sound !== "original") return null;
   const video = [...refs].sort((a, b) => a.position - b.position).find((r) => r.media === "video");
   if (!video) return null;
   const seconds = video.durationSeconds ?? 0;
-  return seconds >= EDIT_MIN_SECONDS ? video : null;
+  if (seconds < EDIT_MIN_SECONDS) return null;
+  const holds = autoVideoLength(seconds, LENGTHS);
+  if (wantedSeconds && holds && wantedSeconds > holds) return null;
+  return video;
+}
+
+/** True when the plan has lines for someone to say (written by the agent or the creator). */
+export function hasSpokenLines(texts: ReadonlyArray<{ label: string; content: string }> | null | undefined): boolean {
+  return (texts ?? []).some((t) => t.label === SPEECH_LABEL && t.content.trim().length > 0);
 }
 
 export type EditPlan = {
@@ -48,6 +75,31 @@ const sentence = (s: string) => {
   return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : "";
 };
 
+/** The picture model that dresses the character (the same one that makes element pictures). */
+export const DRESS_MODEL = "fal-ai/nano-banana-pro/edit";
+
+/**
+ * A character and an outfit, given to the edit model as two elements, came out as the clip's own
+ * person in the outfit: the character's face was lost (live tests 2026-11-12, three tries). So one
+ * picture of the character wearing the outfit is made first and goes in as a single element.
+ */
+export function dressSource<R extends Ref>(refs: readonly R[]): { character: R; outfits: R[] } | null {
+  const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
+  const character = images.find((r) => r.role === "character");
+  const outfits = images.filter((r) => r.role === "clothing");
+  return character && outfits.length ? { character, outfits } : null;
+}
+
+export function dressPrompt(outfitCount: number): string {
+  const outfit = outfitCount > 1 ? `images 2 to ${outfitCount + 1}` : "image 2";
+  return [
+    "Image 1 is the person. Show this exact same person, with an identical face, hair, skin tone, age and build,",
+    `wearing the garments from ${outfit}. Take only the garments from ${outfit}:`,
+    "ignore any person, model or mannequin shown wearing them.",
+    "Full body, standing, facing the camera, the face clearly visible and sharp, plain light grey studio background, soft even light.",
+  ].join(" ");
+}
+
 /**
  * What the edit model is told: change only what was asked, keep the rest of
  * @Video1 identical. Each photo is named so the instruction can point at it.
@@ -56,12 +108,28 @@ export function buildEditPlan(
   input: { instruction: string; change: Record<string, string>; keep: string[]; output: { duration: number; resolution: string } },
   refs: readonly Ref[],
   source: Ref,
+  /** The character's photo already shows them in the outfit (dressPrompt): they are put in as they are. */
+  dressed = false,
 ): EditPlan {
   const images = refs.filter((r) => r.media === "image").sort((a, b) => a.position - b.position);
   const elementRefs = images.filter((r) => ELEMENT_ROLES.has(r.role)).slice(0, EDIT_MAX_ELEMENTS);
   const imageRefs = images.filter((r) => !elementRefs.includes(r));
+  const lead = elementRefs.findIndex((r) => r.role === "character");
+  const outfit = elementRefs.some((r) => r.role === "clothing");
   const named = [
-    ...elementRefs.map((r, i) => `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`),
+    // An outfit photo gives the garments only: the person in the video wears them (Charles 2026-11-12).
+    ...elementRefs.map((r, i) =>
+      r.role === "clothing"
+        ? lead >= 0
+          ? `@Element${i + 1} is the outfit: put only its garments on @Element${lead + 1}, who keeps the face, hair and body of @Element${lead + 1}, and ignore anyone shown wearing it in the photo`
+          : `@Element${i + 1} is the outfit: put only its garments on the person already in @Video1, keeping that person's own face, hair and body, and ignore anyone shown wearing it in the photo`
+        : r.role === "character" && dressed
+          ? `@Element${i + 1} is the character: replace the main person in @Video1 with @Element${i + 1} (the same face, hair and skin as @Element${i + 1}), wearing exactly the clothes @Element${i + 1} wears in the photo`
+        : r.role === "character" && outfit
+          // Named as a replacement: with an outfit beside it, "the character to use" left the clip's own person in (live test 2026-11-12).
+          ? `@Element${i + 1} is the character: replace the main person in @Video1 with @Element${i + 1} (the same face, hair and skin as @Element${i + 1})`
+          : `@Element${i + 1} is the ${r.role === "other" ? "subject" : r.role} to use`,
+    ),
     ...imageRefs.map((r, i) => `@Image${i + 1} shows the ${r.role === "environment" ? "place" : r.role} to match`),
   ];
   const changes = Object.entries(input.change)

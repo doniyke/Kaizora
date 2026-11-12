@@ -9,12 +9,15 @@ import { getPreset } from "./presets.ts";
 import { adFormatDirection } from "./adFormatRules.ts";
 import { SPEECH_LABEL } from "./checkRules.ts";
 import { directionLines, type Direction } from "./promptDirectorRules.ts";
+import { autoVideoLength } from "./autoOutput.ts";
 
 export type PromptReference = {
   role: string;
   position: number;
   /** "image" (default), "video" or "audio". */
   media?: string;
+  /** A clip's length, when known (tells a remix of the clip from a longer new video). */
+  durationSeconds?: number | null;
   dna: {
     /** Character sheet: the creator's name and note for this reference. */
     name?: string;
@@ -206,6 +209,16 @@ export function buildRemixPrompt(
     head.push(`- ${capital(label(i))} (${ref.role}${support}): ${describe(ref)}`);
   });
 
+  // An outfit photo gives the garments only. When it showed someone wearing them, that person was
+  // put in the ad instead of the main character (Charles 2026-11-12).
+  const outfits = refs.map((r, i) => (r.role === "clothing" ? label(i) : null)).filter(Boolean).join(", ");
+  if (outfits) {
+    const lead = refs.findIndex((r) => r.role === "character");
+    const mover = refs.findIndex((r) => r.media === "video" && r.role === "motion");
+    const who = lead >= 0 ? `the main character from ${label(lead)}` : mover >= 0 ? `the person in ${label(mover)}` : "the main character";
+    head.push("", `Outfit: take only the garments from ${outfits}. ${capital(who)} wears them, with their own face, hair and body. Ignore any person, model or mannequin shown wearing the outfit: they never appear.`);
+  }
+
   const keep = Object.keys(blueprint.preserve) as KeepElement[];
   if (keep.length) {
     head.push("", "Keep exactly:");
@@ -250,7 +263,21 @@ export function buildRemixPrompt(
     const voice = labelsWhere((r) => isAudio(r) && r.role === "voice");
     const otherSound = labelsWhere((r) => isAudio(r) && r.role !== "music" && r.role !== "voice");
     if (motion || music || voice || otherSound) tail.push("");
-    if (motion) tail.push(`Follow the movement, pacing and camera motion of ${motion}.`);
+    // A remix follows the clip. A longer or talking video is a new one BUILT from it: the clip gives the
+    // look and the way things move, the Direction gives the shots (Charles, 2026-11-11).
+    const wanted = (blueprint.output as { duration?: number }).duration ?? 0;
+    const speaks = (blueprint.texts ?? []).some((t) => t.label === SPEECH_LABEL && t.content.trim());
+    const longer = refs.some((r) => {
+      if (r.media !== "video" || r.role !== "motion" || !r.durationSeconds) return false;
+      const holds = autoVideoLength(r.durationSeconds, [5, 10, 15, 20, 25, 30]);
+      return !!holds && wanted > holds;
+    });
+    if (motion && (speaks || longer)) {
+      tail.push(`This is a new video built from the references, not a copy of ${motion}: take the look, energy and style of movement from ${motion}, and follow the Direction for the shots, actions and timing.`);
+    } else if (motion) tail.push(`Follow the movement, pacing and camera motion of ${motion}.`);
+    if (motion && (blueprint.output as { sound?: string }).sound === "new") {
+      tail.push(`Make new sound for this video. Do not reuse the audio of ${motion}.`);
+    }
     if (music) tail.push(`Use ${music} as the soundtrack; time cuts and movement to its rhythm.`);
     const sung = labelsWhere((r) => isAudio(r) && r.role === "music" && r.dna?.vocals?.present === true);
     if (sung) tail.push(`${capital(sung)} has vocals: sync any visible singing to them.`);

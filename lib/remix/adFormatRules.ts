@@ -107,6 +107,21 @@ export function detectAdFormats(text: string): AdFormat[] {
   return found.sort((a, b) => a[1] - b[1]).map(([f]) => f);
 }
 
+const SHORTCUT = /^(A 10-second .+? ad|Make all 6 ad types)( with| from) my characters and products$/;
+const CONVERTED = /^(A 10-second .+? ad|Make all 6 ad types): /;
+
+/**
+ * What an ad-type shortcut writes. With nothing typed: the shortcut's own request.
+ * With the creator's own request in the box: that request is kept and turned into
+ * the ad type ("convert whatever I'm working on to UGC": Charles, 2026-11-11).
+ */
+export function adShortcutText(current: string, shortcut: string): string {
+  const own = current.trim().replace(CONVERTED, "");
+  const head = shortcut.match(SHORTCUT)?.[1];
+  if (!own || !head || SHORTCUT.test(own)) return shortcut;
+  return `${head}: ${own}`;
+}
+
 /** "UGC" for a card or a version name. */
 export function adFormatLabel(format: AdFormat): string {
   return AD_FORMAT_RECIPES[format].label;

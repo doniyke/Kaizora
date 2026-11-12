@@ -40,7 +40,7 @@ test("a person photo goes to the edit model as a face close-up plus the whole ph
   const plan = edit.buildEditPlan({ instruction: "swap", change: {}, keep: [], output: { duration: 10, resolution: "720p" } }, refs, refs[0]);
   assert.deepEqual(plan.people, ["p"], "only people get a face close-up");
   const g = read("../lib/remix/falVideoGenerator.ts");
-  assert.match(g, /return \{ frontal_image_url: faceUrl, reference_image_urls: \[url, faceUrl\] \};/);
+  assert.match(g, /reference_image_urls: faceOf\.has\(url\) \? \[url, faceOf\.get\(url\)!, faceUrl\] : \[url, faceUrl\] \};/);
   assert.match(g, /if \(!face\) return \{ frontal_image_url: url, reference_image_urls: \[url\] \};/, "no face found: the photo as before");
 });
 

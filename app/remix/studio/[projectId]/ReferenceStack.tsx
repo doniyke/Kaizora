@@ -56,6 +56,8 @@ function localMediaSeconds(file: File, kind: "video" | "audio"): Promise<number 
 
 /** Any part of the studio asks to add elements (detail: dropped files, or nothing to open the picker). */
 export const ADD_ELEMENTS_EVENT = "kaizora-add-elements";
+/** Opens "describe a new character" (made from words alone). */
+export const NEW_CHARACTER_EVENT = "kaizora:new-character";
 /** Opens the Elements & Characters library (the library, not the file picker). */
 export const OPEN_LIBRARY_EVENT = "kaizora-open-library";
 

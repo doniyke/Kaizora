@@ -48,6 +48,13 @@ export function summarizeChecks(results: Record<string, { verdict?: string }> | 
   return summary;
 }
 
+/** The output a creator can send again: only what they choose (the frame rate is set by the model, and the plan check refuses it). */
+function refineOutput(output: Blueprint["output"]): BlueprintInput["output"] {
+  if (output.type !== "video") return { ...output };
+  const { fps: _fps, ...chosen } = output;
+  return chosen;
+}
+
 /**
  * The Keep / Change / Add input that produced a blueprint, so a refinement
  * starts from the same choices. Round-trips with buildBlueprint.
@@ -61,7 +68,7 @@ export function blueprintToInput(blueprint: Blueprint): BlueprintInput {
     instruction: blueprint.instruction || "",
     fidelity: blueprint.fidelity,
     threshold: blueprint.threshold ?? 80,
-    output: { ...blueprint.output },
+    output: refineOutput(blueprint.output),
     ...(blueprint.preset ? { preset: blueprint.preset } : {}),
     // A new version of a UGC ad stays a UGC ad.
     ...(isAdFormat(blueprint.adFormat) ? { adFormat: blueprint.adFormat } : {}),

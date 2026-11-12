@@ -12,6 +12,7 @@ import {
   IMAGE_ASPECT_RATIOS,
   VIDEO_ASPECT_RATIOS,
   VIDEO_DURATIONS,
+  VIDEO_SOUNDS,
   VISUAL_CHANGE_ELEMENTS,
   VISUAL_KEEP_ELEMENTS,
   type KeepElement,
@@ -28,6 +29,9 @@ import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
 export const STUDIO_AGENT_MODEL = "gemini-4-argon";
 /** Tool calls the agent may chain for one message before it must answer. */
 export const MAX_TOOL_ROUNDS = 4;
+/** One model step may take this long; a reply that has run this long ends with what is ready (the route allows 120 s). */
+export const AGENT_ROUND_TIMEOUT_MS = 50_000;
+export const AGENT_REPLY_BUDGET_MS = 60_000;
 
 export const PAID_TOOLS = ["upscale", "captions", "stems", "voice_clean", "sfx", "narration"] as const;
 export type PaidTool = (typeof PAID_TOOLS)[number];
@@ -68,10 +72,11 @@ export function studioAgentTools() {
           parameters: {
             type: "OBJECT",
             properties: {
-              instruction: S("What to make, in the creator's words, made clear and specific (subject, action, setting, camera, mood)."),
+              instruction: S("The full production brief (up to 2,000 characters), written like a director's shot description: who is in it and their exact look from the references, what they do beat by beat, where the product sits and the details that must stay accurate, the setting, camera and movement, light, mood, and for video the sound and who speaks. Keep every detail the creator gave; never shorten a detailed request."),
               output_type: S("Only if the creator asked for a type.", { enum: ["image", "video", "audio"] }),
               aspect_ratio: S("Only if asked (e.g. vertical for Reels = 9:16).", { enum: [...new Set([...IMAGE_ASPECT_RATIOS, ...VIDEO_ASPECT_RATIOS])] }),
               duration_seconds: { type: "INTEGER", description: `Video length in seconds, only if asked: one of ${VIDEO_DURATIONS.join(", ")}.` },
+              sound: S("Only for a video made from a reference clip, and only if the creator said it: original = keep the clip's own sound, new = make new sound.", { enum: ["original", "new"] }),
               keep: { type: "ARRAY", description: "Only if the creator named what must stay the same.", items: S("", { enum: [...VISUAL_KEEP_ELEMENTS, ...AUDIO_KEEP_ELEMENTS] }) },
               changes: {
                 type: "ARRAY",
@@ -144,6 +149,7 @@ export type PlanArgs = {
   output_type?: unknown;
   aspect_ratio?: unknown;
   duration_seconds?: unknown;
+  sound?: unknown;
   keep?: unknown;
   changes?: unknown;
   /** One ad type for this plan (the agent makes one plan per type). */
@@ -168,7 +174,7 @@ export type PlanContext = {
 };
 
 /** What the creator fixed by hand under the prompt; each one wins over the agent's guess. */
-export type StudioPrefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number };
+export type StudioPrefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null => (allowed as readonly string[]).includes(str(v)) ? (str(v) as T) : null;
@@ -177,7 +183,7 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null => 
 export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
   const base = (ctx.base ?? null) as {
     keep?: string[]; change?: Record<string, string>; add?: string[]; texts?: unknown[]; fidelity?: number; threshold?: number; adFormat?: string;
-    output?: { type?: string; aspectRatio?: string; resolution?: string; duration?: number; audio?: boolean; quality?: string };
+    output?: { type?: string; aspectRatio?: string; resolution?: string; duration?: number; audio?: boolean; quality?: string; sound?: string };
   } | null;
   const prefs = ctx.prefs ?? {};
   const type: OutputType =
@@ -229,7 +235,13 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
       const offered: number[] = VIDEO_DURATIONS.filter((d) => d <= 15 || (ctx.offeredLengths[resolution] ?? []).includes(d));
       const asked = offered.includes(Number(prefs.duration)) ? Number(prefs.duration) : Number(args.duration_seconds);
       const videoSeconds = ctx.refs.filter((r) => r.media_type === "video").reduce((n, r) => n + (r.duration_seconds ?? 0), 0);
-      const duration = offered.includes(asked)
+      // Keep the clip's sound, or make new sound: the switch under the prompt, then the creator's words, then the last version.
+      const sound = videoSeconds > 0 ? pick(prefs.sound, VIDEO_SOUNDS) ?? pick(args.sound, VIDEO_SOUNDS) ?? pick(base?.output?.sound, VIDEO_SOUNDS) : null;
+      const clipLength = videoSeconds > 0 ? autoVideoLength(videoSeconds, offered) : null;
+      // The clip's own sound only fits a video of the clip's own length.
+      const duration = sound === "original" && clipLength
+        ? clipLength
+        : offered.includes(asked)
         ? asked
         : base?.output?.type === "video" && offered.includes(Number(base.output.duration))
           ? Number(base.output.duration)
@@ -237,7 +249,7 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
             (videoSeconds > 0 ? autoVideoLength(videoSeconds, offered) : null) ??
             (adDuration !== null && offered.includes(adDuration) ? adDuration : null) ??
             (autoVideoLength(videoSeconds, offered) ?? 5);
-      output = { type, aspectRatio, resolution, duration, audio: base?.output?.audio ?? true, ...tier };
+      output = { type, aspectRatio, resolution, duration, audio: base?.output?.audio ?? true, ...tier, ...(sound ? { sound } : {}) };
     }
   }
 
@@ -275,7 +287,10 @@ export function buildStudioAgentSystemPrompt(): string {
   return `You are KAIZORA, the creative director and operator inside Kaizora Remix Studio. You don't just advise: you DO the work for the creator with your tools.
 
 How to act:
-- When the creator asks for something to be made or changed, call plan_remix right away with a clear, vivid instruction (subject, action, setting, camera, light, mood) built from their words and the project's references. Don't ask about settings the studio fills in itself (type, shape, length, what to keep). Ask one short question only if the request is truly ambiguous.
+- When the creator asks for something to be made or changed, call plan_remix right away with a professional production brief as the instruction, built from their words and the project's references: the creator should never need another tool to write the prompt. A short request ("a UGC ad for this") is expanded into a full brief: the person's look from the reference, the action beat by beat, how the product is shown and which of its details must stay exact (shape, parts, logo, as seen in the reference), setting, camera, light, mood, and for video natural speech to camera with matching lip movement when someone talks. A detailed request is kept whole: every detail the creator wrote stays, nothing is summarised away. Don't ask about settings the studio fills in itself (type, shape, length, what to keep). Ask one short question only if the request is truly ambiguous.
+- An outfit or clothing element gives the garments only. The main character (or the person in the reference video) wears them and keeps their own face, hair and body. Never cast the person, model or mannequin shown in an outfit photo, and say so in the brief when an outfit photo shows someone wearing it.
+- Sound of a video made from a reference clip: when the creator asks to keep the original sound pass sound=original (the result is the clip's length and keeps its audio); when they ask for new sound pass sound=new. If they did not say, leave it out.
+- Tell the two kinds of video work apart. A REMIX of a reference video (swap the person, product, setting or style): the clip itself is kept and only that change is made, so the brief names the change and what stays, the length is the clip's, and spoken_lines are left out (the clip keeps its own sound). A NEW video BUILT from reference images or a short clip (an ad, a longer length, new scenes, someone talking): the references give the person, product and look only, so the brief describes the new video beat by beat with its own speech and sound, and never says to copy the clip's footage, timing or audio.
 - To change the selected result, call plan_remix with revise_selected=true.
 - Talking videos: when someone speaks to camera (UGC, testimonial, a presenter…) and no voice file is used, write the exact words in spoken_lines — short, natural, real sentences that fit the length. Video models invent words when left to improvise.
 - Ad types: when the creator asks for a UGC, DTC, testimonial, unboxing, problem→solution or before/after ad, pass ad_formats. For several types ("make UGC and DTC versions"), pass them all in ONE plan_remix call: one version per type is made from the same files, with the same product, logo and face kept.

@@ -16,7 +16,7 @@ import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
-import ReferenceStack, { ADD_ELEMENTS_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
+import ReferenceStack, { ADD_ELEMENTS_EVENT } from "./ReferenceStack";
 import ElementsLibrary from "./ElementsLibrary";
 import VaultPicker, { OPEN_VAULT_EVENT } from "./VaultPicker";
 import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from "@/lib/remix/qualityRules";
@@ -27,6 +27,7 @@ import AgentPrompt, { type Prefs } from "./AgentPrompt";
 import CharacterSheet from "./CharacterSheet";
 import StudioCredits from "./StudioCredits";
 import StudioNav from "./StudioNav";
+import ProjectTitle from "./ProjectTitle";
 import StudioBackdrop from "./StudioBackdrop";
 import IntentPanel from "./IntentPanel";
 import CanvasView from "./CanvasView";
@@ -414,7 +415,7 @@ function RemixCanvasPage() {
   return (
     // Full screen: the site navbar and footer are hidden here (lib/remix/studioPaths.ts).
     <main
-      className={`fixed inset-0 z-30 overflow-y-auto lg:overflow-hidden bg-[#0c0c0e] text-white flex flex-col lg:flex-row transition-[padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
+      className={`fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto lg:overflow-hidden bg-[#0c0c0e] text-white flex flex-col lg:flex-row transition-[padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
       // Drop photos, videos or audio anywhere: they become elements and characters.
       onDragOver={(e) => {
         if (!hasFiles(e)) return;
@@ -445,7 +446,6 @@ function RemixCanvasPage() {
         homeActive={emptyStage}
         onHome={() => (emptyStage ? undefined : router.push("/remix/studio/new"))}
         panelOpen={panelOpen}
-        onElements={() => window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT))}
         onVault={() => window.dispatchEvent(new CustomEvent(OPEN_VAULT_EVENT))}
         onAdvanced={() => {
           // A second click closes it again.
@@ -460,7 +460,6 @@ function RemixCanvasPage() {
             setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 320);
           }
         }}
-        elementCount={references.length}
       />
       <div className="relative z-10 flex flex-col flex-1 min-w-0 lg:min-h-0">
       <header className="relative z-10 flex items-center gap-3 px-5 h-14 flex-shrink-0">
@@ -478,7 +477,17 @@ function RemixCanvasPage() {
           Remix Studio
         </span>
         <span className="hidden sm:inline text-gray-400" aria-hidden>/</span>
-        <h1 title={project.title} className="min-w-0 text-sm font-medium text-white truncate">{project.title}</h1>
+        <ProjectTitle
+          title={project.title}
+          onRename={async (title) => {
+            try {
+              const res = await remixFetch<{ project: Project }>(`/api/remix/projects/${project.id}`, { method: "PATCH", body: { title } });
+              setProject((p) => (p ? { ...p, title: res.project.title } : p));
+            } catch (err) {
+              showGlobalToast("error", err instanceof Error ? err.message : "Could not rename.");
+            }
+          }}
+        />
         <button
           type="button"
           onClick={() => setPanelOpen((v) => !v)}
@@ -633,7 +642,8 @@ function RemixCanvasPage() {
               }}
             />
             <AgentPrompt
-              hasResult={versions.length > 0}
+              // Compact as soon as the agent is working: the home sections must never sit over the progress card (Charles 2026-11-11).
+              hasResult={!emptyStage}
               references={references}
               initialText={versions.length === 0 && !autoStart ? project.initial_instruction ?? "" : ""}
               quality={quality}

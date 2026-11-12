@@ -2,19 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Plus, Music, Film, Mic, MicOff, Upload, UserPlus, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon } from "lucide-react";
+import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon } from "lucide-react";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
 import { MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
 import { AGENT_ASK_EVENT, AGENT_RESTORE_EVENT } from "./AgentChat";
-import { OPEN_LIBRARY_EVENT } from "./ReferenceStack";
+import { OPEN_LIBRARY_EVENT, NEW_CHARACTER_EVENT } from "./ReferenceStack";
 import { OPEN_SHEET_EVENT, sheetTitle } from "./CharacterSheet";
 import { promptIdeas } from "@/lib/remix/promptIdeas";
 import { suggestOutputType } from "@/lib/remix/workflowRules";
 import { QUALITY_INFO, QUALITY_TIERS, type QualityTier } from "@/lib/remix/qualityRules";
 import AdShowcase, { AdChips } from "./AdShowcase";
+import { adShortcutText } from "@/lib/remix/adFormatRules";
 import { AgentBadge, AgentPipeline } from "./AgentShowcase";
 import { remixFetch } from "@/lib/remix/clientApi";
+import { showGlobalToast } from "@/lib/globalToast";
 import type { Reference } from "./types";
 
 const TYPE_MS = 22;
@@ -75,7 +77,7 @@ function useQualityPrices(): Prices | null {
 }
 
 /** What the creator fixed by hand; unset = Auto (the agent decides). */
-export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number };
+export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
 
 type Recent = { id: string; title: string; versions: number; latest: { media_type: string; preview_url: string | null } | null };
 
@@ -186,6 +188,8 @@ export default function AgentPrompt({
 }) {
   // A hand-off (Decision Layer) arrives with its first prompt already written.
   const [text, setText] = useState(initialText);
+  // An ad type keeps what is already typed and turns it into that ad.
+  const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut));
   const idea = useTypedIdea(references, hasResult, !text);
   // A message the agent could not take comes back here, so nothing typed is lost.
   useEffect(() => {
@@ -247,6 +251,25 @@ export default function AgentPrompt({
     setText("");
   };
   const addElements = () => window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
+  // Take an element out of this ad, right from the text box (Charles 2026-11-12).
+  const [removing, setRemoving] = useState<string | null>(null);
+  async function removeElement(r: Reference) {
+    setRemoving(r.id);
+    try {
+      await remixFetch(`/api/remix/projects/${projectId}/references/${r.id}`, { method: "DELETE" });
+      await onReferencesChanged();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "That element could not be removed.");
+    } finally {
+      setRemoving(null);
+    }
+  }
+  // "Describe a character" is opened from the library now.
+  useEffect(() => {
+    window.addEventListener(NEW_CHARACTER_EVENT, openNewCharacter);
+    return () => window.removeEventListener(NEW_CHARACTER_EVENT, openNewCharacter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
   const openSheet = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: id }));
   const shown = references.slice(0, SHOWN_ELEMENTS);
   const more = references.length - shown.length;
@@ -310,8 +333,8 @@ export default function AgentPrompt({
               {!references.length && <span>Elements &amp; Characters</span>}
             </button>
             {shown.map((r) => (
+              <span key={r.id} className="group relative flex">
               <button
-                key={r.id}
                 type="button"
                 onClick={() => openSheet(r.id)}
                 title={`${nameOf(r)} · open its ${sheetTitle(r.role).toLowerCase()}`}
@@ -329,6 +352,17 @@ export default function AgentPrompt({
                   <span className="absolute inset-0 bg-black/60 animate-pulse" aria-label="Reading" />
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => void removeElement(r)}
+                disabled={removing === r.id}
+                aria-label={`Remove ${nameOf(r)}`}
+                title={`Remove ${nameOf(r)}`}
+                className="absolute -top-1.5 -right-1.5 grid place-items-center w-4 h-4 rounded-full bg-black border border-white/25 text-gray-200 hover:text-white hover:bg-rose-600 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity duration-150 disabled:opacity-40"
+              >
+                <X className="w-2.5 h-2.5" aria-hidden />
+              </button>
+              </span>
             ))}
             {more > 0 && <span className="text-[11px] text-gray-400">+{more}</span>}
           </div>
@@ -409,6 +443,21 @@ export default function AgentPrompt({
               onChange={(v) => onPrefs({ ...prefs, duration: v ?? undefined })}
             />
           )}
+          {/* Only when a clip is being remixed: keep its sound or make new (Charles 2026-11-11). */}
+          {showLength && references.some((r) => r.media_type === "video") && (
+            <ChipMenu
+              label="Sound"
+              icon={<Volume2 className="w-3.5 h-3.5" />}
+              value={prefs.sound ?? null}
+              up={hasResult}
+              options={[
+                { value: null, label: "Auto", hint: "agent picks" },
+                { value: "original" as const, label: "Original", hint: "keep the clip's sound" },
+                { value: "new" as const, label: "New", hint: "make new sound" },
+              ]}
+              onChange={(v) => onPrefs({ ...prefs, sound: v ?? undefined })}
+            />
+          )}
           <QualitySwitch value={quality} onChange={onQuality} prices={prices} />
         </div>
       </div>
@@ -417,7 +466,7 @@ export default function AgentPrompt({
         <p role="status" className="mt-2 text-[12px] text-amber-200">{dictation.problem}</p>
       )}
 
-      {!hasResult && <AdChips onPick={setText} />}
+      {!hasResult && <AdChips onPick={pickAd} />}
 
       {!hasResult && (
         <div className="mt-10 space-y-10">
@@ -425,10 +474,10 @@ export default function AgentPrompt({
           <AgentPipeline active={!hasResult} />
 
           {/* Ad types as picture/video cards, filled with the creator's own versions (an example until they have one). */}
-          <AdShowcase active={!hasResult} onPick={setText} />
+          <AdShowcase active={!hasResult} onPick={pickAd} />
 
-          {/* Your cast: every element with its sheet, plus a way to create a new character. */}
-          <div>
+          {/* Your cast: every element with its sheet. Adding is in the text box and manual settings only (Charles 2026-11-12). */}
+          {references.length > 0 && <div>
             <h3 className="mb-3 text-[13px] font-medium text-gray-300">Your elements &amp; characters</h3>
             <div className="flex gap-3 overflow-x-auto pb-1">
               {references.map((r) => (
@@ -445,22 +494,8 @@ export default function AgentPrompt({
                   <p className="text-[11px] text-gray-400">Edit sheet</p>
                 </button>
               ))}
-              <button type="button" onClick={addElements} className="group w-28 flex-shrink-0 text-left">
-                <div className="aspect-[3/4] rounded-lg grid place-items-center border border-dashed border-white/15 group-hover:border-white/30 transition-colors duration-200">
-                  <Upload className="w-5 h-5 text-gray-400 group-hover:text-white" aria-hidden />
-                </div>
-                <p className="mt-1.5 text-[12px] text-white">Add files</p>
-                <p className="text-[11px] text-gray-400">Photos, clips, audio</p>
-              </button>
-              <button type="button" onClick={openNewCharacter} className="group w-28 flex-shrink-0 text-left">
-                <div className="aspect-[3/4] rounded-lg grid place-items-center border border-dashed border-white/15 group-hover:border-white/30 transition-colors duration-200">
-                  <UserPlus className="w-5 h-5 text-gray-400 group-hover:text-white" aria-hidden />
-                </div>
-                <p className="mt-1.5 text-[12px] text-white">New character</p>
-                <p className="text-[11px] text-gray-400">Describe one</p>
-              </button>
             </div>
-          </div>
+          </div>}
 
           {recent.length > 0 && (
             <div>
