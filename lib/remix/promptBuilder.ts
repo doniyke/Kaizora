@@ -275,6 +275,9 @@ export function buildRemixPrompt(
     if (motion && (speaks || longer)) {
       tail.push(`This is a new video built from the references, not a copy of ${motion}: take the look, energy and style of movement from ${motion}, and follow the Direction for the shots, actions and timing.`);
     } else if (motion) tail.push(`Follow the movement, pacing and camera motion of ${motion}.`);
+    if (motion && (blueprint.output as { sound?: string }).sound === "new") {
+      tail.push(`Make new sound for this video. Do not reuse the audio of ${motion}.`);
+    }
     if (music) tail.push(`Use ${music} as the soundtrack; time cuts and movement to its rhythm.`);
     const sung = labelsWhere((r) => isAudio(r) && r.role === "music" && r.dna?.vocals?.present === true);
     if (sung) tail.push(`${capital(sung)} has vocals: sync any visible singing to them.`);

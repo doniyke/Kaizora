@@ -22,7 +22,7 @@ test("a clip is not edited when a clearly longer video is asked for: a new one i
   assert.equal(e.editSource([ref("motion", "video", 0, 7)], 10)?.role, "motion", "7 s clip at the 10 s length is still the clip itself");
   assert.equal(e.editSource([ref("motion", "video", 0, 26)], 30)?.role, "motion");
   assert.equal(e.editSource([ref("motion", "video", 0, 17)], 15)?.role, "motion", "shorter than the clip: edit, cut to length");
-  assert.match(read("../lib/remix/worker.ts"), /editSource\(references, blueprint\.output\.duration, hasSpokenLines\(blueprint\.texts\)\)/);
+  assert.match(read("../lib/remix/worker.ts"), /editSource\(references, blueprint\.output\.duration, hasSpokenLines\(blueprint\.texts\), blueprint\.output\.sound\)/);
 });
 
 test("a plan with lines to speak is made new, so the ad has its own voice and not the clip's sound (Charles 2026-11-11)", () => {
@@ -54,7 +54,7 @@ test("the edit changes only what was asked and keeps the rest of the original", 
 
 test("wiring: a source video is edited first; a content refusal is final; the original sound is kept", () => {
   const g = read("../lib/remix/falVideoGenerator.ts");
-  const at = g.indexOf("const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts));");
+  const at = g.indexOf("const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);");
   assert.ok(at > 0 && at < g.indexOf("const route = routeVideoModels({"), "edit before generating");
   assert.match(g, /if \(error instanceof PermanentRemixError\) throw error;/);
   assert.match(g, /fal\.subscribe\(VIDEO_EDIT_ENDPOINT,/);
@@ -95,4 +95,28 @@ test("each version shows only its own try's backup-model note (§8)", () => {
   assert.match(w, /output: \{ path: stored\.path, fallback_from: fallbacksByUrl\.get\(outputUrl\) \?\? \[\] \}/);
   const v = read("../lib/remix/versions.ts");
   assert.match(v, /g\.kind === "store" && \(g\.output as \{ path\?: string \} \| null\)\?\.path === v\.output_path/);
+});
+
+test("sound choice: original keeps the clip (an edit), new makes a new video (Charles 2026-11-11)", async () => {
+  const { editSource } = await import(new URL("../lib/remix/videoEditRules.ts", import.meta.url).href);
+  const bp = await import(new URL("../lib/remix/blueprintRules.ts", import.meta.url).href);
+  const { buildPlanInput } = await import(new URL("../lib/remix/studioAgentRules.ts", import.meta.url).href);
+  const clip = { id: "v", role: "motion", media: "video", position: 0, url: "https://x/v", durationSeconds: 5 };
+  assert.equal(editSource([clip], 5, false, "new"), null, "new sound: a new video with its own sound");
+  assert.equal(editSource([clip], 5, true, "original"), clip, "original sound: the clip is edited even when lines were written");
+  assert.equal(editSource([clip], 5, true), null, "no choice: unchanged");
+  assert.equal(editSource([clip], 10, false, "original"), null, "the clip's sound cannot fill a longer video");
+  // The plan carries the choice; only videos have one.
+  const out = bp.blueprintInputSchema.parse({ instruction: "x", output: { type: "video", sound: "new", audio: false } }).output;
+  assert.equal(out.sound, "new");
+  assert.equal(out.audio, true);
+  assert.equal(bp.blueprintInputSchema.parse({ output: { type: "video" } }).output.sound, undefined);
+  assert.equal(bp.blueprintInputSchema.safeParse({ output: { type: "image", sound: "new" } }).success, false);
+  // The agent: original sound means the clip's own length, even when 10 s was asked.
+  const refs = [{ role: "motion", media_type: "video", dna_status: "ready", duration_seconds: 5 }];
+  const plan = buildPlanInput({ instruction: "swap the jacket", duration_seconds: 10, sound: "original" }, { refs, offeredLengths: {}, prefs: {} });
+  assert.equal(plan.output.sound, "original");
+  assert.equal(plan.output.duration, 5);
+  const picked = buildPlanInput({ instruction: "swap the jacket" }, { refs, offeredLengths: {}, prefs: { sound: "new" } });
+  assert.equal(picked.output.sound, "new", "the chip under the prompt");
 });

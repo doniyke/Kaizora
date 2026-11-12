@@ -34,8 +34,15 @@ const LENGTHS = [5, 10, 15, 20, 25, 30] as const;
  * An edit also keeps the clip's own sound, so a plan with lines to speak is made
  * new too: the ad gets its own voice, not the reference's audio (Charles, 2026-11-11).
  */
-export function editSource<R extends Ref>(refs: readonly R[], wantedSeconds?: number | null, speaks = false): R | null {
-  if (speaks) return null;
+export function editSource<R extends Ref>(
+  refs: readonly R[],
+  wantedSeconds?: number | null,
+  speaks = false,
+  /** The creator's choice: "original" keeps the clip's sound (an edit), "new" has sound made (a new video). */
+  sound?: "original" | "new" | null,
+): R | null {
+  if (sound === "new") return null;
+  if (speaks && sound !== "original") return null;
   const video = [...refs].sort((a, b) => a.position - b.position).find((r) => r.media === "video");
   if (!video) return null;
   const seconds = video.durationSeconds ?? 0;

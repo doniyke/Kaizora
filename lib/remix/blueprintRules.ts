@@ -96,6 +96,9 @@ export const VIDEO_REFERENCE_LIMITS = { images: 9, videos: 3, audios: 3, total: 
 
 /** Below Premium (the default, left out): Budget or Standard, the cheaper models first. */
 export type OutputQuality = "budget" | "standard";
+/** Charles 2026-11-11: "We should have the option of keeping original sound or generating new." */
+export const VIDEO_SOUNDS = ["original", "new"] as const;
+export type VideoSound = (typeof VIDEO_SOUNDS)[number];
 export type ImageOutput = { type: "image"; aspectRatio: string; resolution: string; quality?: OutputQuality };
 export type VideoOutput = {
   type: "video";
@@ -107,6 +110,8 @@ export type VideoOutput = {
   /** Frame rate of the delivered video (fixed by the model; measured on real outputs). */
   fps?: number;
   quality?: OutputQuality;
+  /** For a remix of a clip: keep the clip's own sound, or have new sound made. Unset = Kaizora decides. */
+  sound?: VideoSound;
 };
 /** Audio remix of one source track (same length as the source). */
 export type AudioOutput = { type: "audio" };
@@ -120,9 +125,13 @@ const outputSchema = z
     duration: z.number().int().optional(),
     audio: z.boolean().optional(),
     quality: z.enum(QUALITY_TIERS).optional(),
+    sound: z.enum(VIDEO_SOUNDS).optional(),
   })
   .strict()
   .superRefine((o, ctx) => {
+    if (o.type !== "video" && o.sound !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["sound"], message: "Only videos have a sound choice" });
+    }
     if (o.type === "audio") {
       if (o.aspectRatio !== undefined || o.resolution !== undefined || o.duration !== undefined || o.audio !== undefined) {
         ctx.addIssue({ code: "custom", path: ["type"], message: "Audio remixes have no picture or length settings" });
@@ -153,8 +162,10 @@ const outputSchema = z
           aspectRatio: o.aspectRatio ?? "16:9",
           resolution: o.resolution ?? "720p",
           duration: o.duration ?? 5,
-          audio: o.audio ?? true,
+          // New sound means sound is made.
+          audio: o.sound === "new" ? true : o.audio ?? true,
           fps: VIDEO_FPS,
+          ...(o.sound ? { sound: o.sound } : {}),
         }, o.quality)
       : {
           type: "image",

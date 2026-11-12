@@ -141,7 +141,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
       })),
     );
 
-    const editing = blueprint.output.type === "video" && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts));
+    const editing = blueprint.output.type === "video" && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts), blueprint.output.sound);
     let versionId: string | null = null;
     let lastValidation: Record<string, unknown> | null = null;
     // Each try's backup models, kept with its stored file so every version shows only its own (§8).

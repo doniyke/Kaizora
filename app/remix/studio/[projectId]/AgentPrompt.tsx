@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Plus, Music, Film, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon } from "lucide-react";
+import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon } from "lucide-react";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
 import { MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
@@ -77,7 +77,7 @@ function useQualityPrices(): Prices | null {
 }
 
 /** What the creator fixed by hand; unset = Auto (the agent decides). */
-export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number };
+export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
 
 type Recent = { id: string; title: string; versions: number; latest: { media_type: string; preview_url: string | null } | null };
 
@@ -441,6 +441,21 @@ export default function AgentPrompt({
               up={hasResult}
               options={[{ value: null, label: "Auto", hint: "agent picks" }, ...LENGTHS.map((l) => ({ value: l, label: `${l} s`, hint: l > 15 ? "Premium" : undefined }))]}
               onChange={(v) => onPrefs({ ...prefs, duration: v ?? undefined })}
+            />
+          )}
+          {/* Only when a clip is being remixed: keep its sound or make new (Charles 2026-11-11). */}
+          {showLength && references.some((r) => r.media_type === "video") && (
+            <ChipMenu
+              label="Sound"
+              icon={<Volume2 className="w-3.5 h-3.5" />}
+              value={prefs.sound ?? null}
+              up={hasResult}
+              options={[
+                { value: null, label: "Auto", hint: "agent picks" },
+                { value: "original" as const, label: "Original", hint: "keep the clip's sound" },
+                { value: "new" as const, label: "New", hint: "make new sound" },
+              ]}
+              onChange={(v) => onPrefs({ ...prefs, sound: v ?? undefined })}
             />
           )}
           <QualitySwitch value={quality} onChange={onQuality} prices={prices} />

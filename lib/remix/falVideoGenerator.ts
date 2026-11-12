@@ -63,7 +63,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   // A source video is EDITED, not regenerated: only the requested changes, the rest stays the original.
   // If the edit can't run, a new video is made instead: that is recorded (never silent, §8).
   const fallbacks: string[] = [];
-  const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts));
+  const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);
   if (source) {
     try {
       return await editVideo(request, references, source);

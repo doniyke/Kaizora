@@ -54,7 +54,7 @@ type Props = {
   /** The Budget / Standard / Premium switch next to the prompt. */
   quality?: QualityTier;
   /** Type / Shape / Length set by hand under the prompt (unset = Auto). */
-  prefs?: { type?: "image" | "video"; aspectRatio?: string; duration?: number };
+  prefs?: { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
 };
 
 /**
