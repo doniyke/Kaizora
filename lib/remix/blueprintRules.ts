@@ -94,6 +94,22 @@ export const BACKUP_VIDEO_MAX_SECONDS = 15;
  */
 export const VIDEO_REFERENCE_LIMITS = { images: 9, videos: 3, audios: 3, total: 12, videoSecondsMin: 2, videoSecondsMax: 30, audioSecondsMax: 30 } as const;
 
+/**
+ * Why a video can't use this many files, counted the way the check counts them: every photo is one
+ * (each angle of a character, product or outfit counts), every clip and every sound one.
+ * Charles 2026-11-12: "how are elements counted because you can get an error message when you have too many".
+ */
+export function videoLimitMessage(n: { images: number; videos: number; audios: number; total: number }): string {
+  const L = VIDEO_REFERENCE_LIMITS;
+  const over = [
+    n.images > L.images ? `${n.images - L.images} picture${n.images - L.images === 1 ? "" : "s"}` : null,
+    n.videos > L.videos ? `${n.videos - L.videos} clip${n.videos - L.videos === 1 ? "" : "s"}` : null,
+    n.audios > L.audios ? `${n.audios - L.audios} sound${n.audios - L.audios === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  const remove = over.length ? over.join(", ") : `${n.total - L.total} file${n.total - L.total === 1 ? "" : "s"}`;
+  return `This video has ${n.images} pictures, ${n.videos} clips and ${n.audios} sounds. A video can use up to ${L.images} pictures, ${L.videos} clips and ${L.audios} sounds (${L.total} in all); every picture counts, including each angle of a character, product or outfit. Remove ${remove} from this ad, or make a picture (up to 14).`;
+}
+
 /** Below Premium (the default, left out): Budget or Standard, the cheaper models first. */
 export type OutputQuality = "budget" | "standard";
 /** Charles 2026-11-11: "We should have the option of keeping original sound or generating new." */
@@ -431,7 +447,7 @@ export function detectConflicts(input: BlueprintInput, refs: BlueprintReference[
       conflicts.push({
         code: "too_many_video_references",
         severity: "blocking",
-        message: `A video remix can use at most ${L.images} images, ${L.videos} videos and ${L.audios} audio clips (${L.total} in total).`,
+        message: videoLimitMessage({ images: imageRefs.length, videos: videoRefs.length, audios: audioRefs.length, total: refs.length }),
       });
     }
     if (audioRefs.length > 0) {

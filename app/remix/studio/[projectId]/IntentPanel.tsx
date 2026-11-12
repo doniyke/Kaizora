@@ -21,7 +21,7 @@ import {
 import { PRESETS, getPreset, presetStartingInput, type OutputKind } from "@/lib/remix/presets";
 import { REMIX_WORKFLOWS, suggestOutputType, workflowFor } from "@/lib/remix/workflowRules";
 import { suggestedKeeps } from "@/lib/remix/keepSuggestions";
-import { autoVideoLength, nearestAspect } from "@/lib/remix/autoOutput";
+import { autoVideoLength, nearestAspect, lengthInText } from "@/lib/remix/autoOutput";
 import { promptIdeas } from "@/lib/remix/promptIdeas";
 import { BROLL_NOTE, BROLL_PACK, CAMPAIGN_AXES, CAMPAIGN_SUGGESTIONS, campaignJobKey, expandCampaign } from "@/lib/remix/campaignRules";
 import { CAMPAIGN_MAX_VARIANTS } from "@/lib/remix/blueprintRules";
@@ -147,6 +147,7 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
   // Shape and length follow the references too, until the creator picks them.
   const [shapeChosen, setShapeChosen] = useState(Boolean(seed?.input.output) || Boolean(saved.aspectRatio));
   const [lengthChosen, setLengthChosen] = useState(Boolean(seed?.input.output) || Boolean(saved.duration));
+  const [lengthPicked, setLengthPicked] = useState(false);
   const mainRef =
     (typed.output.type === "video" ? references.find((r) => r.media_type === "video" && r.preview_url) : null) ??
     references.find((r) => r.media_type === "image" && r.preview_url) ??
@@ -182,9 +183,13 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
       const ratio = nearestAspect(refSize.w, refSize.h, out.type === "video" ? VIDEO_ASPECT_RATIOS : IMAGE_ASPECT_RATIOS);
       if (ratio) out.aspectRatio = ratio;
     }
-    if (out.type === "video" && !lengthChosen) {
+    if (out.type === "video") {
       const offered = VIDEO_DURATIONS.filter((d) => d <= 15 || (offeredLengths?.[out.resolution] ?? []).includes(d));
-      out.duration = autoVideoLength(videoSeconds, offered) ?? out.duration;
+      // The length written in the request wins ("a 10-second ad") unless the Length was picked here by hand;
+      // a last pick remembered from before, or a version's old length, never overrides it (Charles 2026-11-12).
+      const said = !lengthPicked && out.sound !== "original" ? lengthInText(typed.instruction, offered) : null;
+      if (said) out.duration = said;
+      else if (!lengthChosen) out.duration = autoVideoLength(videoSeconds, offered) ?? out.duration;
     }
     if (out.aspectRatio !== typed.output.aspectRatio || (out.type === "video" && typed.output.type === "video" && out.duration !== typed.output.duration)) {
       input = { ...typed, output: out as BlueprintInput["output"] };
@@ -540,6 +545,7 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
                         value={input.output.duration}
                         onChange={(e) => {
                           setLengthChosen(true);
+                          setLengthPicked(true);
                           saveOutput(projectId, { type: "video", duration: Number(e.target.value) });
                           if (input.output.type === "video") edit({ output: { ...input.output, duration: Number(e.target.value) } });
                         }}

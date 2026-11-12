@@ -110,15 +110,22 @@ export function detectAdFormats(text: string): AdFormat[] {
 const SHORTCUT = /^(A 10-second .+? ad|Make all 6 ad types)( with| from) my characters and products$/;
 const CONVERTED = /^(A 10-second .+? ad|Make all 6 ad types): /;
 
+const SELECTED = /^Turn the selected version into .+, keeping the same people, product and message\.$/;
+
 /**
- * What an ad-type shortcut writes. With nothing typed: the shortcut's own request.
- * With the creator's own request in the box: that request is kept and turned into
- * the ad type ("convert whatever I'm working on to UGC": Charles, 2026-11-11).
+ * What an ad-type shortcut writes. With nothing typed: the shortcut's own request, or, while
+ * a result is open, that result turned into the ad type. With the creator's own request in
+ * the box: that request is kept and turned into the ad type ("convert whatever I'm working
+ * on to UGC": Charles, 2026-11-11 and 2026-11-12).
  */
-export function adShortcutText(current: string, shortcut: string): string {
+export function adShortcutText(current: string, shortcut: string, selected = false): string {
   const own = current.trim().replace(CONVERTED, "");
   const head = shortcut.match(SHORTCUT)?.[1];
-  if (!own || !head || SHORTCUT.test(own)) return shortcut;
+  if (selected && head && (!own || SHORTCUT.test(own) || SELECTED.test(own))) {
+    const what = head.startsWith("Make all") ? "all 6 ad types" : `${/^A 10-second (?:[AEIO]|Un)/.test(head) ? "an" : "a"} ${head.replace(/^A 10-second /, "")}`;
+    return `Turn the selected version into ${what}, keeping the same people, product and message.`;
+  }
+  if (!own || !head || SHORTCUT.test(own) || SELECTED.test(own)) return shortcut;
   return `${head}: ${own}`;
 }
 

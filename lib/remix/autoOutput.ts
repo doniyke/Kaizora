@@ -31,3 +31,13 @@ export function autoVideoLength(referenceSeconds: number, offered: readonly numb
   const sorted = [...offered].sort((a, b) => a - b);
   return sorted.find((d) => d + LENGTH_TOLERANCE_SECONDS >= referenceSeconds) ?? sorted[sorted.length - 1];
 }
+
+/**
+ * The length written in the request ("a 10-second ad", "20 seconds", "30s", "15 sec"), when it is one
+ * on offer. Charles 2026-11-12: "It's still default to 5 secs" when the request itself said 10 seconds.
+ */
+export function lengthInText(text: string | null | undefined, offered: readonly number[]): number | null {
+  const m = String(text ?? "").match(/\b(\d{1,2})\s*(?:-\s*)?(?:seconds?|secs?|s)\b/i);
+  const n = m ? Number(m[1]) : NaN;
+  return offered.includes(n) ? n : null;
+}

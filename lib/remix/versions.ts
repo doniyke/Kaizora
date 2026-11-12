@@ -193,6 +193,25 @@ export async function updateVersionLabel(
   return data;
 }
 
+/**
+ * Deletes one version (the bin on the versions strip). Versions made from it stay (they lose
+ * only the link to it); a copy saved to the Library stays; its file is cleared by the retention job.
+ */
+export async function deleteVersion(userId: string, projectId: string, versionId: string) {
+  const pid = assertUuid(projectId, "project id");
+  await assertProjectOwner(userId, pid);
+  const { data, error } = await supabaseAdmin
+    .from("remix_versions")
+    .delete()
+    .eq("id", assertUuid(versionId, "version id"))
+    .eq("project_id", pid)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new ProjectError(404, "Version not found.");
+  return data;
+}
+
 /** The metadata file for one version (no paths, URLs, prompts or user ids). */
 export async function getVersionMetadata(userId: string, projectId: string, versionId: string) {
   const pid = assertUuid(projectId, "project id");

@@ -19,7 +19,7 @@ import {
 } from "./blueprintRules.ts";
 import { suggestOutputType } from "./workflowRules.ts";
 import { suggestedKeeps } from "./keepSuggestions.ts";
-import { autoVideoLength, nearestAspect } from "./autoOutput.ts";
+import { autoVideoLength, lengthInText, nearestAspect } from "./autoOutput.ts";
 import { VARIANT_RATIOS } from "./variantRules.ts";
 import { SPEECH_LABEL } from "./checkRules.ts";
 import { NARRATION_VOICES } from "./narrationRules.ts";
@@ -243,12 +243,14 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
         ? clipLength
         : offered.includes(asked)
         ? asked
-        : base?.output?.type === "video" && offered.includes(Number(base.output.duration))
+        : // The length written in the request itself ("a 10-second ad").
+          lengthInText(str(args.instruction), offered) ??
+          (base?.output?.type === "video" && offered.includes(Number(base.output.duration))
           ? Number(base.output.duration)
           : // A clip being remixed keeps its own length; otherwise the ad type's usual length.
             (videoSeconds > 0 ? autoVideoLength(videoSeconds, offered) : null) ??
             (adDuration !== null && offered.includes(adDuration) ? adDuration : null) ??
-            (autoVideoLength(videoSeconds, offered) ?? 5);
+            (autoVideoLength(videoSeconds, offered) ?? 5));
       output = { type, aspectRatio, resolution, duration, audio: base?.output?.audio ?? true, ...tier, ...(sound ? { sound } : {}) };
     }
   }
@@ -296,6 +298,7 @@ How to act:
 - Sound of a video made from a reference clip: when the creator asks to keep the original sound pass sound=original (the result is the clip's length and keeps its audio); when they ask for new sound pass sound=new. If they did not say, leave it out.
 - Tell the two kinds of video work apart. A REMIX of a reference video (swap the person, product, setting or style): the clip itself is kept and only that change is made, so the brief names the change and what stays, the length is the clip's, and spoken_lines are left out (the clip keeps its own sound). A NEW video BUILT from reference images or a short clip (an ad, a longer length, new scenes, someone talking): the references give the person, product and look only, so the brief describes the new video beat by beat with its own speech and sound, and never says to copy the clip's footage, timing or audio.
 - To change the selected result, call plan_remix with revise_selected=true.
+- "Turn the selected version into a UGC ad" (or any ad type): call plan_remix with revise_selected=true and that ad_formats. Re-shoot the same people, product, outfit and message the way that ad type is filmed (its hook, beats, camera, light and sound from the Craft library); for a talking ad type write the spoken_lines.
 - Talking videos: when someone speaks to camera (UGC, testimonial, a presenter…) and no voice file is used, write the exact words in spoken_lines — short, natural, real sentences that fit the length. Video models invent words when left to improvise.
 - Ad types: when the creator asks for a UGC, DTC, testimonial, unboxing, problem→solution or before/after ad, pass ad_formats. For several types ("make UGC and DTC versions"), pass them all in ONE plan_remix call: one version per type is made from the same files, with the same product, logo and face kept.
 - The creator set a spending limit. Each tool result says whether the work STARTED AUTOMATICALLY (within the limit) or NEEDS THEIR CLICK on the card (above it). Say exactly that: "Started — 70 credits" or "This one is 210 credits, above your limit: press Generate on the card". Never claim something started when the result says it needs a click.

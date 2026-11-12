@@ -189,7 +189,8 @@ export default function AgentPrompt({
   // A hand-off (Decision Layer) arrives with its first prompt already written.
   const [text, setText] = useState(initialText);
   // An ad type keeps what is already typed and turns it into that ad.
-  const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut));
+  // With a result open and nothing typed, it turns that result into the ad type.
+  const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut, hasResult));
   const idea = useTypedIdea(references, hasResult, !text);
   // A message the agent could not take comes back here, so nothing typed is lost.
   useEffect(() => {
@@ -466,7 +467,8 @@ export default function AgentPrompt({
         <p role="status" className="mt-2 text-[12px] text-amber-200">{dictation.problem}</p>
       )}
 
-      {!hasResult && <AdChips onPick={pickAd} />}
+      {/* Also under a result: one tap turns what is open into that ad type (Charles 2026-11-12). */}
+      <AdChips onPick={pickAd} compact={hasResult} />
 
       {!hasResult && (
         <div className="mt-10 space-y-10">
