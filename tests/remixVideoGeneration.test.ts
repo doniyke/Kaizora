@@ -57,3 +57,22 @@ test("the worker picks the generator and storage kind from the output type", () 
   assert.match(worker, /media_type: outputKind,/);
   assert.match(worker, /media: r\.media_type,/);
 });
+
+test("a longer or talking video is built new from the clip, not a copy of it (Charles 2026-11-11)", async () => {
+  const { buildRemixPrompt } = await import(new URL("../lib/remix/promptBuilder.ts", import.meta.url).href);
+  const refs = [
+    { role: "product", position: 0, media: "image", dna: null },
+    { role: "motion", position: 1, media: "video", durationSeconds: 5, dna: null },
+  ];
+  const plan = (duration: number, texts: unknown[] = []) => ({
+    instruction: "an ad", keep: [], modify: {}, add: [], remove: [], create: [], preserve: [], texts, sources: [], limitations: [],
+    output: { type: "video", aspectRatio: "9:16", resolution: "720p", duration, audio: true, fps: 24 },
+  });
+  const same = buildRemixPrompt(plan(5) as never, refs as never, null, "video");
+  assert.match(same, /Follow the movement, pacing and camera motion of @Video1\./);
+  for (const built of [plan(10), plan(5, [{ label: "Spoken lines", content: "Try it today." }])]) {
+    const p = buildRemixPrompt(built as never, refs as never, null, "video");
+    assert.match(p, /new video built from the references, not a copy of @Video1/);
+    assert.doesNotMatch(p, /Follow the movement, pacing and camera motion/);
+  }
+});

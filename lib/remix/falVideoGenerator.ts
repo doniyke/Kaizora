@@ -117,7 +117,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   // Labels (@Image1/@Video1/@Audio1) follow the per-kind order the URLs are sent
   // in, the same for every Seedance version, so one prompt serves the whole route.
-  const promptRefs = references.map((r) => ({ role: r.role, position: r.position, media: r.media, dna: r.dna as never }));
+  const promptRefs = references.map((r) => ({ role: r.role, position: r.position, media: r.media, durationSeconds: r.durationSeconds, dna: r.dna as never }));
   // Timed shots with camera moves lead the prompt; the rules are always appended whole.
   const direction = await directPrompt(request.blueprint, promptRefs, "video");
   const prompt = buildRemixPrompt(request.blueprint, promptRefs, request.strategy as PromptStrategy, "video", direction);

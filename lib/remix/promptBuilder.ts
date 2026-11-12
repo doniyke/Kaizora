@@ -9,12 +9,15 @@ import { getPreset } from "./presets.ts";
 import { adFormatDirection } from "./adFormatRules.ts";
 import { SPEECH_LABEL } from "./checkRules.ts";
 import { directionLines, type Direction } from "./promptDirectorRules.ts";
+import { autoVideoLength } from "./autoOutput.ts";
 
 export type PromptReference = {
   role: string;
   position: number;
   /** "image" (default), "video" or "audio". */
   media?: string;
+  /** A clip's length, when known (tells a remix of the clip from a longer new video). */
+  durationSeconds?: number | null;
   dna: {
     /** Character sheet: the creator's name and note for this reference. */
     name?: string;
@@ -250,7 +253,18 @@ export function buildRemixPrompt(
     const voice = labelsWhere((r) => isAudio(r) && r.role === "voice");
     const otherSound = labelsWhere((r) => isAudio(r) && r.role !== "music" && r.role !== "voice");
     if (motion || music || voice || otherSound) tail.push("");
-    if (motion) tail.push(`Follow the movement, pacing and camera motion of ${motion}.`);
+    // A remix follows the clip. A longer or talking video is a new one BUILT from it: the clip gives the
+    // look and the way things move, the Direction gives the shots (Charles, 2026-11-11).
+    const wanted = (blueprint.output as { duration?: number }).duration ?? 0;
+    const speaks = (blueprint.texts ?? []).some((t) => t.label === SPEECH_LABEL && t.content.trim());
+    const longer = refs.some((r) => {
+      if (r.media !== "video" || r.role !== "motion" || !r.durationSeconds) return false;
+      const holds = autoVideoLength(r.durationSeconds, [5, 10, 15, 20, 25, 30]);
+      return !!holds && wanted > holds;
+    });
+    if (motion && (speaks || longer)) {
+      tail.push(`This is a new video built from the references, not a copy of ${motion}: take the look, energy and style of movement from ${motion}, and follow the Direction for the shots, actions and timing.`);
+    } else if (motion) tail.push(`Follow the movement, pacing and camera motion of ${motion}.`);
     if (music) tail.push(`Use ${music} as the soundtrack; time cuts and movement to its rhythm.`);
     const sung = labelsWhere((r) => isAudio(r) && r.role === "music" && r.dna?.vocals?.present === true);
     if (sung) tail.push(`${capital(sung)} has vocals: sync any visible singing to them.`);
