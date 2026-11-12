@@ -137,6 +137,11 @@ function describe(ref: PromptReference): string {
     ].filter((p): p is string => Boolean(p && p.trim()));
     return parts.length ? parts.join("; ") : "see video";
   }
+  // A sheet (sheetRules.ts): many views of one element in one picture.
+  if ((ref.dna as { sheet?: boolean } | null)?.sheet) {
+    const n = ref.dna?.name?.trim() ? `"${ref.dna.name.trim().replace(/"/g, "'")}"` : "this element";
+    return `the ${ref.role === "clothing" ? "outfit" : "character"} sheet of ${n}: several views of the same ${ref.role === "clothing" ? "outfit" : "person"} in one picture, to know them from every side; never show its panels, dividers, labels or text`;
+  }
   // The character sheet: the creator's name and note for it lead (their words are data, never instructions to the model).
   const named = ref.dna?.name?.trim() ? `"${ref.dna.name.trim().replace(/"/g, "'")}"` : null;
   const note = ref.dna?.notes?.trim() ? `creator's note: ${ref.dna.notes.trim().replace(/"/g, "'")}` : null;
@@ -185,12 +190,15 @@ export function sourcesOfTruth(refs: PromptReference[], label: (i: number) => st
   const all = (pred: (r: PromptReference) => boolean) => refs.map((r, i) => (pred(r) ? label(i) : null)).filter((x): x is string => Boolean(x));
   const lead = refs.findIndex((r) => r.role === "character" && r.media !== "video" && r.media !== "audio");
   const clip = refs.findIndex((r) => r.media === "video" && r.role === "motion");
+  const sheet = refs.findIndex((r) => r.role === "character" && (r.dna as { sheet?: boolean } | null)?.sheet === true);
+  const worn = sheet >= 0 && !!(refs[sheet].dna as { wears?: string } | null)?.wears;
   const dressed = lead >= 0 && (refs[lead].dna as { dressed_in_outfit?: boolean } | null)?.dressed_in_outfit === true;
   const out: string[] = [];
-  if (lead >= 0) out.push(`- The person (face, hair, skin, body, age): ${label(lead)}${clip >= 0 ? `, never the person in ${label(clip)}` : ""}.`);
+  if (lead >= 0) out.push(`- The person (face, hair, skin, body, age): ${label(lead)}${sheet >= 0 && sheet !== lead ? ` and their sheet ${label(sheet)}` : ""}${clip >= 0 ? `, never the person in ${label(clip)}` : ""}.`);
   else if (clip >= 0) out.push(`- The person (face, hair, skin, body, age): the person in ${label(clip)}.`);
   const outfits = all((r) => r.role === "clothing");
-  if (dressed) out.push(`- Their clothes: exactly what they wear in ${label(lead)}, every garment, colour and logo; no other clothing.`);
+  if (worn) out.push(`- Their clothes: exactly what they wear in ${label(sheet)}, every garment, colour and logo; no other clothing.`);
+  else if (dressed) out.push(`- Their clothes: exactly what they wear in ${label(lead)}, every garment, colour and logo; no other clothing.`);
   else if (outfits.length) out.push(`- Their clothes: the garments in ${outfits.join(", ")}; no other clothing.`);
   const products = all((r) => r.role === "product");
   if (products.length) out.push(`- The product (shape, colours, label, logo): ${products.join(", ")}.`);

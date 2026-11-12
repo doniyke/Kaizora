@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
-import { extractVideoFrames, joinVideos, lastVideoFrame, prepareEditClip, trimMedia } from "@/lib/remix/videoFrames";
+import { extractVideoFrames, joinFitted, joinVideos, lastVideoFrame, prepareEditClip, trimMedia, videoSize } from "@/lib/remix/videoFrames";
 import { SHOT_MAX_SECONDS, planShots, referenceWindow, shotInstruction } from "@/lib/remix/longVideoRules";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
@@ -27,9 +27,9 @@ import {
 } from "@/lib/remix/klingRules";
 import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/fallbackNotes";
 import { SPEECH_LABEL } from "@/lib/remix/checkRules";
-import { shouldUseStudioVoice } from "@/lib/remix/voiceRules";
+import { shouldUseStudioVoice, wantsSpeech } from "@/lib/remix/voiceRules";
 import { makeStudioVoice } from "@/lib/remix/studioVoice";
-import { DRESS_MODEL, VIDEO_EDIT_ENDPOINT, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
+import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, aspectOf, buildEditPlan, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -75,6 +75,19 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       if (error instanceof PermanentRemixError) throw error;
       console.warn("[remix/video] edit unavailable, generating instead:", error instanceof Error ? error.message : error);
       fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
+    }
+  } else {
+    // The clip is shorter than asked: the clip edited for its length, then the rest from the elements.
+    const speaks = hasSpokenLines(request.blueprint.texts) || wantsSpeech(request.blueprint.instruction);
+    const extend = extendPlan(references, videoOutput.duration, speaks, videoOutput.sound);
+    if (extend) {
+      try {
+        return await editThenContinue(request, references, extend);
+      } catch (error) {
+        if (error instanceof PermanentRemixError) throw error;
+        console.warn("[remix/video] clip + continuation unavailable, generating instead:", error instanceof Error ? error.message : error);
+        fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
+      }
     }
   }
   // A new video with outfit photos: the person wearing them is made first, as one picture.
@@ -211,6 +224,49 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   // The joined shots carry the dry voice; the finished sound (voice + room) goes over them.
   return withVoiceCost(studio ? { ...long, outputUrl: await layTrack(request.userId, long.outputUrl, studio.mixUrl, output.duration) } : long);
   }
+}
+
+/**
+ * The creator's clip edited for its own length (exact likeness), then the rest made
+ * from the elements starting at the edit's last frame, joined and cut to the length asked for.
+ */
+async function editThenContinue(
+  request: GenerationRequest,
+  references: GenerationRequest["references"],
+  plan: { clip: GenerationRequest["references"][number]; rest: number },
+): Promise<GenerationResult> {
+  const output = request.blueprint.output as VideoOutput;
+  const first = await editVideo(request, references, plan.clip);
+  const firstBytes = await fetchBuffer(first.outputUrl);
+  const size = await videoSize(firstBytes);
+  ensureConfigured();
+  const frameUrl = await fal.storage.upload(new Blob([new Uint8Array(await lastVideoFrame(firstBytes))], { type: "image/png" }));
+  const lastFrame = {
+    id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null, url: frameUrl,
+    dna: { subject: "the last frame of the previous clip: the video continues from exactly this moment, the same person, clothes, place and light" },
+  };
+  const second = await falVideoGenerator({
+    ...request,
+    references: [lastFrame, ...references.filter((r) => r.media !== "video")],
+    blueprint: {
+      ...request.blueprint,
+      instruction: `${request.blueprint.instruction ?? ""}\n\n${CONTINUATION_NOTE}`.trim(),
+      output: { ...output, duration: plan.rest, ...(size ? { aspectRatio: aspectOf(size.width, size.height) } : {}) },
+    } as GenerationRequest["blueprint"],
+  });
+  const joined = await joinFitted(firstBytes, await fetchBuffer(second.outputUrl), output.duration);
+  const path = `${request.userId}/edits/${randomUUID()}.mp4`;
+  const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, joined, { contentType: "video/mp4" });
+  if (error) throw new Error(`Joined video upload failed: ${error.message}`);
+  const outputUrl = await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60);
+  if (!outputUrl) throw new Error("Joined video link failed.");
+  return {
+    outputUrl,
+    provider: "fal",
+    model: `${first.model} + ${second.model}`,
+    costUsd: first.costUsd != null && second.costUsd != null ? Math.round((first.costUsd + second.costUsd) * 10000) / 10000 : first.costUsd,
+    ...(second.fallbackFrom?.length ? { fallbackFrom: second.fallbackFrom } : {}),
+  };
 }
 
 /** The person dressed in the outfit photos, as one picture in their place (unchanged when it can't be made). */

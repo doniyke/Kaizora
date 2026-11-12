@@ -76,7 +76,7 @@ export default function Hint({ children, label = "More info" }: { children: Reac
           role="tooltip"
           ref={tip}
           style={{ ...pos, width: `min(${TIP_WIDTH}px, calc(100vw - ${2 * EDGE}px))` }}
-          className="fixed z-[60] overflow-y-auto px-3 py-2 rounded-lg bg-[#111] text-[11px] leading-snug text-gray-200 normal-case tracking-normal font-normal text-left whitespace-normal shadow-xl shadow-black/60"
+          className="fixed z-[70] overflow-y-auto px-3 py-2.5 rounded-lg bg-[#242428] border border-white/20 text-[12px] leading-snug text-gray-200 normal-case tracking-normal font-normal text-left whitespace-normal shadow-xl shadow-black/60"
         >
           {children}
         </span>

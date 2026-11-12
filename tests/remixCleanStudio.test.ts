@@ -49,7 +49,7 @@ test("notes behind ⓘ; consent and prices stay in plain sight", () => {
   assert.match(hint, /role="tooltip"/, "floats as a tooltip");
   assert.match(hint, /onMouseEnter=\{show\} onMouseLeave=\{hide\}/, "opens on hover");
   assert.match(hint, /onFocus=\{show\}/, "and on keyboard focus");
-  assert.match(hint, /className="fixed z-\[60\]/, "floats above the page, so a panel edge never cuts it off");
+  assert.match(hint, /className="fixed z-\[70\]/, "floats above the page, so a panel edge never cuts it off");
   assert.match(hint, /Math\.min\(r\.left, window\.innerWidth - width - EDGE\)/, "kept inside the screen");
   assert.match(hint, /normal-case tracking-normal/, "plain text even under a capitalised heading");
   for (const [file, label] of [["StemsBar", "About stems"], ["CaptionsBar", "About captions"], ["DubBar", "About dubbing"], ["CanvasView", "About these ratings"], ["VariantsBar", "About other shapes"]]) {

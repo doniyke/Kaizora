@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw, Pencil, BookmarkPlus, Film } from "lucide-react";
+import { X, Plus, Search, Sparkles, User, Package, Shirt, MapPin, Palette, Upload, Trash2, Check, ArrowLeft, ImagePlus, AlertCircle, RotateCcw, Pencil, BookmarkPlus, Film, LayoutPanelLeft } from "lucide-react";
 import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
@@ -12,6 +12,7 @@ import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
 import { VIDEO_REFERENCE_LIMITS } from "@/lib/remix/blueprintRules";
 import { MAX_SUBJECT_FILES } from "@/lib/remix/savedSubjectRules";
 import { ELEMENT_VIEWS } from "@/lib/remix/elementGenRules";
+import { isSheet } from "@/lib/remix/sheetRules";
 import { ADD_ELEMENTS_EVENT, NEW_CHARACTER_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
 import { CHARACTER_FROM_CLIP_EVENT, OPEN_SHEET_EVENT } from "./CharacterSheet";
 import type { SavedSubject } from "./CastPanel";
@@ -408,6 +409,32 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
   const [saving, setSaving] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  const [sheeting, setSheeting] = useState<string | null>(null);
+  const [price, setPrice] = useState<number | null>(null);
+  useEffect(() => {
+    remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/elements`).then((r) => setPrice(r.credits)).catch(() => setPrice(null));
+  }, [projectId]);
+  const sheetKind = kind === "character" || kind === "clothing";
+  // The outfits in this ad, by name: what a character can be put in (Charles 2026-11-12: "dictate which character and what they're supposed to be wearing").
+  const outfits = useMemo(
+    () => [...new Set(references.filter((r) => r.role === "clothing").map((r) => ((r.dna as { name?: string } | null)?.name ?? "").trim()).filter(Boolean))],
+    [references],
+  );
+
+  /** The element's sheet, a character optionally in an outfit; replaces its old sheet. */
+  async function makeSheet(name: string, wears?: string | null) {
+    setSheeting(name);
+    try {
+      await remixFetch(`/api/remix/projects/${projectId}/sheets`, { body: { kind, name, ...(kind === "character" ? { wears: wears || null } : {}) } });
+      window.dispatchEvent(new Event("credits-updated"));
+      showGlobalToast("success", wears ? `${name} is now wearing ${wears}.` : `${name}'s sheet is ready.`);
+      onSaved();
+    } catch (err) {
+      showGlobalToast("error", err instanceof Error ? err.message : "The sheet could not be made.");
+    } finally {
+      setSheeting(null);
+    }
+  }
   const groups = useMemo(() => {
     const map = new Map<string, Reference[]>();
     for (const r of references) {
@@ -426,7 +453,8 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
     const name = ((first.dna as { name?: string } | null)?.name ?? "").trim() || `${spec.label} ${references.filter((r) => r.role === kind).indexOf(first) + 1}`;
     setSaving(first.id);
     try {
-      await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: group.map((r) => r.id), name, kind } });
+      const ordered = [...group.filter((r) => isSheet(r as never)), ...group.filter((r) => !isSheet(r as never))];
+      await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: ordered.map((r) => r.id), name, kind } });
       showGlobalToast("success", `${name} is saved to your library.`);
       onSaved();
     } catch (err) {
@@ -459,8 +487,13 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
       ) : (
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {groups.map((group) => {
-            const first = group[0];
+            const sheet = group.find((r) => isSheet(r as never)) ?? null;
+            const pictures = group.filter((r) => r !== sheet);
+            const first = pictures[0] ?? group[0];
+            const shown = sheet ?? first;
             const dna = first.dna as { name?: string; subject?: string } | null;
+            const name = (dna?.name ?? "").trim();
+            const wearing = ((sheet?.dna as { wears?: string } | null)?.wears ?? "").trim();
             return (
               <li key={first.id} className="group">
                 <button
@@ -469,16 +502,16 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
                   title={dna?.subject || undefined}
                   className="relative block w-full aspect-[3/4] overflow-hidden rounded-xl bg-[#1a1a1d] border border-white/[0.06] group-hover:border-white/20 transition-colors duration-200"
                 >
-                  {first.preview_url ? (
+                  {shown.preview_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={first.preview_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    <img src={shown.preview_url} alt="" className={`absolute inset-0 w-full h-full object-cover ${sheet ? "object-top" : ""}`} />
                   ) : (
                     <span className="absolute inset-0 grid place-items-center text-gray-400"><Icon className="w-8 h-8" aria-hidden /></span>
                   )}
                   <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 to-transparent" aria-hidden />
                   <span className="absolute inset-x-0 bottom-0 p-2.5 text-left">
                     <span className="block text-[13px] font-medium text-white truncate">{dna?.name || spec.label}</span>
-                    <span className="flex items-center gap-1 text-[11px] text-gray-300"><Icon className="w-3 h-3" aria-hidden /> {group.length} picture{group.length === 1 ? "" : "s"} · in this ad</span>
+                    <span className="flex items-center gap-1 text-[11px] text-gray-300"><Icon className="w-3 h-3" aria-hidden /> {pictures.length} picture{pictures.length === 1 ? "" : "s"}{sheet ? " + sheet" : ""} · in this ad</span>
                   </span>
                 </button>
                 <div className="mt-2 flex gap-1.5">
@@ -510,6 +543,42 @@ function AdElementsOfKind({ kind, projectId, references, onSaved }: { kind: Kind
                     <Trash2 className="w-3.5 h-3.5" aria-hidden />
                   </button>
                 </div>
+                {sheetKind && (
+                  name ? (
+                    <div className="mt-1.5 space-y-1.5">
+                      {kind === "character" && outfits.length > 0 && (
+                        <label className="flex items-center gap-1.5 text-[11px] text-gray-300">
+                          <Shirt className="w-3.5 h-3.5 flex-shrink-0 text-gray-400" aria-hidden />
+                          <span className="flex-shrink-0">Wearing</span>
+                          <select
+                            value={wearing}
+                            onChange={(e) => void makeSheet(name, e.target.value || null)}
+                            disabled={sheeting !== null}
+                            aria-label={`What ${name} wears`}
+                            className="min-w-0 flex-1 h-7 rounded-md bg-[#1a1a1d] border border-white/10 px-1.5 text-[11px] text-white disabled:opacity-50"
+                          >
+                            <option value="">Own clothes</option>
+                            {outfits.map((o) => <option key={o} value={o}>{o}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {sheeting === name ? (
+                        <p className="flex items-center gap-1.5 text-[11px] text-gray-300" role="status"><Dots /> Making the sheet…</p>
+                      ) : !sheet ? (
+                        <button
+                          type="button"
+                          onClick={() => void makeSheet(name, null)}
+                          disabled={sheeting !== null}
+                          className="flex w-full items-center justify-center gap-1.5 h-7 rounded-lg border border-white/10 text-[11px] text-gray-200 hover:text-white hover:border-white/25 disabled:opacity-40"
+                        >
+                          <LayoutPanelLeft className="w-3.5 h-3.5" aria-hidden /> Make sheet{price ? ` · ${price} cr` : ""}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-gray-400">Name it (Edit) to make its sheet.</p>
+                  )
+                )}
                 {asking === first.id && (
                   <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-black/60 px-2 py-1.5">
                     <span className="text-[11px] text-white">Remove {group.length} picture{group.length === 1 ? "" : "s"}?</span>
@@ -589,7 +658,9 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
   useEffect(() => {
     remixFetch<{ credits: number }>(`/api/remix/projects/${projectId}/elements`).then((r) => setPrice(r.credits)).catch(() => setPrice(null));
   }, [projectId]);
-  const [phase, setPhase] = useState<"edit" | "generating" | "uploading" | "reading" | "review" | "saving">("edit");
+  const [phase, setPhase] = useState<"edit" | "generating" | "uploading" | "reading" | "review" | "sheet" | "saving">("edit");
+  // Characters and outfits get a sheet: every view in one picture (Charles 2026-11-12).
+  const sheetKind = kind === "character" || kind === "clothing";
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   // Which angle each generated picture shows, and the one being redone or removed.
   const [viewOf, setViewOf] = useState<Record<string, number>>({});
@@ -730,7 +801,21 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
             method: "PATCH", body: { dna: { ...(r.dna ?? {}), name: name.trim(), edited_by_creator: true } },
           });
         }
-        await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: createdIds, name: name.trim(), kind } });
+        let sheetId: string | null = null;
+        if (sheetKind) {
+          setPhase("sheet");
+          try {
+            const made = await remixFetch<{ reference?: { id: string } }>(`/api/remix/projects/${projectId}/sheets`, { body: { kind, name: name.trim() } });
+            sheetId = made.reference?.id ?? null;
+            window.dispatchEvent(new Event("credits-updated"));
+            await onChange();
+          } catch (err) {
+            showGlobalToast("error", `The sheet could not be made (${err instanceof Error ? err.message : "error"}). ${name.trim()} is saved without it; make it later from the card.`);
+          }
+          setPhase("saving");
+        }
+        // The sheet leads, so it is the library card's picture.
+        await remixFetch("/api/remix/subjects", { body: { projectId, referenceIds: sheetId ? [sheetId, ...createdIds] : createdIds, name: name.trim(), kind } });
         await onChange();
         showGlobalToast("success", `${name.trim()} is saved to your library and in this ad.`);
         onDone();
@@ -741,7 +826,10 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
     }
   }
   useEffect(() => {
-    if (allRead) void saveAll();
+    if (!allRead) return;
+    // Next tick, not inside the effect itself (saveAll sets state); saved.current stops a second run.
+    const t = setTimeout(() => void saveAll(), 0);
+    return () => clearTimeout(t);
   }, [allRead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase !== "edit") {
@@ -749,7 +837,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
       <div className="flex-1 min-h-0 overflow-y-auto p-5" data-lenis-prevent>
         <div className="mx-auto max-w-2xl space-y-4">
           <p className="flex items-center gap-2 text-[14px] text-white">
-            {phase !== "review" && <Dots />} {phase === "review" ? `Check ${name.trim()}: redo or remove any picture, then save.` : phase === "generating" ? `Making ${name.trim()}: picture ${Math.min(createdIds.length + 1, slotCount)} of ${slotCount}…` : phase === "uploading" ? "Uploading your photos…" : phase === "reading" ? `The agent is studying ${name.trim()}…` : "Saving to your library…"}
+            {phase !== "review" && <Dots />} {phase === "review" ? `Check ${name.trim()}: redo or remove any picture, then save.` : phase === "generating" ? `Making ${name.trim()}: picture ${Math.min(createdIds.length + 1, slotCount)} of ${slotCount}…` : phase === "uploading" ? "Uploading your photos…" : phase === "reading" ? `The agent is studying ${name.trim()}…` : phase === "sheet" ? `Making ${name.trim()}'s sheet: every angle in one picture…` : "Saving to your library…"}
           </p>
           <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {(mode === "upload" ? filled.map((s) => s.url) : spec.slots.slice(0, phase === "generating" ? slotCount : createdIds.length).map((_, i) => mine[i]?.preview_url ?? null)).map((src, i) => {
@@ -903,7 +991,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
             </div>
           </div>
           <footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06]">
-            <span className="text-[12px] text-gray-400">{slotCount} pictures{price !== null ? ` · ${slotCount * price} credits` : ""} · saved to your library and added to this ad</span>
+            <span className="text-[12px] text-gray-400">{slotCount} pictures{sheetKind ? " + a sheet" : ""}{price !== null ? ` · ${(slotCount + (sheetKind ? 1 : 0)) * price} credits` : ""} · saved to your library and added to this ad</span>
             <button
               type="button"
               onClick={() => void generate()}
@@ -978,7 +1066,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
         </div>
       </div>
       <footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.06]">
-        <span className="text-[12px] text-gray-400">{filled.length}/{slotCount} photos · saved to your library and added to this ad</span>
+        <span className="text-[12px] text-gray-400">{filled.length}/{slotCount} photos{sheetKind ? ` + a sheet${price !== null ? ` (${price} credits)` : ""}` : ""} · saved to your library and added to this ad</span>
         <button
           type="button"
           onClick={() => void create()}

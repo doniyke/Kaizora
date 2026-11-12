@@ -43,7 +43,9 @@ export async function listSubjects(userId: string) {
   if (error) throw new Error(error.message);
   return Promise.all(
     (data || []).map(async (row) => {
-      const first = (row.files as SubjectFile[])[0];
+      // The sheet (every view in one picture) is the face of a saved character or outfit.
+      const files = row.files as SubjectFile[];
+      const first = files.find((f) => (f.dna as { sheet?: boolean } | null)?.sheet === true) ?? files[0];
       return { ...shapeSubject(row), thumbnail_url: first ? await storageFileUrl(first.storage_bucket, first.storage_path) : null };
     }),
   );

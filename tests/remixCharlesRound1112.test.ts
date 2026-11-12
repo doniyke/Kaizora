@@ -120,3 +120,12 @@ test("a character (or any element) can be deleted: always-visible bin, and remov
   assert.match(lib, /aria-label=\{`Remove \$\{dna\?\.name \|\| spec\.label\} from this ad`\}/);
   assert.match(lib, /for \(const r of group\) await remixFetch\(`\/api\/remix\/projects\/\$\{projectId\}\/references\/\$\{r\.id\}`, \{ method: "DELETE" \}\);/);
 });
+
+test("the canvas is never stuck behind the agent's thread ('trouble getting back to the canvas'); hints are readable", () => {
+  const chat = read(`${STUDIO}AgentChat.tsx`);
+  assert.match(chat, /Show canvas <ChevronDown/);
+  assert.match(chat, /setOpen\(job\.status !== "done"\);/, "a finished result is shown, the thread folds");
+  assert.match(chat, /window\.addEventListener\(AGENT_HIDE_EVENT, hide\)/);
+  assert.match(read(`${STUDIO}page.tsx`), /onPointerDown=\{\(\) => window\.dispatchEvent\(new Event\(AGENT_HIDE_EVENT\)\)\}/);
+  assert.match(read(`${STUDIO}Hint.tsx`), /bg-\[#242428\] border border-white\/20/, "the hint stands out from the panel under it");
+});

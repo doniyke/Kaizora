@@ -36,6 +36,8 @@ const STEP_MS = 8000;
 
 /** Asks the agent from anywhere on the page (the studio's main box sends here). */
 export const AGENT_ASK_EVENT = "kaizora-agent-ask";
+/** Folds the agent's thread down to its one-line bar, so the canvas shows (a click on the canvas sends it). */
+export const AGENT_HIDE_EVENT = "kaizora-agent-hide";
 /** A message that could not be sent goes back into the prompt bar, so nothing is lost. */
 export const AGENT_RESTORE_EVENT = "kaizora-agent-restore";
 
@@ -68,6 +70,12 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
   useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
+  // Charles 2026-11-12: "I'm having trouble getting back to the canvas with the chat box fully open."
+  useEffect(() => {
+    const hide = () => setOpen(false);
+    window.addEventListener(AGENT_HIDE_EVENT, hide);
+    return () => window.removeEventListener(AGENT_HIDE_EVENT, hide);
+  }, []);
   const [credits, setCredits] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [cards, setCards] = useState<Record<string, CardState>>({});
@@ -103,7 +111,8 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
         ? `Done — it's on the canvas. ${job.charged_credits} credits charged${job.auto_retries_used ? ` (including ${job.auto_retries_used} automatic fix${job.auto_retries_used === 1 ? "" : "es"})` : ""}${job.reserved_credits > job.charged_credits ? `; ${job.reserved_credits - job.charged_credits} came back` : ""}. ${job.status_detail && job.status_detail !== "Ready" ? job.status_detail + ". " : ""}Other shapes, the poster and frames are being made now. Tell me what to change next.`
         : `${friendlyFailure(job.status_detail)} Credits refunded. Want me to try again differently?`;
     setMessages((m) => [...m, { role: "assistant", content: text }]);
-    setOpen(true);
+    // A finished result is shown, not covered: the thread folds to its one-line bar ("Done — it's on the canvas…").
+    setOpen(job.status !== "done");
     window.dispatchEvent(new Event("credits-updated"));
   }, [job]);
   // Automatic, no setting: the server runs each request by itself up to AUTO_SPEND_DEFAULT credits;
@@ -230,12 +239,17 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
           {" "}{AUTO_SPEND_DEFAULT} credits (a big set) or above your balance waits for your click on a card with the price. Unused credits come back. It is AI: check the result.
           {saw ? ` ${saw}` : ""}
         </Hint>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Hide the agent" className="ml-auto p-1 text-gray-400 hover:text-white transition-colors duration-200">
-          <ChevronDown className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label="Hide the agent and show the canvas"
+          className="ml-auto flex items-center gap-1 h-7 px-2.5 rounded-lg border border-white/10 text-[12px] text-gray-200 hover:text-white hover:border-white/25 transition-colors duration-200"
+        >
+          Show canvas <ChevronDown className="w-3.5 h-3.5" aria-hidden />
         </button>
       </header>
 
-      <div ref={list} className="max-h-[34vh] overflow-y-auto px-4 py-3 space-y-3" aria-live="polite" data-lenis-prevent>
+      <div ref={list} className="max-h-[min(28vh,300px)] overflow-y-auto px-4 py-3 space-y-3" aria-live="polite" data-lenis-prevent>
         {messages.map((m, i) => (
           <div key={i} className="space-y-2">
             <div className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>

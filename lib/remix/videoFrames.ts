@@ -259,3 +259,61 @@ export async function prepareEditClip(video: Buffer, seconds: number): Promise<B
     return readFile(out);
   });
 }
+
+/**
+ * Two clips joined into one: the second fitted to the first's frame (an edit of
+ * the creator's clip, then the part made from the elements, which can differ in
+ * size), silence where a part has no sound, cut to `seconds`.
+ */
+export async function joinFitted(first: Buffer, second: Buffer, seconds: number): Promise<Buffer> {
+  const dir = await mkdtemp(join(tmpdir(), "kz-remix-extend-"));
+  try {
+    const a = join(dir, "a.mp4");
+    const b = join(dir, "b.mp4");
+    await writeFile(a, first);
+    await writeFile(b, second);
+    const probe = (path: string, entries: string, stream: string) =>
+      run(resolveFfprobePath(), ["-v", "error", "-select_streams", stream, "-show_entries", entries, "-of", "csv=p=0", path]);
+    const [w, h] = (await probe(a, "stream=width,height", "v:0")).trim().split(",").map((n) => Math.round(Number(n) / 2) * 2);
+    if (!w || !h) throw new Error("the first clip has no picture size");
+    const length = async (path: string) => Number.parseFloat((await run(resolveFfprobePath(), ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path])).trim());
+    const [lenA, lenB] = await Promise.all([length(a), length(b)]);
+    const sound = await Promise.all([a, b].map(async (p) => (await probe(p, "stream=index", "a")).trim().length > 0));
+    const inputs = ["-i", a, "-i", b];
+    const audioIn: string[] = [];
+    let next = 2;
+    for (const has of sound) {
+      if (has) audioIn.push(`[${audioIn.length}:a]`);
+      else {
+        inputs.push("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo");
+        audioIn.push(`[${next++}:a]`);
+      }
+    }
+    const fit = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1,fps=30,format=yuv420p`;
+    const filter = [
+      `[0:v]${fit}[v0]`,
+      `[1:v]${fit}[v1]`,
+      `${audioIn[0]}aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:${lenA.toFixed(3)}[a0]`,
+      `${audioIn[1]}aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:${lenB.toFixed(3)}[a1]`,
+      "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
+    ].join(";");
+    const out = join(dir, "joined.mp4");
+    await run(resolveFfmpegPath(), [
+      "-y", "-hide_banner", "-loglevel", "error", ...inputs, "-filter_complex", filter,
+      "-map", "[v]", "-map", "[a]", "-t", seconds.toFixed(2),
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-movflags", "+faststart", out,
+    ]);
+    return readFile(out);
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/** A video's picture size, or null. */
+export async function videoSize(video: Buffer): Promise<{ width: number; height: number } | null> {
+  return withTempFile(video, "input.mp4", async (path) => {
+    const out = await run(resolveFfprobePath(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path]);
+    const [width, height] = out.trim().split(",").map(Number);
+    return width > 0 && height > 0 ? { width, height } : null;
+  });
+}
