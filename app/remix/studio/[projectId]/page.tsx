@@ -105,11 +105,23 @@ function RemixCanvasPage() {
   const [dockRoom, setDockRoom] = useState(DOCK_ROOM_DEFAULT);
   useEffect(() => {
     if (!dock || emptyStage) return;
-    const measure = () => setDockRoom(Math.ceil(dock.getBoundingClientRect().height) + DOCK_GAP);
+    const measure = () => {
+      // From the top of what is in it: on a very short screen the bar alone can be taller than the dock's limit.
+      const box = dock.getBoundingClientRect();
+      const top = dock.firstElementChild?.getBoundingClientRect().top ?? box.top;
+      setDockRoom(Math.ceil(box.bottom - Math.min(box.top, top)) + DOCK_GAP);
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(dock);
-    return () => watch.disconnect();
+    if (dock.lastElementChild) watch.observe(dock.lastElementChild);
+    // The agent's thread comes and goes inside it.
+    const thread = new MutationObserver(measure);
+    thread.observe(dock, { childList: true });
+    return () => {
+      watch.disconnect();
+      thread.disconnect();
+    };
   }, [dock, emptyStage]);
   const [seed, setSeed] = useState<{ input: Partial<BlueprintInput>; parentVersionId: string | null; key: number } | null>(null);
   // A pre-fill (Make changes, Decision Layer) opens the panel, where Manual settings live.
@@ -607,12 +619,13 @@ function RemixCanvasPage() {
           style={{ "--dock-room": `${dockRoom}px`, "--versions-max": `calc(100% - ${dockRoom}px - 4.5rem)` } as React.CSSProperties}
         >
           {/* The canvas ends where the floating bar starts (its measured height), and leaves room beside the versions column: nothing hides behind them. */}
-          {/* A click on the canvas folds the agent's thread away, so the result gets the whole stage back. */}
+          {/* A click on the canvas folds the agent's thread away, so the result gets the whole stage back.
+              On the click, not the press: the canvas grows when the thread goes, and a button that moved mid-click would lose it. */}
           <div
             data-canvas-scroll
             className={`lg:flex-1 lg:min-h-0 lg:overflow-y-auto ${emptyStage ? "" : "lg:mb-[var(--dock-room)] lg:transition-[margin] lg:duration-200 lg:ease-out motion-reduce:transition-none"} ${versions.length ? "lg:pl-24" : ""}`}
             data-lenis-prevent
-            onPointerDown={() => window.dispatchEvent(new Event(AGENT_HIDE_EVENT))}
+            onClick={() => window.dispatchEvent(new Event(AGENT_HIDE_EVENT))}
           >
           <CanvasView
             projectId={projectId}
@@ -659,7 +672,9 @@ function RemixCanvasPage() {
             className={`px-3 pt-3 pb-2 lg:absolute lg:inset-x-0 lg:z-20 ${
               emptyStage
                 ? "lg:inset-y-0 lg:overflow-y-auto lg:px-6 lg:pt-[7vh] lg:pb-10"
-                : "lg:p-0 lg:bottom-4 lg:pointer-events-none lg:[&>*]:pointer-events-auto"
+                : // Never taller than the stage minus room for the result: the agent's thread gives way first
+                  // (it scrolls), and with the thread showing on a short screen the text box opens less far.
+                  "lg:p-0 lg:bottom-4 lg:flex lg:flex-col lg:justify-end lg:max-h-[max(calc(100%-13.5rem),14.5rem)] lg:has-[[data-thread-line]]:[--box-max:max(58px,calc(100vh-499px))] lg:has-[[data-thread]]:[--box-max:max(58px,calc(100vh-547px))] lg:pointer-events-none lg:[&>*]:pointer-events-auto"
             }`}
             data-lenis-prevent
           >

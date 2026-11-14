@@ -207,10 +207,27 @@ export default function AgentPrompt({
   const root = useRef<HTMLElement>(null);
   const [active, setActive] = useState(false);
   const open = !hasResult || active;
+  // Really inside the bar on the page (a dialog opened from it is drawn elsewhere and does not count).
+  const inBar = (target: EventTarget | null) => target instanceof Node && Boolean(root.current?.contains(target));
+  // The bar changes height when it opens or folds, and the canvas follows it. That only ever
+  // happens on a finished click or a key, never between press and release: a button that moved
+  // from under the pointer mid-click would lose its click, and a press on the text would become
+  // a selection.
+  const pressing = useRef(false);
   useEffect(() => {
     if (!hasResult) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setActive(false);
+    const pressed = () => {
+      pressing.current = true;
+    };
+    const released = () => {
+      pressing.current = false;
+    };
+    const away = (e: Event) => {
+      pressing.current = false;
+      // By the path the click took, not by where its target is now: a button the click itself
+      // took off the bar (the settings chip, Undo) was still a click inside it.
+      const bar = root.current;
+      if (bar && !e.composedPath().includes(bar)) setActive(false);
     };
     const esc = (e: KeyboardEvent) => {
       // An open menu closes first (ChipMenu); the next Esc folds the bar.
@@ -219,10 +236,17 @@ export default function AgentPrompt({
       const focused = document.activeElement as HTMLElement | null;
       if (focused && root.current?.contains(focused)) focused.blur();
     };
-    document.addEventListener("pointerdown", away);
+    document.addEventListener("pointerdown", pressed, true);
+    document.addEventListener("pointerup", released, true);
+    // A click outside folds it; so does a touch that turned into a scroll (no click follows).
+    document.addEventListener("click", away, true);
+    document.addEventListener("pointercancel", away, true);
     document.addEventListener("keydown", esc);
     return () => {
-      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("pointerdown", pressed, true);
+      document.removeEventListener("pointerup", released, true);
+      document.removeEventListener("click", away, true);
+      document.removeEventListener("pointercancel", away, true);
       document.removeEventListener("keydown", esc);
     };
   }, [hasResult]);
@@ -248,6 +272,8 @@ export default function AgentPrompt({
       });
       setBeforeEnhance(text);
       setText(res.prompt);
+      // The brief is there to be read and edited: the bar opens for it.
+      setActive(true);
       window.dispatchEvent(new Event("credits-updated"));
       showGlobalToast(
         "success",
@@ -388,9 +414,18 @@ export default function AgentPrompt({
       ref={root}
       aria-label="Create"
       data-bar={hasResult ? (open ? "open" : "rest") : "home"}
-      onPointerDown={() => setActive(true)}
-      onFocus={() => setActive(true)}
-      className={`relative mx-auto w-full ${hasResult ? "max-w-[920px]" : "max-w-4xl"}`}
+      // A click anywhere in the bar opens it (with the click, once its button has taken it).
+      // Tabbing in opens it; tabbing out folds it. A press alone changes nothing (see `pressing`).
+      onClickCapture={(e) => {
+        if (inBar(e.target)) setActive(true);
+      }}
+      onFocus={(e) => {
+        if (!pressing.current && inBar(e.target) && (e.target as Element).matches(":focus-visible")) setActive(true);
+      }}
+      onBlur={(e) => {
+        if (!pressing.current && e.relatedTarget && !inBar(e.relatedTarget)) setActive(false);
+      }}
+      className={`relative mx-auto w-full flex-shrink-0 ${hasResult ? "max-w-[920px]" : "max-w-4xl"}`}
     >
       {/* An empty project asks one plain question; the agent does the rest. */}
       {!hasResult && (
@@ -479,7 +514,7 @@ export default function AgentPrompt({
             rows={1}
             placeholder={dictation.listening ? "Listening… speak to the agent" : idea ? `${idea}  ⇥` : "Tell the agent what you want, or tap the mic and say it…"}
             aria-label="Tell the Kaizora Agent what to make"
-            className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px]" : "min-h-[72px]"} ${open ? "" : "overflow-hidden whitespace-nowrap text-ellipsis"}`}
+            className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px] lg:max-h-[var(--box-max,none)]" : "min-h-[72px]"} ${open ? "" : "overflow-hidden whitespace-nowrap text-ellipsis"}`}
           />
           <div className="flex flex-shrink-0 items-center gap-2 self-start">
             {/* At rest: what is set (quality and its price first), one tap opens the settings. */}

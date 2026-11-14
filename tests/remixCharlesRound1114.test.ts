@@ -102,7 +102,8 @@ test("a calmer screen: the bar rests as one row, the strip under the player is s
   assert.match(ui, /\{open && <AdChips onPick=\{pickAd\} compact=\{hasResult\} \/>\}/);
   assert.match(ui, /SHOWN_ELEMENTS_AT_REST = 3/);
   const canvas = read("../app/remix/studio/[projectId]/CanvasView.tsx");
-  assert.match(canvas, /const checksOpen = showChecks;/, "the ratings open when asked");
+  assert.match(canvas, /const checksOpen = showChecks && hasRatings;/, "the ratings open when asked, when there are any");
+  assert.match(canvas, /disabled=\{!hasRatings\}/, "a score with nothing under it is not a button that does nothing");
   assert.match(canvas, /aria-expanded=\{toolsOpen\}/);
   assert.match(canvas, /\{toolsOpen && \(/);
 });
@@ -111,4 +112,53 @@ test("a version made from a full brief is not named 'FORMAT: …'", () => {
   const name = label.autoVersionLabel(BRIEF);
   assert.ok(name && !/^FORMAT/i.test(name), name);
   assert.equal(label.autoVersionLabel("make it night time"), label.autoVersionLabel("FORMAT: make it night time"));
+});
+
+// Second pass (2026-11-14): every click lands, on every screen height.
+
+test("the bar never moves between press and release: it opens and folds on the click", () => {
+  const ui = read("../app/remix/studio/[projectId]/AgentPrompt.tsx");
+  assert.match(ui, /const pressing = useRef\(false\);/);
+  assert.match(ui, /document\.addEventListener\("click", away, true\);/, "a click outside folds it, not the press");
+  assert.match(ui, /document\.addEventListener\("pointercancel", away, true\);/, "so does a touch that became a scroll");
+  assert.match(ui, /!e\.composedPath\(\)\.includes\(bar\)/, "by the path the click took: its button may be gone by then");
+  assert.match(ui, /onClickCapture=\{\(e\) => \{\s*if \(inBar\(e\.target\)\) setActive\(true\);/);
+  assert.doesNotMatch(ui, /onPointerDown=/, "nothing in the bar reacts to the press alone");
+  assert.match(ui, /if \(!pressing\.current && inBar\(e\.target\) && \(e\.target as Element\)\.matches\(":focus-visible"\)\) setActive\(true\);/, "Tab in opens it");
+  assert.match(ui, /if \(!pressing\.current && e\.relatedTarget && !inBar\(e\.relatedTarget\)\) setActive\(false\);/, "Tab out folds it");
+  assert.match(ui, /setText\(res\.prompt\);\n\s*\/\/[^\n]*\n\s*setActive\(true\);/, "the bar opens to show the written brief");
+  // The thread folds away on the click too.
+  const page = read("../app/remix/studio/[projectId]/page.tsx");
+  assert.match(page, /onClick=\{\(\) => window\.dispatchEvent\(new Event\(AGENT_HIDE_EVENT\)\)\}/);
+  assert.doesNotMatch(page, /onPointerDown=\{\(\) => window\.dispatchEvent/);
+});
+
+test("the result keeps its room on a short screen: the thread gives way, the text box opens less far", () => {
+  const page = read("../app/remix/studio/[projectId]/page.tsx");
+  assert.match(page, /lg:max-h-\[max\(calc\(100%-13\.5rem\),14\.5rem\)\]/, "the dock has a limit");
+  assert.match(page, /lg:flex lg:flex-col lg:justify-end/);
+  assert.match(page, /lg:has-\[\[data-thread\]\]:\[--box-max:max\(58px,calc\(100vh-547px\)\)\]/);
+  assert.match(page, /lg:has-\[\[data-thread-line\]\]:\[--box-max:max\(58px,calc\(100vh-499px\)\)\]/);
+  assert.match(page, /dock\.firstElementChild\?\.getBoundingClientRect\(\)\.top/, "measured from what is really in it");
+  assert.match(page, /thread\.observe\(dock, \{ childList: true \}\)/);
+  const chat = read("../app/remix/studio/[projectId]/AgentChat.tsx");
+  assert.match(chat, /^      data-thread$/m);
+  assert.match(chat, /^        data-thread-line$/m);
+  assert.match(chat, /kz-rise mx-auto mb-2 flex min-h-0 w-full max-w-\[920px\] flex-col/, "the thread can get shorter");
+  assert.match(chat, /max-h-\[min\(28vh,300px\)\] min-h-0 overflow-y-auto/, "and scrolls inside");
+  assert.match(read("../app/remix/studio/[projectId]/AgentPrompt.tsx"), /lg:max-h-\[var\(--box-max,none\)\]/);
+});
+
+test("an ad type's preview shows when the pointer moves onto it, not when the bar opens under it", () => {
+  const chips = read("../app/remix/studio/[projectId]/AdShowcase.tsx");
+  assert.doesNotMatch(chips, /onMouseEnter=\{\(\) => setPeek\(format\)\}/);
+  assert.match(chips, /was && \(was\.x !== e\.clientX \|\| was\.y !== e\.clientY\)\) setPeek\(format\);/);
+  assert.match(chips, /matches\(":focus-visible"\)\) setPeek\(format\);/, "the keyboard still shows it");
+});
+
+test("the screen promises only what happens: nothing is remade by itself", () => {
+  const canvas = read("../app/remix/studio/[projectId]/CanvasView.tsx");
+  assert.match(canvas, /const versionName = /, "the name under the player is never 'FORMAT: …'");
+  assert.match(canvas, /Nothing is made again automatically/);
+  assert.match(read("../lib/remix/blueprintRules.ts"), /nothing is made again automatically/);
 });

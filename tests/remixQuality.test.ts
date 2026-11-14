@@ -149,7 +149,7 @@ test("plain solid look with a floating prompt bar (user 2026-11-07)", () => {
   const page = read(`${D}page.tsx`);
   assert.match(page, /lg:absolute lg:inset-x-0 lg:z-20/, "the prompt bar floats over the stage");
   assert.match(page, /emptyStage\s+\? "lg:inset-y-0 lg:overflow-y-auto/, "an empty project shows the full start screen");
-  assert.match(page, /: "lg:p-0 lg:bottom-4 lg:pointer-events-none/, "once there is work, the bar floats at the bottom");
+  assert.match(page, /"lg:p-0 lg:bottom-4 lg:flex lg:flex-col lg:justify-end [^"]*lg:pointer-events-none lg:\[&>\*\]:pointer-events-auto"/, "once there is work, the bar floats at the bottom");
   // The room is measured from the bar itself (2026-11-14), not a fixed padding.
   assert.match(page, /lg:mb-\[var\(--dock-room\)\]/, "nothing hides behind it");
   assert.match(read(`${D}AgentPrompt.tsx`), /rows=\{1\}/, "one slim line that grows with the words");

@@ -220,7 +220,7 @@ test("versions are named from the prompt; older results fill in their free shape
   const long = autoVersionLabel("Replace the person in the video with the person from the photo, keeping their face exactly the same");
   assert.ok(long.endsWith("…") && long.length <= 49, long);
   assert.match(read("../lib/remix/worker.ts"), /label: campaignVersionLabel\(blueprint\.campaign\) \?\? autoVersionLabel\(blueprint\.instruction\),/);
-  assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /detail\.version\.label \|\| autoVersionLabel\(detail\.refineInput\?\.instruction\) \|\| "Name this version"/);
+  assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /\(detail\.version\.label \|\| autoVersionLabel\(detail\.refineInput\?\.instruction\) \|\| ""\)\.replace\(\/\^FORMAT:\\s\*\/i, ""\)\.trim\(\) \|\| "Name this version"/);
   const shapes = read("../app/remix/studio/[projectId]/VariantsBar.tsx");
   assert.match(shapes, /if \(polls >= AUTO_FILL_AFTER\) void fill\(missingNow\);/);
   const stills = read("../app/remix/studio/[projectId]/StillsBar.tsx");

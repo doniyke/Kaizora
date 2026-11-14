@@ -166,7 +166,10 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
         : ["Make all shapes", "Upscale to 4K"]),
   ];
   const weakest = weakestElement(detail.version.validation);
-  const checksOpen = showChecks;
+  const hasRatings = Object.keys(detail.version.validation || {}).length > 0;
+  const checksOpen = showChecks && hasRatings;
+  // A name saved from a full brief began with its "FORMAT:" label: shown without it.
+  const versionName = (detail.version.label || autoVersionLabel(detail.refineInput?.instruction) || "").replace(/^FORMAT:\s*/i, "").trim() || "Name this version";
 
   function saveBlob(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob);
@@ -368,21 +371,22 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
               title="Rename this version"
               className="min-w-0 flex-1 basis-40 truncate text-left text-sm font-medium text-white hover:text-gray-200"
             >
-              {(detail.version.label || autoVersionLabel(detail.refineInput?.instruction) || "Name this version").replace(/^FORMAT:\s*/i, "")}
+              {versionName}
             </button>
           )}
         {fidelity !== null && (
-          <p className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-300">
+          <p className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-300">
             <button
               type="button"
               aria-expanded={checksOpen}
+              disabled={!hasRatings}
               onClick={() => setShowChecks((v) => !v)}
               title={checksOpen ? "Hide the ratings" : "Show every rating"}
-              className="flex items-center gap-1.5 text-gray-300 hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-gray-300 enabled:hover:text-white transition-colors"
             >
               <span className={`text-lg font-semibold tabular-nums ${fidelity >= 90 ? "text-emerald-300" : fidelity >= 80 ? "text-amber-200" : "text-gray-200"}`}>{fidelity}</span>
               Fidelity <span className="sr-only">{fidelity}</span>
-              <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${checksOpen ? "rotate-180" : ""}`} aria-hidden />
+              {hasRatings && <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${checksOpen ? "rotate-180" : ""}`} aria-hidden />}
             </button>
             {weakest && (weakest.weak || (fidelity != null && fidelity - weakest.score >= 5)) && (
               <span className={weakest.weak ? "text-yellow-300" : "text-gray-200"}>
@@ -393,8 +397,8 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
             {" "}
             <Hint label="About these ratings">
               The overall number is the average of AI ratings, not a measurement. Ratings come from an AI {isAudio ? "listening" : "visual"} check
-              (0–100). Below your minimum counts as weak; kept elements that come out weak are retried automatically; small motion softness is
-              shown, a clear glitch gets a fresh take.
+              (0–100). Below your minimum counts as weak. Nothing is made again automatically: you see the result and its ratings, and
+              choose whether to pay for another try.
             </Hint>
           </p>
         )}
@@ -406,7 +410,7 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
         </div>
 
         {detail.generation?.note && <p className="text-[11px] text-amber-200">{detail.generation.note}</p>}
-        {checksOpen && Object.keys(detail.version.validation || {}).length > 0 && (
+        {checksOpen && (
           <ul aria-label="What you asked to keep" className="flex flex-wrap gap-1.5">
             {Object.entries(detail.version.validation).map(([element, r]) => (
               <li

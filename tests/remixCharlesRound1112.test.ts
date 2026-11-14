@@ -126,6 +126,6 @@ test("the canvas is never stuck behind the agent's thread ('trouble getting back
   assert.match(chat, /Show canvas <ChevronDown/);
   assert.match(chat, /setOpen\(job\.status !== "done"\);/, "a finished result is shown, the thread folds");
   assert.match(chat, /window\.addEventListener\(AGENT_HIDE_EVENT, hide\)/);
-  assert.match(read(`${STUDIO}page.tsx`), /onPointerDown=\{\(\) => window\.dispatchEvent\(new Event\(AGENT_HIDE_EVENT\)\)\}/);
+  assert.match(read(`${STUDIO}page.tsx`), /onClick=\{\(\) => window\.dispatchEvent\(new Event\(AGENT_HIDE_EVENT\)\)\}/);
   assert.match(read(`${STUDIO}Hint.tsx`), /bg-\[#242428\] border border-white\/20/, "the hint stands out from the panel under it");
 });

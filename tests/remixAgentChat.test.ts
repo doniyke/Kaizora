@@ -80,7 +80,7 @@ test("studio: the agent answers above the prompt bar (agent-first, Charles 2026-
   assert.match(read("../app/remix/studio/[projectId]/page.tsx"), /<AgentChat\s+projectId=\{project\.id\}\s+userId=\{userId\}\s+versionId=\{selectedVersion\}\s+job=\{job\}/);
   const ui = read("../app/remix/studio/[projectId]/AgentChat.tsx");
   assert.match(ui, /if \(!open\) \{[\s\S]*?aria-label="Open the Kaizora Agent"/, "tucked away: one slim line with its latest words");
-  assert.match(ui, /aria-label="Kaizora Agent"\s+className="kz-rise mx-auto mb-2 w-full max-w-\[920px\]/, "a thread right above the prompt bar, no side panel");
+  assert.match(ui, /aria-label="Kaizora Agent"\s+data-thread\s+[^\n]*\s+className="kz-rise mx-auto mb-2 flex min-h-0 w-full max-w-\[920px\] flex-col/, "a thread right above the prompt bar, no side panel");
   assert.doesNotMatch(ui, /<textarea/, "one place to type: the prompt bar");
   assert.match(ui, /AGENT_RESTORE_EVENT, \{ detail: text \}/, "an unsent message goes back into the bar");
   assert.match(ui, /if \(!open\) return;[\s\S]*?e\.key === "Escape" && setOpen\(false\)/, "Esc closes it");

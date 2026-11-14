@@ -219,7 +219,8 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open the Kaizora Agent"
-        className="mx-auto mb-2 flex max-w-[920px] w-full items-center gap-2 h-9 px-3 rounded-lg bg-[#1a1a1d] border border-white/10 text-left text-[12px] text-gray-300 hover:border-white/20 transition-colors duration-200"
+        data-thread-line
+        className="mx-auto mb-2 flex flex-shrink-0 max-w-[920px] w-full items-center gap-2 h-9 px-3 rounded-lg bg-[#1a1a1d] border border-white/10 text-left text-[12px] text-gray-300 hover:border-white/20 transition-colors duration-200"
       >
         <span className="w-1.5 h-1.5 flex-shrink-0 rounded-full bg-emerald-400" aria-hidden />
         <span className="flex-shrink-0 font-semibold text-white">Kaizora Agent</span>
@@ -231,9 +232,11 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
   return (
     <section
       aria-label="Kaizora Agent"
-      className="kz-rise mx-auto mb-2 w-full max-w-[920px] rounded-xl bg-[#151517] border border-white/10 overflow-hidden"
+      data-thread
+      // When the bar under it needs the room, the thread is what gets shorter (the dock in page.tsx).
+      className="kz-rise mx-auto mb-2 flex min-h-0 w-full max-w-[920px] flex-col rounded-xl bg-[#151517] border border-white/10 overflow-hidden"
     >
-      <header className="flex items-center gap-2 px-4 h-10 border-b border-white/[0.05]">
+      <header className="flex flex-shrink-0 items-center gap-2 px-4 h-10 border-b border-white/[0.05]">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />
         <h2 className="text-[12px] font-semibold text-white">Kaizora Agent</h2>
         <Hint label="About the agent">
@@ -251,7 +254,7 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
         </button>
       </header>
 
-      <div ref={list} className="max-h-[min(28vh,300px)] overflow-y-auto px-4 py-3 space-y-3" aria-live="polite" data-lenis-prevent>
+      <div ref={list} className="max-h-[min(28vh,300px)] min-h-0 overflow-y-auto px-4 py-3 space-y-3" aria-live="polite" data-lenis-prevent>
         {messages.map((m, i) => (
           <div key={i} className="space-y-2">
             <div className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
