@@ -146,9 +146,11 @@ test("edits: Budget on Wan 2.7 (clips up to 10 s, one picture), Standard on Klin
   const plan = (seconds: number, elements = 1, imageUrls = 0) => ({ seconds, elements: Array(elements).fill("e"), imageUrls: Array(imageUrls).fill("i") });
   assert.deepEqual(edit.editModelsFor("budget", plan(8)), ["wan", "kling"], "Kling only if Wan fails");
   assert.deepEqual(edit.editModelsFor("budget", plan(10)), ["wan", "kling"]);
-  assert.deepEqual(edit.editModelsFor("budget", plan(12)), ["kling"], "Wan takes clips up to 10 s");
-  assert.deepEqual(edit.editModelsFor("budget", plan(8, 2)), ["kling"], "Wan takes one picture");
-  assert.deepEqual(edit.editModelsFor("budget", plan(8, 1, 1)), ["kling"]);
+  // 2026-11-14: a longer clip is edited on Wan in parts, and a place photo beside the person is left out (said so).
+  assert.deepEqual(edit.editModelsFor("budget", plan(12)), ["wan", "kling"], "edited in parts of up to 10 s");
+  assert.deepEqual(edit.editModelsFor("budget", plan(31)), ["kling"], "past the 30 s an edit can be");
+  assert.deepEqual(edit.editModelsFor("budget", plan(8, 2)), ["kling"], "Wan takes one picture: two subjects stay on Kling");
+  assert.deepEqual(edit.editModelsFor("budget", plan(8, 1, 1)), ["wan", "kling"]);
   assert.deepEqual(edit.editModelsFor("standard", plan(8)), ["kling"]);
   assert.deepEqual(edit.editModelsFor(undefined, plan(8)), ["kling"]);
   assert.equal(edit.editResolutionFor("budget"), "720p");

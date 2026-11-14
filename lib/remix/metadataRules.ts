@@ -56,6 +56,19 @@ export type MetadataInput = {
 };
 
 /** The models a generate step switched away from, from its recorded output. */
+/** What made a try (generation.ts `made`), read back from its step output; null when not recorded. */
+export function madeOf(output: unknown): { model: string; pictureIds: string[]; note: string | null } | null {
+  const made = output && typeof output === "object" ? (output as { made?: unknown }).made : undefined;
+  if (!made || typeof made !== "object") return null;
+  const m = made as { model?: unknown; pictureIds?: unknown; note?: unknown };
+  if (typeof m.model !== "string") return null;
+  return {
+    model: m.model,
+    pictureIds: Array.isArray(m.pictureIds) ? m.pictureIds.filter((x): x is string => typeof x === "string").slice(0, 12) : [],
+    note: typeof m.note === "string" && m.note.trim() ? m.note : null,
+  };
+}
+
 export function fallbackFromOf(output: unknown): string[] {
   const list = output && typeof output === "object" ? (output as { fallback_from?: unknown }).fallback_from : undefined;
   return Array.isArray(list) ? list.filter((m): m is string => typeof m === "string").slice(0, 5) : [];

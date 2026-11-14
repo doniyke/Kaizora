@@ -99,7 +99,7 @@ test("a song refused as a 'copy' gets one more take without it, then the song is
 test("each version shows only its own try's backup-model note (§8)", () => {
   const w = read("../lib/remix/worker.ts");
   assert.match(w, /fallbacksByUrl\.set\(r\.outputUrl, r\.fallbackFrom\)/);
-  assert.match(w, /output: \{ path: stored\.path, fallback_from: fallbacksByUrl\.get\(outputUrl\) \?\? \[\] \}/);
+  assert.match(w, /output: \{ path: stored\.path, fallback_from: fallbacksByUrl\.get\(outputUrl\) \?\? \[\], \.\.\.\(madeByUrl\.has\(outputUrl\) \? \{ made: madeByUrl\.get\(outputUrl\) \} : \{\}\) \}/);
   const v = read("../lib/remix/versions.ts");
   assert.match(v, /g\.kind === "store" && \(g\.output as \{ path\?: string \} \| null\)\?\.path === v\.output_path/);
 });

@@ -40,6 +40,8 @@ export type GenerationResult = {
   costUsd?: number;
   /** Models tried first that failed (outage or their own input limits), in order. */
   fallbackFrom?: string[];
+  /** What made it: the model, the references it was given as its pictures, and a note for the creator. */
+  made?: { model: string; pictureIds: string[]; note?: string | null };
 };
 
 export type ImageGenerator = (request: GenerationRequest) => Promise<GenerationResult>;

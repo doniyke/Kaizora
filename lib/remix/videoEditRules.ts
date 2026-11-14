@@ -45,14 +45,54 @@ export type EditModel = "wan" | "kling";
 export function editModelsFor(quality: string | null | undefined, plan: Pick<EditPlan, "seconds" | "elements" | "imageUrls" | "subjects">): EditModel[] {
   // One person (or product) fits Wan's one picture, even with a sheet and several photos of them
   // (live test 2026-11-14: a character with a sheet went to Kling on Budget, billed like Standard).
-  const wanFits = plan.seconds <= WAN_EDIT_MAX_SECONDS && (plan.subjects ?? plan.elements.length) <= 1 && plan.imageUrls.length === 0;
+  // A clip over 10 s is edited in parts (wanSegments), and a place or style photo next to the
+  // person is left out and said so (budgetEditNote): Budget stays on Wan (Charles 2026-11-14:
+  // "Budget is still using Kling when the video is sent with the image").
+  const wanFits = plan.seconds <= EDIT_MAX_SECONDS && (plan.subjects ?? plan.elements.length) <= 1;
   return quality === "budget" && wanFits ? ["wan", "kling"] : ["kling"];
 }
 
-/** The Kling edit prompt in Wan's words: Wan has no @ names, just the video and one reference picture. */
-export function wanEditPrompt(plan: Pick<EditPlan, "prompt" | "people">): string {
+/** A clip over Wan's 10 s, as equal parts of 2–10 s each (edited one by one, then joined). */
+export function wanSegments(seconds: number): Array<{ start: number; seconds: number }> {
+  const parts = Math.max(1, Math.ceil(seconds / WAN_EDIT_MAX_SECONDS - 1e-9));
+  const each = Math.round((seconds / parts) * 100) / 100;
+  return Array.from({ length: parts }, (_, i) => ({ start: Math.round(i * each * 100) / 100, seconds: i === parts - 1 ? Math.round((seconds - i * each) * 100) / 100 : each }));
+}
+
+/**
+ * What the creator is told about a Budget edit, in plain words (no model names: those can change),
+ * or null when there's nothing to say. Never silent about a picture left out or a different model.
+ */
+export function budgetEditNote(
+  quality: string | null | undefined,
+  plan: Pick<EditPlan, "seconds" | "subjects" | "elements" | "imageUrls">,
+  outcome: { usedWan: boolean; wanFailed: boolean },
+): string | null {
+  if (quality !== "budget") return null;
+  const subjects = plan.subjects ?? plan.elements.length;
+  const notes: string[] = [];
+  if (outcome.usedWan) {
+    const unused = subjects >= 1 ? plan.imageUrls.length : Math.max(0, plan.imageUrls.length - 1);
+    if (unused > 0) notes.push(`Budget edits use one picture: ${unused === 1 ? "your place or style photo was" : `${unused} place or style photos were`} not used. Choose Standard to use them too.`);
+    const parts = wanSegments(plan.seconds).length;
+    if (parts > 1) notes.push(`Your ${Math.round(plan.seconds)} s clip was edited in ${parts} parts (Budget edits up to ${WAN_EDIT_MAX_SECONDS} s at a time) and joined.`);
+  } else if (subjects > 1) {
+    notes.push(`This edit has ${subjects} people or products and Budget edits take one picture, so the Standard edit made it, at no extra charge.`);
+  } else if (outcome.wanFailed) {
+    notes.push("The Budget edit couldn't handle this clip, so the Standard edit made it, at no extra charge.");
+  }
+  return notes.length ? notes.join(" ") : null;
+}
+
+/**
+ * The Kling edit prompt in Wan's words: Wan has no @ names, just the video and one reference
+ * picture. Place and style photos aren't sent to Wan, so their lines are left out of its prompt,
+ * unless that photo IS the one picture (no person or product in the edit).
+ */
+export function wanEditPrompt(plan: Pick<EditPlan, "prompt" | "people"> & { elements?: string[] }): string {
   const subject = plan.people.length ? "the person in the reference image" : "the item in the reference image";
-  return plan.prompt.replace(/@Video1/g, "the video").replace(/@Element1/g, subject).replace(/@(Element|Image)\d+/g, "the reference image");
+  const prompt = plan.elements?.length ? plan.prompt.replace(/;?\s*@Image\d+ shows the [^;.]*/g, "") : plan.prompt.replace(/@Image1\b/g, "the reference image");
+  return prompt.replace(/@Video1/g, "the video").replace(/@Element1/g, subject).replace(/@(Element|Image)\d+/g, "the reference image").replace(/\.\s*\./g, ".");
 }
 
 /** Provider cost of a Wan edit: output seconds only. */
@@ -60,7 +100,7 @@ export function wanEditCostUsd(seconds: number): number {
   return Math.round(seconds * WAN_EDIT_USD_PER_SECOND * 10000) / 10000;
 }
 
-type Ref = { role: string; media: string; position: number; url: string; durationSeconds?: number | null; dna?: unknown };
+type Ref = { id?: string; role: string; media: string; position: number; url: string; durationSeconds?: number | null; dna?: unknown };
 
 const dnaOf = (r: Ref) => (r.dna && typeof r.dna === "object" ? (r.dna as { name?: unknown; sheet?: unknown }) : {});
 const isSheetRef = (r: Ref) => dnaOf(r).sheet === true;
@@ -151,6 +191,10 @@ export type EditPlan = {
   subjects?: number;
   /** The one picture for a model that takes one (Wan): the lead subject's photo, never its sheet. */
   leadImage?: string | null;
+  /** Which references those are, so the result can show the pictures it used. */
+  leadId?: string | null;
+  elementIds?: string[];
+  imageIds?: string[];
   /** Only the person changes: people are sent as their face alone, so the clip's clothes stay. */
   faceOnly?: boolean;
   /** Style or place photos, as plain references. */
@@ -294,13 +338,17 @@ export function buildEditPlan(
     .filter(Boolean)
     .join(" ");
   const sourceSeconds = Math.min(source.durationSeconds ?? input.output.duration, EDIT_MAX_SECONDS);
-  const leadRef = elementRefs.find((r) => !isSheetRef(r)) ?? elementRefs[0] ?? null;
+  // The person or product; with neither, the place or style photo is Wan's one picture.
+  const leadRef = elementRefs.find((r) => !isSheetRef(r)) ?? elementRefs[0] ?? imageRefs[0] ?? null;
   return {
     prompt,
     elements: elementRefs.map((r) => r.url),
     people: elementRefs.filter((r) => r.role === "character").map((r) => r.url),
     subjects: new Set(elementRefs.map(subjectKey)).size,
     leadImage: leadRef?.url ?? null,
+    leadId: leadRef?.id ?? null,
+    elementIds: elementRefs.map((r) => r.id).filter((id): id is string => Boolean(id)),
+    imageIds: imageRefs.map((r) => r.id).filter((id): id is string => Boolean(id)),
     faceOnly,
     imageUrls: imageRefs.map((r) => r.url),
     seconds: Math.max(EDIT_MIN_SECONDS, Math.min(sourceSeconds, input.output.duration || sourceSeconds)),

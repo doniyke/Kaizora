@@ -30,7 +30,7 @@ import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/
 import { SPEECH_LABEL } from "@/lib/remix/checkRules";
 import { shouldUseStudioVoice, wantsSpeech } from "@/lib/remix/voiceRules";
 import { makeStudioVoice } from "@/lib/remix/studioVoice";
-import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, WAN_EDIT_ENDPOINT, asksForNewClothes, editModelsFor, wanEditCostUsd, wanEditPrompt, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
+import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, WAN_EDIT_ENDPOINT, asksForNewClothes, budgetEditNote, editModelsFor, wanEditCostUsd, wanEditPrompt, wanSegments, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -561,13 +561,14 @@ async function editVideo(
     }),
   );
   // The tier's edit model first (editModelsFor): Wan 2.7 on Budget, Kling on Standard and Premium.
-  // One submission per model, followed by its id: a lost connection never pays for a second edit,
-  // and Kling only runs after Wan has failed (a failed request isn't billed).
+  // One submission per model (per part), followed by its id: a lost connection never pays for a
+  // second edit, and Kling only runs after Wan has failed (a failed request isn't billed).
   let resultUrl = "";
   let usedModel = VIDEO_EDIT_ENDPOINT;
   let costUsd = editCostUsd(plan.seconds, plan.resolution);
   const tried: string[] = [];
   let lastError: unknown = null;
+  let wanFailed = false;
   for (const editor of editModelsFor(bp.output.quality, plan)) {
     const endpoint = editor === "wan" ? WAN_EDIT_ENDPOINT : VIDEO_EDIT_ENDPOINT;
     const input =
@@ -588,10 +589,24 @@ async function editVideo(
             resolution: plan.resolution,
           };
     try {
-      const data = await call<{ video?: { url?: string } }>(endpoint, input, "clip");
-      const url = data?.video?.url;
-      if (!url) throw Object.assign(new Error(`${endpoint} returned no video.`), { status: 502 });
-      resultUrl = url;
+      if (editor === "wan" && wanSegments(plan.seconds).length > 1) {
+        // Wan edits up to 10 s: a longer clip is edited in equal parts, each with the same picture and prompt, then joined.
+        const parts: Buffer[] = [];
+        for (const [i, part] of wanSegments(plan.seconds).entries()) {
+          const piece = await trimMedia(clip, part.start, part.seconds, "video");
+          const pieceUrl = await fal.storage.upload(new Blob([new Uint8Array(piece)], { type: "video/mp4" }));
+          const data = await call<{ video?: { url?: string } }>(endpoint, { ...input, video_url: pieceUrl }, `clip-part-${i}`);
+          if (!data?.video?.url) throw Object.assign(new Error(`${endpoint} returned no video.`), { status: 502 });
+          parts.push(await fetchBuffer(data.video.url));
+        }
+        const joined = await joinVideos(parts);
+        resultUrl = await fal.storage.upload(new Blob([new Uint8Array(joined)], { type: "video/mp4" }));
+      } else {
+        const data = await call<{ video?: { url?: string } }>(endpoint, input, "clip");
+        const url = data?.video?.url;
+        if (!url) throw Object.assign(new Error(`${endpoint} returned no video.`), { status: 502 });
+        resultUrl = url;
+      }
       usedModel = endpoint;
       costUsd = editor === "wan" ? wanEditCostUsd(plan.seconds) : editCostUsd(plan.seconds, plan.resolution);
       break;
@@ -601,6 +616,7 @@ async function editVideo(
       if (classifyProviderError(error) === "permanent" && editor === "kling") {
         throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
       }
+      if (editor === "wan") wanFailed = true;
       tried.push(endpoint);
       console.warn(`[remix/video] ${endpoint} couldn't edit the clip:`, error instanceof Error ? error.message : error);
     }
@@ -632,7 +648,20 @@ async function editVideo(
   } catch {
     // No sound in the source: the edited video is used as it came.
   }
-  return { outputUrl, provider: "fal", model: usedModel, costUsd, ...(tried.length ? { fallbackFrom: tried } : {}) };
+  const usedWan = usedModel === WAN_EDIT_ENDPOINT;
+  return {
+    outputUrl,
+    provider: "fal",
+    model: usedModel,
+    costUsd,
+    ...(tried.length ? { fallbackFrom: tried } : {}),
+    // Which pictures it was given, and why Budget used another model or left a photo out (shown on the result).
+    made: {
+      model: usedModel,
+      pictureIds: usedWan ? (plan.leadId ? [plan.leadId] : []) : [...(plan.elementIds ?? []), ...(plan.imageIds ?? [])],
+      note: budgetEditNote(bp.output.quality, plan, { usedWan, wanFailed }),
+    },
+  };
 }
 
 /** The fal input for one shot, in each model family's own field names (same references, same prompt). */

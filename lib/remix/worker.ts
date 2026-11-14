@@ -204,6 +204,8 @@ async function processJob(job: RemixJobRow): Promise<void> {
     let lastModel: string | null = null;
     // Each try's backup models, kept with its stored file so every version shows only its own (§8).
     const fallbacksByUrl = new Map<string, string[]>();
+    // What made each try (model, pictures given, a note), kept with its stored file like the backups above.
+    const madeByUrl = new Map<string, NonNullable<Awaited<ReturnType<typeof generator>>["made"]>>();
     // Requests an earlier run of this job already paid for (falRun.ts).
     const earlier = job.attempts > 1 ? await submittedRequests(job.id) : new Map<string, string>();
     const result = await runRemixPipeline(
@@ -232,6 +234,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
               };
               const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy, fal });
               if (r.fallbackFrom?.length) fallbacksByUrl.set(r.outputUrl, r.fallbackFrom);
+              if (r.made) madeByUrl.set(r.outputUrl, r.made);
               lastModel = r.model ?? null;
               return r;
             },
@@ -239,7 +242,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
               provider: r.provider,
               model: r.model,
               cost_usd: r.costUsd ?? null,
-              output: { fal_requests: falRequests, ...(r.fallbackFrom ? { fallback_from: r.fallbackFrom } : {}) },
+              output: { fal_requests: falRequests, ...(r.fallbackFrom ? { fallback_from: r.fallbackFrom } : {}), ...(r.made ? { made: r.made } : {}) },
             }),
             { attempt: attempt + 1, correction: strategy },
           );
@@ -249,7 +252,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
             const stored = await storeRemixOutput(job.owner_id, outputUrl, outputKind);
             made.push({ path: stored.path, validation: null });
             return { path: stored.path };
-          }, (stored) => ({ output: { path: stored.path, fallback_from: fallbacksByUrl.get(outputUrl) ?? [] } })),
+          }, (stored) => ({ output: { path: stored.path, fallback_from: fallbacksByUrl.get(outputUrl) ?? [], ...(madeByUrl.has(outputUrl) ? { made: madeByUrl.get(outputUrl) } : {}) } })),
         // AI visual checks (+ face match once a provider is configured).
         // Checker failures report "not_evaluated", never a made-up result.
         validate: (path, attempt) =>
