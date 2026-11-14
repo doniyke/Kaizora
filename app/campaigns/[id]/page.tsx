@@ -45,6 +45,7 @@ import {
   useLiveData,
 } from "../ui";
 import { REVIEW_ASPECTS, REVIEW_COMMENT_MAX } from "@/lib/campaigns/reputation";
+import { RemixAgentPanel, remixWorking, type RemixWork } from "../RemixAgent";
 
 interface Version {
   id: string;
@@ -131,6 +132,8 @@ interface CampaignView {
     revisions_included: number;
     rights_summary: string;
     autopilot: boolean;
+    /** "agent": no creator; the brand's Remix Studio agent makes it. */
+    production: "creator" | "agent";
     brief: CampaignBrief | null;
     product: string | null;
     budget_cents: number;
@@ -168,6 +171,10 @@ interface CampaignView {
   library: { client: string | null; campaign: string } | null;
   review: (ReviewData & { show_brand: boolean; editable_until: string; editable: boolean }) | null;
   can_review: boolean;
+  /** The brand's agent's work, on a campaign made without a creator. */
+  remix: RemixWork | null;
+  /** Set while the agent could still take the campaign over; problem says why it can't. */
+  agent_offer: { problem: string | null } | null;
   events: FeedEvent[];
 }
 
@@ -179,7 +186,8 @@ function isWorking(view: CampaignView | null): boolean {
   return (
     AGENTS_WORKING.has(view.campaign.status) ||
     view.deliverables.some((row) => row.status === "checking") ||
-    view.posts.some((post) => post.status === "posting")
+    view.posts.some((post) => post.status === "posting") ||
+    remixWorking(view.remix)
   );
 }
 
@@ -253,8 +261,10 @@ export default function CampaignPage() {
   }
 
   const { campaign } = view;
+  const agentMade = campaign.production === "agent";
+  // Without a creator nobody else's work is in it, so the brand can stop at any point before delivery.
   const cancellable = !["delivering", "delivered", "completed", "cancelled"].includes(campaign.status) &&
-    !view.deliverables.some((row) => row.versions.length > 0);
+    (agentMade || !view.deliverables.some((row) => row.versions.length > 0));
   const statusDetail = campaign.status_detail && !["no_candidates", "match_failed"].includes(campaign.status_detail)
     ? campaign.status_detail
     : null;
@@ -291,6 +301,7 @@ export default function CampaignPage() {
           {["matching", "choosing", "awaiting_creator", "awaiting_payment"].includes(campaign.status) && (
             <CreatorsSection view={view} busy={busy} onQuote={quoteAction} run={run} />
           )}
+          {view.agent_offer && <AgentOffer campaignId={campaign.id} offer={view.agent_offer} reviewing={campaign.status === "brief_review"} busy={busy} run={run} />}
           {view.deliverables.length > 0 && <ProductionSection view={view} busy={busy} run={run} />}
           {(campaign.status === "delivered" || campaign.status === "completed") && (
             <>
@@ -305,10 +316,20 @@ export default function CampaignPage() {
           <Panel title="Details">
             <dl className="space-y-2 text-sm">
               <Row label="Goal" value={GOALS[campaign.goal]?.label ?? campaign.goal} />
-              <Row label="Budget" value={money(campaign.budget_cents)} />
-              <Row label="Due" value={campaign.due_date ?? "No date set"} />
-              <Row label="Rights" value={campaign.rights_summary} />
-              <Row label="Changes included" value={`${campaign.revisions_included} round${campaign.revisions_included === 1 ? "" : "s"}`} />
+              {agentMade ? (
+                <>
+                  <Row label="Made by" value="Your Remix Studio agent" />
+                  <Row label="Due" value={campaign.due_date ?? "No date set"} />
+                  <Row label="Rights" value="Yours, made from your own files" />
+                </>
+              ) : (
+                <>
+                  <Row label="Budget" value={money(campaign.budget_cents)} />
+                  <Row label="Due" value={campaign.due_date ?? "No date set"} />
+                  <Row label="Rights" value={campaign.rights_summary} />
+                  <Row label="Changes included" value={`${campaign.revisions_included} round${campaign.revisions_included === 1 ? "" : "s"}`} />
+                </>
+              )}
             </dl>
             {!["completed", "cancelled"].includes(campaign.status) && (
               <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm">
@@ -755,9 +776,23 @@ function ProductionSection({ view, busy, run }: { view: CampaignView; busy: stri
           version first{campaign.autopilot ? " and sends back anything that won't work on the platform" : ""}.
         </p>
       )}
+      {campaign.production === "agent" && campaign.status === "in_production" && (
+        <p className="mb-4 text-xs text-gray-400">
+          Your Remix Studio agent makes each deliverable from your own files, on your Remix credits. Every result goes through the check
+          agent, then comes to you to approve or send back with changes. Nobody else is paid.
+        </p>
+      )}
       <div className="space-y-4">
         {view.deliverables.map((deliverable) => (
-          <DeliverableCard key={deliverable.id} campaignId={campaign.id} deliverable={deliverable} revisionsIncluded={campaign.revisions_included} busy={busy} run={run} />
+          <DeliverableCard
+            key={deliverable.id}
+            campaignId={campaign.id}
+            deliverable={deliverable}
+            revisionsIncluded={campaign.revisions_included}
+            remix={campaign.production === "agent" && campaign.status === "in_production" ? view.remix : null}
+            busy={busy}
+            run={run}
+          />
         ))}
       </div>
     </Panel>
@@ -768,12 +803,15 @@ function DeliverableCard({
   campaignId,
   deliverable,
   revisionsIncluded,
+  remix,
   busy,
   run,
 }: {
   campaignId: string;
   deliverable: Deliverable;
   revisionsIncluded: number;
+  /** Set on a campaign the brand's agent makes. */
+  remix: RemixWork | null;
   busy: string | null;
   run: Run;
 }) {
@@ -876,7 +914,7 @@ function DeliverableCard({
             {reviewable && asking && (
               <div className="space-y-2">
                 <textarea className={`${inputClass} min-h-20`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should change?" autoFocus />
-                {deliverable.revision_count >= revisionsIncluded && (
+                {!remix && deliverable.revision_count >= revisionsIncluded && (
                   <p className="text-amber-200">You&apos;ve used the {revisionsIncluded} round(s) agreed. The creator can still take this on, but doesn&apos;t have to.</p>
                 )}
                 <div className="flex gap-2">
@@ -885,10 +923,12 @@ function DeliverableCard({
                     disabled={busy !== null || !notes.trim()}
                     onClick={() =>
                       run(`review:${latest!.id}`, async () => {
-                        await postJson(`/api/campaigns/${campaignId}/submissions/${latest!.id}`, { decision: "changes", notes });
+                        const result = await postJson<{ remix_error?: string }>(`/api/campaigns/${campaignId}/submissions/${latest!.id}`, { decision: "changes", notes });
                         setAsking(false);
                         setNotes("");
-                      }, "Sent to the creator.")
+                        // The change request is recorded either way; this says the agent didn't start on it.
+                        if (result.remix_error) throw new Error(result.remix_error);
+                      }, remix ? "Sent to your agent. It's making a new version." : "Sent to the creator.")
                     }
                   >
                     Send
@@ -902,7 +942,68 @@ function DeliverableCard({
           </div>
         </div>
       )}
+
+      {remix && deliverable.status !== "approved" && (
+        <RemixAgentPanel
+          work={remix}
+          deliverableId={deliverable.id}
+          maker="brand"
+          canStart={deliverable.status !== "checking" && !reviewable}
+          busy={busy}
+          run={run}
+          onStart={(body) => postJson(`/api/campaigns/${campaignId}/remix`, { action: "start", ...body })}
+          onSend={(runId) => postJson(`/api/campaigns/${campaignId}/remix`, { action: "send", run_id: runId })}
+        />
+      )}
     </div>
+  );
+}
+
+// ── Make it with the agent instead ───────────────────────────────────────
+
+function AgentOffer({
+  campaignId,
+  offer,
+  reviewing,
+  busy,
+  run,
+}: {
+  campaignId: string;
+  offer: { problem: string | null };
+  reviewing: boolean;
+  busy: string | null;
+  run: Run;
+}) {
+  return (
+    <Panel
+      title="Or make it with your own agent"
+      description="No creator: your Remix Studio agent makes every deliverable from your own product photos and footage, on your Remix credits. You approve each one, and nobody else is paid."
+    >
+      {offer.problem ? (
+        <p className="text-xs text-gray-400">
+          {offer.problem} Take it out of the plan to make this campaign with the agent, or hire a creator.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {reviewing && <p className="text-xs text-gray-500">This approves the brief as it is saved now.</p>}
+          <button
+            className={secondaryButtonClass}
+            disabled={busy !== null}
+            onClick={() => {
+              if (confirm("Make this campaign with your Remix Studio agent instead of hiring a creator? Any creator offers are closed.")) {
+                void run(
+                  "produce_with_agent",
+                  () => postJson(`/api/campaigns/${campaignId}/actions`, { action: "produce_with_agent" }),
+                  "Your agent is ready. Pick your files on each deliverable to start.",
+                );
+              }
+            }}
+          >
+            {busy === "produce_with_agent" ? "Setting up…" : "Make it with my agent"}
+          </button>
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -932,7 +1033,8 @@ function DeliverySection({ view }: { view: CampaignView }) {
           <li key={record.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="text-white">{titles.get(record.deliverable_id) ?? "Deliverable"}</span>
             <span className="text-xs text-gray-400">
-              {record.record_number} · {view.campaign.rights_summary} · from {new Date(record.starts_at).toLocaleDateString()}
+              {record.record_number} · {view.campaign.production === "agent" ? "made by your agent from your files" : view.campaign.rights_summary} · from{" "}
+              {new Date(record.starts_at).toLocaleDateString()}
               {record.ends_at ? ` to ${new Date(record.ends_at).toLocaleDateString()}` : ", no end date"}
             </span>
           </li>

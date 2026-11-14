@@ -20,6 +20,7 @@ import { registerLibraryFile } from "@/lib/agency/ingest";
 import { copyObject, LIBRARY_BUCKET } from "@/lib/agency/storage";
 import { formatUsd, rightsSummary } from "@/lib/campaigns/catalog";
 import { creatorReceives } from "@/lib/campaigns/pricing";
+import { productionOf } from "@/lib/campaigns/remixRules";
 import {
   DELIVERIES_BUCKET,
   listDeliverables,
@@ -57,7 +58,9 @@ async function approvedSubmissions(campaign: CampaignRow): Promise<Array<{ submi
 
 async function recordRights(campaign: CampaignRow, approved: Array<{ submission: SubmissionRow }>, brandName: string | null) {
   const starts = new Date();
-  const ends = campaign.rights.term_months > 0 ? addMonths(starts, campaign.rights.term_months).toISOString() : null;
+  // Work the brand's own agent made from its own assets is the brand's for good: no term.
+  const termMonths = productionOf(campaign) === "agent" ? 0 : campaign.rights.term_months;
+  const ends = termMonths > 0 ? addMonths(starts, termMonths).toISOString() : null;
   for (const { submission } of approved) {
     const { error } = await supabaseAdmin.from("campaign_rights").insert({
       record_number: recordNumber(),
@@ -70,7 +73,7 @@ async function recordRights(campaign: CampaignRow, approved: Array<{ submission:
       usage: campaign.rights.usage,
       territory: campaign.rights.territory,
       exclusivity: campaign.rights.exclusivity,
-      term_months: campaign.rights.term_months > 0 ? campaign.rights.term_months : null,
+      term_months: termMonths > 0 ? termMonths : null,
       starts_at: starts.toISOString(),
       ends_at: ends,
       file_sha256: submission.sha256,
@@ -155,7 +158,8 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
   if (!job.campaign_id) throw new PermanentJobError("Release job has no campaign.");
   const campaign = await loadCampaign(job.campaign_id);
   if (!campaign || campaign.status !== "delivering") return { skipped: "campaign isn't delivering" };
-  if (!campaign.creator_id) throw new PermanentJobError("Campaign has no creator.");
+  const agentMade = productionOf(campaign) === "agent";
+  if (!campaign.creator_id && !agentMade) throw new PermanentJobError("Campaign has no creator.");
 
   const [payment, brand, approved] = await Promise.all([
     loadPayment(campaign.id),
@@ -178,14 +182,16 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
     delivered_at: new Date().toISOString(),
   });
   if (!delivered) return { skipped: "campaign moved on" };
-  await refreshCreatorRecord(campaign.creator_id);
+  if (campaign.creator_id) await refreshCreatorRecord(campaign.creator_id);
 
   await logEvent(campaign.id, {
     actor: "agent",
     actorLabel: AGENT_LABELS.delivery,
     kind: "delivered",
     message: [
-      `Unlocked ${approved.length} original file${approved.length === 1 ? "" : "s"} and recorded the rights (${rightsSummary(campaign.rights)}).`,
+      agentMade
+        ? `Unlocked ${approved.length} original file${approved.length === 1 ? "" : "s"}. Your agent made them from your own assets, so they're yours to use without limits.`
+        : `Unlocked ${approved.length} original file${approved.length === 1 ? "" : "s"} and recorded the rights (${rightsSummary(campaign.rights)}).`,
       filed > 0 ? `Filed them in the library under ${brandName ?? "the client"} › ${campaign.name}.` : null,
       payout === "waiting_for_account" ? "The creator's payment is waiting for them to set up payouts." : null,
     ]
@@ -193,7 +199,8 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
       .join(" "),
   });
 
-  if (campaign.rights.exclusivity === "none") {
+  // The storefront agent is for a creator's non-exclusive work; a brand's own isn't resold for it.
+  if (campaign.rights.exclusivity === "none" && !agentMade) {
     for (const { submission } of approved) {
       await queueCampaignJob({
         kind: "campaign_storefront",
@@ -219,19 +226,19 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
     campaignId: campaign.id,
     title: `${campaign.name} is delivered`,
     body: [
-      "The original files are unlocked and the rights are recorded.",
+      agentMade ? "The original files are unlocked." : "The original files are unlocked and the rights are recorded.",
       filed > 0 ? `They're in your library under ${brandName ?? "this client"} › ${campaign.name}.` : null,
       scheduled > 0
         ? `Autopilot scheduled ${scheduled} post${scheduled === 1 ? "" : "s"}.`
         : "Schedule the posts, or download the files and post them yourself.",
-      "How did the creator do? Rate their work on the campaign page — only brands who hired them can.",
+      agentMade ? null : "How did the creator do? Rate their work on the campaign page — only brands who hired them can.",
     ]
       .filter(Boolean)
       .join(" "),
     link: brandLink(campaign.id),
     email: { subject: `${campaign.name} is delivered`, action: "Open the campaign" },
   });
-  if (payout === "paid" || payout === "skipped") {
+  if (campaign.creator_id && (payout === "paid" || payout === "skipped")) {
     await notify({
       userId: campaign.creator_id,
       campaignId: campaign.id,

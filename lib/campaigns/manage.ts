@@ -19,10 +19,11 @@ import {
   type CampaignRow,
 } from "@/lib/campaigns/data";
 import { logEvent } from "@/lib/campaigns/events";
-import { CampaignActionError } from "@/lib/campaigns/hiring";
+import { CampaignActionError, createDeliverables } from "@/lib/campaigns/hiring";
 import { text } from "@/lib/campaigns/http";
 import { normalizePosting } from "@/lib/campaigns/posting";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
+import { planRemixProblem } from "@/lib/campaigns/remixRules";
 
 export const MIN_BUDGET_CENTS = 2_500;
 export const MAX_BUDGET_CENTS = 10_000_000;
@@ -188,7 +189,7 @@ export async function editCampaign(campaign: CampaignRow, body: Record<string, u
   if (!moved) throw new CampaignActionError("The campaign changed while you were editing. Refresh and try again.", 409);
 }
 
-export type BrandCampaignAction = "approve_brief" | "redraft_brief" | "find_creators";
+export type BrandCampaignAction = "approve_brief" | "redraft_brief" | "find_creators" | "produce_with_agent";
 
 /** note: for redraft_brief, what the brand wants changed. */
 export async function brandCampaignAction(
@@ -242,6 +243,46 @@ export async function brandCampaignAction(
       }
       await logEvent(campaign.id, { actor: "brand", kind: "find_creators", message: "Asked the matching agent for more creators.", visibleTo: "brand" });
       await queueCampaignJob({ kind: "campaign_match", ownerId: campaign.owner_id, campaignId: campaign.id, dedupeKey: campaign.id });
+      return;
+    }
+    case "produce_with_agent": {
+      // No creator: the Remix Studio agent makes every deliverable from the
+      // brand's own assets, on the brand's Remix credits, and the brand
+      // approves the final cut. Open until a creator has been asked.
+      const from: CampaignStatus[] = ["brief_review", "matching", "choosing"];
+      if (!from.includes(campaign.status)) {
+        throw new CampaignActionError(
+          campaign.status === "awaiting_creator" || campaign.status === "awaiting_payment"
+            ? "A creator has been asked. Cancel that request first."
+            : "The agent can only take over before a creator is hired.",
+        );
+      }
+      if (!briefIsComplete(campaign.brief)) throw new CampaignActionError("Add a summary to the brief first. The agent works from it.");
+      const problem = planRemixProblem(campaign.deliverable_plan);
+      if (problem) throw new CampaignActionError(`${problem} Take it out of the plan, or hire a creator for this campaign.`);
+
+      const now = new Date().toISOString();
+      const moved = await transitionCampaign(campaign.id, from, {
+        status: "in_production",
+        production: "agent",
+        brief_approved_at: campaign.brief_approved_at ?? now,
+        hired_at: now,
+        status_detail: null,
+      });
+      if (!moved) throw new CampaignActionError("The campaign has moved on.", 409);
+      await supabaseAdmin
+        .from("campaign_quotes")
+        .update({ status: "not_chosen" })
+        .eq("campaign_id", campaign.id)
+        .in("status", ["negotiating", "ready", "needs_creator", "over_budget"]);
+      await createDeliverables(moved);
+      await logEvent(campaign.id, {
+        actor: "brand",
+        kind: "agent_production",
+        message: "Chose to make this campaign with the Remix Studio agent, from your own assets. No creator is hired, and it runs on your Remix credits.",
+        visibleTo: "brand",
+      });
+      if (campaign.status === "brief_review") await learnFromBrief(moved, null);
       return;
     }
   }

@@ -3,9 +3,15 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { signedUrl } from "@/lib/agency/storage";
 import { DELIVERIES_BUCKET, listDeliverables, loadOwnedCampaign, loadSubmission } from "@/lib/campaigns/data";
 import { reviewSubmission, type ReviewDecision } from "@/lib/campaigns/deliveries";
+import { CampaignActionError } from "@/lib/campaigns/hiring";
+import { reviseRemixRun } from "@/lib/campaigns/remix";
+import { productionOf } from "@/lib/campaigns/remixRules";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 
 type Params = { params: Promise<{ id: string; submissionId: string }> };
+
+// Changes to agent-made work go straight back to the Remix Studio agent, which plans before it answers.
+export const maxDuration = 300;
 
 /**
  * GET /api/campaigns/:id/submissions/:submissionId?file=original
@@ -54,9 +60,19 @@ export async function POST(req: Request, { params }: Params) {
   try {
     const campaign = await loadOwnedCampaign(caller.userId, id);
     if (!campaign) return notFound("Campaign not found.");
-    return NextResponse.json(
-      await reviewSubmission(campaign, submissionId, body.decision as ReviewDecision, text(body.notes, 2000)),
-    );
+    const notes = text(body.notes, 2000);
+    const result = await reviewSubmission(campaign, submissionId, body.decision as ReviewDecision, notes);
+    if (body.decision !== "changes" || productionOf(campaign) !== "agent" || !notes) return NextResponse.json(result);
+
+    // The change request is recorded; the agent starting on it is a second step that can wait for a retry.
+    try {
+      const run = await reviseRemixRun(campaign, submissionId, notes);
+      return NextResponse.json({ ...result, remix: run ? { status: run.status, detail: run.detail } : null });
+    } catch (error) {
+      if (!(error instanceof CampaignActionError)) console.error("[campaigns/api] send changes to the agent", error);
+      const reason = error instanceof CampaignActionError ? error.message : "The agent couldn't start on it.";
+      return NextResponse.json({ ...result, remix_error: `${reason} Send it to the agent again from the deliverable.` });
+    }
   } catch (error) {
     return errorResponse(error, "review delivery");
   }

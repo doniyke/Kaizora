@@ -438,7 +438,15 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
   if (error) throw new Error(`Could not save the shortlist: ${error.message}`);
 
   const moved = await transitionCampaign(campaign.id, "matching", { status: "choosing", status_detail: null });
-  if (!moved) return { skipped: "campaign moved on" };
+  if (!moved) {
+    // The brand cancelled, or chose its own agent, while this ran: the shortlist isn't open to anyone.
+    await supabaseAdmin
+      .from("campaign_quotes")
+      .update({ status: "not_chosen" })
+      .eq("campaign_id", campaign.id)
+      .in("status", ["negotiating", "ready", "needs_creator", "over_budget"]);
+    return { skipped: "campaign moved on" };
+  }
 
   const agreed = rows.filter((row) => row.status !== "over_budget").length;
   await logEvent(campaign.id, {

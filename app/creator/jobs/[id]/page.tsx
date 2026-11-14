@@ -31,6 +31,7 @@ import {
   useLiveData,
 } from "@/app/campaigns/ui";
 import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
+import { RemixAgentPanel, remixWorking, type RemixWork } from "@/app/campaigns/RemixAgent";
 
 interface Version {
   id: string;
@@ -89,6 +90,8 @@ interface JobView {
     listed_asset_id: string | null;
   }>;
   review: (ReviewData & { public_brand: boolean }) | null;
+  /** Their Remix Studio agent's work on this job; null outside production. */
+  remix: RemixWork | null;
   events: FeedEvent[];
 }
 
@@ -109,7 +112,11 @@ const ACCEPT: Record<Deliverable["modality"], string> = {
 export default function CreatorJobPage() {
   const { id } = useParams<{ id: string }>();
   const live = useLiveData<JobView>(`/api/creator/jobs/${id}`, (data) =>
-    data && (data.deliverables.some((row) => row.status === "checking") || data.campaign.status === "delivering") ? 5000 : null,
+    data && (data.deliverables.some((row) => row.status === "checking") || data.campaign.status === "delivering")
+      ? 5000
+      : remixWorking(data?.remix)
+        ? 8000
+        : null,
   );
   const view = live.data;
   const [actionError, setError] = useState<string | null>(null);
@@ -182,7 +189,7 @@ export default function CreatorJobPage() {
           >
             <div className="space-y-4">
               {view.deliverables.map((deliverable) => (
-                <DeliverableWork key={deliverable.id} campaignId={campaign.id} deliverable={deliverable} open={inProduction} busy={busy} run={run} />
+                <DeliverableWork key={deliverable.id} campaignId={campaign.id} deliverable={deliverable} open={inProduction} remix={view.remix} busy={busy} run={run} />
               ))}
             </div>
           </Panel>
@@ -221,8 +228,9 @@ export default function CreatorJobPage() {
 
           <Panel title="Make it on KAIZORA">
             <p className="text-xs text-gray-400">
-              Make or polish a piece in the Remix Studio, then deliver it here with &ldquo;Use something I made&rdquo;. Work built on
-              your own assets only — a remix of another creator&apos;s asset can&apos;t go to a brand.
+              Have your Remix Studio agent make a deliverable from your own files (on each deliverable), or make it in the studio
+              yourself and deliver it with &ldquo;Use something I made&rdquo;. Work built on your own assets only — a remix of
+              another creator&apos;s asset can&apos;t go to a brand.
             </p>
             <Link href="/remix" className={`${secondaryButtonClass} mt-3`}>
               Open Remix Studio
@@ -319,12 +327,14 @@ function DeliverableWork({
   campaignId,
   deliverable,
   open,
+  remix,
   busy,
   run,
 }: {
   campaignId: string;
   deliverable: Deliverable;
   open: boolean;
+  remix: RemixWork | null;
   busy: string | null;
   run: Run;
 }) {
@@ -493,6 +503,19 @@ function DeliverableWork({
             </div>
           )}
         </div>
+      )}
+
+      {open && remix && deliverable.status !== "approved" && (
+        <RemixAgentPanel
+          work={remix}
+          deliverableId={deliverable.id}
+          maker="creator"
+          canStart={canSend}
+          busy={busy}
+          run={run}
+          onStart={(body) => postJson(`/api/creator/jobs/${campaignId}`, { action: "remix_start", ...body })}
+          onSend={(runId) => postJson(`/api/creator/jobs/${campaignId}`, { action: "remix_send", run_id: runId })}
+        />
       )}
     </div>
   );

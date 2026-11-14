@@ -419,7 +419,7 @@ export async function hireCreator(payment: PaymentRow): Promise<boolean> {
   return true;
 }
 
-async function createDeliverables(campaign: CampaignRow): Promise<void> {
+export async function createDeliverables(campaign: CampaignRow): Promise<void> {
   const { count } = await supabaseAdmin
     .from("campaign_deliverables")
     .select("id", { count: "exact", head: true })
@@ -493,7 +493,8 @@ export async function cancelCampaign(campaign: CampaignRow): Promise<void> {
       .from("campaign_submissions")
       .select("id", { count: "exact", head: true })
       .eq("campaign_id", campaign.id);
-    if ((count ?? 0) > 0) {
+    // With no creator there is nobody else's work in it: the brand can stop whenever it likes.
+    if ((count ?? 0) > 0 && campaign.production !== "agent") {
       throw new CampaignActionError("The creator has already delivered work. Contact KAIZORA support to cancel.");
     }
     const moved = await transitionCampaign(campaign.id, "in_production", {

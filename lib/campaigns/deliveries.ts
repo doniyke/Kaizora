@@ -41,6 +41,7 @@ import {
 } from "@/lib/campaigns/data";
 import { AGENT_LABELS, brandLink, creatorJobLink, logEvent, notify } from "@/lib/campaigns/events";
 import { CampaignActionError } from "@/lib/campaigns/hiring";
+import { isBorrowedAsset, productionOf } from "@/lib/campaigns/remixRules";
 import { renderAudioPreview, renderImagePreview, renderVideoPreview } from "@/lib/campaigns/previewMedia";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { pipeline } from "node:stream/promises";
@@ -51,7 +52,7 @@ export const MAX_DELIVERY_BYTES = 5 * 1024 ** 3;
 
 const MARKETPLACE_BUCKET = "assets";
 
-async function loadDeliverable(campaignId: string, deliverableId: string): Promise<DeliverableRow> {
+export async function loadDeliverable(campaignId: string, deliverableId: string): Promise<DeliverableRow> {
   const { data } = await supabaseAdmin
     .from("campaign_deliverables")
     .select("*")
@@ -62,7 +63,7 @@ async function loadDeliverable(campaignId: string, deliverableId: string): Promi
   return data as DeliverableRow;
 }
 
-function assertOpenForWork(campaign: CampaignRow, deliverable: DeliverableRow) {
+export function assertOpenForWork(campaign: CampaignRow, deliverable: DeliverableRow) {
   if (campaign.status !== "in_production") throw new CampaignActionError("This job isn't in production.");
   if (deliverable.status === "approved") throw new CampaignActionError("This deliverable is already approved.");
   if (deliverable.status === "checking") {
@@ -117,7 +118,11 @@ async function recordSubmission(
   campaign: CampaignRow,
   deliverable: DeliverableRow,
   fields: Pick<SubmissionRow, "source" | "source_asset_id" | "file_name" | "mime_type" | "size_bytes" | "storage_path" | "note">,
+  /** Set when an agent made it in the Remix Studio: the agent's name for the activity feed. */
+  madeBy: string | null = null,
 ): Promise<SubmissionRow> {
+  // On a campaign with no creator the brand is the maker.
+  const makerId = campaign.creator_id ?? campaign.owner_id;
   // Earlier versions stay as history; only the newest is reviewed.
   await supabaseAdmin
     .from("campaign_submissions")
@@ -133,7 +138,7 @@ async function recordSubmission(
       .insert({
         campaign_id: campaign.id,
         deliverable_id: deliverable.id,
-        creator_id: campaign.creator_id,
+        creator_id: makerId,
         version: await nextVersion(deliverable.id),
         status: "processing",
         ...fields,
@@ -148,13 +153,23 @@ async function recordSubmission(
   await supabaseAdmin.from("campaign_deliverables").update({ status: "checking" }).eq("id", deliverable.id);
   await queueCampaignJob({
     kind: "campaign_preview",
-    ownerId: campaign.creator_id!,
+    ownerId: makerId,
     campaignId: campaign.id,
     dedupeKey: inserted.id,
     payload: { submission_id: inserted.id },
   });
 
-  const name = (await peopleById([campaign.creator_id])).get(campaign.creator_id!)?.display_name ?? "The creator";
+  if (madeBy) {
+    await logEvent(campaign.id, {
+      actor: "agent",
+      actorLabel: madeBy,
+      kind: "submitted",
+      message: `Made version ${inserted.version} of ${deliverable.title} in the Remix Studio and sent it for review.`,
+      data: { deliverable_id: deliverable.id, submission_id: inserted.id },
+    });
+    return inserted;
+  }
+  const name = (await peopleById([makerId])).get(makerId)?.display_name ?? "The creator";
   await logEvent(campaign.id, {
     actor: "creator",
     actorLabel: name,
@@ -206,6 +221,7 @@ export async function submitAsset(
   campaign: CampaignRow,
   creatorId: string,
   input: { deliverableId: string; assetId: string; note: string | null },
+  options: { madeBy?: string | null } = {},
 ): Promise<SubmissionRow> {
   const deliverable = await loadDeliverable(campaign.id, input.deliverableId);
   assertOpenForWork(campaign, deliverable);
@@ -218,11 +234,7 @@ export async function submitAsset(
   if (!asset || asset.owner_id !== creatorId || !asset.storage_path) {
     throw new CampaignActionError("Choose one of your own assets.", 404);
   }
-  const borrowed =
-    asset.upstream_royalty_required === true ||
-    (asset.root_creator_id && asset.root_creator_id !== creatorId) ||
-    (asset.origin_creator_id && asset.origin_creator_id !== creatorId);
-  if (borrowed) {
+  if (isBorrowedAsset(asset, creatorId)) {
     throw new CampaignActionError("This one is built on another creator's work, so it can't be delivered to a brand.");
   }
 
@@ -243,7 +255,7 @@ export async function submitAsset(
     size_bytes: size,
     storage_path: path,
     note: input.note?.trim().slice(0, 1000) || null,
-  });
+  }, options.madeBy ?? null);
 }
 
 /** SHA-256 of a stored original, read as a stream (the rights record carries it). */
@@ -354,21 +366,32 @@ export async function runPreviewJob(job: LibraryJob): Promise<Record<string, unk
       .update({ review: "agent_changes_requested", review_notes: note, reviewed_at: new Date().toISOString() })
       .eq("id", submission.id);
     await supabaseAdmin.from("campaign_deliverables").update({ status: "changes_requested" }).eq("id", deliverable.id);
+    const agentMade = productionOf(campaign) === "agent";
     await logEvent(campaign.id, {
       actor: "agent",
       actorLabel: AGENT_LABELS.check,
       kind: "agent_changes_requested",
-      message: `Sent ${deliverable.title} v${submission.version} back to the creator: ${blocking.map((check) => check.detail).join(" ")}`,
+      message: `${agentMade ? `${deliverable.title} v${submission.version} can't be used as it is` : `Sent ${deliverable.title} v${submission.version} back to the creator`}: ${blocking.map((check) => check.detail).join(" ")}`,
       data: { submission_id: submission.id },
     });
-    await notify({
-      userId: submission.creator_id,
-      campaignId: campaign.id,
-      title: `${deliverable.title} needs a fix before review`,
-      body: note,
-      link: creatorJobLink(campaign.id),
-      email: { subject: `Fix needed: ${deliverable.title}`, action: "Open the job" },
-    });
+    await notify(
+      agentMade
+        ? {
+            userId: campaign.owner_id,
+            campaignId: campaign.id,
+            title: `${deliverable.title} needs another try`,
+            body: `${note}\n\nSend it to the agent again from the campaign page.`,
+            link: brandLink(campaign.id),
+          }
+        : {
+            userId: submission.creator_id,
+            campaignId: campaign.id,
+            title: `${deliverable.title} needs a fix before review`,
+            body: note,
+            link: creatorJobLink(campaign.id),
+            email: { subject: `Fix needed: ${deliverable.title}`, action: "Open the job" },
+          },
+    );
     return { checks: checks.length, sent_back: true };
   }
 
@@ -411,7 +434,10 @@ export async function reviewSubmission(
     throw new CampaignActionError("This version isn't waiting for review.");
   }
   const cleanNotes = notes?.trim().slice(0, 2000) || null;
-  if (decision === "changes" && !cleanNotes) throw new CampaignActionError("Tell the creator what to change.");
+  const agentMade = productionOf(campaign) === "agent";
+  if (decision === "changes" && !cleanNotes) {
+    throw new CampaignActionError(agentMade ? "Say what should change." : "Tell the creator what to change.");
+  }
 
   const reviewedAt = new Date().toISOString();
   const { data: marked } = await supabaseAdmin
@@ -437,9 +463,13 @@ export async function reviewSubmission(
     await logEvent(campaign.id, {
       actor: "brand",
       kind: "changes_requested",
-      message: `Asked for changes to ${deliverable.title} (round ${rounds} of ${campaign.revisions_included}${over ? ", beyond what was agreed" : ""}).`,
+      message: agentMade
+        ? `Asked for changes to ${deliverable.title}.`
+        : `Asked for changes to ${deliverable.title} (round ${rounds} of ${campaign.revisions_included}${over ? ", beyond what was agreed" : ""}).`,
       data: { submission_id: submission.id, notes: cleanNotes },
     });
+    // The route sends an agent-made version back to the agent (reviseRemixRun).
+    if (agentMade) return { deliverableStatus: "changes_requested", allApproved: false };
     await notify({
       userId: submission.creator_id,
       campaignId: campaign.id,
@@ -464,6 +494,7 @@ export async function reviewSubmission(
 
   const remaining = (await listDeliverables(campaign.id)).filter((row) => row.status !== "approved");
   if (remaining.length > 0) {
+    if (agentMade) return { deliverableStatus: "approved", allApproved: false };
     await notify({
       userId: submission.creator_id,
       campaignId: campaign.id,
@@ -480,7 +511,7 @@ export async function reviewSubmission(
     await logEvent(campaign.id, {
       actor: "brand",
       kind: "final_cut_approved",
-      message: "Approved the final cut. Releasing the payment and the original files.",
+      message: agentMade ? "Approved the final cut. Unlocking the original files." : "Approved the final cut. Releasing the payment and the original files.",
     });
     await queueCampaignJob({
       kind: "campaign_release",
