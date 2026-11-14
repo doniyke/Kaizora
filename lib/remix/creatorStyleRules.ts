@@ -95,3 +95,21 @@ export function formatStyle(profile: string | null | undefined, feedback: unknow
   out.push("</creator_style>");
   return out.join("\n");
 }
+
+// ── What the creator sees and can remove (the "What the agent knows" panel) ──
+
+/** The profile's lines as the creator sees them, one per row. */
+export function profileLines(profile: string | null | undefined): string[] {
+  return (profile ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+}
+
+/** The profile without one line (exactly as shown). */
+export function removeProfileLine(profile: string | null | undefined, line: string): string {
+  const target = line.trim();
+  return profileLines(profile).filter((l) => l !== target).join("\n");
+}
+
+/** The corrections without one (matched by when it was said and what was said). */
+export function removeCorrection(list: unknown, item: { at: string; said: string }): FeedbackItem[] {
+  return (Array.isArray(list) ? (list as FeedbackItem[]) : []).filter((f) => !(f && f.at === item.at && f.said === item.said));
+}

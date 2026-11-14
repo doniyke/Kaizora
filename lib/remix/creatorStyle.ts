@@ -7,7 +7,17 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { overallFidelity } from "@/lib/remix/checkRules";
-import { addFeedback, buildStyleUpdatePrompt, cleanProfile, formatStyle, type FeedbackItem, type StyleEvidence } from "@/lib/remix/creatorStyleRules";
+import {
+  addFeedback,
+  buildStyleUpdatePrompt,
+  cleanProfile,
+  formatStyle,
+  profileLines,
+  removeCorrection,
+  removeProfileLine,
+  type FeedbackItem,
+  type StyleEvidence,
+} from "@/lib/remix/creatorStyleRules";
 
 const TABLE = "remix_creator_style";
 const LEARN_TIME_LIMIT_MS = 25_000;
@@ -110,4 +120,51 @@ export async function learnFromKept(versionId: string): Promise<void> {
   } catch {
     // Learning is optional.
   }
+}
+
+// ── The creator's own view: see it, remove a line or a correction, or forget everything ──
+
+export type CreatorStyleView = {
+  /** False before the migration has run (the panel says learning isn't switched on yet). */
+  available: boolean;
+  lines: string[];
+  corrections: FeedbackItem[];
+  evidence: number;
+  updated_at: string | null;
+};
+
+export async function getStyle(ownerId: string): Promise<CreatorStyleView> {
+  const { data, error } = await supabaseAdmin
+    .from(TABLE)
+    .select("profile, recent_feedback, evidence_count, updated_at")
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (error) return { available: false, lines: [], corrections: [], evidence: 0, updated_at: null };
+  return {
+    available: true,
+    lines: profileLines(data?.profile as string | undefined),
+    corrections: (Array.isArray(data?.recent_feedback) ? data.recent_feedback : []) as FeedbackItem[],
+    evidence: (data?.evidence_count as number | undefined) ?? 0,
+    updated_at: (data?.updated_at as string | undefined) ?? null,
+  };
+}
+
+/** Removes one learned line or one correction; returns what is left. */
+export async function editStyle(ownerId: string, edit: { removeLine?: unknown; removeCorrection?: unknown }): Promise<CreatorStyleView> {
+  const { data, error } = await supabaseAdmin.from(TABLE).select("profile, recent_feedback").eq("owner_id", ownerId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return getStyle(ownerId);
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (typeof edit.removeLine === "string") patch.profile = removeProfileLine(data.profile as string, edit.removeLine);
+  const c = edit.removeCorrection as { at?: unknown; said?: unknown } | undefined;
+  if (c && typeof c.at === "string" && typeof c.said === "string") patch.recent_feedback = removeCorrection(data.recent_feedback, { at: c.at, said: c.said });
+  const { error: updateError } = await supabaseAdmin.from(TABLE).update(patch).eq("owner_id", ownerId);
+  if (updateError) throw new Error(updateError.message);
+  return getStyle(ownerId);
+}
+
+/** Forgets everything the agent learned about the creator (it starts again from their next correction or keep). */
+export async function forgetStyle(ownerId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from(TABLE).delete().eq("owner_id", ownerId);
+  if (error && !/does not exist|schema cache/i.test(error.message)) throw new Error(error.message);
 }

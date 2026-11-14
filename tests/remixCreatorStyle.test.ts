@@ -69,3 +69,25 @@ test("wiring: corrections and kept results teach it; the agent and Enhance both 
   assert.match(service, /if \(error\) return; \/\/ no table yet/);
   assert.match(read("../supabase/rollbacks/20261120_remix_creator_style_rollback.sql"), /drop table if exists public\.remix_creator_style;/);
 });
+
+test("the creator can see what it learned, remove a line or a correction, or forget everything", () => {
+  const profile = "- Look: soft pink, natural light\n- Always: keep the clip's clothes";
+  assert.deepEqual(style.profileLines(profile), ["- Look: soft pink, natural light", "- Always: keep the clip's clothes"]);
+  assert.equal(style.removeProfileLine(profile, "  - Look: soft pink, natural light "), "- Always: keep the clip's clothes");
+  assert.equal(style.removeProfileLine(profile, "- not there"), profile, "an unknown line changes nothing");
+  const list = [{ brief: "a", said: "keep her pink top", at: "2026-11-14T10:00:00Z" }, { brief: "b", said: "warmer light", at: "2026-11-13T10:00:00Z" }];
+  assert.deepEqual(style.removeCorrection(list, { at: "2026-11-14T10:00:00Z", said: "keep her pink top" }).map((c: { said: string }) => c.said), ["warmer light"]);
+  assert.deepEqual(style.removeCorrection("junk", { at: "x", said: "y" }), []);
+
+  const route = read("../app/api/remix/style/route.ts");
+  assert.match(route, /export async function GET\(req: NextRequest\)/);
+  assert.match(route, /export async function PATCH\(req: NextRequest\)/);
+  assert.match(route, /export async function DELETE\(req: NextRequest\)/);
+  assert.match(route, /requireRemixUser\(req\)/, "only the signed-in creator's own");
+  const service = read("../lib/remix/creatorStyle.ts");
+  assert.match(service, /\.from\(TABLE\)\.delete\(\)\.eq\("owner_id", ownerId\)/);
+  const nav = read("../app/remix/studio/[projectId]/StudioNav.tsx");
+  assert.match(nav, /\{ label: "What the agent knows", icon: Sparkles, active: styleOpen, onClick: \(\) => setStyleOpen\(true\) \}/);
+  const panel = read("../app/remix/studio/[projectId]/AgentStylePanel.tsx");
+  assert.match(panel, /Forget everything it learned about you\?/, "forgetting asks first");
+});
