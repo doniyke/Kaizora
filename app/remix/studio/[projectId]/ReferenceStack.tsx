@@ -9,6 +9,8 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { validateImageFile } from "@/lib/imageValidation";
 import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
+import { MAX_PROJECT_PICTURES } from "@/lib/remix/elementLimitRules";
+import { modelReferences } from "@/lib/remix/sheetRules";
 import type { Reference } from "./types";
 import StemsBar from "./StemsBar";
 import VoiceCleanBar from "./VoiceCleanBar";
@@ -194,7 +196,13 @@ export default function ReferenceStack({ projectId, userId, references, onChange
     if ((!rightsConfirmed && !justConfirmed) || files.length === 0) return;
     const room = MAX_REFERENCES_PER_PROJECT - references.length;
     if (files.length > room) showGlobalToast("error", `Only ${Math.max(room, 0)} more reference${room === 1 ? "" : "s"} fit in this project; the rest were skipped.`);
-    for (const picked of files.slice(0, Math.max(room, 0))) {
+    // Pictures stop at what a video can use (elementLimitRules.ts); clips and sounds still go in.
+    let pictureRoom = MAX_PROJECT_PICTURES - modelReferences(references).filter((r) => r.media_type === "image").length;
+    const fitting = files.slice(0, Math.max(room, 0)).filter((f) => !f.type.startsWith("image/") || pictureRoom-- > 0);
+    if (fitting.length < Math.min(files.length, Math.max(room, 0))) {
+      showGlobalToast("error", `A video can use up to ${MAX_PROJECT_PICTURES} pictures, so the extra pictures were skipped. Remove one with the bin on its element to add another.`);
+    }
+    for (const picked of fitting) {
       // Big videos are shrunk first (same size and quality to the eye), so they upload fast.
       let file = picked;
       if (worthCompressing(picked.size, picked.type)) {

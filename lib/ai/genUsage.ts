@@ -47,7 +47,9 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "bytedance/seedance-2.0/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.3024, label: "SeedDance 2.0 Reference (Remix projects, backup)" },
   // Verified on fal.ai 2026-11-03: 720p "$0.4730 / sec" ($0.2838 with a video reference).
   // Verified 2026-11-05: $0.094/s at 720p, billed on input + output (logged as 2× the output length).
-  "kling/v4/video-to-video/edit": { provider: "fal", unit: "second", amount_usd: 0.094, label: "Kling 4.0 Video Edit (Remix projects)" },
+  "kling/v4/video-to-video/edit": { provider: "fal", unit: "second", amount_usd: 0.094, label: "Kling 4.0 Video Edit (Remix projects; logged at the run's own rate)" },
+  // "$0.1 for 720p and $0.15 for 1080p per second of output video" (2026-11-14).
+  "fal-ai/wan/v2.7/edit-video": { provider: "fal", unit: "second", amount_usd: 0.1, label: "Wan 2.7 Video Edit (Remix Budget, 720p)" },
   "kling/v4/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.157, label: "Kling 4.0 Reference to Video (Remix people, 720p; 1080p $0.235)" },
   "fal-ai/kling-video/ai-avatar/v2/pro": { provider: "fal", unit: "second", amount_usd: 0.115, label: "Kling AI Avatar v2 Pro (Remix talking video, lip-sync)" },
   "bytedance/seedance-2.5/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.473, label: "SeedDance 2.5 Reference (Remix projects)" },
@@ -97,12 +99,15 @@ interface UsageMeta {
   width?: number;
   height?: number;
   user_id?: string | null;
+  /** The run's own cost in USD, when the caller knows it better than the table (a resolution-dependent rate). */
+  cost_usd?: number;
 }
 
 /**
  * Estimate cost for a generation call using the model's price unit.
  */
 function estimateCost(modelId: string, meta: UsageMeta = {}): number {
+  if (meta.cost_usd != null && Number.isFinite(meta.cost_usd)) return meta.cost_usd;
   const price = MODEL_PRICES[modelId];
   if (!price) return 0;
 

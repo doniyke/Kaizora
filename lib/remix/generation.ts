@@ -4,6 +4,7 @@
 
 import type { Blueprint } from "@/lib/remix/blueprintRules";
 import type { CorrectionStrategy } from "@/lib/remix/pipeline";
+import type { FalRunHooks } from "@/lib/remix/falRun";
 import { falImageGenerator } from "@/lib/remix/falImageGenerator";
 import { falVideoGenerator } from "@/lib/remix/falVideoGenerator";
 import { falAudioGenerator } from "@/lib/remix/falAudioGenerator";
@@ -27,6 +28,8 @@ export type GenerationRequest = {
   references: GenerationReference[];
   attempt: number;
   strategy: CorrectionStrategy | null;
+  /** Saves each paid provider request, and hands back the ones a crashed run already paid for (falRun.ts). */
+  fal?: FalRunHooks;
 };
 
 export type GenerationResult = {

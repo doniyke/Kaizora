@@ -7,8 +7,8 @@ import { candidateCount } from "./candidateRules.ts";
 
 export { QUALITY_TIERS, type QualityTier };
 
-/** New creators start on Standard: the cheaper video model at full 720p. */
-export const DEFAULT_QUALITY: QualityTier = "standard";
+/** New creators start on Budget (Charles 2026-11-12: "Use the Budget model, it's the cheapest, while we're figuring this out"). */
+export const DEFAULT_QUALITY: QualityTier = "budget";
 
 export const QUALITY_INFO: Record<QualityTier, { label: string; summary: string }> = {
   budget: { label: "Budget", summary: "Cheapest and quickest · video 480p" },

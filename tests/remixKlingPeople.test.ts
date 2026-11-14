@@ -49,7 +49,7 @@ test("no silent fallback (§8): every backup is recorded and shown in plain word
   const g = read("../lib/remix/falVideoGenerator.ts");
   assert.match(g, /fallbacks\.push\(VIDEO_EDIT_UNAVAILABLE\);/, "a failed edit is recorded");
   assert.match(g, /return disclosed\(await generateWithSeedance\(\)\);/);
-  assert.match(g, /return disclosed\(await makeWithKlingReference\(request, references, lastPrompt\)\);/);
+  assert.match(g, /return disclosed\(await makeWithKlingReference\(request, references, lastPrompt, call\)\);/);
   assert.match(read("../lib/remix/versions.ts"), /generation: \{ fallbackFrom, note: fallbackNote\(fallbackFrom\) \}/);
   assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /\{detail\.generation\?\.note && <p/);
 });

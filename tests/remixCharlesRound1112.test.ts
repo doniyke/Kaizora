@@ -60,7 +60,7 @@ test("a new video with outfit photos dresses the person first ('on one shot she 
 
   assert.match(edit.dressPrompt(1, true), /^Image 1 is a frame from a video: the person is the main person in it\./);
   const gen = read("../lib/remix/falVideoGenerator.ts");
-  assert.match(gen, /references = await dressForNewVideo\(request\.userId, references\);/);
+  assert.match(gen, /references = await dressForNewVideo\(request\.userId, references, call\);/);
   assert.match(gen, /extractVideoFrames\(await fetchBuffer\(cast\.clip\.url\), \[0\.3\]\)/);
 });
 

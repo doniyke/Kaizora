@@ -57,8 +57,14 @@ test("wiring: a source video is edited first; a content refusal is final; the or
   const g = read("../lib/remix/falVideoGenerator.ts");
   const at = g.indexOf("const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);");
   assert.ok(at > 0 && at < g.indexOf("const route = routeVideoModels({"), "edit before generating");
-  assert.match(g, /if \(error instanceof PermanentRemixError\) throw error;/);
-  assert.match(g, /fal\.subscribe\(VIDEO_EDIT_ENDPOINT,/);
+  // A refusal is final, and so is lost contact (the edit may still be billed): no new video is made instead.
+  assert.match(g, /const isFinal = \(error: unknown\) => error instanceof PermanentRemixError \|\| error instanceof FalLostContactError;/);
+  assert.match(g, /if \(isFinal\(error\)\) throw error;/);
+  // The tier's edit model, each submitted once through falRun (Wan 2.7 on Budget, Kling otherwise).
+  assert.match(g, /for \(const editor of editModelsFor\(bp\.output\.quality, plan\)\)/);
+  assert.match(g, /const endpoint = editor === "wan" \? WAN_EDIT_ENDPOINT : VIDEO_EDIT_ENDPOINT;/);
+  assert.match(g, /await call<\{ video\?: \{ url\?: string \} \}>\(endpoint, input, "clip"\)/);
+  assert.doesNotMatch(g, /fal\.subscribe\(/, "every paid call goes through falRun");
   assert.match(g, /const withSound = await joinVideos\(\[await fetchBuffer\(resultUrl\)\], track\);/);
   assert.match(read("../lib/ai/genUsage.ts"), /"kling\/v4\/video-to-video\/edit":/);
 });

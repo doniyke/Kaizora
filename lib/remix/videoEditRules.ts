@@ -17,7 +17,46 @@ export const EDIT_RESOLUTION = "1080p" as const;
 /** Characters/objects the edit model takes as elements. */
 export const EDIT_MAX_ELEMENTS = 7;
 /** fal price per second at 720p / 1080p; billed on input plus output (at least 2× the output). */
-export const EDIT_USD_PER_SECOND = { "720p": 0.094, "1080p": 0.141 } as const;
+// fal's page says $0.094 (720p) and $0.141 (1080p); fal's invoice for the 1080p edits on 2026-11-12 shows
+// $0.157 per billed second (21.55 s → $3.38 for a 10.8 s clip). The 720p rate is the page's until an invoice shows otherwise.
+export const EDIT_USD_PER_SECOND = { "720p": 0.094, "1080p": 0.157 } as const;
+
+// fal-ai/wan/v2.7/edit-video — read 2026-11-14 on fal.ai: prompt, video_url (MP4/MOV, 2–10 s,
+// ≤100 MB), reference_image_url (one picture), resolution 720p/1080p, duration 0 = the clip's,
+// audio_setting auto|origin, seed. "$0.1 for 720p and $0.15 for 1080p per second of output video"
+// (output only, unlike Kling, which bills the clip in and the clip out).
+export const WAN_EDIT_ENDPOINT = "fal-ai/wan/v2.7/edit-video";
+export const WAN_EDIT_MAX_SECONDS = 10;
+export const WAN_EDIT_USD_PER_SECOND = 0.1;
+
+/** Edits are 1080p on Premium only (sharper faces, +50% provider cost); Budget and Standard edit at 720p. */
+export function editResolutionFor(quality: string | null | undefined): "720p" | "1080p" {
+  return quality === "budget" || quality === "standard" ? "720p" : "1080p";
+}
+
+export type EditModel = "wan" | "kling";
+
+/**
+ * Which model edits the clip, best first (Charles 2026-11-13: "Budget - WAN, Standard - Kling,
+ * Premium - Seedance"; Seedance doesn't edit a clip, so Premium edits on Kling at 1080p).
+ * Wan 2.7 takes one picture and clips up to 10 s; anything more stays on Kling (at 720p on Budget).
+ * Kling is the backup when Wan fails (a failed request isn't billed).
+ */
+export function editModelsFor(quality: string | null | undefined, plan: Pick<EditPlan, "seconds" | "elements" | "imageUrls">): EditModel[] {
+  const wanFits = plan.seconds <= WAN_EDIT_MAX_SECONDS && plan.elements.length <= 1 && plan.imageUrls.length === 0;
+  return quality === "budget" && wanFits ? ["wan", "kling"] : ["kling"];
+}
+
+/** The Kling edit prompt in Wan's words: Wan has no @ names, just the video and one reference picture. */
+export function wanEditPrompt(plan: Pick<EditPlan, "prompt" | "people">): string {
+  const subject = plan.people.length ? "the person in the reference image" : "the item in the reference image";
+  return plan.prompt.replace(/@Video1/g, "the video").replace(/@Element1/g, subject).replace(/@(Element|Image)\d+/g, "the reference image");
+}
+
+/** Provider cost of a Wan edit: output seconds only. */
+export function wanEditCostUsd(seconds: number): number {
+  return Math.round(seconds * WAN_EDIT_USD_PER_SECOND * 10000) / 10000;
+}
 
 type Ref = { role: string; media: string; position: number; url: string; durationSeconds?: number | null };
 
@@ -194,7 +233,7 @@ export function asksForNewClothes(instruction: string, change: Record<string, st
 }
 
 export function buildEditPlan(
-  input: { instruction: string; change: Record<string, string>; keep: string[]; output: { duration: number; resolution: string } },
+  input: { instruction: string; change: Record<string, string>; keep: string[]; output: { duration: number; resolution: string; quality?: string } },
   refs: readonly Ref[],
   source: Ref,
   /** The character's photo already shows them in the outfit (dressPrompt): they are put in as they are. */
@@ -248,9 +287,9 @@ export function buildEditPlan(
     faceOnly,
     imageUrls: imageRefs.map((r) => r.url),
     seconds: Math.max(EDIT_MIN_SECONDS, Math.min(sourceSeconds, input.output.duration || sourceSeconds)),
-    // Always 1080p: at 720p faces came out slightly smoothed (rated "minor", 90); sharper
-    // detail is what lets a face read as the same person (approved 2026-11-05: +50% provider cost).
-    resolution: EDIT_RESOLUTION,
+    // 1080p on Premium: at 720p faces came out slightly smoothed (rated "minor", 90; approved
+    // 2026-11-05: +50% provider cost). Budget and Standard edit at 720p to cut that cost.
+    resolution: editResolutionFor(input.output.quality),
   };
 }
 

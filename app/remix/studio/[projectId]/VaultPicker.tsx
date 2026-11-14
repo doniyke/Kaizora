@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
+import { MAX_PROJECT_PICTURES, pictureLimitProblem } from "@/lib/remix/elementLimitRules";
 import type { Reference } from "./types";
 
 /**
@@ -95,6 +96,11 @@ function VaultDialog({ projectId, userId, references, onChange, onClose }: Props
     );
   }, [assets, filter, query]);
   const full = references.length >= MAX_REFERENCES_PER_PROJECT;
+  // No more pictures than a video can use (counted as the model gets them), so a request never fails on "too many".
+  const picturesFull = useMemo(
+    () => pictureLimitProblem(references, [{ id: "new", role: "other", position: references.length, media_type: "image", dna: null }]) !== null,
+    [references],
+  );
 
   async function add(a: VaultAsset) {
     setBusy(a.id);
@@ -165,6 +171,7 @@ function VaultDialog({ projectId, userId, references, onChange, onClose }: Props
             <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {shown.map((a) => {
                 const added = inAd.has(a.id);
+                const noRoom = full || (a.content_type === "image" && picturesFull);
                 const Icon = a.content_type === "video" ? Film : a.content_type === "audio" ? Music4 : ImageIcon;
                 const thumb = fileUrl(a.thumbnail_path || (a.content_type === "image" ? a.storage_path : null));
                 const clip = !thumb && a.content_type === "video" ? fileUrl(a.storage_path) : null;
@@ -190,11 +197,12 @@ function VaultDialog({ projectId, userId, references, onChange, onClose }: Props
                     </p>
                     <button
                       type="button"
-                      disabled={added || full || busy !== null}
+                      disabled={added || noRoom || busy !== null}
+                      title={!added && noRoom && !full ? `A video can use up to ${MAX_PROJECT_PICTURES} pictures. Remove one with the bin on its element first.` : undefined}
                       onClick={() => add(a)}
                       className="mt-1.5 flex items-center justify-center gap-1 w-full h-8 rounded-lg border border-white/10 text-[12px] text-gray-200 hover:border-white/25 hover:text-white disabled:opacity-50 disabled:hover:border-white/10 transition-colors duration-200"
                     >
-                      {busy === a.id ? <Dots /> : added ? <><Check className="w-3.5 h-3.5" aria-hidden /> In this ad</> : full ? "Ad is full" : "Use in this ad"}
+                      {busy === a.id ? <Dots /> : added ? <><Check className="w-3.5 h-3.5" aria-hidden /> In this ad</> : noRoom ? (full ? "Ad is full" : `${MAX_PROJECT_PICTURES} pictures is the most`) : "Use in this ad"}
                     </button>
                   </li>
                 );

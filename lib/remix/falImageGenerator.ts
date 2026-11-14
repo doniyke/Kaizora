@@ -1,4 +1,5 @@
 import { fal } from "@fal-ai/client";
+import { FalLostContactError, falRun } from "@/lib/remix/falRun";
 import { logFalUsage } from "@/lib/ai/genUsage";
 import { PermanentRemixError } from "@/lib/remix/pipeline";
 import { buildRemixPrompt, type PromptStrategy } from "@/lib/remix/promptBuilder";
@@ -51,8 +52,10 @@ export async function falImageGenerator(request: GenerationRequest): Promise<Gen
 
   ensureConfigured();
   const callModel = async (model: ImageModel): Promise<string> => {
-    const res = await fal.subscribe(model.endpoint, {
-      input: {
+    // Submitted once and followed by its id: a lost connection never pays for a second picture (falRun.ts).
+    const data = await falRun<{ images?: Array<{ url?: string }> }>(
+      model.endpoint,
+      {
         prompt,
         image_urls: references.map((r) => r.url),
         num_images: 1,
@@ -60,10 +63,11 @@ export async function falImageGenerator(request: GenerationRequest): Promise<Gen
         resolution: output.resolution,
         output_format: "png",
         ...(model.supportsSeed ? { seed: seedFor(request) } : {}),
-      } as never,
-      logs: false,
-    });
-    const url = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+      },
+      `${request.attempt}:image:${model.endpoint}`,
+      request.fal,
+    );
+    const url = data?.images?.[0]?.url;
     // An empty answer is the provider's fault, so the next model may try.
     if (!url) throw Object.assign(new Error(`${model.endpoint} returned no image.`), { status: 502 });
     return url;
@@ -73,6 +77,8 @@ export async function falImageGenerator(request: GenerationRequest): Promise<Gen
   try {
     run = await runWithFallback(route.models, callModel);
   } catch (error) {
+    // Still running at fal: the job is retried and picks up the same request.
+    if (error instanceof FalLostContactError) throw error;
     const message = error instanceof Error ? error.message : String(error);
     if (classifyProviderError(error) === "permanent") {
       throw new PermanentRemixError(describeRejection(error, request.references, "image model").message);

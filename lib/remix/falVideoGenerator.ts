@@ -1,4 +1,5 @@
 import { fal } from "@fal-ai/client";
+import { FalLostContactError, falRun } from "@/lib/remix/falRun";
 import { logFalUsage } from "@/lib/ai/genUsage";
 import { PermanentRemixError } from "@/lib/remix/pipeline";
 import { buildRemixPrompt, type PromptStrategy } from "@/lib/remix/promptBuilder";
@@ -29,7 +30,7 @@ import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/
 import { SPEECH_LABEL } from "@/lib/remix/checkRules";
 import { shouldUseStudioVoice, wantsSpeech } from "@/lib/remix/voiceRules";
 import { makeStudioVoice } from "@/lib/remix/studioVoice";
-import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, asksForNewClothes, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
+import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, WAN_EDIT_ENDPOINT, asksForNewClothes, editModelsFor, wanEditCostUsd, wanEditPrompt, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -38,6 +39,19 @@ function ensureConfigured() {
     configured = true;
   }
 }
+
+/**
+ * Paid fal calls for one generation, each submitted once under a stable name so a
+ * re-run after a lost connection or a restart picks up the same request (falRun.ts).
+ */
+function falCaller(request: GenerationRequest, prefix = "") {
+  let n = 0;
+  return <T>(endpoint: string, input: Record<string, unknown>, name?: string): Promise<T> =>
+    falRun<T>(endpoint, input, `${request.attempt}:${prefix}${name ?? `call-${n++}`}:${endpoint}`, request.fal);
+}
+
+/** Lost contact, or a refusal: the caller must not make the video another way (it may already be paid for). */
+const isFinal = (error: unknown) => error instanceof PermanentRemixError || error instanceof FalLostContactError;
 
 /** Stable per job + attempt (for models with a seed input), so a correction is a new take. */
 function seedFor(request: GenerationRequest): number {
@@ -71,8 +85,9 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
     try {
       return await editVideo(request, references, source);
     } catch (error) {
-      // A refusal of the content is final; anything else (an outage, the source's format) falls back to generating.
-      if (error instanceof PermanentRemixError) throw error;
+      // A refusal of the content is final, and so is lost contact (the edit may still be billed);
+      // anything else (an outage, the source's format) falls back to generating.
+      if (isFinal(error)) throw error;
       console.warn("[remix/video] edit unavailable, generating instead:", error instanceof Error ? error.message : error);
       fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
     }
@@ -84,14 +99,15 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       try {
         return await editThenContinue(request, references, extend);
       } catch (error) {
-        if (error instanceof PermanentRemixError) throw error;
+        if (isFinal(error)) throw error;
         console.warn("[remix/video] clip + continuation unavailable, generating instead:", error instanceof Error ? error.message : error);
         fallbacks.push(VIDEO_EDIT_UNAVAILABLE);
       }
     }
   }
   // A new video with outfit photos: the person wearing them is made first, as one picture.
-  references = await dressForNewVideo(request.userId, references);
+  const call = falCaller(request);
+  references = await dressForNewVideo(request.userId, references, call);
   images = references.filter((r) => r.media === "image");
 
   const disclosed = (r: GenerationResult): GenerationResult =>
@@ -103,9 +119,9 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   const talking = talkingAvatarSource(references);
   if (talking) {
     try {
-      return await makeTalkingAvatar(request, talking.image.url, talking.voice.url);
+      return await makeTalkingAvatar(request, talking.image.url, talking.voice.url, call);
     } catch (error) {
-      if (error instanceof PermanentRemixError) throw error;
+      if (isFinal(error)) throw error;
       console.warn("[remix/video] avatar unavailable, generating instead:", error instanceof Error ? error.message : error);
       fallbacks.push(TALKING_AVATAR_UNAVAILABLE);
     }
@@ -117,7 +133,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
     // Seedance refuses realistic people (even AI-made ones): Kling makes it from the same references.
     if (!(error instanceof PermanentRemixError) || !LIKENESS_REFUSAL.test(error.message) || !images.length) throw error;
     console.warn("[remix/video] likeness refused, making it with Kling");
-    return disclosed(await makeWithKlingReference(request, references, lastPrompt));
+    return disclosed(await makeWithKlingReference(request, references, lastPrompt, call));
   }
 
   async function generateWithSeedance(): Promise<GenerationResult> {
@@ -175,8 +191,8 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   };
   const generateShotOnce = async (shot: ShotInput) => {
     const callModel = async (model: VideoModel): Promise<string> => {
-      const res = await fal.subscribe(model.endpoint, { input: videoModelInput(model, shot, output, model.supportsSeed ? seedFor(request) : undefined) as never, logs: false });
-      const url = (res.data as { video?: { url?: string } } | undefined)?.video?.url;
+      const data = await call<{ video?: { url?: string } }>(model.endpoint, videoModelInput(model, shot, output, model.supportsSeed ? seedFor(request) : undefined));
+      const url = data?.video?.url;
       // An empty answer is the provider's fault, so the next model may try.
       if (!url) throw Object.assign(new Error(`${model.endpoint} returned no video.`), { status: 502 });
       return url;
@@ -186,6 +202,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       const models = shot.seconds === output.duration ? route.models : routeShotModels(shot.seconds, shot.videoUrls.length, shot.audioUrls.length);
       return await runWithFallback(models, callModel);
     } catch (error) {
+      if (error instanceof FalLostContactError) throw error;
       const message = error instanceof Error ? error.message : String(error);
       if (classifyProviderError(error) === "permanent") {
         throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
@@ -247,6 +264,8 @@ async function editThenContinue(
   };
   const second = await falVideoGenerator({
     ...request,
+    // Its own names, so a re-run picks up the continuation's requests and not the edit's.
+    ...(request.fal ? { fal: { resume: (key: string) => request.fal?.resume?.(`cont/${key}`), submitted: (key: string, endpoint: string, id: string) => request.fal?.submitted?.(`cont/${key}`, endpoint, id) } } : {}),
     references: [lastFrame, ...references.filter((r) => r.media !== "video")],
     blueprint: {
       ...request.blueprint,
@@ -270,7 +289,7 @@ async function editThenContinue(
 }
 
 /** The person dressed in the outfit photos, as one picture in their place (unchanged when it can't be made). */
-async function dressForNewVideo(userId: string, references: GenerationRequest["references"]): Promise<GenerationRequest["references"]> {
+async function dressForNewVideo(userId: string, references: GenerationRequest["references"], call: ReturnType<typeof falCaller>): Promise<GenerationRequest["references"]> {
   const cast = dressCast(references);
   if (!cast) return references;
   try {
@@ -281,15 +300,17 @@ async function dressForNewVideo(userId: string, references: GenerationRequest["r
       personUrl = await fal.storage.upload(new Blob([new Uint8Array(frame)], { type: "image/png" }));
     }
     if (!personUrl) return references;
-    const res = await fal.subscribe(DRESS_MODEL, {
-      input: { prompt: dressPrompt(cast.outfits.length, !cast.person), image_urls: [personUrl, ...cast.outfits.map((o) => o.url)], aspect_ratio: "9:16", num_images: 1 } as never,
-      logs: false,
-    });
-    const dressedUrl = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+    const data = await call<{ images?: Array<{ url?: string }> }>(
+      DRESS_MODEL,
+      { prompt: dressPrompt(cast.outfits.length, !cast.person), image_urls: [personUrl, ...cast.outfits.map((o) => o.url)], aspect_ratio: "9:16", num_images: 1 },
+      "dress-new",
+    );
+    const dressedUrl = data?.images?.[0]?.url;
     if (!dressedUrl) throw new Error("no picture");
     void logFalUsage(DRESS_MODEL, { user_id: userId, feature: "remix_project_video", units: 1 });
     return withDressedPerson(references, cast, dressedUrl);
   } catch (error) {
+    if (error instanceof FalLostContactError) throw error;
     console.warn("[remix/video] the person could not be dressed first:", error instanceof Error ? error.message : error);
     return references;
   }
@@ -298,16 +319,16 @@ async function dressForNewVideo(userId: string, references: GenerationRequest["r
 type VideoOutput = Extract<GenerationRequest["blueprint"]["output"], { type: "video" }>;
 
 /** Kling AI Avatar: the person in the photo speaks the recording, lip-synced. The video is as long as the recording. */
-async function makeTalkingAvatar(request: GenerationRequest, imageUrl: string, audioUrl: string): Promise<GenerationResult> {
+async function makeTalkingAvatar(request: GenerationRequest, imageUrl: string, audioUrl: string, call: ReturnType<typeof falCaller>): Promise<GenerationResult> {
   ensureConfigured();
   try {
-    const res = await fal.subscribe(KLING_AVATAR_ENDPOINT, { input: buildAvatarInput(imageUrl, audioUrl, request.blueprint.instruction ?? "") as never, logs: false });
-    const data = res.data as { video?: { url?: string }; duration?: number } | undefined;
+    const data = await call<{ video?: { url?: string }; duration?: number }>(KLING_AVATAR_ENDPOINT, buildAvatarInput(imageUrl, audioUrl, request.blueprint.instruction ?? ""), "avatar");
     if (!data?.video?.url) throw new Error(`${KLING_AVATAR_ENDPOINT} returned no video.`);
     const seconds = data.duration ?? (request.blueprint.output as VideoOutput).duration;
     void logFalUsage(KLING_AVATAR_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: seconds });
     return { outputUrl: data.video.url, provider: "fal", model: KLING_AVATAR_ENDPOINT, costUsd: Math.round(seconds * KLING_AVATAR_USD_PER_SECOND * 10000) / 10000 };
   } catch (error) {
+    if (error instanceof FalLostContactError) throw error;
     if (error instanceof Error && error.message.endsWith("returned no video.")) throw error;
     if (classifyProviderError(error) === "permanent") throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
     throw error;
@@ -315,7 +336,7 @@ async function makeTalkingAvatar(request: GenerationRequest, imageUrl: string, a
 }
 
 /** Kling 4.0 reference-to-video from the prompt Seedance was given; a song is laid over afterwards. */
-async function makeWithKlingReference(request: GenerationRequest, references: GenerationRequest["references"], prompt: string): Promise<GenerationResult> {
+async function makeWithKlingReference(request: GenerationRequest, references: GenerationRequest["references"], prompt: string, call: ReturnType<typeof falCaller>): Promise<GenerationResult> {
   ensureConfigured();
   const output = request.blueprint.output as VideoOutput;
   const images = references.filter((r) => r.media === "image");
@@ -331,11 +352,12 @@ async function makeWithKlingReference(request: GenerationRequest, references: Ge
   });
   let url: string;
   try {
-    const res = await fal.subscribe(KLING_REFERENCE_ENDPOINT, { input: input as never, logs: false });
-    const out = (res.data as { video?: { url?: string } } | undefined)?.video?.url;
+    const data = await call<{ video?: { url?: string } }>(KLING_REFERENCE_ENDPOINT, input, "kling-likeness");
+    const out = data?.video?.url;
     if (!out) throw Object.assign(new Error(`${KLING_REFERENCE_ENDPOINT} returned no video.`), { status: 502 });
     url = out;
   } catch (error) {
+    if (error instanceof FalLostContactError) throw error;
     if (classifyProviderError(error) === "permanent") throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
     throw new Error(`Video model temporarily unavailable: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -461,8 +483,9 @@ async function editVideo(
   references: GenerationRequest["references"],
   source: GenerationRequest["references"][number],
 ): Promise<GenerationResult> {
-  const bp = request.blueprint as unknown as { instruction: string; modify?: Record<string, string>; preserve?: Record<string, string>; output: { duration: number; resolution: string } };
+  const bp = request.blueprint as unknown as { instruction: string; modify?: Record<string, string>; preserve?: Record<string, string>; output: { duration: number; resolution: string; quality?: string } };
   ensureConfigured();
+  const call = falCaller(request, "edit/");
   // A character plus an outfit: one picture of the character wearing it, used as a single element.
   // If that picture can't be made, both photos go in as before.
   let planRefs = references;
@@ -472,11 +495,12 @@ async function editVideo(
   const dress = dressSource(references);
   if (dress) {
     try {
-      const res = await fal.subscribe(DRESS_MODEL, {
-        input: { prompt: dressPrompt(dress.outfits.length), image_urls: [dress.character.url, ...dress.outfits.map((o) => o.url)], aspect_ratio: "9:16", num_images: 1 } as never,
-        logs: false,
-      });
-      const dressedUrl = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+      const data = await call<{ images?: Array<{ url?: string }> }>(
+        DRESS_MODEL,
+        { prompt: dressPrompt(dress.outfits.length), image_urls: [dress.character.url, ...dress.outfits.map((o) => o.url)], aspect_ratio: "9:16", num_images: 1 },
+        "dress-outfit",
+      );
+      const dressedUrl = data?.images?.[0]?.url;
       if (!dressedUrl) throw new Error("no picture");
       void logFalUsage(DRESS_MODEL, { user_id: request.userId, feature: "remix_project_video", units: 1 });
       faceOf.set(dressedUrl, dress.character.url);
@@ -484,6 +508,7 @@ async function editVideo(
         .filter((r) => !dress.outfits.includes(r))
         .map((r) => (r === dress.character ? { ...r, url: dressedUrl } : r));
     } catch (error) {
+      if (error instanceof FalLostContactError) throw error;
       console.warn("[remix/video] character could not be dressed first:", error instanceof Error ? error.message : error);
     }
   } else {
@@ -494,17 +519,19 @@ async function editVideo(
       try {
         const [frame] = await extractVideoFrames(await fetchBuffer(source.url), [0.3]);
         const frameUrl = await fal.storage.upload(new Blob([new Uint8Array(frame)], { type: "image/png" }));
-        const res = await fal.subscribe(DRESS_MODEL, {
-          input: { prompt: keepClipClothesPrompt(), image_urls: [character.url, frameUrl], aspect_ratio: "9:16", num_images: 1 } as never,
-          logs: false,
-        });
-        const dressedUrl = (res.data as { images?: Array<{ url?: string }> } | undefined)?.images?.[0]?.url;
+        const data = await call<{ images?: Array<{ url?: string }> }>(
+          DRESS_MODEL,
+          { prompt: keepClipClothesPrompt(), image_urls: [character.url, frameUrl], aspect_ratio: "9:16", num_images: 1 },
+          "dress-clip-clothes",
+        );
+        const dressedUrl = data?.images?.[0]?.url;
         if (!dressedUrl) throw new Error("no picture");
         void logFalUsage(DRESS_MODEL, { user_id: request.userId, feature: "remix_project_video", units: 1 });
         faceOf.set(dressedUrl, character.url);
         inClipClothes.add(dressedUrl);
         planRefs = references.map((r) => (r === character ? { ...r, url: dressedUrl } : r));
       } catch (error) {
+        if (error instanceof FalLostContactError) throw error;
         console.warn("[remix/video] character could not be put in the clip's clothes first:", error instanceof Error ? error.message : error);
       }
     }
@@ -533,34 +560,64 @@ async function editVideo(
       return { frontal_image_url: faceUrl, reference_image_urls: faceOf.has(url) ? [url, faceOf.get(url)!, faceUrl] : [url, faceUrl] };
     }),
   );
+  // The tier's edit model first (editModelsFor): Wan 2.7 on Budget, Kling on Standard and Premium.
+  // One submission per model, followed by its id: a lost connection never pays for a second edit,
+  // and Kling only runs after Wan has failed (a failed request isn't billed).
   let resultUrl = "";
-  const callEdit = () =>
-    fal.subscribe(VIDEO_EDIT_ENDPOINT, {
-      input: {
-        prompt: plan.prompt,
-        video_url: videoUrl,
-        ...(elements.length ? { elements } : {}),
-        ...(plan.imageUrls.length ? { image_urls: plan.imageUrls } : {}),
-        resolution: plan.resolution,
-      } as never,
-      logs: false,
-    });
-  try {
-    // One retry for a provider hiccup ("downstream service error").
-    const res = await callEdit().catch((error) => {
-      if (classifyProviderError(error) === "permanent") throw error;
-      return callEdit();
-    });
-    const url = (res.data as { video?: { url?: string } } | undefined)?.video?.url;
-    if (!url) throw new Error(`${VIDEO_EDIT_ENDPOINT} returned no video.`);
-    resultUrl = url;
-  } catch (error) {
-    if (classifyProviderError(error) === "permanent") {
-      throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
+  let usedModel = VIDEO_EDIT_ENDPOINT;
+  let costUsd = editCostUsd(plan.seconds, plan.resolution);
+  const tried: string[] = [];
+  let lastError: unknown = null;
+  for (const editor of editModelsFor(bp.output.quality, plan)) {
+    const endpoint = editor === "wan" ? WAN_EDIT_ENDPOINT : VIDEO_EDIT_ENDPOINT;
+    const input =
+      editor === "wan"
+        ? {
+            prompt: wanEditPrompt(plan),
+            video_url: videoUrl,
+            // The one picture: the character already dressed for the clip when that was made.
+            ...(plan.elements[0] ? { reference_image_url: plan.elements[0] } : {}),
+            resolution: "720p",
+            audio_setting: "origin",
+          }
+        : {
+            prompt: plan.prompt,
+            video_url: videoUrl,
+            ...(elements.length ? { elements } : {}),
+            ...(plan.imageUrls.length ? { image_urls: plan.imageUrls } : {}),
+            resolution: plan.resolution,
+          };
+    try {
+      const data = await call<{ video?: { url?: string } }>(endpoint, input, "clip");
+      const url = data?.video?.url;
+      if (!url) throw Object.assign(new Error(`${endpoint} returned no video.`), { status: 502 });
+      resultUrl = url;
+      usedModel = endpoint;
+      costUsd = editor === "wan" ? wanEditCostUsd(plan.seconds) : editCostUsd(plan.seconds, plan.resolution);
+      break;
+    } catch (error) {
+      lastError = error;
+      if (error instanceof FalLostContactError) throw error;
+      if (classifyProviderError(error) === "permanent" && editor === "kling") {
+        throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
+      }
+      tried.push(endpoint);
+      console.warn(`[remix/video] ${endpoint} couldn't edit the clip:`, error instanceof Error ? error.message : error);
     }
-    throw error;
   }
-  void logFalUsage(VIDEO_EDIT_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: plan.seconds * 2 });
+  if (!resultUrl) {
+    if (classifyProviderError(lastError) === "permanent") {
+      throw new PermanentRemixError(describeRejection(lastError, request.references, "video model").message);
+    }
+    throw lastError instanceof Error ? lastError : new Error("The clip couldn't be edited.");
+  }
+  void logFalUsage(usedModel, {
+    user_id: request.userId,
+    feature: "remix_project_video",
+    // Kling bills the clip in and out; Wan bills only what comes out. Logged at this run's own rate.
+    duration_seconds: usedModel === WAN_EDIT_ENDPOINT ? plan.seconds : plan.seconds * 2,
+    cost_usd: costUsd,
+  });
 
   // The sound: the creator's track if given, else the original sound (best-effort: no sound keeps the result as is).
   let outputUrl = resultUrl;
@@ -575,7 +632,7 @@ async function editVideo(
   } catch {
     // No sound in the source: the edited video is used as it came.
   }
-  return { outputUrl, provider: "fal", model: VIDEO_EDIT_ENDPOINT, costUsd: editCostUsd(plan.seconds, plan.resolution) };
+  return { outputUrl, provider: "fal", model: usedModel, costUsd, ...(tried.length ? { fallbackFrom: tried } : {}) };
 }
 
 /** The fal input for one shot, in each model family's own field names (same references, same prompt). */
@@ -587,6 +644,13 @@ export function videoModelInput(
 ): Record<string, unknown> {
   const refs = (kind: string, urls: string[]) => (urls.length ? { [kind]: urls } : {});
   const seeded = seed === undefined ? {} : { seed };
+  if (model.input === "kling") {
+    // Standard's model: the same prompt and references as Seedance, in Kling's fields.
+    return {
+      ...buildKlingReferenceInput({ prompt: shot.prompt, imageUrls: shot.imageUrls, videoUrls: shot.videoUrls, duration: shot.seconds, aspectRatio: output.aspectRatio, resolution: output.resolution }),
+      generate_audio: output.audio,
+    };
+  }
   if (model.input === "wan" || model.input === "minimax") {
     return {
       prompt: shot.prompt,
