@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Loader2, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal } from "lucide-react";
 import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
@@ -20,6 +20,7 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import { ENHANCE_CLIENT_LIMIT_MS } from "@/lib/remix/promptEnhanceRules";
 import { showGlobalToast } from "@/lib/globalToast";
 import { PromptHistoryButton } from "./PromptHistory";
+import { firstFrameSrc, useHoverVideo, useRefreshBeforeExpiry } from "../../HoverVideo";
 import type { Reference } from "./types";
 
 const TYPE_MS = 22;
@@ -89,16 +90,58 @@ export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?:
 
 type Recent = { id: string; title: string; versions: number; latest: { media_type: string; preview_url: string | null } | null };
 
-/** The creator's latest results, for the start screen (read once). */
-function useRecent(active: boolean): Recent[] {
+/** The creator's latest results, for the start screen; read again when the preview links have expired (an hour). */
+function useRecent(active: boolean): { items: Recent[]; refresh: () => void } {
   const [items, setItems] = useState<Recent[]>([]);
+  const [round, setRound] = useState(0);
+  const lastRefresh = useRef(0);
   useEffect(() => {
     if (!active) return;
     remixFetch<{ projects: Recent[] }>("/api/remix/projects")
       .then((r) => setItems(r.projects.filter((p) => p.versions > 0 && p.latest?.preview_url).slice(0, 8)))
       .catch(() => setItems([]));
-  }, [active]);
-  return items;
+  }, [active, round]);
+  const refresh = useCallback(() => {
+    if (Date.now() - lastRefresh.current < 30_000) return;
+    lastRefresh.current = Date.now();
+    setRound((n) => n + 1);
+  }, []);
+  useRefreshBeforeExpiry(refresh, active);
+  return { items, refresh };
+}
+
+/** One recent creation: a video plays while the pointer (or keyboard focus) is on the card. */
+function RecentCard({ p, onBroken }: { p: Recent; onBroken: () => void }) {
+  const { ref, cardHandlers, videoHandlers, loading } = useHoverVideo(onBroken);
+  return (
+    <Link href={`/remix/studio/${p.id}`} className="group block" {...(p.latest?.media_type === "video" ? cardHandlers : {})}>
+      <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#151517] border border-white/[0.08] group-hover:border-white/25 transition-colors duration-200">
+        {loading && (
+          <span className="absolute right-2 top-2 z-10 grid place-items-center w-6 h-6 rounded-full bg-black/60" role="status" aria-label="Loading the video">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-white" aria-hidden />
+          </span>
+        )}
+        {p.latest?.media_type === "video" ? (
+          <video
+            ref={ref}
+            src={p.latest.preview_url ? firstFrameSrc(p.latest.preview_url) : undefined}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            {...videoHandlers}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+        ) : p.latest?.media_type === "audio" ? (
+          <span className="grid place-items-center w-full h-full text-gray-400"><Music className="w-6 h-6" /></span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={p.latest?.preview_url ?? ""} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        )}
+      </div>
+      <p className="mt-1.5 text-[12px] text-gray-300 group-hover:text-white truncate transition-colors duration-200">{p.title}</p>
+    </Link>
+  );
 }
 
 const SHAPES = ["9:16", "16:9", "1:1", "4:3", "3:4"] as const;
@@ -301,7 +344,7 @@ export default function AgentPrompt({
     return () => window.removeEventListener(AGENT_RESTORE_EVENT, restore);
   }, []);
   const prices = useQualityPrices();
-  const recent = useRecent(!hasResult);
+  const { items: recent, refresh: refreshRecent } = useRecent(!hasResult);
   const [before, setBefore] = useState("");
   const dictation = useDictation((spoken) => setText(`${before}${before && !before.endsWith(" ") ? " " : ""}${spoken}`));
   const [newCharacter, setNewCharacter] = useState<string | null>(null);
@@ -673,28 +716,7 @@ export default function AgentPrompt({
               <h3 className="mb-3 text-[13px] font-medium text-gray-300">Recent creations</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {recent.map((p) => (
-                  <Link key={p.id} href={`/remix/studio/${p.id}`} className="group block">
-                    <div className="aspect-[4/5] rounded-xl overflow-hidden bg-[#151517] border border-white/[0.08] group-hover:border-white/25 transition-colors duration-200">
-                      {p.latest?.media_type === "video" ? (
-                        <video
-                          src={p.latest.preview_url ?? undefined}
-                          muted
-                          loop
-                          playsInline
-                          preload="metadata"
-                          onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
-                          onMouseLeave={(e) => e.currentTarget.pause()}
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                        />
-                      ) : p.latest?.media_type === "audio" ? (
-                        <span className="grid place-items-center w-full h-full text-gray-400"><Music className="w-6 h-6" /></span>
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.latest?.preview_url ?? ""} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-                      )}
-                    </div>
-                    <p className="mt-1.5 text-[12px] text-gray-300 group-hover:text-white truncate transition-colors duration-200">{p.title}</p>
-                  </Link>
+                  <RecentCard key={p.id} p={p} onBroken={refreshRecent} />
                 ))}
               </div>
             </div>
