@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FolderOpen, Loader2, Music, Plus } from "lucide-react";
 import { remixFetch } from "@/lib/remix/clientApi";
+import { firstFrameSrc, useHoverVideo, useRefreshBeforeExpiry } from "./HoverVideo";
 
 type StudioProject = {
   id: string;
@@ -22,7 +23,9 @@ function ago(iso: string): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-function Preview({ latest }: { latest: StudioProject["latest"] }) {
+type HoverVideo = ReturnType<typeof useHoverVideo>;
+
+function Preview({ latest, videoRef, videoHandlers }: { latest: StudioProject["latest"]; videoRef: HoverVideo["ref"]; videoHandlers: HoverVideo["videoHandlers"] }) {
   if (!latest?.preview_url) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-[#141417]">
@@ -31,16 +34,16 @@ function Preview({ latest }: { latest: StudioProject["latest"] }) {
     );
   }
   if (latest.media_type === "video") {
-    // Plays on hover, like a feed; still frame otherwise.
+    // Plays while the pointer is on the card, like a feed; still frame otherwise (HoverVideo.tsx).
     return (
       <video
-        src={latest.preview_url}
+        ref={videoRef}
+        src={firstFrameSrc(latest.preview_url)}
         muted
         loop
         playsInline
         preload="metadata"
-        onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
-        onMouseLeave={(e) => e.currentTarget.pause()}
+        {...videoHandlers}
         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
       />
     );
@@ -56,11 +59,17 @@ function Preview({ latest }: { latest: StudioProject["latest"] }) {
   return <img src={latest.preview_url} alt="" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />;
 }
 
-function ProjectCard({ p }: { p: StudioProject }) {
+function ProjectCard({ p, onBroken }: { p: StudioProject; onBroken: () => void }) {
+  const { ref, cardHandlers, videoHandlers, loading } = useHoverVideo(onBroken);
   return (
-    <Link href={`/remix/studio/${p.id}`} className="group block">
-      <div className="aspect-[4/5] rounded-xl overflow-hidden bg-[#151517] border border-white/[0.08] group-hover:border-white/20 transition-colors duration-200">
-        <Preview latest={p.latest} />
+    <Link href={`/remix/studio/${p.id}`} className="group block" {...(p.latest?.media_type === "video" ? cardHandlers : {})}>
+      <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#151517] border border-white/[0.08] group-hover:border-white/20 transition-colors duration-200">
+        {loading && (
+          <span className="absolute right-2 top-2 z-10 grid place-items-center w-6 h-6 rounded-full bg-black/60" role="status" aria-label="Loading the video">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-white" aria-hidden />
+          </span>
+        )}
+        <Preview latest={p.latest} videoRef={ref} videoHandlers={videoHandlers} />
       </div>
       <p className="mt-2 text-[13px] text-white line-clamp-1">{p.title || "Untitled remix"}</p>
       <p className="text-[11px] text-gray-400">
@@ -80,6 +89,15 @@ export default function StudioProjects() {
   const [projects, setProjects] = useState<StudioProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showDrafts, setShowDrafts] = useState(false);
+  // Preview links are signed for an hour: a card whose link has expired asks for fresh ones (at most every 30 s).
+  const [round, setRound] = useState(0);
+  const lastRefresh = useRef(0);
+  const refresh = useCallback(() => {
+    if (Date.now() - lastRefresh.current < 30_000) return;
+    lastRefresh.current = Date.now();
+    setRound((n) => n + 1);
+  }, []);
+  useRefreshBeforeExpiry(refresh);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +107,7 @@ export default function StudioProjects() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [round]);
 
   // Projects with nothing made yet wait under "Drafts" instead of filling the grid with empty cards.
   const made = projects?.filter((p) => p.versions > 0 || p.active_job) ?? [];
@@ -124,7 +142,7 @@ export default function StudioProjects() {
             <span className="px-4 text-center text-[11px] text-gray-400">Add your elements &amp; characters, say what to make</span>
           </Link>
           {made.map((p) => (
-            <ProjectCard key={p.id} p={p} />
+            <ProjectCard key={p.id} p={p} onBroken={refresh} />
           ))}
         </div>
       )}
@@ -141,7 +159,7 @@ export default function StudioProjects() {
           {showDrafts && (
             <div className="mt-3 grid grid-cols-3 md:grid-cols-6 xl:grid-cols-8 gap-2">
               {drafts.map((p) => (
-                <ProjectCard key={p.id} p={p} />
+                <ProjectCard key={p.id} p={p} onBroken={refresh} />
               ))}
             </div>
           )}
