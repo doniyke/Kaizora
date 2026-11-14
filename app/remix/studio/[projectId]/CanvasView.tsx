@@ -410,6 +410,22 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
         </div>
 
         {detail.generation?.note && <p className="text-[11px] text-amber-200">{detail.generation.note}</p>}
+        {/* Which pictures the model was given (Charles 2026-11-14: "How do we know which image Wan gets"). */}
+        {(detail.generation?.pictureIds?.length || detail.generation?.model) ? (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-400">
+            {detail.generation.pictureIds?.length ? <span>{detail.generation.pictureIds.length === 1 ? "Picture used:" : "Pictures used:"}</span> : null}
+            {detail.generation.pictureIds?.map((id) => {
+              const r = detail.references.find((x) => x.id === id);
+              return r?.preview_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={id} src={r.preview_url} alt={`Reference ${r.position + 1} (${r.role})`} title={`#${r.position + 1} · ${r.role}`} className="h-7 w-7 rounded object-cover border border-white/10" />
+              ) : (
+                <span key={id}>a picture since removed</span>
+              );
+            })}
+            {detail.generation.model && <span>· Model: {detail.generation.model}</span>}
+          </div>
+        ) : null}
         {checksOpen && (
           <ul aria-label="What you asked to keep" className="flex flex-wrap gap-1.5">
             {Object.entries(detail.version.validation).map(([element, r]) => (
