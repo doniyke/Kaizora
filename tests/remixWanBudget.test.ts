@@ -57,7 +57,7 @@ test("two subjects still need Kling, and Budget says why (no model names to the 
   assert.equal(edit.budgetEditNote("standard", p, { usedWan: false, wanFailed: false }), null, "only Budget explains itself");
 });
 
-test("each result records the pictures it was given; the model's name only for superadmins", () => {
+test("each result records the pictures it was given; no model names on screen", () => {
   assert.deepEqual(meta.madeOf({ made: { model: "fal-ai/wan/v2.7/edit-video", pictureIds: ["p1"], note: "x" } }), { model: "fal-ai/wan/v2.7/edit-video", pictureIds: ["p1"], note: "x" });
   assert.equal(meta.madeOf({ fallback_from: [] }), null);
   assert.equal(meta.madeOf(null), null);
@@ -66,8 +66,10 @@ test("each result records the pictures it was given; the model's name only for s
   assert.match(gen, /for \(const \[i, part\] of wanSegments\(plan\.seconds\)\.entries\(\)\)/);
   const worker = read("../lib/remix/worker.ts");
   assert.match(worker, /if \(r\.made\) madeByUrl\.set\(r\.outputUrl, r\.made\);/);
+  // Charles 2026-11-14: "Not sure if I want the user to see which models" (he checks fal's logs).
   const versions = read("../lib/remix/versions.ts");
-  assert.match(versions, /const showModel = made \? await isSuperadminUserId\(userId\) : false;/);
-  assert.match(versions, /\.\.\.\(showModel && made \? \{ model: made\.model \} : \{\}\),/);
-  assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /"Picture used:" : "Pictures used:"/);
+  assert.doesNotMatch(versions, /model: made\.model/, "the model's name is never sent to the page");
+  const canvas = read("../app/remix/studio/[projectId]/CanvasView.tsx");
+  assert.match(canvas, /"Picture used:" : "Pictures used:"/);
+  assert.doesNotMatch(canvas, /Model: \{detail\.generation/);
 });

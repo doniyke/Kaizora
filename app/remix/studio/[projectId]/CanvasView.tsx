@@ -411,10 +411,10 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
 
         {detail.generation?.note && <p className="text-[11px] text-amber-200">{detail.generation.note}</p>}
         {/* Which pictures the model was given (Charles 2026-11-14: "How do we know which image Wan gets"). */}
-        {(detail.generation?.pictureIds?.length || detail.generation?.model) ? (
+        {detail.generation?.pictureIds?.length ? (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-400">
-            {detail.generation.pictureIds?.length ? <span>{detail.generation.pictureIds.length === 1 ? "Picture used:" : "Pictures used:"}</span> : null}
-            {detail.generation.pictureIds?.map((id) => {
+            <span>{detail.generation.pictureIds.length === 1 ? "Picture used:" : "Pictures used:"}</span>
+            {detail.generation.pictureIds.map((id) => {
               const r = detail.references.find((x) => x.id === id);
               return r?.preview_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -423,7 +423,6 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
                 <span key={id}>a picture since removed</span>
               );
             })}
-            {detail.generation.model && <span>· Model: {detail.generation.model}</span>}
           </div>
         ) : null}
         {checksOpen && (

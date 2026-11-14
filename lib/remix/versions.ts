@@ -11,7 +11,6 @@ import {
   summarizeChecks,
 } from "@/lib/remix/versionRules";
 import { buildVersionMetadata, fallbackFromOf, madeOf } from "@/lib/remix/metadataRules";
-import { isSuperadminUserId } from "@/lib/superadminServer";
 import { fallbackNote } from "@/lib/remix/fallbackNotes";
 
 const VERSION_COLUMNS =
@@ -141,9 +140,9 @@ export async function getVersion(userId: string, projectId: string, versionId: s
     ? fallbackFromOf(own.output)
     : [...new Set((gens ?? []).filter((g) => g.kind === "generate").flatMap((g) => fallbackFromOf(g.output)))];
   // Which pictures this result was given, and why (Charles 2026-11-14: "How do we know which image Wan gets").
-  // The model's name only for superadmins: model names can change and aren't shown to creators.
+  // No model names on screen (Charles 2026-11-14: "Not sure if I want the user to see which models"; he
+  // checks fal's logs): the model stays in the job's step data for debugging only.
   const made = madeOf(own?.output) ?? madeOf((gens ?? []).find((g) => g.kind === "generate")?.output);
-  const showModel = made ? await isSuperadminUserId(userId) : false;
   return {
     version: {
       id: v.id,
@@ -175,7 +174,6 @@ export async function getVersion(userId: string, projectId: string, versionId: s
       fallbackFrom,
       note: made?.note ?? fallbackNote(fallbackFrom),
       pictureIds: made?.pictureIds ?? [],
-      ...(showModel && made ? { model: made.model } : {}),
     },
   };
 }

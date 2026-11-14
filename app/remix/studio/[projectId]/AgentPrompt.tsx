@@ -574,15 +574,16 @@ export default function AgentPrompt({
                 <span className="hidden md:inline whitespace-nowrap tabular-nums">{settingsNow}</span>
               </button>
             )}
-            {open && (
-              <PromptHistoryButton
-                projectId={projectId}
-                onPick={(prompt) => {
-                  setText(prompt.slice(0, MAX_MESSAGE_CHARS));
-                  setBeforeEnhance(null);
-                }}
-              />
-            )}
+            {/* Always mounted, so its panel survives the bar folding; only the button hides with the bar. */}
+            <PromptHistoryButton
+              projectId={projectId}
+              hidden={!open}
+              onPick={(prompt) => {
+                setText(prompt.slice(0, MAX_MESSAGE_CHARS));
+                setBeforeEnhance(null);
+                setActive(true);
+              }}
+            />
             {beforeEnhance !== null && !enhancing && open && (
               <button
                 type="button"
