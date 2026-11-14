@@ -16,14 +16,18 @@ const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.met
 const videoReq = { imageCount: 1, videoCount: 0, aspectRatio: "9:16", resolution: "720p", duration: 10 };
 const ids = (r: { ok: boolean; models?: Array<{ endpoint: string }> }) => r.models?.map((m) => m.endpoint);
 
-test("Premium starts on Seedance 2.5; Budget and Standard on the cheaper 2.0", () => {
+test("Budget is WAN, Standard is Kling, Premium is Seedance 2.5 (Charles 2026-11-13); backups stay in the tier's price class", () => {
   assert.deepEqual(ids(mc.routeVideoModels(videoReq)), ["bytedance/seedance-2.5/reference-to-video", "bytedance/seedance-2.0/reference-to-video"]);
   assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, quality: "premium" })), ids(mc.routeVideoModels(videoReq)));
-  assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, quality: "standard" })), ["bytedance/seedance-2.0/reference-to-video", "bytedance/seedance-2.5/reference-to-video"]);
-  // Budget (480p) tries fal's cheaper Chinese models first: MiniMax H3 (fastest), then Wan 3.0 (both $0.05/s).
+  assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, quality: "standard" })), ["kling/v4/reference-to-video", "bytedance/seedance-2.0/reference-to-video"]);
+  // Budget (480p): Wan 3.0 (the newest WAN), MiniMax H3 as the same-price backup; never a Seedance model.
   assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, resolution: "480p", quality: "budget" })), [
-    "minimax/h3-max/reference-to-video", "alibaba/wan-3.0/reference-to-video", "bytedance/seedance-2.0/reference-to-video", "bytedance/seedance-2.5/reference-to-video",
+    "alibaba/wan-3.0/reference-to-video", "minimax/h3-max/reference-to-video",
   ]);
+  // Kling takes no sound in: a voice or song on Standard goes to Seedance 2.0.
+  assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, audioCount: 1, audioSeconds: 8, quality: "standard" })), ["bytedance/seedance-2.0/reference-to-video"]);
+  // Kling has no 4:5-like 3:4 shape: Standard falls to Seedance 2.0 for it.
+  assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, aspectRatio: "3:4", quality: "standard" })), ["bytedance/seedance-2.0/reference-to-video"]);
   // Never offered outside Budget.
   for (const quality of [undefined, "standard", "premium"]) {
     assert.ok(!ids(mc.routeVideoModels({ ...videoReq, resolution: "480p", quality }))!.some((id) => /wan|minimax/.test(id!)), String(quality));
@@ -40,6 +44,10 @@ test("each model gets the references in its own field names", async () => {
   assert.deepEqual(gen.videoModelInput(mc.WAN_3_REFERENCE_TO_VIDEO, shot, out, 7), { prompt: "p", reference_image_urls: ["i"], reference_audio_urls: ["a"], aspect_ratio: "9:16", resolution: "480p", duration: 10, audio: true, seed: 7 });
   assert.deepEqual(gen.videoModelInput(mc.MINIMAX_H3_REFERENCE_TO_VIDEO, shot, out, undefined), { prompt: "p", reference_image_urls: ["i"], reference_audio_urls: ["a"], aspect_ratio: "9:16", resolution: "480P", duration: 10, prompt_expansion_mode: "balanced" });
   assert.deepEqual(gen.videoModelInput(mc.SEEDANCE_REFERENCE_TO_VIDEO, shot, out, undefined), { prompt: "p", image_urls: ["i"], audio_urls: ["a"], resolution: "480p", duration: "10", aspect_ratio: "9:16", generate_audio: true });
+  const standard = { resolution: "720p", aspectRatio: "9:16", audio: true };
+  assert.deepEqual(gen.videoModelInput(mc.KLING_4_REFERENCE_TO_VIDEO, { ...shot, audioUrls: [], prompt: "p with @Audio1" }, standard, undefined), {
+    prompt: "p with the music", image_urls: ["i"], duration: 10, aspect_ratio: "9:16", resolution: "720p", generate_audio: true,
+  });
 });
 
 test("Budget images start on Nano Banana 2.1; Standard keeps Pro", () => {

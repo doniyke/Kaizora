@@ -118,6 +118,45 @@ Agents get their direction from a Markdown file and learn from a table. The brie
 
 Lessons are built by code from the brand's own changes, with no extra model call. They never cross brands, so an agency's clients stay apart, and they go when the campaign, brand or account is deleted. The prompt treats lessons as style only and tells the agent not to carry a product, offer, price, date, link or claim from them into a new brief. A redraft note is different: it counts as something the brand told the agent, for that campaign.
 
+## Made in the Remix Studio
+
+Campaigns use the Remix Studio's one door for automated requests,
+`receiveRemixRequest()` in `lib/remix/intake.ts` (the same code behind
+`POST /api/remix/intake`). A campaign sends it the person's own assets, what the
+deliverable has to be (type, shape, length) and an instruction built from the
+brief. The studio agent reads the files, plans, prices, and starts by itself
+within the spend limit. Everything after that is the studio's: rights checks,
+credits, retries, refunds of failed jobs, and the project in the person's own
+studio. Campaigns only follow it (`campaign_remix_runs`) and pass the result on.
+
+Two ways to use it (Charles, 2026-11-08):
+
+- **A creator's agent.** On a job, each deliverable has "Have the agent make it
+  from my files": pick up to 6 of your own assets, edit the request, set what
+  the agent may spend by itself (the studio's choices: 0, 100, 250, 500 or
+  1,000 credits). When it's done, it's saved to the creator's vault and sent to
+  the brand like anything else made on KAIZORA, or held for the creator to look
+  at first. It runs on the creator's own Remix credits.
+- **No creator.** Before a creator is asked, the brand can choose "Make it with
+  my agent". The campaign goes straight to production with no hire and no
+  payment. The brand's own Remix Studio agent makes each deliverable from the
+  brand's own assets, on the brand's Remix credits. Every result goes through
+  the check agent, then to the brand to approve. "Ask for changes" sends the
+  notes back to the agent with that version selected, and it makes a new one.
+  Approving the last one unlocks the originals, files them in the library
+  (agency accounts), and schedules posts on autopilot. There is no creator
+  review, no payout and no storefront draft. The rights record has no end date.
+
+Above the spend limit (or the balance), the agent prices it and waits: the page
+links to the project in the Remix Studio, where the price is approved, and the
+result comes back to the campaign by itself. The scheduler follows open runs
+every minute, so work arrives even when nobody has the page open.
+
+The agent makes photos and video clips up to 15 seconds (longer once the
+superadmin prices 20–30 s clips). Audio deliverables and formats longer than
+that (a YouTube video needs 30 s or more) stay with creators; "Make it with my
+agent" says which piece is in the way.
+
 ## How the work runs
 
 The agents run on the agency library's job queue (`library_jobs`) and worker —
@@ -132,8 +171,8 @@ campaign_brief → (brand approves) → campaign_match → (brand hires + pays)
 
 Every scheduled run also sweeps: expires picks the creator didn't answer in 48
 hours, retries payouts waiting for a payout account, sends due-date reminders,
-reminds brands about manual posts, retries matching daily when nobody fit, and
-restarts a stalled release.
+reminds brands about manual posts, retries matching daily when nobody fit,
+restarts a stalled release, and follows work the Remix Studio agent is making.
 
 ## Switching it on (per environment)
 
@@ -157,7 +196,16 @@ restarts a stalled release.
 6. **Agent memory.** Run `supabase/migrations/20261106_agent_memory.sql`
    (idempotent). Until it's run, the brief agent still reads its guidelines but
    doesn't learn: nothing breaks.
-7. **Social posting (optional). Set the keys below. A platform without keys
+7. **Remix Studio agent.** Run `supabase/migrations/20261118_campaign_remix_runs.sql`
+   (idempotent) after the campaigns and Remix Studio migrations. It adds
+   `campaigns.production` and `campaign_remix_runs`. Until it's run, the pages
+   don't offer the agent and nothing else changes. The Remix Studio itself must
+   be set up (its worker, `docs/remix-studio-client-handoff.md`), or jobs stay
+   queued. To remove it again: revert the code (that alone switches it off),
+   then, only if it should go for good, run
+   `supabase/rollbacks/20261118_campaign_remix_runs_rollback.sql`. It refuses
+   while an agent-made campaign is still open.
+8. **Social posting (optional). Set the keys below. A platform without keys
    shows "Not switched on yet" and its posts become reminders.
 
 ### Instagram (Instagram API with Instagram Login)
@@ -262,6 +310,36 @@ set up in test mode).
     - Add a line to `agents/campaigns/brief.md` (for example "Always write
       three key messages"), restart, draft a brief → it follows the line.
 
+17. Remix Studio agent, creator (after `20261118_campaign_remix_runs.sql`, with
+    Remix credits on the creator's account):
+    - On a hired job, a Reel → "Have the agent make it from my files" → pick a
+      product photo you own → the request is filled from the brief → spend
+      limit 250 → "Send to the agent". After a minute or two the status says
+      "Agent working", and the activity feed says the agent started.
+    - When the studio job finishes, the version appears on the deliverable
+      ("made on KAIZORA"), the check agent looks at it, and the brand gets it
+      to review. The result is also in the creator's vault, private.
+    - Again with "Send it to the brand as soon as it's ready" off → status
+      "Ready" → "Send it to the brand" sends the studio project's newest
+      version.
+    - Spend limit "nothing (price it only)" → "Needs your approval" with the
+      price → "Approve in the Remix Studio" → approve there → back on the job,
+      the status moves to working, then the version arrives.
+    - Pick a remix of someone else's asset as a source → refused before the
+      studio is asked. An audio deliverable shows why the agent can't make it.
+18. Remix Studio agent, no creator:
+    - New campaign with 1 Reel + 1 product photo → approve the brief → "Or make
+      it with your own agent" → "Make it with my agent" → status "In
+      production", no shortlist, no payment. Creators who had quotes see them
+      as not chosen.
+    - On each deliverable, pick the brand's own files → "Send to the agent".
+      Results arrive for review; "Ask for changes" with notes → the agent makes
+      a new version from the one reviewed.
+    - Approve both → "Delivered": originals download, the details say "Made
+      by: Your Remix Studio agent", no review panel, no payout.
+    - A campaign with a voiceover in its plan → the offer says audio is why it
+      can't, and the button isn't there.
+
 ## Known limits
 
 - One creator per campaign. Several creators means several campaigns.
@@ -287,3 +365,11 @@ set up in test mode).
   after approval (before hiring) aren't learned from.
 - The storefront agent's brand check is a model looking at a few frames; the
   listing still goes through normal moderation, and the creator decides.
+- The Remix Studio agent works from vault assets (`assets`), not agency
+  library files, because that is what the studio's intake takes. A brand
+  uploads its product photos to My Vault first.
+- A file the check agent sends back on an agent-made campaign isn't sent to
+  the agent by itself; the brand presses "Send it to the agent again".
+- One studio request per person at a time (the studio's own rule): starting a
+  second deliverable while the agent is still reading the first one's files
+  says to wait a minute.

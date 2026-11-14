@@ -37,6 +37,8 @@ export interface CampaignRow {
   revisions_included: number;
   rights: RightsTerms;
   autopilot: boolean;
+  /** 'agent': no creator; the Remix Studio agent makes it for the brand. Missing before 20261118 is run. */
+  production?: "creator" | "agent";
   posting: PostingPlan;
   status: CampaignStatus;
   status_detail: string | null;

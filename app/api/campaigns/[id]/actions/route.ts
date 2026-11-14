@@ -5,9 +5,9 @@ import { cancelCampaign } from "@/lib/campaigns/hiring";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { brandCampaignAction, type BrandCampaignAction } from "@/lib/campaigns/manage";
 
-const ACTIONS = new Set<BrandCampaignAction | "cancel">(["approve_brief", "redraft_brief", "find_creators", "cancel"]);
+const ACTIONS = new Set<BrandCampaignAction | "cancel">(["approve_brief", "redraft_brief", "find_creators", "produce_with_agent", "cancel"]);
 
-/** POST /api/campaigns/:id/actions — { action: approve_brief | redraft_brief | find_creators | cancel, note? } */
+/** POST /api/campaigns/:id/actions — { action: approve_brief | redraft_brief | find_creators | produce_with_agent | cancel, note? } */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const caller = await requireUser(req);
   if (!caller.ok) return caller.response;

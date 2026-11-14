@@ -20,6 +20,8 @@ export function fallbackDecision(error: unknown): FallbackDecision {
   const body = typeof e.body === "string" ? e.body : e.body ? JSON.stringify(e.body) : "";
   const text = `${e.name ?? ""} ${e.message ?? ""} ${body}`.toLowerCase();
 
+  // The request may still finish and be billed (falRun.ts): another model would be paid for the same work.
+  if (e.name === "FalLostContactError" || e.name === "FalCancelledError") return "stop";
   if (SAFETY.test(text)) return "stop";
   if (status === 401 || status === 402 || status === 403 || OURS.test(text)) return "stop";
   // Outages, overloads, timeouts, network: another model may be up.

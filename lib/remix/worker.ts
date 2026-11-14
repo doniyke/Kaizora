@@ -26,6 +26,7 @@ import { autoShapes, autoStills } from "@/lib/remix/variants";
 import { rememberOutcome } from "@/lib/remix/agentMemory";
 import { weakNote } from "@/lib/remix/agentMemoryRules";
 import { overallFidelity } from "@/lib/remix/checkRules";
+import { FalCancelledError, type FalRunHooks } from "@/lib/remix/falRun";
 import {
   PermanentRemixError,
   retryBackoffSeconds,
@@ -71,7 +72,7 @@ async function recordStep<T>(
   jobId: string,
   kind: "generate" | "store" | "validate",
   attempt: number,
-  run: () => Promise<T>,
+  run: (stepId: string | null) => Promise<T>,
   describe?: (result: T) => Record<string, unknown>,
   input?: Record<string, unknown>,
 ): Promise<T> {
@@ -81,7 +82,7 @@ async function recordStep<T>(
     .select("id")
     .single();
   try {
-    const result = await run();
+    const result = await run(step?.id ?? null);
     if (step) {
       await supabaseAdmin
         .from("remix_job_steps")
@@ -106,6 +107,25 @@ async function recordStep<T>(
 
 /** The creator stopped the job (jobs.ts stopJob): it was refunded and marked there; the worker just quits. */
 class JobStoppedError extends Error {}
+
+/**
+ * Paid provider requests this job already submitted (on an earlier run that crashed or lost
+ * contact), by name, so a re-run picks them up instead of paying for the same work again.
+ */
+async function submittedRequests(jobId: string): Promise<Map<string, string>> {
+  const { data } = await supabaseAdmin
+    .from("remix_job_steps")
+    .select("output, started_at")
+    .eq("job_id", jobId)
+    .eq("kind", "generate")
+    .order("started_at", { ascending: true });
+  const byKey = new Map<string, string>();
+  for (const row of data ?? []) {
+    const requests = (row.output as { fal_requests?: Record<string, { endpoint: string; id: string }> } | null)?.fal_requests;
+    for (const [key, request] of Object.entries(requests ?? {})) if (request?.id) byKey.set(key, request.id);
+  }
+  return byKey;
+}
 /** How long a job may keep improving its result before the best try is shown. */
 export const JOB_TIME_BUDGET_MS = 8 * 60_000;
 
@@ -184,6 +204,8 @@ async function processJob(job: RemixJobRow): Promise<void> {
     let lastModel: string | null = null;
     // Each try's backup models, kept with its stored file so every version shows only its own (§8).
     const fallbacksByUrl = new Map<string, string[]>();
+    // Requests an earlier run of this job already paid for (falRun.ts).
+    const earlier = job.attempts > 1 ? await submittedRequests(job.id) : new Map<string, string>();
     const result = await runRemixPipeline(
       {
         setStatus: async (status: JobStatus, detail: string) => {
@@ -192,20 +214,36 @@ async function processJob(job: RemixJobRow): Promise<void> {
           const shown = status === "running" && editing && blueprint.output.type === "video" ? editingDetail(Math.min(blueprint.output.duration, references.find((r) => r.media === "video")?.durationSeconds ?? blueprint.output.duration)) : detail;
           await updateJob(job.id, { status, status_detail: shown, heartbeat_at: new Date().toISOString() });
         },
-        generate: (attempt, strategy) =>
-          recordStep(
+        generate: (attempt, strategy) => {
+          // Every paid request is saved on this step the moment it is submitted.
+          const falRequests: Record<string, { endpoint: string; id: string }> = {};
+          return recordStep(
             job.id,
             "generate",
             attempt,
-            async () => {
-              const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy });
+            async (stepId) => {
+              const fal: FalRunHooks = {
+                resume: (key) => earlier.get(key) ?? null,
+                submitted: async (key, endpoint, id) => {
+                  falRequests[key] = { endpoint, id };
+                  if (stepId) await supabaseAdmin.from("remix_job_steps").update({ output: { fal_requests: falRequests } }).eq("id", stepId);
+                },
+                stopped,
+              };
+              const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy, fal });
               if (r.fallbackFrom?.length) fallbacksByUrl.set(r.outputUrl, r.fallbackFrom);
               lastModel = r.model ?? null;
               return r;
             },
-            (r) => ({ provider: r.provider, model: r.model, cost_usd: r.costUsd ?? null, ...(r.fallbackFrom ? { output: { fallback_from: r.fallbackFrom } } : {}) }),
+            (r) => ({
+              provider: r.provider,
+              model: r.model,
+              cost_usd: r.costUsd ?? null,
+              output: { fal_requests: falRequests, ...(r.fallbackFrom ? { fallback_from: r.fallbackFrom } : {}) },
+            }),
             { attempt: attempt + 1, correction: strategy },
-          ),
+          );
+        },
         store: (outputUrl, attempt) =>
           recordStep(job.id, "store", attempt, async () => {
             const stored = await storeRemixOutput(job.owner_id, outputUrl, outputKind);
@@ -306,8 +344,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
       await autoShapes(job.owner_id, job.project_id, versionId);
     }
   } catch (error) {
-    // Already refunded and marked by stopJob: nothing more to do.
-    if (error instanceof JobStoppedError) {
+    // Already refunded and marked by stopJob: nothing more to do. A fal request cancelled
+    // because of the stop (still queued, never billed) ends the same way.
+    if (error instanceof JobStoppedError || error instanceof FalCancelledError) {
       if (keepOnStop) await keepOnStop().catch((e) => console.error("[remix/worker] could not keep the render on stop", e instanceof Error ? e.message : e));
       await rememberOutcome(job.id, { status: "failed", fidelity: null, versionId: null, note: "stopped by the creator" }).catch(() => {});
       return;

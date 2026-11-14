@@ -29,6 +29,8 @@ import {
   type SubmissionRow,
 } from "@/lib/campaigns/data";
 import { creatorReceives } from "@/lib/campaigns/pricing";
+import { remixAvailable, remixWorkView, type RemixWorkView } from "@/lib/campaigns/remix";
+import { planRemixProblem, productionOf } from "@/lib/campaigns/remixRules";
 import { resolveAssetMedia, type AssetMedia } from "@/lib/assetMedia";
 import { connectionView, listConnections, socialAvailability } from "@/lib/campaigns/social";
 import { listStorefrontDrafts } from "@/lib/campaigns/storefront";
@@ -229,6 +231,7 @@ function campaignSummary(campaign: CampaignRow) {
     rights: campaign.rights,
     rights_summary: rightsSummary(campaign.rights),
     autopilot: campaign.autopilot,
+    production: productionOf(campaign),
     brief: campaign.brief,
     deliverable_plan: campaign.deliverable_plan,
     created_at: campaign.created_at,
@@ -253,6 +256,12 @@ export async function brandCampaignView(campaign: CampaignRow) {
   ]);
   const cards = await creatorCards([...quotes.map((quote) => quote.creator_id), campaign.creator_id ?? ""]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
+  const agentMade = productionOf(campaign) === "agent";
+  // The brand's own agent: its work on an agent-made campaign, or whether it could take this one over.
+  const remix: RemixWorkView | null = agentMade && deliverables.length > 0 ? await remixWorkView(campaign, campaign.owner_id, brand, deliverables) : null;
+  const agentOffer = !agentMade && ["brief_review", "matching", "choosing"].includes(campaign.status) && (await remixAvailable())
+    ? { problem: planRemixProblem(campaign.deliverable_plan) }
+    : null;
 
   return {
     campaign: {
@@ -311,6 +320,8 @@ export async function brandCampaignView(campaign: CampaignRow) {
         }
       : null,
     can_review: canReview(campaign),
+    remix: remix?.available ? remix : null,
+    agent_offer: agentOffer,
     events,
   };
 }
@@ -328,6 +339,7 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
   ]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
   const quote = quotes.find((row) => row.id === campaign.quote_id) ?? null;
+  const remix = campaign.status === "in_production" ? await remixWorkView(campaign, creatorId, brand, deliverables) : null;
 
   return {
     campaign: campaignSummary(campaign),
@@ -357,6 +369,8 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
     })),
     // The creator sees the brand's name on its review even when it isn't public.
     review: review ? { ...publicReview(review), brand: review.brand_name, public_brand: review.show_brand } : null,
+    // Their Remix Studio agent's work on this job (null outside production, or before the migration).
+    remix: remix?.available ? remix : null,
     events,
   };
 }

@@ -44,7 +44,7 @@ test("a running job can be stopped: credits back at once, the worker quits befor
   assert.match(read("../app/api/remix/jobs/[jobId]/route.ts"), /export async function DELETE/);
   const worker = read("../lib/remix/worker.ts");
   assert.match(worker, /if \(await stopped\(\)\) throw new JobStoppedError/);
-  assert.match(worker, /if \(error instanceof JobStoppedError\) \{/);
+  assert.match(worker, /if \(error instanceof JobStoppedError \|\| error instanceof FalCancelledError\) \{/);
   const card = read("../app/remix/studio/[projectId]/GeneratingCard.tsx");
   assert.match(card, /Stop\? Credits come back; anything already made is kept\./);
   assert.match(card, /\{ method: "DELETE" \}/);

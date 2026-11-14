@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { loadHiredCampaign } from "@/lib/campaigns/data";
 import { createUploadTarget, submitAsset, submitUpload } from "@/lib/campaigns/deliveries";
 import { withdrawFromJob } from "@/lib/campaigns/hiring";
+import { startRemixRun, submitRemixRun } from "@/lib/campaigns/remix";
 import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 import { replyToReview } from "@/lib/campaigns/reviews";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { creatorJobView } from "@/lib/campaigns/views";
 
 type Params = { params: Promise<{ id: string }> };
+
+// The Remix Studio agent reads the files and plans before it answers.
+export const maxDuration = 300;
 
 /** GET /api/creator/jobs/:id — the job: brief, deliverables, versions, feedback, payment. */
 export async function GET(req: Request, { params }: Params) {
@@ -29,6 +33,9 @@ export async function GET(req: Request, { params }: Params) {
  *   { action: "upload_target", deliverable_id, file_name, size_bytes, mime_type }  → where to upload
  *   { action: "submit_upload", deliverable_id, path, file_name, mime_type, note? }  → after uploading
  *   { action: "submit_asset", deliverable_id, asset_id, note? }                       → something made on KAIZORA
+ *   { action: "remix_start", deliverable_id, asset_ids, instruction?, spend_limit, auto_submit }
+ *                                                                                     → your Remix Studio agent makes it
+ *   { action: "remix_send", run_id }                                                  → send what the agent made
  *   { action: "withdraw", reason? }                                                   → step back before delivering
  *   { action: "reply_review", reply }                                                 → one public reply to the brand's review
  */
@@ -74,6 +81,20 @@ export async function POST(req: Request, { params }: Params) {
             note: text(body.note, 1000),
           }),
         });
+      case "remix_start":
+        if (!validId(deliverableId)) return badRequest("Choose a deliverable.");
+        return NextResponse.json({
+          run: await startRemixRun(campaign, caller.userId, {
+            deliverableId,
+            assetIds: body.asset_ids,
+            instruction: text(body.instruction, 2000),
+            spendLimit: body.spend_limit,
+            autoSubmit: body.auto_submit !== false,
+          }),
+        });
+      case "remix_send":
+        if (!validId(String(body.run_id ?? ""))) return badRequest("Choose a result.");
+        return NextResponse.json({ run: await submitRemixRun(campaign, caller.userId, String(body.run_id)) });
       case "withdraw":
         await withdrawFromJob(caller.userId, campaign, text(body.reason, 300));
         return NextResponse.json({ ok: true });

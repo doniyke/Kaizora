@@ -135,7 +135,7 @@ export type VideoModel = {
   costUsdPerSecond720p: { withoutVideoReference: number; withVideoReference: number };
   verified: string;
   /** How the fal input is shaped (Seedance when unset). */
-  input?: "wan" | "minimax";
+  input?: "wan" | "minimax" | "kling";
   /** Only offered on Budget (cheaper, 480p models; Charles 2026-11-07 asked to try fal's Chinese models). */
   budgetOnly?: boolean;
 };
@@ -238,8 +238,49 @@ export const MINIMAX_H3_REFERENCE_TO_VIDEO: VideoModel = {
   budgetOnly: true,
 };
 
-/** Best first: 2.5 for every video, 2.0 as the backup (orchestrationRules.ts); Budget adds MiniMax H3 and Wan 3.0 ahead of them. */
-export const VIDEO_MODELS: readonly VideoModel[] = [SEEDANCE_25_REFERENCE_TO_VIDEO, SEEDANCE_REFERENCE_TO_VIDEO, WAN_3_REFERENCE_TO_VIDEO, MINIMAX_H3_REFERENCE_TO_VIDEO];
+// kling/v4/reference-to-video — in use since 2026-11-05 (klingRules.ts, live-tested for people):
+// image_urls ≤10, video_urls ≤5 (no audio input), duration 3–30, resolution 720p/1080p,
+// aspect_ratio 16:9/9:16/1:1/21:9/auto. "$0.157/s at 720p"; with video references
+// $0.094/s billed on input + output (at least 2× the output), about $0.188 per output second.
+// Sound: generate_audio is sent; a request with a voice or song goes to Seedance (maxAudios 0).
+export const KLING_4_REFERENCE_TO_VIDEO: VideoModel = {
+  id: "kling-4-reference-to-video",
+  provider: "fal",
+  endpoint: "kling/v4/reference-to-video",
+  label: "Reference-driven video (Standard)",
+  maxImages: 10,
+  maxVideos: 5,
+  maxAudios: 0,
+  maxTotalReferences: 15,
+  durations: [5, 10, 15],
+  resolutions: ["720p", "1080p"],
+  aspectRatios: ["21:9", "16:9", "1:1", "9:16"],
+  supportsSeed: false,
+  maxReferenceSeconds: 15,
+  costUsdPerSecond720p: { withoutVideoReference: 0.157, withVideoReference: 0.188 },
+  verified: "fal model page as used in klingRules.ts, 2026-11-05",
+  input: "kling",
+};
+
+export const VIDEO_MODELS: readonly VideoModel[] = [
+  SEEDANCE_25_REFERENCE_TO_VIDEO,
+  SEEDANCE_REFERENCE_TO_VIDEO,
+  KLING_4_REFERENCE_TO_VIDEO,
+  WAN_3_REFERENCE_TO_VIDEO,
+  MINIMAX_H3_REFERENCE_TO_VIDEO,
+];
+
+/**
+ * Each tier's own models, best first (Charles 2026-11-13: "Budget - WAN, Standard - Kling,
+ * Premium - Seedance 2.5, latest models of course"). A backup is only ever a model of the same
+ * price class, so a Budget request can't land on a model that costs more than it was sold for.
+ * Wan 3.0 is the newest WAN for new videos (Wan 2.7 is the WAN that edits a clip: videoEditRules.ts).
+ */
+export const VIDEO_TIER_ROUTES: Record<QualityTier, readonly VideoModel[]> = {
+  budget: [WAN_3_REFERENCE_TO_VIDEO, MINIMAX_H3_REFERENCE_TO_VIDEO],
+  standard: [KLING_4_REFERENCE_TO_VIDEO, SEEDANCE_REFERENCE_TO_VIDEO],
+  premium: [SEEDANCE_25_REFERENCE_TO_VIDEO, SEEDANCE_REFERENCE_TO_VIDEO],
+};
 
 export type VideoRouteRequest = {
   imageCount: number;
@@ -254,12 +295,11 @@ export type VideoRouteRequest = {
   quality?: QualityTier;
 };
 
-/** Every video model that can honour the request, best first. */
+/** Every video model that can honour the request, best first: the tier's own models, else the cheapest that can. */
 export function routeVideoModels(req: VideoRouteRequest): { ok: true; models: readonly VideoModel[] } | { ok: false; reason: string } {
   if (req.imageCount + req.videoCount < 1) return { ok: false, reason: "At least one reference is required." };
-  const models = VIDEO_MODELS.filter(
-    (m) =>
-      (!m.budgetOnly || req.quality === "budget") &&
+  const tier: QualityTier = req.quality ?? "premium";
+  const fits = (m: VideoModel) =>
       req.imageCount <= m.maxImages &&
       req.videoCount <= m.maxVideos &&
       (req.audioCount ?? 0) <= m.maxAudios &&
@@ -268,15 +308,14 @@ export function routeVideoModels(req: VideoRouteRequest): { ok: true; models: re
       m.resolutions.includes(req.resolution) &&
       m.aspectRatios.includes(req.aspectRatio) &&
       (req.videoSeconds ?? 0) <= m.maxReferenceSeconds + 0.5 &&
-      (req.audioSeconds ?? 0) <= m.maxReferenceSeconds + 0.5,
-  );
-  // Budget starts on MiniMax H3 (fastest: 21 s vs 124 s for Wan in the 2026-11-07 test;
-  // Charles: "faster one first"), then Wan 3.0 (both $0.05/s at 480p), then Seedance 2.0;
-  // Standard starts on Seedance 2.0 (about 35% cheaper per second than 2.5);
-  // a request only 2.5 can run (over 15 s) still runs on 2.5.
-  return models.length
-    ? { ok: true, models: cheapestFirst(models, [MINIMAX_H3_REFERENCE_TO_VIDEO, WAN_3_REFERENCE_TO_VIDEO, SEEDANCE_REFERENCE_TO_VIDEO], req.quality) }
-    : { ok: false, reason: "No video model supports these references and output settings." };
+      (req.audioSeconds ?? 0) <= m.maxReferenceSeconds + 0.5;
+  const own = VIDEO_TIER_ROUTES[tier].filter(fits);
+  if (own.length) return { ok: true, models: own };
+  // Nothing in the tier can (a 20–30 s video, a voice on Standard): the cheapest model that can,
+  // never a Budget-only model above Budget.
+  const rate = (m: VideoModel) => m.costUsdPerSecond720p.withoutVideoReference;
+  const others = VIDEO_MODELS.filter((m) => fits(m) && (!m.budgetOnly || tier === "budget")).sort((a, b) => rate(a) - rate(b));
+  return others.length ? { ok: true, models: others } : { ok: false, reason: "No video model supports these references and output settings." };
 }
 
 /** The first choice for the request (see routeVideoModels for the full order). */

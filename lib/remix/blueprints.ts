@@ -47,7 +47,10 @@ export async function createBlueprint(userId: string, projectId: string, rawInpu
   // Long videos (20–30 s) are offered only once priced: 0 means "not offered yet", never free.
   const longVideoRefusal = longVideoPriceProblem(built.blueprint.output, cost);
   if (longVideoRefusal) return { ok: false as const, conflicts: [longVideoRefusal] };
-  const settings = await loadRetryBilling();
+  // No automatic retries (Charles 2026-11-13): one paid generation per request. The result comes
+  // back with its fidelity score, and the creator decides whether to pay for another try ("Fix" or
+  // Generate again). Automatic retries made fal bill several renders for one paid request.
+  const settings = { ...(await loadRetryBilling()), maxRetries: 0 };
   // The price covers every version the request makes (images: two, best shown first).
   const candidates = candidateCount(built.blueprint.output);
   const estimate = { ...estimateRemixCredits(cost * candidates, settings), candidates };

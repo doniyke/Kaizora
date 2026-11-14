@@ -19,6 +19,7 @@ import { expireRequests } from "@/lib/campaigns/hiring";
 import { releasePayout } from "@/lib/campaigns/payments";
 import { sweepDuePosts } from "@/lib/campaigns/posts";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
+import { sweepRemixRuns } from "@/lib/campaigns/remix";
 
 const HOUR = 3_600_000;
 
@@ -118,6 +119,7 @@ export async function scheduleCampaignSweep(): Promise<Record<string, number>> {
     payouts: await run("payouts", retryPayouts),
     reminders: await run("reminders", dueDateReminders),
     restarted: await run("restart stalled", restartStalled),
+    remix: await run("remix runs", sweepRemixRuns),
   };
 }
 

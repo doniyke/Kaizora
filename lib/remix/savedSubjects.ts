@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { pictureLimitProblem } from "@/lib/remix/elementLimitRules";
 import { ProjectError, assertUuid } from "@/lib/remix/projects";
 import { lookupRemixRights } from "@/lib/remix/rights";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
@@ -176,8 +177,17 @@ export async function addSubjectToProject(userId: string, projectId: string, sub
   const subject = await ownedSubject(userId, subjectId);
   if (subject.files.length === 0) throw new ProjectError(422, "This saved character or product has no photos.");
 
-  const { count } = await supabaseAdmin.from("remix_references").select("id", { count: "exact", head: true }).eq("project_id", pid);
+  const { data: existing, count } = await supabaseAdmin
+    .from("remix_references")
+    .select("id, role, position, media_type, dna", { count: "exact" })
+    .eq("project_id", pid);
   const start = count ?? 0;
+  // Counted the way the model gets them: a sheet and one photo, not every angle (elementLimitRules.ts).
+  const problem = pictureLimitProblem(
+    existing ?? [],
+    subject.files.map((f, i) => ({ id: `new-${i}`, role: subject.kind, position: start + i, media_type: "image", dna: f.dna ?? null })),
+  );
+  if (problem) throw new ProjectError(422, problem);
   if (start + subject.files.length > MAX_REFERENCES_PER_PROJECT) {
     throw new ProjectError(422, `A project can have at most ${MAX_REFERENCES_PER_PROJECT} references; this would add ${subject.files.length}.`);
   }

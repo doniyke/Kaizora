@@ -24,6 +24,7 @@ import { probeDurationSeconds } from "@/lib/remix/videoFrames";
 import { expectMedia } from "@/lib/remix/fileSniff";
 import { parseAudioDna, parseImageDna, parseVideoDna } from "@/lib/remix/dnaSchema";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
+import { isDuplicateReference, pictureLimitProblem } from "@/lib/remix/elementLimitRules";
 
 const UPLOAD_BUCKET = "remix-references";
 const DECISION_LAYER_BUCKET = "decision-layer-temp";
@@ -408,6 +409,8 @@ export async function addReference(
     role?: unknown;
     voiceConsent?: unknown;
   },
+  /** A character or outfit sheet takes the place of its angle pictures, so it never counts against the picture limit. */
+  options: { sheet?: boolean } = {},
 ) {
   const project = await ownedProject(userId, assertUuid(projectId, "project id"));
   const count = await referenceCount(project.id);
@@ -437,6 +440,18 @@ export async function addReference(
   }
   if (input.role === "voice" && !ref.voice_consent) {
     throw new ProjectError(422, "Confirm you are the speaker, or have their written consent, to use a voice.");
+  }
+
+  // The same file twice, or more pictures than a video can use: refused here, not at generation time.
+  const { data: existing, error: existingError } = await supabaseAdmin
+    .from("remix_references")
+    .select("id, role, position, media_type, dna, source_asset_id, storage_bucket, storage_path")
+    .eq("project_id", project.id);
+  if (existingError) throw new Error(existingError.message);
+  if (isDuplicateReference(existing ?? [], ref)) throw new ProjectError(409, "This file is already in the project.");
+  if (ref.media_type === "image" && !options.sheet) {
+    const problem = pictureLimitProblem(existing ?? [], [{ id: "new", role: String(input.role ?? "other"), position: count, media_type: "image", dna: null }]);
+    if (problem) throw new ProjectError(422, problem);
   }
 
   const [inserted] = await insertReferences(

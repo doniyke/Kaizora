@@ -77,6 +77,7 @@ export const AGENT_LABELS = {
   check: "Check agent",
   delivery: "Delivery agent",
   storefront: "Storefront agent",
+  studio: "Remix Studio agent",
   posting: "Posting agent",
   autopilot: "Autopilot",
 } as const;

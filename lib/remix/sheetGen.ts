@@ -82,7 +82,7 @@ async function makeSheet(
     if (error) throw new Error(`Upload failed: ${error.message}`);
     // The old sheet goes first, so the new one always fits.
     if (o.previous) await deleteReference(userId, projectId, o.previous.id);
-    const reference = await addReference(userId, projectId, { storagePath: path, rightsConfirmed: true, role: o.kind });
+    const reference = await addReference(userId, projectId, { storagePath: path, rightsConfirmed: true, role: o.kind }, { sheet: true });
     const added = (reference as { id?: string } | null)?.id;
     if (!added) throw new Error("The sheet could not be added.");
     id = added;

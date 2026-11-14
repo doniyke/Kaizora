@@ -99,7 +99,7 @@ test("generators run the whole route; empty answers count as the provider's faul
     assert.match(s, /\.\.\.\(run\.fallbackFrom\.length \? \{ fallbackFrom: run\.fallbackFrom \} : \{\}\)/, file);
     assert.match(s, /model: run\.model\.endpoint,/, file);
   }
-  assert.match(read("../lib/remix/worker.ts"), /\.\.\.\(r\.fallbackFrom \? \{ output: \{ fallback_from: r\.fallbackFrom \} \} : \{\}\)/);
+  assert.match(read("../lib/remix/worker.ts"), /output: \{ fal_requests: falRequests, \.\.\.\(r\.fallbackFrom \? \{ fallback_from: r\.fallbackFrom \} : \{\}\) \}/);
   assert.deepEqual(meta.fallbackFromOf({ fallback_from: ["bytedance/seedance-2.5/reference-to-video"] }), ["bytedance/seedance-2.5/reference-to-video"]);
   assert.deepEqual(meta.fallbackFromOf(null), []);
   assert.deepEqual(meta.fallbackFromOf({ fallback_from: "x" }), []);
