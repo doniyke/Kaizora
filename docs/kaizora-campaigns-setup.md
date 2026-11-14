@@ -201,7 +201,10 @@ restarts a stalled release, and follows work the Remix Studio agent is making.
    `campaigns.production` and `campaign_remix_runs`. Until it's run, the pages
    don't offer the agent and nothing else changes. The Remix Studio itself must
    be set up (its worker, `docs/remix-studio-client-handoff.md`), or jobs stay
-   queued.
+   queued. To remove it again: revert the code (that alone switches it off),
+   then, only if it should go for good, run
+   `supabase/rollbacks/20261118_campaign_remix_runs_rollback.sql`. It refuses
+   while an agent-made campaign is still open.
 8. **Social posting (optional). Set the keys below. A platform without keys
    shows "Not switched on yet" and its posts become reminders.
 
