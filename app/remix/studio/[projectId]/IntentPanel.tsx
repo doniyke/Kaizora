@@ -459,8 +459,13 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
           maxLength={2000}
           rows={4}
           placeholder="What should it make? e.g. She walks through a neon street at night holding the product"
-          className="w-full bg-white/[0.05] focus:bg-white/[0.08] rounded-lg text-sm px-3 py-2 resize-none placeholder-gray-500 focus:outline-none"
+          className="w-full bg-white/[0.05] focus:bg-white/[0.08] rounded-lg text-sm px-3 py-2 resize-y placeholder-gray-500 focus:outline-none"
         />
+        {input.instruction.length > 1500 && (
+          <span className={`mt-1 block text-right text-[11px] ${input.instruction.length >= 2000 ? "text-amber-300" : "text-gray-400"}`}>
+            {input.instruction.length.toLocaleString()} / 2,000 · for a longer brief, write it to the agent (up to 8,000)
+          </span>
+        )}
       </label>
       {!input.instruction.trim() && ideas.length > 0 && (
         <div role="group" aria-label="Prompt ideas" className="-mt-2 flex flex-col gap-1">

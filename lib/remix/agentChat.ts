@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { recordPrompt } from "@/lib/remix/promptHistory";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
@@ -8,7 +9,7 @@ import { analyzeWithRetry } from "@/lib/remix/autoAnalysis";
 import { NARRATION_LANGUAGES, NARRATION_VOICES } from "@/lib/remix/narrationRules";
 import { adFormatLabel, detectAdFormats, isAdFormat } from "@/lib/remix/adFormatRules";
 import { CAMPAIGN_MAX_VARIANTS } from "@/lib/remix/blueprintRules";
-import { AUTO_SPEND_DEFAULT } from "@/lib/remix/agentChatRules";
+import { AUTO_SPEND_DEFAULT, MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
 import { randomUUID } from "node:crypto";
 import { createBlueprint } from "@/lib/remix/blueprints";
 import { getVersion } from "@/lib/remix/versions";
@@ -344,8 +345,10 @@ function withTimeLimit<T>(work: Promise<T>, ms: number): Promise<T> {
  */
 export async function agentChatReply(userId: string, projectId: string, raw: unknown) {
   const parsed = agentChatSchema.safeParse(raw ?? {});
-  if (!parsed.success) throw new ProjectError(400, "Write a message (up to 2,000 characters).");
+  if (!parsed.success) throw new ProjectError(400, `Write a message (up to ${MAX_MESSAGE_CHARS.toLocaleString("en-US")} characters).`);
   if (busyUsers.has(userId)) throw new ProjectError(429, "The assistant is still answering. Wait for the reply.");
+  // The creator's prompt goes into their history (best-effort, never in the way).
+  void recordPrompt(userId, projectId, parsed.data.messages.at(-1)?.content, "agent");
   busyUsers.add(userId);
   try {
     let { project, references } = await loadProject(userId, projectId);
