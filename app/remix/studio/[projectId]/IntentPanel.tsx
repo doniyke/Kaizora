@@ -459,8 +459,13 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
           maxLength={2000}
           rows={4}
           placeholder="What should it make? e.g. She walks through a neon street at night holding the product"
-          className="w-full bg-white/[0.05] focus:bg-white/[0.08] rounded-lg text-sm px-3 py-2 resize-none placeholder-gray-500 focus:outline-none"
+          className="w-full bg-white/[0.05] focus:bg-white/[0.08] rounded-lg text-sm px-3 py-2 resize-y placeholder-gray-500 focus:outline-none"
         />
+        {input.instruction.length > 1500 && (
+          <span className={`mt-1 block text-right text-[11px] ${input.instruction.length >= 2000 ? "text-amber-300" : "text-gray-400"}`}>
+            {input.instruction.length.toLocaleString()} / 2,000 · for a longer brief, write it to the agent (up to 8,000)
+          </span>
+        )}
       </label>
       {!input.instruction.trim() && ideas.length > 0 && (
         <div role="group" aria-label="Prompt ideas" className="-mt-2 flex flex-col gap-1">
@@ -783,8 +788,8 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
           aria-describedby="threshold-help"
           className="w-full accent-red-600"
         />
-        <span id="threshold-help" className="sr-only">Kept elements rated below this (by the AI check) are corrected automatically, within your retry limit.</span>
-        <Hint label="About the minimum">Kept elements rated below this (by the AI check) are corrected automatically, within your retry limit.</Hint>
+        <span id="threshold-help" className="sr-only">Kept elements rated below this (by the AI check) are marked weak. Nothing is made again automatically.</span>
+        <Hint label="About the minimum">Kept elements rated below this (by the AI check) are marked weak. Nothing is made again automatically: you see the result and its ratings, then choose whether to pay for another try.</Hint>
       </label>
 
           {visualOutput && (
@@ -920,13 +925,13 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
           {variants && (
             <div className="space-y-1">
               <p className="text-xs text-white">
-                {variants.length} variants · up to <strong>{variants.reduce((n, v) => n + v.estimate.reservedCredits, 0)}</strong> credits in total
+                {variants.length} variants · <strong>{variants.reduce((n, v) => n + v.estimate.reservedCredits, 0)}</strong> credits in total
               </p>
               <ul aria-label="Campaign variants" className="space-y-0.5">
                 {variants.map((v) => (
                   <li key={v.blueprint.id} className="flex justify-between gap-2 text-[10px] text-gray-300">
                     <span className="truncate">{v.value}</span>
-                    <span className="tabular-nums text-gray-400">up to {v.estimate.reservedCredits}</span>
+                    <span className="tabular-nums text-gray-400">{v.estimate.reservedCredits}</span>
                   </li>
                 ))}
               </ul>
@@ -957,7 +962,7 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
             <p role="alert" className="flex gap-1.5 text-[11px] text-red-300 bg-red-500/[0.06] px-2 py-1.5">
               <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
               <span>
-                You have {balance} credits; this needs up to {need}.{" "}
+                You have {balance} credits; this needs {need}.{" "}
                 <a href="/credits" className="underline hover:text-white">Top up</a>, or pick a shorter length.
               </span>
             </p>

@@ -13,7 +13,14 @@ export const AGENT_CHAT_ACTION_KEY = "remix_project_agent_chat";
 /** The model the classic studio's assistant already uses. */
 export const AGENT_CHAT_MODEL = AI_MODELS.lite;
 
-export const MAX_MESSAGE_CHARS = 2000;
+/**
+ * What a creator can type to the agent (Charles 2026-11-14: "the prompt boxes are limited and
+ * large complex prompts don't fit"). The agent reads all of it; the plan it writes stays within
+ * PLAN_INSTRUCTION_MAX, the size every model path is tuned for (Kling stops at 2,500 characters
+ * and the studio adds its own rules to the brief).
+ */
+export const MAX_MESSAGE_CHARS = 8000;
+export const PLAN_INSTRUCTION_MAX = 2000;
 /** The highest auto-spend limit a creator can choose per request. */
 export const AUTO_SPEND_MAX = 1000;
 /** Limits offered in the agent panel; the default is the creator's until they change it. */
@@ -21,7 +28,7 @@ export const AUTO_SPEND_CHOICES = [0, 100, 250, 500, 1000] as const;
 /** Automatic, no setting: the agent runs each request by itself up to this; a bigger one (e.g. a set of 6 ads) waits for a click. */
 export const AUTO_SPEND_DEFAULT = 250;
 export const MAX_HISTORY_MESSAGES = 12;
-export const MAX_HISTORY_CHARS = 12_000;
+export const MAX_HISTORY_CHARS = 24_000;
 /** Images actually attached per message (references, plus the result or its frames). */
 export const MAX_REFERENCE_IMAGES = 6;
 export const RESULT_VIDEO_FRAMES = [0.2, 0.5, 0.8] as const;

@@ -143,7 +143,7 @@ test("tester fixes: low balance before the click, errors stay, picks survive a r
   const s = read("../app/remix/studio/[projectId]/IntentPanel.tsx");
   assert.match(s, /const short = plan !== null && balance !== null && Number\.isFinite\(balance\) && balance < need;/);
   assert.match(s, /disabled=\{starting \|\| busy \|\| short\}/, "Generate is off when the balance can't cover it");
-  assert.match(s, /You have \{balance\} credits; this needs up to \{need\}\./);
+  assert.match(s, /You have \{balance\} credits; this needs \{need\}\./);
   assert.match(s, /setStartError\(err instanceof Error \? err\.message : "Could not start generation\."\);/, "a refusal stays on screen");
   assert.match(s, /saveOutput\(projectId, \{ type: "video", duration: Number\(e\.target\.value\) \}\);/, "the length pick is remembered");
   assert.match(s, /\(seed \? \{\} : readSavedOutput\(projectId\)\)/, "a pre-fill keeps its own output");

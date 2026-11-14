@@ -19,6 +19,7 @@ import { AgentBadge, AgentPipeline } from "./AgentShowcase";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { ENHANCE_CLIENT_LIMIT_MS } from "@/lib/remix/promptEnhanceRules";
 import { showGlobalToast } from "@/lib/globalToast";
+import { PromptHistoryButton } from "./PromptHistory";
 import type { Reference } from "./types";
 
 const TYPE_MS = 22;
@@ -529,6 +530,15 @@ export default function AgentPrompt({
                 <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden />
                 <span className="hidden md:inline whitespace-nowrap tabular-nums">{settingsNow}</span>
               </button>
+            )}
+            {open && (
+              <PromptHistoryButton
+                projectId={projectId}
+                onPick={(prompt) => {
+                  setText(prompt.slice(0, MAX_MESSAGE_CHARS));
+                  setBeforeEnhance(null);
+                }}
+              />
             )}
             {beforeEnhance !== null && !enhancing && open && (
               <button

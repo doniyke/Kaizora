@@ -4,6 +4,8 @@ import { createJob } from "@/lib/remix/jobs";
 import { projectErrorResponse } from "@/lib/remix/projects";
 import { runRemixWorker } from "@/lib/remix/worker";
 import { rememberPlan } from "@/lib/remix/agentMemory";
+import { recordPrompt } from "@/lib/remix/promptHistory";
+import { supabaseAdmin } from "@/lib/supabaseServer";
 
 /**
  * POST /api/remix/projects/[id]/jobs — start generation for an approved blueprint.
@@ -27,6 +29,9 @@ export async function POST(
     const started = job as { id?: string; blueprint_id?: string } | null;
     if (created && started?.id && started.blueprint_id) {
       await rememberPlan({ ownerId: auth.userId, projectId: id, jobId: started.id, planId: started.blueprint_id });
+      // A prompt written in Manual settings goes into the creator's history too.
+      const { data: plan } = await supabaseAdmin.from("remix_blueprints").select("blueprint").eq("id", started.blueprint_id).maybeSingle();
+      await recordPrompt(auth.userId, id, (plan?.blueprint as { instruction?: string } | null)?.instruction, "manual");
     }
 
     // Start right away instead of waiting for the next cron tick.
