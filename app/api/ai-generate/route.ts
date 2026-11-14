@@ -1493,7 +1493,8 @@ Examples:
                 : aspectRatio === "9:16"
                   ? "9:16"
                   : "1:1",
-          expand_prompt: false,
+          // fal's field is enable_prompt_expansion (default true); expand_prompt was never read, so prompts were expanded.
+          enable_prompt_expansion: false,
         },
         logs: false,
       });
