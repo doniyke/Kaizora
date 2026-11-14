@@ -16,12 +16,13 @@ export class RemixApiError extends Error {
 /** Calls a Remix API route as the signed-in user and returns the JSON body. */
 export async function remixFetch<T = Record<string, unknown>>(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   const res = await fetch(path, {
     method: init.method ?? (init.body === undefined ? "GET" : "POST"),
     headers: await authJsonHeaders(),
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    signal: init.signal,
   });
   const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (!res.ok || data?.success === false) {

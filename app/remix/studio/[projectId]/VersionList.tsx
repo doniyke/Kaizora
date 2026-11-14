@@ -106,10 +106,11 @@ export default function VersionList({ projectId, versions, selectedId, onSelect,
 
   return (
     // A slim column on the stage's left edge (wide screens); a strip under it on phones. It scrolls.
+    // It ends above the floating bar, whatever the bar's height (--versions-max, set by the page).
     <nav
       aria-label="Versions"
       data-lenis-prevent
-      className="flex-shrink-0 px-4 pb-3 pt-4 lg:absolute lg:left-3 lg:top-16 lg:max-h-[calc(100%-14rem)] lg:z-10 lg:p-2 lg:w-[92px] lg:rounded-xl lg:bg-[#111113] lg:border lg:border-white/[0.08] lg:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent]"
+      className="flex-shrink-0 px-4 pb-3 pt-4 lg:absolute lg:left-3 lg:top-16 lg:max-h-[var(--versions-max,calc(100%-14rem))] lg:z-10 lg:p-2 lg:w-[92px] lg:rounded-xl lg:bg-[#111113] lg:border lg:border-white/[0.08] lg:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent]"
     >
       <div className="mb-2 flex lg:flex-col items-center lg:items-start justify-between gap-1">
         {/* The score is how closely the result keeps your elements & characters (checked automatically). */}

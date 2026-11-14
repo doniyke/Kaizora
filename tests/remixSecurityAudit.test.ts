@@ -103,7 +103,7 @@ test("studio images have alt text and status changes are announced", () => {
     const src = read(`${dir}/${name}`);
     for (const img of src.match(/<img\b[^>]*>/g) || []) assert.match(img, /\balt=/, `${name}: ${img}`);
   }
-  assert.match(read(`${dir}/ReferenceStack.tsx`), /<div role="status" aria-live="polite">\n\s*<DnaStatusText/);
+  assert.match(read(`${dir}/ReferenceStack.tsx`), /<div role="status" aria-live="polite">\r?\n\s*<DnaStatusText/);
   assert.match(read(`${dir}/GeneratingCard.tsx`), /role="status" aria-live="polite"/, "the waiting screen announces each step");
   assert.match(read(`${dir}/CanvasView.tsx`), /role="alert"/);
 });

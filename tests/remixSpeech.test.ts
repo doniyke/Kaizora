@@ -41,7 +41,7 @@ test("the video is told the exact words, or to keep any speech to real words", (
   assert.match(p, /The person says exactly these words, clearly and naturally, once, with lips in sync: "Honestly, best coffee I've had\."\. After the last word, no more talking\./);
   const without = bp.buildBlueprint(bp.blueprintInputSchema.parse({ keep: ["face"], instruction: "walks", output: { type: "video" } }), [person]);
   assert.match(pb.buildRemixPrompt(without.blueprint, [person], null, "video"), /never mumbled or invented words/);
-  assert.match(without.blueprint.limitations.join(" "), /Speech is listened to and garbled words get a fresh take/);
+  assert.match(without.blueprint.limitations.join(" "), /Speech is listened to and garbled words are shown in the rating/);
 });
 
 test("the agent writes the words for a talking video, sized to its length", () => {

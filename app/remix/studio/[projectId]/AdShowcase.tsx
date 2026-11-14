@@ -159,7 +159,10 @@ export default function AdShowcase({ active, onPick }: { active: boolean; onPick
 /** Quick shortcuts under the box (one per ad type, with its picture); a tap writes the request. */
 export function AdChips({ onPick, compact = false }: { onPick: (text: string) => void; compact?: boolean }) {
   // Pointing at a chip shows what that ad type looks like (Charles 2026-11-09, from his reference).
+  // Only when the pointer really moved onto it: the chips also appear under a resting pointer
+  // (the bar opens where it was clicked), and the preview must not pop up over the text then.
   const [peek, setPeek] = useState<AdFormat | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   return (
     <div className={`${compact ? "mt-2" : "mt-4"} flex flex-col items-center gap-2.5`}>
       <div role="group" aria-label="Ad shortcuts" className="flex flex-wrap justify-center gap-2">
@@ -167,9 +170,18 @@ export function AdChips({ onPick, compact = false }: { onPick: (text: string) =>
           <div
             key={format}
             className="relative"
-            onMouseEnter={() => setPeek(format)}
-            onMouseLeave={() => setPeek((p) => (p === format ? null : p))}
-            onFocus={() => setPeek(format)}
+            onPointerMove={(e) => {
+              const was = pointer.current;
+              pointer.current = { x: e.clientX, y: e.clientY };
+              if (e.pointerType === "mouse" && was && (was.x !== e.clientX || was.y !== e.clientY)) setPeek(format);
+            }}
+            onMouseLeave={() => {
+              pointer.current = null;
+              setPeek((p) => (p === format ? null : p));
+            }}
+            onFocus={(e) => {
+              if ((e.target as Element).matches(":focus-visible")) setPeek(format);
+            }}
             onBlur={() => setPeek((p) => (p === format ? null : p))}
           >
             <button

@@ -368,6 +368,21 @@ export async function renameProject(userId: string, projectId: string, rawTitle:
   return data;
 }
 
+/**
+ * The project and its elements only, read at the same time (no preview links, no job):
+ * what Enhance needs, in one round trip instead of several (Charles 2026-11-13:
+ * "Prompt Enhance should only take a few seconds").
+ */
+export async function loadProjectElements(userId: string, projectId: string) {
+  const id = assertUuid(projectId, "project id");
+  const [project, refs] = await Promise.all([
+    ownedProject(userId, id),
+    supabaseAdmin.from("remix_references").select("*").eq("project_id", id).order("position", { ascending: true }),
+  ]);
+  if (refs.error) throw new Error(refs.error.message);
+  return { project, references: refs.data ?? [] };
+}
+
 export async function loadProject(userId: string, projectId: string) {
   const project = await ownedProject(userId, assertUuid(projectId, "project id"));
   const { data: refs, error } = await supabaseAdmin

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2 } from "lucide-react";
+import { ArrowUp, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal } from "lucide-react";
 import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import AdShowcase, { AdChips } from "./AdShowcase";
 import { adShortcutText } from "@/lib/remix/adFormatRules";
 import { AgentBadge, AgentPipeline } from "./AgentShowcase";
 import { remixFetch } from "@/lib/remix/clientApi";
+import { ENHANCE_CLIENT_LIMIT_MS } from "@/lib/remix/promptEnhanceRules";
 import { showGlobalToast } from "@/lib/globalToast";
 import type { Reference } from "./types";
 
@@ -24,6 +25,11 @@ const TYPE_MS = 22;
 const HOLD_MS = 2600;
 const FALLBACK = ["a 10-second vertical ad of her holding the product", "make the motion smoother and add captions"];
 const SHOWN_ELEMENTS = 6;
+/** With a result on the stage and the bar at rest: fewer thumbnails, one line of text. */
+const SHOWN_ELEMENTS_AT_REST = 3;
+const BOX_MAX_HOME = 220;
+const BOX_MAX_OPEN = 144;
+const BOX_MAX_REST = 36;
 
 /**
  * Ideas from the creator's own files, typed into the empty box one after
@@ -194,30 +200,89 @@ export default function AgentPrompt({
   const [enhancing, setEnhancing] = useState(false);
   // The box grows with what is in it, also when the agent writes there (Enhance), up to a few lines (then it scrolls).
   const box = useRef<HTMLTextAreaElement>(null);
+  // With a result on the stage the bar rests as ONE quiet row (elements, the text, Generate): the
+  // result keeps the screen. Its settings and the ad shortcuts show while the bar is in use (a click
+  // or a key inside it) and fold away on a click outside, Esc, or Generate. Nothing is removed.
+  // (2026-11-14: "everything is visible so the screen looks cluttered".)
+  const root = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(false);
+  const open = !hasResult || active;
+  // Really inside the bar on the page (a dialog opened from it is drawn elsewhere and does not count).
+  const inBar = (target: EventTarget | null) => target instanceof Node && Boolean(root.current?.contains(target));
+  // The bar changes height when it opens or folds, and the canvas follows it. That only ever
+  // happens on a finished click or a key, never between press and release: a button that moved
+  // from under the pointer mid-click would lose its click, and a press on the text would become
+  // a selection.
+  const pressing = useRef(false);
+  useEffect(() => {
+    if (!hasResult) return;
+    const pressed = () => {
+      pressing.current = true;
+    };
+    const released = () => {
+      pressing.current = false;
+    };
+    const away = (e: Event) => {
+      pressing.current = false;
+      // By the path the click took, not by where its target is now: a button the click itself
+      // took off the bar (the settings chip, Undo) was still a click inside it.
+      const bar = root.current;
+      if (bar && !e.composedPath().includes(bar)) setActive(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      // An open menu closes first (ChipMenu); the next Esc folds the bar.
+      if (e.key !== "Escape" || root.current?.querySelector('[role="listbox"]')) return;
+      setActive(false);
+      const focused = document.activeElement as HTMLElement | null;
+      if (focused && root.current?.contains(focused)) focused.blur();
+    };
+    document.addEventListener("pointerdown", pressed, true);
+    document.addEventListener("pointerup", released, true);
+    // A click outside folds it; so does a touch that turned into a scroll (no click follows).
+    document.addEventListener("click", away, true);
+    document.addEventListener("pointercancel", away, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", pressed, true);
+      document.removeEventListener("pointerup", released, true);
+      document.removeEventListener("click", away, true);
+      document.removeEventListener("pointercancel", away, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [hasResult]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    const cap = !hasResult ? BOX_MAX_HOME : active ? BOX_MAX_OPEN : BOX_MAX_REST;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
-  }, [text]);
+    el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
+    if (!open) el.scrollTop = 0;
+  }, [text, hasResult, active, open]);
   const [beforeEnhance, setBeforeEnhance] = useState<string | null>(null);
   async function enhance() {
     if (enhancing) return;
     setEnhancing(true);
+    // Never left on "Writing…" (Charles 2026-11-13: "It got stuck as well"): the button gives up by itself.
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(), ENHANCE_CLIENT_LIMIT_MS);
     try {
       const res = await remixFetch<{ kind: string; prompt: string; learnedFrom: number }>(`/api/remix/projects/${projectId}/agent/enhance`, {
         body: { text, output: { type: prefs.type, aspectRatio: prefs.aspectRatio, duration: prefs.duration } },
+        signal: limit.signal,
       });
       setBeforeEnhance(text);
       setText(res.prompt);
+      // The brief is there to be read and edited: the bar opens for it.
+      setActive(true);
       window.dispatchEvent(new Event("credits-updated"));
       showGlobalToast(
         "success",
         `Written as ${res.kind ? `a ${res.kind}` : "a full brief"}${res.learnedFrom ? `, using what worked in ${res.learnedFrom} of your past pieces` : ""}. Edit anything, then Generate.`,
       );
     } catch (err) {
-      showGlobalToast("error", err instanceof Error ? err.message : "The prompt could not be written.");
+      showGlobalToast("error", limit.signal.aborted ? "That took too long. Try Enhance again." : err instanceof Error ? err.message : "The prompt could not be written.");
     } finally {
+      clearTimeout(timer);
       setEnhancing(false);
     }
   }
@@ -283,6 +348,8 @@ export default function AgentPrompt({
     if (!value) return;
     window.dispatchEvent(new CustomEvent(AGENT_ASK_EVENT, { detail: value }));
     setText("");
+    // The agent is working: the bar folds, the stage is the result's.
+    setActive(false);
   };
   const addElements = () => window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
   // Take an element out of this ad, right from the text box (Charles 2026-11-12).
@@ -305,10 +372,18 @@ export default function AgentPrompt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
   const openSheet = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: id }));
-  const shown = references.slice(0, SHOWN_ELEMENTS);
+  const shown = references.slice(0, open ? SHOWN_ELEMENTS : SHOWN_ELEMENTS_AT_REST);
   const more = references.length - shown.length;
   const nameOf = (r: Reference) => (r.dna as { name?: string } | null)?.name || r.role;
   const showLength = prefs.type !== "image";
+  // What is set, in a few words, on the bar at rest: the quality and its price always (it is paid), then anything fixed by hand.
+  const tierPrice = prices?.[quality];
+  const settingsNow = [
+    `${QUALITY_INFO[quality].label}${tierPrice ? ` ${tierPrice.video10s > 0 ? perSecond(tierPrice.video10s) : "free now"}` : ""}`,
+    prefs.type === "video" ? "Video" : prefs.type === "image" ? "Image" : null,
+    prefs.aspectRatio ?? null,
+    showLength && prefs.duration ? `${prefs.duration} s` : null,
+  ].filter(Boolean).join(" · ");
 
   // Type first: Auto lets the agent choose; Video or Image fixes it. Above the box on a new project, in the settings row after.
   const typeTabs = (
@@ -335,7 +410,23 @@ export default function AgentPrompt({
   );
 
   return (
-    <section aria-label="Create" className={`relative mx-auto w-full ${hasResult ? "max-w-[920px]" : "max-w-4xl"}`}>
+    <section
+      ref={root}
+      aria-label="Create"
+      data-bar={hasResult ? (open ? "open" : "rest") : "home"}
+      // A click anywhere in the bar opens it (with the click, once its button has taken it).
+      // Tabbing in opens it; tabbing out folds it. A press alone changes nothing (see `pressing`).
+      onClickCapture={(e) => {
+        if (inBar(e.target)) setActive(true);
+      }}
+      onFocus={(e) => {
+        if (!pressing.current && inBar(e.target) && (e.target as Element).matches(":focus-visible")) setActive(true);
+      }}
+      onBlur={(e) => {
+        if (!pressing.current && e.relatedTarget && !inBar(e.relatedTarget)) setActive(false);
+      }}
+      className={`relative mx-auto w-full flex-shrink-0 ${hasResult ? "max-w-[920px]" : "max-w-4xl"}`}
+    >
       {/* An empty project asks one plain question; the agent does the rest. */}
       {!hasResult && (
         <>
@@ -353,7 +444,7 @@ export default function AgentPrompt({
           hasResult ? "shadow-[0_8px_30px_rgba(0,0,0,0.35)]" : ""
         }`}
       >
-        <div className="flex items-start gap-2 px-3 pt-3">
+        <div className={`flex items-start gap-2 px-3 pt-3 ${open ? "" : "pb-3"}`}>
           <div className="flex flex-shrink-0 items-center gap-1.5 pt-0.5">
             <button
               type="button"
@@ -403,7 +494,10 @@ export default function AgentPrompt({
           <textarea
             ref={box}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setActive(true);
+            }}
             data-lenis-prevent
             onKeyDown={(e) => {
               if (e.key === "Tab" && !text && idea) {
@@ -420,10 +514,23 @@ export default function AgentPrompt({
             rows={1}
             placeholder={dictation.listening ? "Listening… speak to the agent" : idea ? `${idea}  ⇥` : "Tell the agent what you want, or tap the mic and say it…"}
             aria-label="Tell the Kaizora Agent what to make"
-            className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px]" : "min-h-[72px]"}`}
+            className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px] lg:max-h-[var(--box-max,none)]" : "min-h-[72px]"} ${open ? "" : "overflow-hidden whitespace-nowrap text-ellipsis"}`}
           />
           <div className="flex flex-shrink-0 items-center gap-2 self-start">
-            {beforeEnhance !== null && !enhancing && (
+            {/* At rest: what is set (quality and its price first), one tap opens the settings. */}
+            {!open && (
+              <button
+                type="button"
+                onClick={() => setActive(true)}
+                aria-label={`Settings: ${settingsNow}`}
+                title="Type, shape, length and quality"
+                className="flex items-center gap-1.5 h-9 px-2 rounded-lg text-[12px] text-gray-400 hover:text-white transition-colors duration-200"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden />
+                <span className="hidden md:inline whitespace-nowrap tabular-nums">{settingsNow}</span>
+              </button>
+            )}
+            {beforeEnhance !== null && !enhancing && open && (
               <button
                 type="button"
                 onClick={() => { setText(beforeEnhance); setBeforeEnhance(null); }}
@@ -443,9 +550,9 @@ export default function AgentPrompt({
               className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/10 text-[13px] text-gray-200 hover:text-white hover:border-white/25 disabled:opacity-60 transition-colors duration-200"
             >
               {enhancing ? <Dots /> : <Sparkles className="w-4 h-4" aria-hidden />}
-              <span className="hidden sm:inline">{enhancing ? "Writing…" : "Enhance"}</span>
+              {open && <span className="hidden sm:inline">{enhancing ? "Writing…" : "Enhance"}</span>}
             </button>
-            {dictation.supported && (
+            {dictation.supported && (open || dictation.listening) && (
               <button
                 type="button"
                 onClick={() => {
@@ -476,7 +583,7 @@ export default function AgentPrompt({
         </div>
 
         {/* Visible settings: each starts on Auto (the agent picks); anything set here wins. */}
-        <div className="flex flex-wrap items-center gap-2 px-3 pb-3 pt-2">
+        {open && <div className={`flex flex-wrap items-center gap-2 px-3 pb-3 pt-2 ${hasResult ? "kz-rise" : ""}`}>
           {hasResult && typeTabs}
           <ChipMenu
             label="Shape"
@@ -512,7 +619,7 @@ export default function AgentPrompt({
             />
           )}
           <QualitySwitch value={quality} onChange={onQuality} prices={prices} />
-        </div>
+        </div>}
       </div>
 
       {dictation.problem && (
@@ -520,7 +627,7 @@ export default function AgentPrompt({
       )}
 
       {/* Also under a result: one tap turns what is open into that ad type (Charles 2026-11-12). */}
-      <AdChips onPick={pickAd} compact={hasResult} />
+      {open && <AdChips onPick={pickAd} compact={hasResult} />}
 
       {!hasResult && (
         <div className="mt-10 space-y-10">

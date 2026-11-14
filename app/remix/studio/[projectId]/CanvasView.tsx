@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, PencilLine, Columns2, SplitSquareHorizontal, Square, Check, AlertTriangle, CircleDashed, Save, Music, FileJson } from "lucide-react";
+import { Download, PencilLine, Columns2, SplitSquareHorizontal, Square, Check, AlertTriangle, CircleDashed, Save, Music, FileJson, ChevronDown } from "lucide-react";
 import { friendlyFailure } from "@/lib/remix/friendlyFailure";
 import Dots from "./Dots";
 import { showGlobalToast } from "@/lib/globalToast";
@@ -53,8 +53,10 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
   // The open tool under the result; the free, automatic ones open first.
   // Tools open on a click, so the result keeps the stage (their previews are still made automatically).
   const [tool, setTool] = useState<string | null>(null);
-  // The per-element ratings fold away when everything passed: the result stays the hero.
+  // The per-element ratings are folded: the score and the weakest part say it in one line, a tap
+  // on the score lists them all. The result stays the hero (2026-11-14: less on screen at once).
   const [showChecks, setShowChecks] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   const running = job && !["done", "failed", "cancelled"].includes(job.status);
 
@@ -164,8 +166,10 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
         : ["Make all shapes", "Upscale to 4K"]),
   ];
   const weakest = weakestElement(detail.version.validation);
-  const anyWeak = Object.values(detail.version.validation || {}).some((r) => (r as { verdict?: string }).verdict === "weak");
-  const checksOpen = showChecks || anyWeak;
+  const hasRatings = Object.keys(detail.version.validation || {}).length > 0;
+  const checksOpen = showChecks && hasRatings;
+  // A name saved from a full brief began with its "FORMAT:" label: shown without it.
+  const versionName = (detail.version.label || autoVersionLabel(detail.refineInput?.instruction) || "").replace(/^FORMAT:\s*/i, "").trim() || "Name this version";
 
   function saveBlob(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob);
@@ -335,8 +339,9 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
       )}
 
       {/* Label + checks */}
-      <div className="shrink-0 lg:max-h-[38%] overflow-y-auto bg-[#111114] px-5 py-3 space-y-2.5" data-lenis-prevent>
-        <div className="flex items-center gap-2">
+      <div className="shrink-0 lg:max-h-[38%] overflow-y-auto bg-[#111114] px-5 py-2.5 space-y-2" data-lenis-prevent>
+        {/* One line: the version's name, its score with the weakest part, what it cost. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {editingLabel ? (
             <form
               onSubmit={async (e) => {
@@ -363,29 +368,25 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
                 setLabelDraft(detail.version.label ?? "");
                 setEditingLabel(true);
               }}
-              className="text-base font-semibold text-white hover:text-gray-200 text-left line-clamp-2 break-words"
+              title="Rename this version"
+              className="min-w-0 flex-1 basis-40 truncate text-left text-sm font-medium text-white hover:text-gray-200"
             >
-              {detail.version.label || autoVersionLabel(detail.refineInput?.instruction) || "Name this version"}
+              {versionName}
             </button>
           )}
-          {job?.status === "done" && job.charged_credits > 0 && (
-            <span className="ml-auto text-[10px] text-gray-400">
-              {job.charged_credits} credits{job.auto_retries_used > 0 ? ` · ${job.auto_retries_used} automatic retr${job.auto_retries_used === 1 ? "y" : "ies"}` : ""}
-            </span>
-          )}
-        </div>
-
-        {detail.generation?.note && <p className="text-[11px] text-amber-200">{detail.generation.note}</p>}
         {fidelity !== null && (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-200">
+          <p className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-300">
             <button
               type="button"
               aria-expanded={checksOpen}
+              disabled={!hasRatings}
               onClick={() => setShowChecks((v) => !v)}
-              className="flex items-center gap-2 text-gray-200 hover:text-white transition-colors"
+              title={checksOpen ? "Hide the ratings" : "Show every rating"}
+              className="flex items-center gap-1.5 text-gray-300 enabled:hover:text-white transition-colors"
             >
-              <span className={`text-2xl font-semibold tabular-nums ${fidelity >= 90 ? "text-emerald-300" : fidelity >= 80 ? "text-amber-200" : "text-gray-200"}`}>{fidelity}</span>
+              <span className={`text-lg font-semibold tabular-nums ${fidelity >= 90 ? "text-emerald-300" : fidelity >= 80 ? "text-amber-200" : "text-gray-200"}`}>{fidelity}</span>
               Fidelity <span className="sr-only">{fidelity}</span>
+              {hasRatings && <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${checksOpen ? "rotate-180" : ""}`} aria-hidden />}
             </button>
             {weakest && (weakest.weak || (fidelity != null && fidelity - weakest.score >= 5)) && (
               <span className={weakest.weak ? "text-yellow-300" : "text-gray-200"}>
@@ -396,12 +397,20 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
             {" "}
             <Hint label="About these ratings">
               The overall number is the average of AI ratings, not a measurement. Ratings come from an AI {isAudio ? "listening" : "visual"} check
-              (0–100). Below your minimum counts as weak; kept elements that come out weak are retried automatically; small motion softness is
-              shown, a clear glitch gets a fresh take.
+              (0–100). Below your minimum counts as weak. Nothing is made again automatically: you see the result and its ratings, and
+              choose whether to pay for another try.
             </Hint>
           </p>
         )}
-        {checksOpen && Object.keys(detail.version.validation || {}).length > 0 && (
+          {job?.status === "done" && job.charged_credits > 0 && (
+            <span className="shrink-0 text-[11px] tabular-nums text-gray-400">
+              {job.charged_credits} credits{job.auto_retries_used > 0 ? ` · ${job.auto_retries_used} automatic retr${job.auto_retries_used === 1 ? "y" : "ies"}` : ""}
+            </span>
+          )}
+        </div>
+
+        {detail.generation?.note && <p className="text-[11px] text-amber-200">{detail.generation.note}</p>}
+        {checksOpen && (
           <ul aria-label="What you asked to keep" className="flex flex-wrap gap-1.5">
             {Object.entries(detail.version.validation).map(([element, r]) => (
               <li
@@ -424,23 +433,30 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
           </ul>
         )}
         {/* The agent finishes the work: one tap asks it; it plans, prices and runs it. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <div role="group" aria-label="Ask the agent" className="flex flex-wrap gap-1.5">
           {suggestions.map((q) => (
             <button
               key={q}
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent(AGENT_ASK_EVENT, { detail: q }))}
-              className="h-8 px-3 rounded-lg border border-white/10 hover:border-white/20 hover:bg-white/[0.04] text-[12px] text-gray-200 hover:text-white transition-colors duration-200"
+              className="h-7 px-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] text-[12px] text-gray-300 hover:text-white transition-colors duration-200"
             >
               {q}
             </button>
           ))}
         </div>
-        <details className="group">
-          <summary className="cursor-pointer list-none w-fit text-[11px] text-gray-400 hover:text-white transition-colors duration-200">
-            Advanced tools <span className="inline-block group-open:rotate-45 transition-transform duration-200" aria-hidden>+</span>
-          </summary>
-          <div className="pt-2 space-y-2">
+          <button
+            type="button"
+            aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen((v) => !v)}
+            className="ml-auto text-[11px] text-gray-400 hover:text-white transition-colors duration-200"
+          >
+            Advanced tools <span className={`inline-block transition-transform duration-200 ${toolsOpen ? "rotate-45" : ""}`} aria-hidden>+</span>
+          </button>
+        </div>
+        {toolsOpen && (
+          <div className="space-y-2">
         <button type="button" onClick={onMakeChanges} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs text-gray-200 bg-white/[0.04] hover:bg-white/[0.08] hover:text-white transition-colors duration-200">
           <PencilLine className="w-3.5 h-3.5" aria-hidden /> Edit the settings by hand
         </button>
@@ -509,7 +525,7 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
           </div>
         )}
           </div>
-        </details>
+        )}
         {saveNote?.versionId === detail.version.id && (
           <div role="status" className={`text-[10px] px-2 py-1.5  ${saveNote.listable ? "text-emerald-300" : "text-yellow-300"}`}>
             {saveNote.listable
