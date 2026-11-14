@@ -4,7 +4,8 @@
 const MAX_LABEL = 48;
 
 export function autoVersionLabel(instruction: string | null | undefined): string | null {
-  const text = (instruction ?? "").replace(/\s+/g, " ").trim();
+  // A full brief (Enhance) opens with its "FORMAT:" label: the name starts after it.
+  const text = (instruction ?? "").replace(/\s+/g, " ").trim().replace(/^FORMAT:\s*/i, "");
   if (!text) return null;
   // The first sentence, cut at a word boundary.
   const first = text.split(/(?<=[.!?])\s/)[0].replace(/[.!?,;:]+$/, "");

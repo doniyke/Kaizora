@@ -98,6 +98,19 @@ function RemixCanvasPage() {
   const [job, setJob] = useState<Job | null>(null);
   // Nothing made and nothing running: the prompt sits in the middle of the stage.
   const emptyStage = versions.length === 0 && !(job && !["done", "failed", "cancelled"].includes(job.status));
+  // The floating bar (prompt + the agent's thread) is measured, and the canvas and the versions
+  // column end above it: whatever its height, nothing sits behind it (Charles 2026-11-13:
+  // "See how things are stacking in the canvas").
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  const [dockRoom, setDockRoom] = useState(DOCK_ROOM_DEFAULT);
+  useEffect(() => {
+    if (!dock || emptyStage) return;
+    const measure = () => setDockRoom(Math.ceil(dock.getBoundingClientRect().height) + DOCK_GAP);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(dock);
+    return () => watch.disconnect();
+  }, [dock, emptyStage]);
   const [seed, setSeed] = useState<{ input: Partial<BlueprintInput>; parentVersionId: string | null; key: number } | null>(null);
   // A pre-fill (Make changes, Decision Layer) opens the panel, where Manual settings live.
   const prefill = (next: { input: Partial<BlueprintInput>; parentVersionId: string | null; key: number }) => {
@@ -588,11 +601,16 @@ function RemixCanvasPage() {
           </details>
         </aside>
 
-        <section aria-label="Canvas" className="order-first lg:order-none relative lg:min-h-0 lg:overflow-hidden flex flex-col">
-          {/* Room under the floating bar, and beside the versions column, so nothing hides behind them. */}
-          {/* A click on the canvas folds the agent's thread away, so the result is never stuck behind it. */}
+        <section
+          aria-label="Canvas"
+          className="order-first lg:order-none relative lg:min-h-0 lg:overflow-hidden flex flex-col"
+          style={{ "--dock-room": `${dockRoom}px`, "--versions-max": `calc(100% - ${dockRoom}px - 4.5rem)` } as React.CSSProperties}
+        >
+          {/* The canvas ends where the floating bar starts (its measured height), and leaves room beside the versions column: nothing hides behind them. */}
+          {/* A click on the canvas folds the agent's thread away, so the result gets the whole stage back. */}
           <div
-            className={`lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pb-40 ${versions.length ? "lg:pl-24" : ""}`}
+            data-canvas-scroll
+            className={`lg:flex-1 lg:min-h-0 lg:overflow-y-auto ${emptyStage ? "" : "lg:mb-[var(--dock-room)] lg:transition-[margin] lg:duration-200 lg:ease-out motion-reduce:transition-none"} ${versions.length ? "lg:pl-24" : ""}`}
             data-lenis-prevent
             onPointerDown={() => window.dispatchEvent(new Event(AGENT_HIDE_EVENT))}
           >
@@ -636,6 +654,8 @@ function RemixCanvasPage() {
           {/* The front door: elements, what to make, and the quality — the agent does the work. */}
           {/* The prompt bar floats over the stage (wide screens); stacked under it on phones. */}
           <div
+            ref={setDock}
+            data-dock
             className={`px-3 pt-3 pb-2 lg:absolute lg:inset-x-0 lg:z-20 ${
               emptyStage
                 ? "lg:inset-y-0 lg:overflow-y-auto lg:px-6 lg:pt-[7vh] lg:pb-10"
@@ -695,6 +715,11 @@ function RemixCanvasPage() {
     </main>
   );
 }
+
+/** The floating bar sits this far above the stage's bottom edge (lg:bottom-4), plus a hairline. */
+const DOCK_GAP = 20;
+/** Room for the bar before it is measured (the compact bar). */
+const DOCK_ROOM_DEFAULT = 160;
 
 /** Every version in the branch tree as a flat list, newest first (compare targets). */
 function flattenVersions(nodes: VersionNode[]): Array<{ id: string; number: number; label: string | null; preview_url: string | null; media_type?: string }> {
