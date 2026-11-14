@@ -575,8 +575,8 @@ async function editVideo(
         ? {
             prompt: wanEditPrompt(plan),
             video_url: videoUrl,
-            // The one picture: the character already dressed for the clip when that was made.
-            ...(plan.elements[0] ? { reference_image_url: plan.elements[0] } : {}),
+            // The one picture: the lead person's photo (already dressed for the clip when that was made), never their sheet.
+            ...(plan.leadImage ? { reference_image_url: plan.leadImage } : {}),
             resolution: "720p",
             audio_setting: "origin",
           }

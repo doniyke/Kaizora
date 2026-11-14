@@ -42,8 +42,10 @@ export type EditModel = "wan" | "kling";
  * Wan 2.7 takes one picture and clips up to 10 s; anything more stays on Kling (at 720p on Budget).
  * Kling is the backup when Wan fails (a failed request isn't billed).
  */
-export function editModelsFor(quality: string | null | undefined, plan: Pick<EditPlan, "seconds" | "elements" | "imageUrls">): EditModel[] {
-  const wanFits = plan.seconds <= WAN_EDIT_MAX_SECONDS && plan.elements.length <= 1 && plan.imageUrls.length === 0;
+export function editModelsFor(quality: string | null | undefined, plan: Pick<EditPlan, "seconds" | "elements" | "imageUrls" | "subjects">): EditModel[] {
+  // One person (or product) fits Wan's one picture, even with a sheet and several photos of them
+  // (live test 2026-11-14: a character with a sheet went to Kling on Budget, billed like Standard).
+  const wanFits = plan.seconds <= WAN_EDIT_MAX_SECONDS && (plan.subjects ?? plan.elements.length) <= 1 && plan.imageUrls.length === 0;
   return quality === "budget" && wanFits ? ["wan", "kling"] : ["kling"];
 }
 
@@ -58,7 +60,15 @@ export function wanEditCostUsd(seconds: number): number {
   return Math.round(seconds * WAN_EDIT_USD_PER_SECOND * 10000) / 10000;
 }
 
-type Ref = { role: string; media: string; position: number; url: string; durationSeconds?: number | null };
+type Ref = { role: string; media: string; position: number; url: string; durationSeconds?: number | null; dna?: unknown };
+
+const dnaOf = (r: Ref) => (r.dna && typeof r.dna === "object" ? (r.dna as { name?: unknown; sheet?: unknown }) : {});
+const isSheetRef = (r: Ref) => dnaOf(r).sheet === true;
+/** One person or product, however many pictures of it there are (its sheet and its photos share a name). */
+const subjectKey = (r: Ref) => {
+  const name = typeof dnaOf(r).name === "string" ? (dnaOf(r).name as string).trim().toLowerCase() : "";
+  return name ? `${r.role}:${name}` : r.url;
+};
 
 /** Roles whose photo becomes an element (a character or object put INTO the video). */
 const ELEMENT_ROLES = new Set(["character", "product", "clothing", "other"]);
@@ -137,6 +147,10 @@ export type EditPlan = {
   elements: string[];
   /** Which of those elements are people (they also get a face close-up). */
   people: string[];
+  /** How many different people or products those elements are (a sheet and photos of one person are one). */
+  subjects?: number;
+  /** The one picture for a model that takes one (Wan): the lead subject's photo, never its sheet. */
+  leadImage?: string | null;
   /** Only the person changes: people are sent as their face alone, so the clip's clothes stay. */
   faceOnly?: boolean;
   /** Style or place photos, as plain references. */
@@ -280,10 +294,13 @@ export function buildEditPlan(
     .filter(Boolean)
     .join(" ");
   const sourceSeconds = Math.min(source.durationSeconds ?? input.output.duration, EDIT_MAX_SECONDS);
+  const leadRef = elementRefs.find((r) => !isSheetRef(r)) ?? elementRefs[0] ?? null;
   return {
     prompt,
     elements: elementRefs.map((r) => r.url),
     people: elementRefs.filter((r) => r.role === "character").map((r) => r.url),
+    subjects: new Set(elementRefs.map(subjectKey)).size,
+    leadImage: leadRef?.url ?? null,
     faceOnly,
     imageUrls: imageRefs.map((r) => r.url),
     seconds: Math.max(EDIT_MIN_SECONDS, Math.min(sourceSeconds, input.output.duration || sourceSeconds)),
