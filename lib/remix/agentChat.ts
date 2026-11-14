@@ -1,4 +1,6 @@
 import sharp from "sharp";
+import { learnFromCorrection } from "@/lib/remix/creatorStyle";
+import { isCorrection } from "@/lib/remix/creatorStyleRules";
 import { recordPrompt } from "@/lib/remix/promptHistory";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
@@ -349,6 +351,9 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
   if (busyUsers.has(userId)) throw new ProjectError(429, "The assistant is still answering. Wait for the reply.");
   // The creator's prompt goes into their history (best-effort, never in the way).
   void recordPrompt(userId, projectId, parsed.data.messages.at(-1)?.content, "agent");
+  // A change asked of a selected result teaches the agent what they meant (in the background).
+  const said = parsed.data.messages.at(-1)?.content ?? "";
+  if (isCorrection(said, parsed.data.versionId)) void learnFromCorrection(userId, parsed.data.versionId!, said);
   busyUsers.add(userId);
   try {
     let { project, references } = await loadProject(userId, projectId);

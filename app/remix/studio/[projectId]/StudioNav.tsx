@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Home, FolderOpen, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
+import { Home, FolderOpen, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Sparkles } from "lucide-react";
+import AgentStylePanel from "./AgentStylePanel";
 
 const COLLAPSED_KEY = "kaizora_studio_nav_collapsed";
 
@@ -33,6 +34,8 @@ export default function StudioNav({
       return false;
     }
   });
+  // What the agent has learned about the creator: theirs to see and clear (AgentStylePanel.tsx).
+  const [styleOpen, setStyleOpen] = useState(false);
   const toggle = () => {
     setCollapsed((c) => {
       try {
@@ -52,6 +55,7 @@ export default function StudioNav({
     ],
     [
       { label: "Manual settings", icon: SlidersHorizontal, active: panelOpen, onClick: onAdvanced },
+      { label: "What the agent knows", icon: Sparkles, active: styleOpen, onClick: () => setStyleOpen(true) },
     ],
   ];
 
@@ -120,6 +124,7 @@ export default function StudioNav({
         ))}
       </div>
 
+      {styleOpen && <AgentStylePanel onClose={() => setStyleOpen(false)} />}
     </nav>
   );
 }

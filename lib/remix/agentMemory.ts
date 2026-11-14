@@ -5,6 +5,7 @@
 
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { MEMORY_ROWS, formatMemory, memoryOfPlan, type MemoryRow } from "@/lib/remix/agentMemoryRules";
+import { learnFromKept, styleForAgent } from "@/lib/remix/creatorStyle";
 
 const TABLE = "remix_agent_memory";
 
@@ -63,18 +64,24 @@ export async function rememberKept(versionId: string) {
   } catch {
     // Memory is optional.
   }
+  // A kept result also teaches the agent the creator's taste (in the background).
+  void learnFromKept(versionId);
 }
 
 /** The creator's recent agent work, as short lines for the agent ("" when there is none). */
 export async function recentMemory(ownerId: string, limit = MEMORY_ROWS): Promise<string> {
   try {
-    const { data } = await supabaseAdmin
-      .from(TABLE)
-      .select("request, settings, outcome, fidelity, model, kept, created_at, note")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: false })
-      .limit(limit);
-    return formatMemory((data ?? []) as MemoryRow[]);
+    // Past work, and what the agent has learned about the creator's style and corrections.
+    const [{ data }, style] = await Promise.all([
+      supabaseAdmin
+        .from(TABLE)
+        .select("request, settings, outcome, fidelity, model, kept, created_at, note")
+        .eq("owner_id", ownerId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+      styleForAgent(ownerId),
+    ]);
+    return [formatMemory((data ?? []) as MemoryRow[]), style].filter(Boolean).join("\n\n");
   } catch {
     return "";
   }
