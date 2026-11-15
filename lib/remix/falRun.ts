@@ -42,6 +42,18 @@ export class FalCancelledError extends FalLostContactError {
   }
 }
 
+/**
+ * The generation ran past its time limit (timeCapRules.ts): the request was cancelled (a running one
+ * may still finish at fal) and the job is refunded. Final, like lost contact: never resubmitted, never
+ * moved to another model.
+ */
+export class FalTimeCapError extends FalLostContactError {
+  constructor(requestId: string | null) {
+    super("The generation ran past its time limit.", requestId ?? "");
+    this.name = "FalTimeCapError";
+  }
+}
+
 export type FalRunHooks = {
   /** True once the creator pressed Stop: a request still waiting in fal's queue is cancelled (not billed). */
   stopped?: () => Promise<boolean>;
@@ -49,6 +61,8 @@ export type FalRunHooks = {
   resume?: (key: string) => string | null | undefined;
   /** The request was submitted: save its id so a re-run can pick it up. */
   submitted?: (key: string, endpoint: string, requestId: string) => Promise<void> | void;
+  /** When the job's time is up (ms since epoch): nothing new is submitted after it, and a waiting request is cancelled. */
+  deadline?: number;
 };
 
 /** The parts of fal's queue client a run uses (the real one, or a fake in tests). */
@@ -90,7 +104,7 @@ export function isFalAnswer(error: unknown): boolean {
 export function createFalRunner(queue: FalQueue, timing: Partial<FalTiming> = {}) {
   const t = { ...DEFAULT_TIMING, ...timing };
 
-  async function waitForResult<T>(endpoint: string, requestId: string, stopped?: () => Promise<boolean>): Promise<T> {
+  async function waitForResult<T>(endpoint: string, requestId: string, stopped?: () => Promise<boolean>, deadline?: number): Promise<T> {
     const started = t.now();
     let lastContact = t.now();
     let lastStopCheck = -Infinity;
@@ -115,6 +129,12 @@ export function createFalRunner(queue: FalQueue, timing: Partial<FalTiming> = {}
         if (t.now() - lastContact > t.lostContactMs) {
           throw new FalLostContactError(`Lost contact with the provider while it was working (request ${requestId}).`, requestId);
         }
+      }
+      // The job's time is up: cancel it (a queued request is never run or billed; a running one gets
+      // fal's cancel signal and may still finish) and stop waiting.
+      if (deadline !== undefined && t.now() > deadline) {
+        await queue.cancel(endpoint, { requestId }).catch(() => undefined);
+        throw new FalTimeCapError(requestId);
       }
       if (t.now() - started > t.maxWaitMs) {
         throw new FalLostContactError(`The provider is still working after ${Math.round(t.maxWaitMs / 60_000)} minutes (request ${requestId}).`, requestId);
@@ -146,7 +166,7 @@ export function createFalRunner(queue: FalQueue, timing: Partial<FalTiming> = {}
     const previous = hooks?.resume?.(key);
     if (previous) {
       try {
-        const data = await waitForResult<T>(endpoint, previous, hooks?.stopped);
+        const data = await waitForResult<T>(endpoint, previous, hooks?.stopped, hooks?.deadline);
         console.info("[remix/fal] picked up an earlier request instead of paying again", { endpoint, key });
         return data;
       } catch (error) {
@@ -154,13 +174,15 @@ export function createFalRunner(queue: FalQueue, timing: Partial<FalTiming> = {}
         if (error instanceof FalLostContactError || !isFalAnswer(error)) throw error;
       }
     }
+    // No new paid request once the job's time is up.
+    if (hooks?.deadline !== undefined && t.now() > hooks.deadline) throw new FalTimeCapError(null);
     const { request_id: requestId } = await queue.submit(endpoint, { input: input as never });
     try {
       await hooks?.submitted?.(key, endpoint, requestId);
     } catch (error) {
       console.error("[remix/fal] couldn't save the request id", error instanceof Error ? error.message : error);
     }
-    return waitForResult<T>(endpoint, requestId, hooks?.stopped);
+    return waitForResult<T>(endpoint, requestId, hooks?.stopped, hooks?.deadline);
   };
 }
 
