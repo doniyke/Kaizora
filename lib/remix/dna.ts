@@ -120,9 +120,13 @@ async function setStatus(referenceId: string, status: "analyzing" | "failed", dn
 }
 
 async function storeDna(referenceId: string, dna: unknown, role?: string) {
+  // A name the creator gave the picture while it was being analysed is kept (the analysis replaces dna).
+  const { data: before } = await supabaseAdmin.from("remix_references").select("dna").eq("id", referenceId).maybeSingle();
+  const name = (before?.dna as { name?: unknown } | null)?.name;
+  const merged = typeof name === "string" && name.trim() && dna && typeof dna === "object" ? { ...(dna as Record<string, unknown>), name } : dna;
   const { data: updated, error: updateError } = await supabaseAdmin
     .from("remix_references")
-    .update({ dna, dna_status: "ready", dna_error: null, ...(role ? { role } : {}) })
+    .update({ dna: merged, dna_status: "ready", dna_error: null, ...(role ? { role } : {}) })
     .eq("id", referenceId)
     .select("*")
     .single();

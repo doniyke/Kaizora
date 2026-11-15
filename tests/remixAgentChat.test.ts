@@ -106,7 +106,7 @@ test("Charles 2026-11-10: a Decision Layer hand-off is fixed automatically when 
   assert.match(ctx, /^<project_data>\n[\s\S]*<\/project_data>$/);
   assert.doesNotMatch(rules.buildProjectContext("Untitled", [], null), /Decision Layer plan/);
   assert.ok(rules.buildProjectContext("x", [], null, "p".repeat(9000)).length < rules.HAND_OFF_PLAN_CHARS + 400, "a long plan is clipped");
-  assert.match(read("../lib/remix/agentChat.ts"), /buildProjectContext\([^)]*project\.initial_plan \?\? null\)/);
+  assert.match(read("../lib/remix/agentChat.ts"), /buildProjectContext\([^)]*project\.initial_plan \?\? null(, libraryLine)?\)/);
 
   const page = read("../app/remix/studio/[projectId]/page.tsx");
   // Remembered when the hand-off project is made, sent to the agent once, with no click.

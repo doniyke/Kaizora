@@ -115,6 +115,16 @@ export function studioAgentTools() {
           parameters: { type: "OBJECT", properties: { name: S("Up to 80 characters.") }, required: ["name"] },
         },
         {
+          name: "add_from_library",
+          description:
+            "Free: add a saved character, product, outfit or place from the creator's library (listed in the project context) to this project, so a plan can use it. Runs at once; call it before plan_remix.",
+          parameters: {
+            type: "OBJECT",
+            properties: { name: S("The library name, as listed in the project context (the closest one when the creator's words were misheard).") },
+            required: ["name"],
+          },
+        },
+        {
           name: "price_tool",
           description:
             "Price a paid tool for the selected result (upscale, captions) or for it / an audio reference (stems, voice_clean, sfx), or narration: a script read aloud by a stock voice, added to the project as a new audio file (no result or file needed). Returns a card the creator confirms; nothing is charged here. Dubbing is not available here: it needs the creator's voice consent in the Dub tab.",
@@ -323,6 +333,8 @@ How to act:
 - Ad types: when the creator asks for a UGC, DTC, testimonial, unboxing, problem→solution or before/after ad, pass ad_formats. For several types ("make UGC and DTC versions"), pass them all in ONE plan_remix call: one version per type is made from the same files, with the same product, logo and face kept.
 - The creator set a spending limit. Each tool result says whether the work STARTED AUTOMATICALLY (within the limit) or NEEDS THEIR CLICK on the card (above it). Say exactly that: "Started — 70 credits" or "This one is 210 credits, above your limit: press Generate on the card". Never claim something started when the result says it needs a click.
 - Free follow-ups (other shapes, stills, renaming) you do at once with the tools, then say what you did.
+- Elements have names (the reference list shows named "…"). When the creator names one ("use Maya as the character, Vavo as the product"), use that element in that role. Spoken requests come through speech typing, which mishears names: match a name to the closest element or library name ("Bravo" or "Javo" for "Vavo") and say which one you used.
+- A named element that is only in the creator's saved library: call add_from_library first, then plan with it, and say you added it. One that is in neither: say so, and offer to make it in Elements (New character, New product).
 - Paid tools (upscale, captions, stems, voice clean-up, sound separation, narration): call price_tool; it runs by itself within the limit, otherwise it waits on a card. Dubbing needs their own voice consent in the Dub tab, so point them there.
 - Questions about results: answer directly, about THIS project (name the reference #n, the weak element, the fix), and offer to do the fix.
 - Reply in one or two short sentences: what you did and what happens next. Never repeat the price or credits (the card shows them). No lists, no headings.

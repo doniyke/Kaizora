@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { QUALITY_TIERS } from "./modelCatalog.ts";
 import { AI_MODELS } from "../ai/modelTiers.ts";
+import { elementName } from "./libraryMatchRules.ts";
 
 export const AGENT_CHAT_ACTION_KEY = "remix_project_agent_chat";
 /** The model the classic studio's assistant already uses. */
@@ -117,14 +118,25 @@ const clip = (value: unknown, max: number) => {
  * The project as the assistant sees it. Everything here is DATA written by
  * analysis or by the creator, so it is fenced and marked as not instructions.
  */
-export function buildProjectContext(title: string, refs: ContextReference[], version: ContextVersion | null, handOffPlan: string | null = null): string {
+export function buildProjectContext(
+  title: string,
+  refs: ContextReference[],
+  version: ContextVersion | null,
+  handOffPlan: string | null = null,
+  /** What the creator saved in their library and this project doesn't have (libraryContextLine). */
+  libraryLine: string | null = null,
+): string {
   const lines: string[] = [`Project: ${clip(title, 120)}`, "", "References (in priority order):"];
   if (refs.length === 0) lines.push("- none yet");
   for (const r of refs) {
+    // The name comes first: the analysis is cut at 600 characters and the name was saved at its end
+    // (Charles 2026-11-15: the agent didn't know which pictures were "Vavo").
+    const named = elementName(r.dna);
     lines.push(
-      `- #${r.position + 1} ${r.media_type}, role "${r.role}"${r.attached ? ` [attached as image ${r.position + 1}]` : " [not attached: described by its analysis only]"}; analysis ${r.dna_status ?? "none"}: ${r.dna ? clip(r.dna, 600) : "none"}`,
+      `- #${r.position + 1} ${r.media_type}, role "${r.role}"${named ? `, named "${named.replace(/"/g, "'")}"` : ""}${r.attached ? ` [attached as image ${r.position + 1}]` : " [not attached: described by its analysis only]"}; analysis ${r.dna_status ?? "none"}: ${r.dna ? clip(r.dna, 600) : "none"}`,
     );
   }
+  if (libraryLine) lines.push("", libraryLine);
   // A Decision Layer hand-off: the fix it asked for, so the agent can carry it out by itself.
   if (handOffPlan?.trim()) {
     lines.push("", `Decision Layer plan this project arrived with (the fix the creator sent it here for): ${clip(handOffPlan.trim(), HAND_OFF_PLAN_CHARS)}`);
