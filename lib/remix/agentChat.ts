@@ -41,6 +41,9 @@ import {
   type StudioPrefs,
 } from "@/lib/remix/studioAgentRules";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
+import { addSubjectToProject, listSubjectNames } from "@/lib/remix/savedSubjects";
+import { LIBRARY_NAMES_MAX, closestLibraryItem, elementName, libraryContextLine } from "@/lib/remix/libraryMatchRules";
+import { nameKey } from "@/lib/remix/sheetRules";
 import { extractVideoFrames } from "@/lib/remix/videoFrames";
 import {
   AGENT_CHAT_ACTION_KEY,
@@ -138,12 +141,43 @@ class AgentTools {
         }
         case "price_tool":
           return await this.priceTool(args);
+        case "add_from_library":
+          return await this.addFromLibrary(args);
         default:
           return { ok: false, error: `Unknown tool ${name}.` };
       }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : "That didn't work." };
     }
+  }
+
+  /**
+   * Free: a saved character, product, outfit or place from the creator's library into this project, by
+   * the name they said (speech typing may mishear it: closestLibraryItem). Its pictures are analysed
+   * before the plan reads them.
+   */
+  private async addFromLibrary(args: Record<string, unknown>) {
+    const said = String(args.name ?? "").trim().slice(0, 80);
+    const items = await listSubjectNames(this.userId);
+    const match = closestLibraryItem(said, items);
+    if (!match) {
+      return { ok: false, error: `Nothing in the library is called "${said}".`, library: items.slice(0, LIBRARY_NAMES_MAX).map((i) => i.name) };
+    }
+    const misheard = nameKey(said) !== nameKey(match.name);
+    if (this.refs.some((r) => nameKey(elementName(r.dna)) === nameKey(match.name))) {
+      return { ok: true, already_in_project: true, name: match.name, ...(misheard ? { heard_as: said } : {}) };
+    }
+    const added = await addSubjectToProject(this.userId, this.projectId, match.id);
+    await Promise.allSettled(added.pendingIds.map((id) => analyzeWithRetry(this.userId, this.projectId, id)));
+    this.refs = (await loadProject(this.userId, this.projectId)).references;
+    this.changed = true;
+    return {
+      ok: true,
+      added: added.added,
+      name: added.name,
+      ...(misheard ? { heard_as: said } : {}),
+      note: `${added.name} (${match.kind}) is in the project now: plan with it, and tell the creator you added it from their library${misheard ? ` (they said "${said}")` : ""}.`,
+    };
   }
 
   private needVersion(): string {
@@ -437,7 +471,10 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         attached,
       };
     }
-    parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, contextVersion, project.initial_plan ?? null) });
+    // The creator's saved library: names the agent can add (add_from_library) when the creator says one.
+    const library = await listSubjectNames(userId).catch(() => []);
+    const libraryLine = libraryContextLine(library, contextRefs.map((r) => elementName(r.dna)).filter((n): n is string => n !== null));
+    parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, contextVersion, project.initial_plan ?? null, libraryLine) });
     if (leftOutCount) parts.push({ text: `The creator left ${leftOutCount} of the project's elements out of this generation on purpose: plan only with the references listed above, and don't ask about the others.` });
     // What worked before for this creator (the agent learns from its own past work).
     const memory = await recentMemory(userId);

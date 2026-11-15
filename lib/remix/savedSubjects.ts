@@ -52,6 +52,18 @@ export async function listSubjects(userId: string) {
   );
 }
 
+/** Names and kinds of the creator's saved library, for the studio agent (no picture links). */
+export async function listSubjectNames(userId: string): Promise<Array<{ id: string; name: string; kind: string }>> {
+  const { data, error } = await supabaseAdmin
+    .from("remix_saved_subjects")
+    .select("id, name, kind")
+    .eq("owner_id", userId)
+    .order("updated_at", { ascending: false })
+    .limit(MAX_SUBJECTS_PER_USER);
+  if (error) throw new Error(error.message);
+  return (data || []).map((row) => ({ id: row.id as string, name: String(row.name ?? ""), kind: String(row.kind ?? "") }));
+}
+
 /** Project references (images only) as saved files: uploads get a private copy, Library assets stay linked. */
 async function filesFromReferences(userId: string, projectId: string, referenceIds: string[], subjectId: string, startIndex: number) {
   const { data: refs, error } = await supabaseAdmin
@@ -211,7 +223,8 @@ export async function addSubjectToProject(userId: string, projectId: string, sub
     ownership: f.ownership,
     rights_confirmed: f.ownership === "external",
     rights_confirmed_at: f.ownership === "external" ? now : null,
-    dna: f.dna,
+    // Every picture carries the saved name, so the agent and the prompt know it by that name.
+    dna: f.dna ? { ...(f.dna as Record<string, unknown>), name: (f.dna as { name?: string }).name || subject.name } : null,
     dna_status: f.dna ? "ready" : "pending",
     position: start + i,
   }));
