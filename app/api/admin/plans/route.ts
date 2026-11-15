@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { requireSuperadmin } from "@/lib/superadminServer";
 
 // Stable API version (see /api/admin/discounts).
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -125,6 +126,8 @@ export async function GET(req: NextRequest) {
 
 // POST — create a plan (+ sync to Stripe)
 export async function POST(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const data = await req.json();
     if (!data.name) {
@@ -193,6 +196,8 @@ export async function POST(req: NextRequest) {
 
 // PUT — update a plan (+ re-sync to Stripe)
 export async function PUT(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const data = await req.json();
     if (!data.id) {
@@ -252,6 +257,8 @@ export async function PUT(req: NextRequest) {
 
 // DELETE — remove a plan (archive its Stripe product)
 export async function DELETE(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const { id } = await req.json();
     if (!id) {

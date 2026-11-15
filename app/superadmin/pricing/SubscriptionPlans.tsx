@@ -11,6 +11,7 @@ import {
   CalendarBlank,
   CalendarCheck,
 } from "phosphor-react";
+import { adminFetch } from "@/lib/adminFetch";
 
 interface Plan {
   id: string;
@@ -62,7 +63,7 @@ export default function SubscriptionPlans({
   const [featuresText, setFeaturesText] = useState("");
 
   const fetchPlans = async () => {
-    const res = await fetch(`/api/admin/plans?interval=${interval}`);
+    const res = await adminFetch(`/api/admin/plans?interval=${interval}`);
     const data = await res.json();
     setPlans(data.plans || []);
     setLoading(false);
@@ -112,7 +113,7 @@ export default function SubscriptionPlans({
         .map((f) => f.trim())
         .filter(Boolean),
     };
-    const res = await fetch("/api/admin/plans", {
+    const res = await adminFetch("/api/admin/plans", {
       method: isEdit ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -131,7 +132,7 @@ export default function SubscriptionPlans({
     if (!confirm("Delete this plan? Its Stripe product will be archived."))
       return;
     setSaving(id);
-    await fetch("/api/admin/plans", {
+    await adminFetch("/api/admin/plans", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),

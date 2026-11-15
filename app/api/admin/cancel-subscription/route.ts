@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { requireSuperadmin } from "@/lib/superadminServer";
 
 /**
  * EXPLANATION: This API cancels a subscription
@@ -17,6 +18,8 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
  * - Standard practice in SaaS
  */
 export async function POST(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     // Get subscription ID from request
     const { subscriptionId } = await req.json();

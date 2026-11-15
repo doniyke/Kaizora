@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import { requireSuperadmin } from "@/lib/superadminServer";
 
 // The shared client is pinned to a very new API version ("clover") that changed
 // coupon/promotion-code semantics. Use a stable version for discount ops so
@@ -10,10 +11,12 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 
 // Discount codes are backed by Stripe (coupon + promotion code). Stripe enforces
 // percent/amount off, first-time-only, expiry, and max redemptions for us.
-// Matches the no-server-auth convention of /api/admin/pricing (page is admin-gated).
+// Superadmin only, the list too: it holds every code, including private ones.
 
 // GET — list all promotion codes with their coupon details
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const promos = await stripe.promotionCodes.list({
       limit: 100,
@@ -52,6 +55,8 @@ export async function GET() {
 
 // POST — create a coupon + promotion code
 export async function POST(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const {
       code,
@@ -104,6 +109,8 @@ export async function POST(req: NextRequest) {
 
 // PATCH — activate / deactivate a promotion code
 export async function PATCH(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const { id, active } = await req.json();
     if (!id) {
@@ -121,6 +128,8 @@ export async function PATCH(req: NextRequest) {
 
 // DELETE — archive a promotion code so it no longer appears in admin
 export async function DELETE(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const { id, couponId } = await req.json();
     if (!id) {
