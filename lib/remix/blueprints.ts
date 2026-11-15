@@ -38,7 +38,13 @@ export async function createBlueprint(userId: string, projectId: string, rawInpu
     .order("position", { ascending: true });
   if (refsError) throw new Error(refsError.message);
 
-  const built = buildBlueprint(parsedInput.data, (refs || []) as BlueprintReference[]);
+  // Only the references the creator chose for this generation (the plan's `sources`, which the worker follows).
+  const leftOut = new Set(parsedInput.data.excludeReferenceIds ?? []);
+  const chosen = (refs || []).filter((r) => !leftOut.has(r.id));
+  if (leftOut.size > 0 && chosen.length === 0) {
+    return { ok: false as const, conflicts: [{ code: "no_references_chosen", severity: "blocking" as const, message: "Every element is left out of this generation. Tap the eye on at least one to use it." }] };
+  }
+  const built = buildBlueprint(parsedInput.data, chosen as BlueprintReference[]);
   if (!built.ok) return { ok: false as const, conflicts: built.conflicts };
 
   // Priced per output resolution (superadmin-editable rows in credit_action_costs).

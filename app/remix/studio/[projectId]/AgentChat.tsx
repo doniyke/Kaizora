@@ -10,6 +10,7 @@ import { AUTO_SPEND_DEFAULT } from "@/lib/remix/agentChatRules";
 import type { ActionCard } from "@/lib/remix/studioAgentRules";
 import type { Job } from "./types";
 import Hint from "./Hint";
+import { readLeftOut } from "./referenceSelection";
 
 type Sees = { referenceImages: number; result: "image" | "frames" | "none"; notSeen: number };
 type Message = { role: "user" | "assistant"; content: string; actions?: ActionCard[] };
@@ -165,7 +166,14 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     try {
       const res = await remixFetch<{ reply: string; actions?: ActionCard[]; changed?: boolean; job?: Job | null; sees: Sees }>(endpoint, {
         // The model gets the words; cards stay on this page.
-        body: { messages: next.map(({ role, content }) => ({ role, content })), ...(versionId ? { versionId } : {}), ...(quality ? { quality } : {}), ...(prefs && Object.values(prefs).some((v) => v !== undefined) ? { prefs } : {}) },
+        body: {
+          messages: next.map(({ role, content }) => ({ role, content })),
+          ...(versionId ? { versionId } : {}),
+          ...(quality ? { quality } : {}),
+          ...(prefs && Object.values(prefs).some((v) => v !== undefined) ? { prefs } : {}),
+          // The elements the creator left out of this generation (the eye on each element).
+          ...(readLeftOut(projectId).length ? { excludeReferenceIds: readLeftOut(projectId) } : {}),
+        },
       });
       setMessages([...next, { role: "assistant", content: res.reply, actions: res.actions ?? [] }]);
       setSees(res.sees);
