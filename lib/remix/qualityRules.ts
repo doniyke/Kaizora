@@ -11,7 +11,8 @@ export { QUALITY_TIERS, type QualityTier };
 export const DEFAULT_QUALITY: QualityTier = "budget";
 
 export const QUALITY_INFO: Record<QualityTier, { label: string; summary: string }> = {
-  budget: { label: "Budget", summary: "Cheapest and quickest · video 480p" },
+  // Wan is the slowest on fal (Charles 2026-11-15: 14 min for a 10 s video).
+  budget: { label: "Budget", summary: "Cheapest, but slow (about 15 min a video) · up to 720p and 15 s" },
   standard: { label: "Standard", summary: "Great quality for less · video 720p" },
   premium: { label: "Premium", summary: "Best model, most detail · video 720p" },
 };

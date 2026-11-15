@@ -21,6 +21,12 @@ const TIERS = [
   { label: "Budget", suffix: "_budget" },
 ] as const;
 
+/**
+ * What Budget can make (Wan, Charles 2026-11-13/15). Its price rows are keyed 480p from when
+ * Budget was Seedance at 480p, but Wan makes 720p, so the page states its limits instead.
+ */
+export const BUDGET_VIDEO_LIMITS = "up to 720p and 15 s · clip edits up to 10 s, one person or product";
+
 const tidy = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** Decision Layer and other rows as they are; every Remix row folded into a short Remix Studio list. */
@@ -44,11 +50,24 @@ export function pricingPageRows(costs: CostRow[]): PricingRow[] {
       rows.push({
         id: `remix-video-${tier.label}`,
         note: `Remix Studio — Video, ${tier.label}`,
-        action: `per second · ${perSecond.map((p) => p.res).join(" / ")}`,
+        action: tier.label === "Budget" ? `per second · ${BUDGET_VIDEO_LIMITS}` : `per second · ${perSecond.map((p) => p.res).join(" / ")}`,
         credits: perSecond.map((p) => tidy(p.credits)).join(" / "),
         icon: "Video",
       });
     }
+  }
+
+  // Reference videos sent with a new video are billed by the model too (referenceVideoPricing.ts).
+  const perReferenceSecond = TIERS.map((tier) => ({ label: tier.label, credits: priced(`remix_reference_video_second${tier.suffix}`) }))
+    .filter((t): t is { label: (typeof TIERS)[number]["label"]; credits: number } => t.credits !== null);
+  if (perReferenceSecond.length) {
+    rows.push({
+      id: "remix-reference-video",
+      note: "Remix Studio — Reference videos (new videos)",
+      action: `per second of reference video sent · ${perReferenceSecond.map((t) => t.label).join(" / ")}`,
+      credits: perReferenceSecond.map((t) => tidy(t.credits)).join(" / "),
+      icon: "Video",
+    });
   }
 
   for (const tier of TIERS) {

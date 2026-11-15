@@ -19,7 +19,7 @@ import { validateRemixOutput } from "@/lib/remix/consistency";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { missingReferenceMessage, type FailureReference } from "@/lib/remix/failureRules";
 import { glitchCorrection, planCorrection } from "@/lib/remix/correction";
-import { editRetryElements, editSource, editingDetail, hasSpokenLines } from "@/lib/remix/videoEditRules";
+import { budgetMakingDetail, editRetryElements, editSource, editingDetail, hasSpokenLines } from "@/lib/remix/videoEditRules";
 import { modelReferences } from "@/lib/remix/sheetRules";
 import { maybeRunOutputRetention } from "@/lib/remix/retention";
 import { autoShapes, autoStills } from "@/lib/remix/variants";
@@ -215,8 +215,16 @@ async function processJob(job: RemixJobRow): Promise<void> {
       {
         setStatus: async (status: JobStatus, detail: string) => {
           if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
-          // A clip edit says how long it usually takes, so it isn't stopped as "stuck".
-          const shown = status === "running" && editing && blueprint.output.type === "video" ? editingDetail(Math.min(blueprint.output.duration, references.find((r) => r.media === "video")?.durationSeconds ?? blueprint.output.duration)) : detail;
+          // A clip edit, or any Budget video, says how long it usually takes, so it isn't stopped as "stuck".
+          const out = blueprint.output;
+          const shown =
+            status !== "running" || out.type !== "video"
+              ? detail
+              : editing
+                ? editingDetail(Math.min(out.duration, references.find((r) => r.media === "video")?.durationSeconds ?? out.duration), out.quality)
+                : out.quality === "budget"
+                  ? budgetMakingDetail(out.duration)
+                  : detail;
           await updateJob(job.id, { status, status_detail: shown, heartbeat_at: new Date().toISOString() });
         },
         generate: (attempt, strategy) => {

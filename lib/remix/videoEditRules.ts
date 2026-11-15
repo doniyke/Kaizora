@@ -381,7 +381,21 @@ export function expectedEditMinutes(seconds: number): number {
   return Math.max(2, Math.round(1.5 + 0.38 * Math.max(0, seconds)));
 }
 
+/**
+ * Budget's Wan is far slower on fal (Charles: 13 min for a 10 s clip edit in two parts on 2026-11-14,
+ * 14 min for a 10 s video on 2026-11-15), so a long wait is not taken for a stuck one.
+ */
+export function expectedBudgetMinutes(seconds: number): number {
+  return Math.max(5, Math.round(1.4 * Math.max(0, seconds)));
+}
+
 /** What the progress card says while a clip is edited. */
-export function editingDetail(seconds: number): string {
-  return `Editing every frame of your ${Math.round(seconds)} s clip: usually about ${expectedEditMinutes(seconds)} min`;
+export function editingDetail(seconds: number, quality?: string | null): string {
+  const minutes = quality === "budget" ? expectedBudgetMinutes(seconds) : expectedEditMinutes(seconds);
+  return `Editing every frame of your ${Math.round(seconds)} s clip: usually about ${minutes} min`;
+}
+
+/** What the progress card says while a Budget video is made from the references. */
+export function budgetMakingDetail(seconds: number): string {
+  return `Making your ${Math.round(seconds)} s video on Budget: usually about ${expectedBudgetMinutes(seconds)} min`;
 }
