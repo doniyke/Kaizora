@@ -48,6 +48,8 @@ export const agentChatSchema = z
       .min(1)
       .max(40),
     versionId: z.string().uuid().optional(),
+    /** References the creator left out of this generation (Charles 2026-11-14: "pick and choose which images to send"). */
+    excludeReferenceIds: z.array(z.string().uuid()).max(50).optional(),
     /** The agent may spend up to this many credits for this message without asking (0 = ask every time). */
     autoSpendLimit: z.number().int().min(0).max(AUTO_SPEND_MAX).optional(),
     /** The Budget / Standard / Premium switch next to the prompt (unset = Premium). */

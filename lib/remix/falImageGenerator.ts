@@ -36,15 +36,18 @@ function seedFor(request: GenerationRequest): number {
 export async function falImageGenerator(request: GenerationRequest): Promise<GenerationResult> {
   const { output } = request.blueprint;
   if (output.type !== "image") throw new PermanentRemixError("This blueprint is not an image remix.");
+  // Only pictures go to the image model: a video in the project is left out (blueprintRules says so).
+  const pictures = request.references.filter((r) => r.media === "image");
+  if (pictures.length === 0) throw new PermanentRemixError("A picture is made from images, and this plan has none. Add an image, or switch the type to Video.");
   const route = routeImageModels({
-    referenceCount: request.references.length,
+    referenceCount: pictures.length,
     aspectRatio: output.aspectRatio,
     resolution: output.resolution,
     quality: output.quality,
   });
   if (!route.ok) throw new PermanentRemixError(route.reason);
 
-  const references = [...request.references].sort((a, b) => a.position - b.position);
+  const references = [...pictures].sort((a, b) => a.position - b.position);
   const promptRefs = references.map((r) => ({ role: r.role, position: r.position, dna: r.dna as never }));
   // An art director's brief leads the prompt; the rules are always appended whole.
   const direction = await directPrompt(request.blueprint, promptRefs, "image");

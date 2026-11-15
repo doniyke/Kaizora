@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Upload, Trash2, AlertCircle, Music, Check, SlidersHorizontal } from "lucide-react";
+import { Upload, Trash2, AlertCircle, Music, Check, SlidersHorizontal, Eye, EyeOff } from "lucide-react";
+import { useLeftOut } from "./referenceSelection";
 import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
@@ -77,6 +78,8 @@ type Props = {
 };
 
 export default function ReferenceStack({ projectId, userId, references, onChange }: Props) {
+  // Which elements go into the next generation (the same choice as the eye on the prompt bar).
+  const selection = useLeftOut(projectId, references.map((r) => r.id));
   const fileInput = useRef<HTMLInputElement>(null);
   // One rights confirmation covers every file picked while it is ticked (saved with each file, as before).
   const rightsKey = `kaizora_remix_rights_${userId}`;
@@ -254,7 +257,7 @@ export default function ReferenceStack({ projectId, userId, references, onChange
         {references.map((ref, i) => {
           const wide = toolsFor === ref.id || heardSpeech(ref) || ref.dna_status === "failed" || ref.media_type === "audio";
           return (
-          <li key={ref.id} className={`group relative overflow-hidden rounded-xl   bg-white/[0.03] ${wide ? "col-span-2" : ""}`}>
+          <li key={ref.id} className={`group relative overflow-hidden rounded-xl   bg-white/[0.03] ${wide ? "col-span-2" : ""} ${selection.isLeftOut(ref.id) ? "opacity-50" : ""}`}>
             <div className={`relative bg-black ${ref.media_type === "audio" ? "h-16" : "aspect-[4/3]"}`}>
               {ref.media_type !== "audio" && (
                 <button
@@ -290,6 +293,16 @@ export default function ReferenceStack({ projectId, userId, references, onChange
               </div>
               {/* Above the card's open-the-sheet layer, so remove and the tools can be clicked (Charles 2026-11-10: "I can't remove it"). */}
               <div className="absolute z-[2] top-1.5 right-1.5 flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => selection.toggle(ref.id)}
+                  aria-pressed={!selection.isLeftOut(ref.id)}
+                  aria-label={selection.isLeftOut(ref.id) ? `Use ${ref.media_type ?? "image"} ${i + 1} in the next generation` : `Leave ${ref.media_type ?? "image"} ${i + 1} out of the next generation`}
+                  title={selection.isLeftOut(ref.id) ? "Left out of the next generation: tap to use it" : "Used in the next generation: tap to leave it out"}
+                  className={`p-1.5 rounded-lg hover:text-white ${selection.isLeftOut(ref.id) ? "bg-rose-600 text-white" : "bg-black/70 text-gray-200"}`}
+                >
+                  {selection.isLeftOut(ref.id) ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
                 {ref.media_type === "image" && (
                   <span className="rounded-lg bg-black/70 text-gray-200">
                     <SaveToCast projectId={projectId} referenceId={ref.id} role={ref.role} />

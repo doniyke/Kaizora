@@ -77,7 +77,8 @@ test("studio: new characters and outfits get a sheet; cards show it; a character
   assert.match(lib, /<option value="">Own clothes<\/option>/);
   assert.match(lib, /Make sheet\{price \? ` · \$\{price\} cr` : ""\}/);
   assert.match(read("../lib/remix/savedSubjects.ts"), /files\.find\(\(f\) => \(f\.dna as \{ sheet\?: boolean \} \| null\)\?\.sheet === true\) \?\? files\[0\]/, "the library card shows the sheet");
-  assert.match(read("../lib/remix/worker.ts"), /modelReferences\(refs \|\| \[\]\)\.map/);
+  // The plan's own references (the creator may leave some out), each sheet as its sheet and first picture.
+  assert.match(read("../lib/remix/worker.ts"), /modelReferences\(used\)\.map/);
   assert.match(read("../app/api/remix/projects/[id]/sheets/route.ts"), /export async function POST/);
 });
 

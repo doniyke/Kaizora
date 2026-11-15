@@ -42,3 +42,11 @@ test("prompt history: recorded from the agent box and Manual settings, listed in
   assert.match(service, /if \(error\) return \{ available: false, prompts: \[\] \};/, "before the migration: an empty list, not an error");
   assert.match(read("../supabase/rollbacks/20261119_remix_prompt_history_rollback.sql"), /drop table if exists public\.remix_prompt_history;/);
 });
+
+test("in a project with a result, the History panel survives the prompt bar folding", () => {
+  const bar = read("../app/remix/studio/[projectId]/AgentPrompt.tsx");
+  assert.match(bar, /<PromptHistoryButton\n\s+projectId=\{projectId\}\n\s+hidden=\{!open\}/, "always mounted; only its button hides");
+  assert.doesNotMatch(bar, /\{open && \(\n\s+<PromptHistoryButton/);
+  assert.match(bar, /setBeforeEnhance\(null\);\n\s+setActive\(true\);/, "picking a prompt opens the bar with it");
+  assert.match(read("../app/remix/studio/[projectId]/PromptHistory.tsx"), /hidden=\{hidden\}/);
+});

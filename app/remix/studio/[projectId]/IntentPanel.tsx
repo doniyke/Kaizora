@@ -28,6 +28,7 @@ import { CAMPAIGN_MAX_VARIANTS } from "@/lib/remix/blueprintRules";
 import type { BlueprintInput, Conflict, Job, Reference, RemixEstimate, StoredBlueprint } from "./types";
 import ShotControls from "./ShotControls";
 import Hint from "./Hint";
+import { readLeftOut } from "./referenceSelection";
 import { useCreditBalance } from "./StudioCredits";
 
 const EMPTY_INPUT: BlueprintInput = {
@@ -261,7 +262,8 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
     try {
       const res = await remixFetch<{ blueprint: StoredBlueprint; estimate: RemixEstimate }>(
         `/api/remix/projects/${projectId}/blueprints`,
-        { body: input },
+        // The elements left out of this generation (the eye on each element) don't go into the plan.
+        { body: readLeftOut(projectId).length ? { ...input, excludeReferenceIds: readLeftOut(projectId) } : input },
       );
       if (latestKey.current !== key) return;
       setPlan({ ...res, key: crypto.randomUUID().replace(/-/g, "") });
@@ -293,7 +295,7 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
         try {
           const res = await remixFetch<{ blueprint: StoredBlueprint; estimate: RemixEstimate }>(
             `/api/remix/projects/${projectId}/blueprints`,
-            { body: variant },
+            { body: readLeftOut(projectId).length ? { ...variant, excludeReferenceIds: readLeftOut(projectId) } : variant },
           );
           planned.push({ ...res, value: variant.campaign!.value });
         } catch (err) {

@@ -171,7 +171,17 @@ export type PlanContext = {
   quality?: QualityTier;
   /** The creator's own settings under the prompt (Type, Shape, Length). Unset = Auto, the agent decides. */
   prefs?: StudioPrefs;
+  /** The creator's own message, so their words decide a picture vs a video (not the agent's reading of it). */
+  request?: string | null;
 };
+
+/** Words a creator uses when they want a still, not a video. */
+const STILL_WORDS = /\b(image|images|photo|photos|picture|pictures|still|stills|poster|posters|thumbnail|thumbnails|png|jpe?g|headshot|wallpaper)\b/i;
+
+/** True when the creator's own words ask for a still picture. */
+export function asksForStill(request: string | null | undefined): boolean {
+  return STILL_WORDS.test(request ?? "");
+}
 
 /** What the creator fixed by hand under the prompt; each one wins over the agent's guess. */
 export type StudioPrefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
@@ -186,9 +196,14 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
     output?: { type?: string; aspectRatio?: string; resolution?: string; duration?: number; audio?: boolean; quality?: string; sound?: string };
   } | null;
   const prefs = ctx.prefs ?? {};
+  // A project with a video reference makes a video unless the creator's own words ask for a still
+  // (Charles 2026-11-14: the agent read a request as "a still character reference sheet image",
+  // then asked him to remove his video; "I'm trying to make a video").
+  const agentType = pick(args.output_type, ["image", "video", "audio"] as const);
+  const keepsVideo = agentType === "image" && ctx.request != null && ctx.refs.some((r) => r.media_type === "video") && !asksForStill(ctx.request);
   const type: OutputType =
     pick(prefs.type, ["image", "video"] as const) ??
-    pick(args.output_type, ["image", "video", "audio"] as const) ??
+    (keepsVideo ? "video" : agentType) ??
     (pick(base?.output?.type, ["image", "video", "audio"] as const) as OutputType | null) ??
     (suggestOutputType([...ctx.refs]) as OutputType | null) ??
     "image";
@@ -238,9 +253,12 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
       // Keep the clip's sound, or make new sound: the switch under the prompt, then the creator's words, then the last version.
       const sound = videoSeconds > 0 ? pick(prefs.sound, VIDEO_SOUNDS) ?? pick(args.sound, VIDEO_SOUNDS) ?? pick(base?.output?.sound, VIDEO_SOUNDS) : null;
       const clipLength = videoSeconds > 0 ? autoVideoLength(videoSeconds, offered) : null;
-      // The clip's own sound only fits a video of the clip's own length.
+      // The clip's own sound only fits a video of the clip's own length, unless the creator asked for a
+      // shorter one: then the clip (and its sound) is cut to it (Charles 2026-11-14: a brief saying
+      // "FORMAT: 10s" on a 12 s clip was planned at 15 s and made 12 s).
+      const explicit = offered.includes(asked) ? asked : lengthInText(str(args.instruction), offered);
       const duration = sound === "original" && clipLength
-        ? clipLength
+        ? (explicit && explicit < clipLength ? explicit : clipLength)
         : offered.includes(asked)
         ? asked
         : // The length written in the request itself ("a 10-second ad").
@@ -296,6 +314,7 @@ How to act:
 - Every brief ends with its locks: the details of the person and the product that must not change, and what must not appear (no extra people, no extra logos or text, no changed product parts, no extra fingers or warped hands).
 - Learn from this creator. The <what_worked_before> notes are your own past work for them: write new briefs in the style and detail of the ones that scored high or were kept, follow what they usually make (shape, length, ad type) when they did not say, and where a past result was weak, write that part more exactly this time.
 - An outfit or clothing element gives the garments only. The main character (or the person in the reference video) wears them and keeps their own face, hair and body. Never cast the person, model or mannequin shown in an outfit photo, and say so in the brief when an outfit photo shows someone wearing it.
+- A project with a reference video is for making a video: plan a video unless the creator asks for a picture in so many words (image, photo, picture, still, poster, thumbnail). A character's sheet in the project is a reference to use, not something to make. Never ask the creator to remove or delete a reference to make something: plan with what fits and say in your reply what wasn't used.
 - Sound of a video made from a reference clip: when the creator asks to keep the original sound pass sound=original (the result is the clip's length and keeps its audio); when they ask for new sound pass sound=new. If they did not say, leave it out.
 - Tell the two kinds of video work apart. A REMIX of a reference video (swap the person, product, setting or style): the clip itself is kept and only that change is made, so the brief names the change and what stays, the length is the clip's, and spoken_lines are left out (the clip keeps its own sound). A NEW video BUILT from reference images or a short clip (an ad, a longer length, new scenes, someone talking): the references give the person, product and look only, so the brief describes the new video beat by beat with its own speech and sound, and never says to copy the clip's footage, timing or audio.
 - To change the selected result, call plan_remix with revise_selected=true.

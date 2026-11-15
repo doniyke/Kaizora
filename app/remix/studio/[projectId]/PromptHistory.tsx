@@ -30,13 +30,18 @@ function ago(iso: string): string {
   return days < 30 ? `${days} d ago` : new Date(iso).toLocaleDateString();
 }
 
-/** The button for the prompt bar; the panel opens over the studio. */
-export function PromptHistoryButton({ projectId, onPick }: { projectId: string; onPick: (prompt: string) => void }) {
+/**
+ * The button for the prompt bar; the panel opens over the studio. Stays mounted while the bar is
+ * folded (`hidden` hides only the button): in a project with a result, a click in the panel folds
+ * the bar, and the panel used to vanish with it (Charles 2026-11-14).
+ */
+export function PromptHistoryButton({ projectId, onPick, hidden = false }: { projectId: string; onPick: (prompt: string) => void; hidden?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
+        hidden={hidden}
         onClick={() => setOpen(true)}
         aria-label="Prompt history"
         title="Your earlier prompts"

@@ -135,7 +135,7 @@ export type VideoModel = {
   costUsdPerSecond720p: { withoutVideoReference: number; withVideoReference: number };
   verified: string;
   /** How the fal input is shaped (Seedance when unset). */
-  input?: "wan" | "minimax" | "kling";
+  input?: "wan" | "minimax" | "kling" | "wan27";
   /** Only offered on Budget (cheaper, 480p models; Charles 2026-11-07 asked to try fal's Chinese models). */
   budgetOnly?: boolean;
 };
@@ -262,7 +262,34 @@ export const KLING_4_REFERENCE_TO_VIDEO: VideoModel = {
   input: "kling",
 };
 
+// fal-ai/wan/v2.7/reference-to-video — read 2026-11-07/14 on fal.ai: prompt (≤5000 chars),
+// reference_image_urls, reference_video_urls, negative_prompt, aspect_ratio 16:9/9:16/1:1/4:3/3:4,
+// resolution 720p/1080p (no 480p: Budget's 480p is sent as 720p), duration 2–10 (default 5, so it is
+// always sent: Charles 2026-11-14 "Wan is only generating 5 second videos"), seed. No audio input.
+// "$0.10 per second"; with video references "billing duration is input video + output video".
+// Charles 2026-11-14: "Wan 2.7 is the correct model" for Budget.
+export const WAN_27_REFERENCE_TO_VIDEO: VideoModel = {
+  id: "wan-2-7-reference-to-video",
+  provider: "fal",
+  endpoint: "fal-ai/wan/v2.7/reference-to-video",
+  label: "Reference-driven video (Budget)",
+  maxImages: 9,
+  maxVideos: 3,
+  maxAudios: 0,
+  maxTotalReferences: 12,
+  durations: [5, 10],
+  resolutions: ["480p", "720p", "1080p"],
+  aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"],
+  supportsSeed: true,
+  maxReferenceSeconds: 10,
+  costUsdPerSecond720p: { withoutVideoReference: 0.1, withVideoReference: 0.2 },
+  verified: "fal.ai model page (llms.txt), 2026-11-14",
+  input: "wan27",
+  budgetOnly: true,
+};
+
 export const VIDEO_MODELS: readonly VideoModel[] = [
+  WAN_27_REFERENCE_TO_VIDEO,
   SEEDANCE_25_REFERENCE_TO_VIDEO,
   SEEDANCE_REFERENCE_TO_VIDEO,
   KLING_4_REFERENCE_TO_VIDEO,
@@ -277,7 +304,8 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
  * Wan 3.0 is the newest WAN for new videos (Wan 2.7 is the WAN that edits a clip: videoEditRules.ts).
  */
 export const VIDEO_TIER_ROUTES: Record<QualityTier, readonly VideoModel[]> = {
-  budget: [WAN_3_REFERENCE_TO_VIDEO, MINIMAX_H3_REFERENCE_TO_VIDEO],
+  // Wan 2.7 up to 10 s; 15 s, or a voice track, on Wan 3.0 (still WAN), MiniMax H3 behind it.
+  budget: [WAN_27_REFERENCE_TO_VIDEO, WAN_3_REFERENCE_TO_VIDEO, MINIMAX_H3_REFERENCE_TO_VIDEO],
   standard: [KLING_4_REFERENCE_TO_VIDEO, SEEDANCE_REFERENCE_TO_VIDEO],
   premium: [SEEDANCE_25_REFERENCE_TO_VIDEO, SEEDANCE_REFERENCE_TO_VIDEO],
 };

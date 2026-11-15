@@ -20,10 +20,14 @@ test("Budget is WAN, Standard is Kling, Premium is Seedance 2.5 (Charles 2026-11
   assert.deepEqual(ids(mc.routeVideoModels(videoReq)), ["bytedance/seedance-2.5/reference-to-video", "bytedance/seedance-2.0/reference-to-video"]);
   assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, quality: "premium" })), ids(mc.routeVideoModels(videoReq)));
   assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, quality: "standard" })), ["kling/v4/reference-to-video", "bytedance/seedance-2.0/reference-to-video"]);
-  // Budget (480p): Wan 3.0 (the newest WAN), MiniMax H3 as the same-price backup; never a Seedance model.
+  // Budget: Wan 2.7 (Charles 2026-11-14: "Wan 2.7 is the correct model"), Wan 3.0 for 15 s or a voice, MiniMax H3 behind; never Seedance.
   assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, resolution: "480p", quality: "budget" })), [
-    "alibaba/wan-3.0/reference-to-video", "minimax/h3-max/reference-to-video",
+    "fal-ai/wan/v2.7/reference-to-video", "alibaba/wan-3.0/reference-to-video", "minimax/h3-max/reference-to-video",
   ]);
+  assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, duration: 15, resolution: "480p", quality: "budget" })), [
+    "alibaba/wan-3.0/reference-to-video", "minimax/h3-max/reference-to-video",
+  ], "Wan 2.7 on fal makes up to 10 s");
+  assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, audioCount: 1, audioSeconds: 8, resolution: "480p", quality: "budget" }))![0], "alibaba/wan-3.0/reference-to-video", "a voice track: Wan 3.0");
   // Kling takes no sound in: a voice or song on Standard goes to Seedance 2.0.
   assert.deepEqual(ids(mc.routeVideoModels({ ...videoReq, audioCount: 1, audioSeconds: 8, quality: "standard" })), ["bytedance/seedance-2.0/reference-to-video"]);
   // Kling has no 4:5-like 3:4 shape: Standard falls to Seedance 2.0 for it.

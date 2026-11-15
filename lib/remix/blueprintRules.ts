@@ -239,6 +239,8 @@ export const blueprintInputSchema = z
     adFormat: z.enum(AD_FORMATS).optional(),
     /** Set when this run is one variant of a campaign set (see campaignRules). */
     campaign: campaignTagSchema.optional(),
+    /** References the creator left out of this generation: the plan (and the render) use the rest. */
+    excludeReferenceIds: z.array(z.string().uuid()).max(50).optional(),
   })
   .strict();
 
@@ -427,10 +429,13 @@ export function detectConflicts(input: BlueprintInput, refs: BlueprintReference[
     });
   }
   if (input.output.type === "image" && videoRefs.length > 0) {
+    // Not a dead end (Charles 2026-11-14): the picture is made from the images and says so.
     conflicts.push({
       code: "video_reference_for_image",
-      severity: "blocking",
-      message: "Video references can only be used when the output is a video. Remove them or switch to video.",
+      severity: imageRefs.length > 0 ? "warning" : "blocking",
+      message: imageRefs.length > 0
+        ? "Your video isn't used for a picture: it's made from your images. Switch the type to Video to use the clip."
+        : "A picture is made from images, and this project only has a video. Switch the type to Video, or add an image.",
     });
   }
   // The image model takes up to 14 photos but keeps about 6 at full detail

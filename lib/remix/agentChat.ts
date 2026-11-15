@@ -111,6 +111,10 @@ class AgentTools {
     private limit: number,
     private quality?: QualityTier,
     private prefs?: StudioPrefs,
+    /** The creator's own message: their words decide a picture vs a video. */
+    private request?: string | null,
+    /** References the creator left out of this generation. */
+    private excludeReferenceIds: string[] = [],
   ) {}
 
   /** Within the limit (what is left of it for this message), the agent runs the step itself. */
@@ -173,8 +177,10 @@ class AgentTools {
         base,
         quality: this.quality,
         prefs: this.prefs,
+        request: this.request ?? null,
       }),
       ...(campaign ? { campaign } : {}),
+      ...(this.excludeReferenceIds.length ? { excludeReferenceIds: this.excludeReferenceIds } : {}),
     };
     const result = await createBlueprint(this.userId, this.projectId, input);
     if (!result.ok) {
@@ -357,8 +363,13 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
   busyUsers.add(userId);
   try {
     let { project, references } = await loadProject(userId, projectId);
+    // The creator may leave some references out of this generation (referenceSelection.ts in the studio).
+    const leftOut = new Set(parsed.data.excludeReferenceIds ?? []);
     // Automatic: a file whose analysis failed or isn't finished is (re)analysed now, never handed back to the creator.
     if (await settleAnalyses(userId, projectId, references)) ({ project, references } = await loadProject(userId, projectId));
+    // Only the chosen references are shown to the agent and planned with.
+    const leftOutCount = references.filter((r) => leftOut.has(r.id)).length;
+    if (leftOutCount) references = references.filter((r) => !leftOut.has(r.id));
 
     // A full brief (Enhance) is planned without the model, so nothing is prepared for it.
     const lastUser = [...parsed.data.messages].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -427,6 +438,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
       };
     }
     parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, contextVersion, project.initial_plan ?? null) });
+    if (leftOutCount) parts.push({ text: `The creator left ${leftOutCount} of the project's elements out of this generation on purpose: plan only with the references listed above, and don't ask about the others.` });
     // What worked before for this creator (the agent learns from its own past work).
     const memory = await recentMemory(userId);
     if (memory) parts.push({ text: memory });
@@ -452,7 +464,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         { role: "model", parts: [{ text: "I have the project and the attached images. Tell me what to make or change." }] },
         ...mergeTurns(history).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       ];
-      const tools = new AgentTools(userId, project.id, parsed.data.versionId ?? null, references, parsed.data.autoSpendLimit ?? AUTO_SPEND_DEFAULT, parsed.data.quality, parsed.data.prefs);
+      const tools = new AgentTools(userId, project.id, parsed.data.versionId ?? null, references, parsed.data.autoSpendLimit ?? AUTO_SPEND_DEFAULT, parsed.data.quality, parsed.data.prefs, parsed.data.messages.at(-1)?.content ?? null, [...leftOut]);
       reply = "";
       // A slow model must not hang the request until the host cuts it ("Request failed (502)", Charles 2026-11-11):
       // each step has a time limit, and once the whole reply runs long it ends with what is ready.

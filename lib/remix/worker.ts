@@ -164,9 +164,12 @@ async function processJob(job: RemixJobRow): Promise<void> {
       .eq("project_id", job.project_id)
       .order("position", { ascending: true });
     if (refsError) throw new Error(refsError.message);
+    // Only the references the plan was made from (its sources): the creator may have left some out.
+    const planned = new Set((blueprint.sources ?? []).map((s) => s.referenceId));
+    const used = planned.size ? (refs || []).filter((r) => planned.has(r.id)) : refs || [];
     // An element with a sheet is sent as its sheet and first picture (sheetRules.ts).
     const references = await Promise.all(
-      modelReferences(refs || []).map(async (r) => ({
+      modelReferences(used).map(async (r) => ({
         id: r.id,
         role: r.role,
         position: r.position,
@@ -264,7 +267,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
               validateRemixOutput({
                 blueprint,
                 outputPath: path,
-                references: (refs || []).map((r) => ({
+                references: used.map((r) => ({
                   role: r.role,
                   position: r.position,
                   // The checks pick the source track (audio) and pictures (image/video) by media.

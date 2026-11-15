@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Loader2, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Eye, EyeOff, Loader2, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal } from "lucide-react";
 import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
@@ -20,6 +20,7 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import { ENHANCE_CLIENT_LIMIT_MS } from "@/lib/remix/promptEnhanceRules";
 import { showGlobalToast } from "@/lib/globalToast";
 import { PromptHistoryButton } from "./PromptHistory";
+import { useLeftOut } from "./referenceSelection";
 import { firstFrameSrc, useHoverVideo, useRefreshBeforeExpiry } from "../../HoverVideo";
 import type { Reference } from "./types";
 
@@ -416,6 +417,8 @@ export default function AgentPrompt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
   const openSheet = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: id }));
+  // Which references go into the next generation (referenceSelection.ts): all unless left out.
+  const selection = useLeftOut(projectId, references.map((r) => r.id));
   const shown = references.slice(0, open ? SHOWN_ELEMENTS : SHOWN_ELEMENTS_AT_REST);
   const more = references.length - shown.length;
   const nameOf = (r: Reference) => (r.dna as { name?: string } | null)?.name || r.role;
@@ -506,8 +509,8 @@ export default function AgentPrompt({
               <button
                 type="button"
                 onClick={() => openSheet(r.id)}
-                title={`${nameOf(r)} · open its ${sheetTitle(r.role).toLowerCase()}`}
-                className="relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.06] hover:ring-1 hover:ring-white/40 transition-shadow duration-200"
+                title={`${nameOf(r)} · open its ${sheetTitle(r.role).toLowerCase()}${selection.isLeftOut(r.id) ? " · left out of the next generation" : ""}`}
+                className={`relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.06] hover:ring-1 hover:ring-white/40 transition-[box-shadow,opacity] duration-200 ${selection.isLeftOut(r.id) ? "opacity-35 grayscale" : ""}`}
               >
                 {r.media_type === "image" && r.preview_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -523,6 +526,16 @@ export default function AgentPrompt({
               </button>
               <button
                 type="button"
+                onClick={() => selection.toggle(r.id)}
+                aria-pressed={!selection.isLeftOut(r.id)}
+                aria-label={selection.isLeftOut(r.id) ? `Use ${nameOf(r)} in the next generation` : `Leave ${nameOf(r)} out of the next generation`}
+                title={selection.isLeftOut(r.id) ? "Left out: tap to use it" : "Used: tap to leave it out"}
+                className={`absolute -bottom-1.5 -left-1.5 grid place-items-center w-4 h-4 rounded-full border text-gray-200 hover:text-white transition-opacity duration-150 ${selection.isLeftOut(r.id) ? "bg-rose-600 border-rose-400 opacity-100" : "bg-black border-white/25 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"}`}
+              >
+                {selection.isLeftOut(r.id) ? <EyeOff className="w-2.5 h-2.5" aria-hidden /> : <Eye className="w-2.5 h-2.5" aria-hidden />}
+              </button>
+              <button
+                type="button"
                 onClick={() => void removeElement(r)}
                 disabled={removing === r.id}
                 aria-label={`Remove ${nameOf(r)}`}
@@ -534,6 +547,11 @@ export default function AgentPrompt({
               </span>
             ))}
             {more > 0 && <span className="text-[11px] text-gray-400">+{more}</span>}
+            {selection.leftOut.length > 0 && (
+              <button type="button" onClick={selection.useAll} className="text-[11px] text-rose-200 hover:text-white whitespace-nowrap" title="Use every element again">
+                {selection.leftOut.length} left out · use all
+              </button>
+            )}
           </div>
           <textarea
             ref={box}
@@ -574,15 +592,16 @@ export default function AgentPrompt({
                 <span className="hidden md:inline whitespace-nowrap tabular-nums">{settingsNow}</span>
               </button>
             )}
-            {open && (
-              <PromptHistoryButton
-                projectId={projectId}
-                onPick={(prompt) => {
-                  setText(prompt.slice(0, MAX_MESSAGE_CHARS));
-                  setBeforeEnhance(null);
-                }}
-              />
-            )}
+            {/* Always mounted, so its panel survives the bar folding; only the button hides with the bar. */}
+            <PromptHistoryButton
+              projectId={projectId}
+              hidden={!open}
+              onPick={(prompt) => {
+                setText(prompt.slice(0, MAX_MESSAGE_CHARS));
+                setBeforeEnhance(null);
+                setActive(true);
+              }}
+            />
             {beforeEnhance !== null && !enhancing && open && (
               <button
                 type="button"

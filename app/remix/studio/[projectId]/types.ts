@@ -85,8 +85,8 @@ export type VersionDetail = {
   refineInput: BlueprintInput | null;
   limitations: string[];
   /** A backup model or method made this result (never silent): a plain note, or null. */
-  /** pictureIds: the references the model was given as its pictures; model: its name (superadmins only). */
-  generation?: { fallbackFrom: string[]; note: string | null; pictureIds?: string[]; model?: string };
+  /** pictureIds: the references the model was given as its pictures (no model names on screen). */
+  generation?: { fallbackFrom: string[]; note: string | null; pictureIds?: string[] };
 };
 
 export type { BlueprintInput, Conflict, RemixEstimate };
