@@ -23,6 +23,8 @@ import { PromptHistoryButton } from "./PromptHistory";
 import { useLeftOut } from "./referenceSelection";
 import { firstFrameSrc, useHoverVideo, useRefreshBeforeExpiry } from "../../HoverVideo";
 import type { Reference } from "./types";
+import { ELEMENT_DESCRIPTION_MAX } from "@/lib/remix/elementGenRules";
+import { LengthNote } from "./LengthNote";
 
 const TYPE_MS = 22;
 const HOLD_MS = 2600;
@@ -360,7 +362,7 @@ export default function AgentPrompt({
       .catch(() => setCharPrice(null));
   };
   async function createCharacter() {
-    if (!newCharacter || newCharacter.trim().length < 5) return;
+    if (!newCharacter || newCharacter.trim().length < 5 || newCharacter.trim().length > ELEMENT_DESCRIPTION_MAX) return;
     setCharBusy(true);
     setCharError(null);
     try {
@@ -804,18 +806,19 @@ export default function AgentPrompt({
               autoFocus
               value={newCharacter}
               disabled={charBusy}
-              onChange={(e) => setNewCharacter(e.target.value.slice(0, 500))}
-              rows={4}
+              onChange={(e) => setNewCharacter(e.target.value)}
+              rows={7}
               placeholder="e.g. a woman in her 30s, short curly hair, denim jacket, warm smile"
-              className="w-full rounded-lg bg-[#111113] border border-white/10 focus:border-white/25 px-3 py-2 text-[13px] text-white placeholder:text-gray-400 focus:outline-none resize-none disabled:opacity-60"
+              className="w-full rounded-lg bg-[#111113] border border-white/10 focus:border-white/25 px-3 py-2 text-[13px] text-white placeholder:text-gray-400 focus:outline-none resize-y min-h-20 max-h-[50vh] disabled:opacity-60"
             />
+            <LengthNote length={newCharacter.trim().length} max={ELEMENT_DESCRIPTION_MAX} />
             {charError && <p role="alert" className="text-[12px] text-red-300">{charError}</p>}
             <div className="flex items-center justify-end gap-2">
               <span className="mr-auto text-[12px] text-gray-400">{charPrice === null ? "" : charPrice > 0 ? `${charPrice} credits` : "Free now"}</span>
               <button type="button" disabled={charBusy} onClick={() => setNewCharacter(null)} className="h-9 px-3.5 rounded-lg text-[13px] text-gray-300 hover:text-white disabled:opacity-40">Cancel</button>
               <button
                 type="button"
-                disabled={charBusy || newCharacter.trim().length < 5}
+                disabled={charBusy || newCharacter.trim().length < 5 || newCharacter.trim().length > ELEMENT_DESCRIPTION_MAX}
                 onClick={() => void createCharacter()}
                 className="flex items-center gap-2 h-9 px-4 rounded-lg bg-white text-black text-[13px] font-medium hover:bg-gray-200 disabled:opacity-40 transition-colors duration-200"
               >

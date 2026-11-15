@@ -11,7 +11,8 @@ import { validateImageFile } from "@/lib/imageValidation";
 import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
 import { VIDEO_REFERENCE_LIMITS } from "@/lib/remix/blueprintRules";
 import { MAX_SUBJECT_FILES } from "@/lib/remix/savedSubjectRules";
-import { ELEMENT_VIEWS } from "@/lib/remix/elementGenRules";
+import { ELEMENT_DESCRIPTION_MAX, ELEMENT_VIEWS } from "@/lib/remix/elementGenRules";
+import { LengthNote } from "./LengthNote";
 import { isSheet } from "@/lib/remix/sheetRules";
 import { ADD_ELEMENTS_EVENT, NEW_CHARACTER_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
 import { CHARACTER_FROM_CLIP_EVENT, OPEN_SHEET_EVENT } from "./CharacterSheet";
@@ -650,7 +651,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
   // Charles 2026-11-10: "Should be generate or upload."
   const [mode, setMode] = useState<"generate" | "upload">("generate");
   // From a clip: who to take is optional; the clip's own description is the starting point.
-  const [description, setDescription] = useState(() => (fromClip ? String((fromClip.dna as { subject?: string } | null)?.subject ?? "").slice(0, 500) : ""));
+  const [description, setDescription] = useState(() => (fromClip ? String((fromClip.dna as { subject?: string } | null)?.subject ?? "").slice(0, ELEMENT_DESCRIPTION_MAX) : ""));
   // A character built from one uploaded photo (Charles 2026-11-12: "upload an image and the agent builds that character").
   const onePhoto = kind === "character";
   const fromPhoto = useRef<string | null>(null);
@@ -677,7 +678,8 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
 
   const filled = slots.filter(Boolean) as NonNullable<Slot>[];
   const canCreate = phase === "edit" && filled.length > 0 && name.trim().length > 0 && rights && filled.length <= room;
-  const canGenerate = phase === "edit" && (fromClip !== null || description.trim().length >= 5) && name.trim().length > 0 && slotCount <= room;
+  const tooLong = description.trim().length > ELEMENT_DESCRIPTION_MAX;
+  const canGenerate = phase === "edit" && (fromClip !== null || description.trim().length >= 5) && !tooLong && name.trim().length > 0 && slotCount <= room;
   // A video uses up to 9 pictures; say plainly when this one would take the ad over.
   const picturesAfter = references.filter((r) => r.media_type === "image").length + slotCount;
 
@@ -994,12 +996,13 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
                   <span className="text-[13px] text-white">{fromClip ? <>Who to take from the clip <span className="text-gray-400">(optional)</span></> : `Describe the ${spec.label.toLowerCase()}`}</span>
                   <textarea
                     value={description}
-                    onChange={(e) => setDescription(e.target.value.slice(0, 500))}
-                    rows={4}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={fromClip ? 3 : 7}
                     autoFocus={!fromClip}
                     placeholder={fromClip ? "e.g. the woman in the black jacket" : spec.describe}
-                    className="w-full resize-none rounded-lg bg-[#1a1a1d] border border-white/10 focus:border-white/25 px-3 py-2.5 text-[13px] text-white placeholder:text-gray-400 focus:outline-none"
+                    className="w-full resize-y min-h-20 max-h-[50vh] rounded-lg bg-[#1a1a1d] border border-white/10 focus:border-white/25 px-3 py-2.5 text-[13px] text-white placeholder:text-gray-400 focus:outline-none"
                   />
+                  <LengthNote length={description.trim().length} max={ELEMENT_DESCRIPTION_MAX} />
                 </label>
                 <div>
                   <p className="mb-2 text-[12px] text-gray-300">Kaizora makes {slotCount} matching pictures, each angle from the first so they all show the same {kind === "character" ? "person" : kind === "environment" ? "place" : kind === "style" ? "look" : spec.label.toLowerCase()}:</p>

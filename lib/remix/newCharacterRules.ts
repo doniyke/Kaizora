@@ -3,6 +3,7 @@
 // reference so every remix keeps them consistent. Pure (no server imports).
 
 import { z } from "zod";
+import { ELEMENT_DESCRIPTION_MAX } from "./elementGenRules.ts";
 
 /** Text-to-image (no reference needed); $0.15 per image on fal.ai (Nano Banana Pro). */
 export const NEW_CHARACTER_MODEL = "fal-ai/nano-banana-pro";
@@ -11,7 +12,7 @@ export const NEW_CHARACTER_ACTION_KEY = "remix_image";
 
 export const newCharacterSchema = z
   .object({
-    description: z.string().trim().min(5).max(500),
+    description: z.string().trim().min(5).max(ELEMENT_DESCRIPTION_MAX),
   })
   .strict();
 

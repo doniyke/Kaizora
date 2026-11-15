@@ -58,10 +58,17 @@ export const ELEMENT_ASPECT: Record<ElementKind, string> = {
   style: "3:4",
 };
 
+/**
+ * Longest description for a new element or character (Charles 2026-11-15: "The text box for adding
+ * a new product doesn't allow for a complete prompt"; it was 500 and cut silently). The image model
+ * (Nano Banana Pro on fal) publishes no prompt limit.
+ */
+export const ELEMENT_DESCRIPTION_MAX = 4000;
+
 export const generateElementSchema = z
   .object({
     kind: z.enum(ELEMENT_KINDS),
-    description: z.string().trim().min(5).max(500),
+    description: z.string().trim().min(5).max(ELEMENT_DESCRIPTION_MAX),
     view: z.number().int().min(0).max(3),
     /** The first picture of this element, for every later angle. */
     fromReferenceId: z.string().uuid().optional(),
