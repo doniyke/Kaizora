@@ -30,7 +30,7 @@ import { TALKING_AVATAR_UNAVAILABLE, VIDEO_EDIT_UNAVAILABLE } from "@/lib/remix/
 import { SPEECH_LABEL } from "@/lib/remix/checkRules";
 import { shouldUseStudioVoice, wantsSpeech } from "@/lib/remix/voiceRules";
 import { makeStudioVoice } from "@/lib/remix/studioVoice";
-import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, WAN_EDIT_ENDPOINT, asksForNewClothes, budgetEditNote, editModelsFor, wanEditCostUsd, wanEditPrompt, wanSegments, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
+import { CONTINUATION_NOTE, DRESS_MODEL, VIDEO_EDIT_ENDPOINT, WAN_EDIT_ENDPOINT, asksForNewClothes, budgetEditNote, editModelsFor, wanEditCostUsd, wanEditPrompt, wanEditSeconds, aspectOf, buildEditPlan, keepClipClothesPrompt, dressCast, dressPrompt, dressSource, editCostUsd, editSource, extendPlan, hasSpokenLines, withDressedPerson } from "@/lib/remix/videoEditRules";
 
 let configured = false;
 function ensureConfigured() {
@@ -589,18 +589,15 @@ async function editVideo(
             resolution: plan.resolution,
           };
     try {
-      if (editor === "wan" && wanSegments(plan.seconds).length > 1) {
-        // Wan edits up to 10 s: a longer clip is edited in equal parts, each with the same picture and prompt, then joined.
-        const parts: Buffer[] = [];
-        for (const [i, part] of wanSegments(plan.seconds).entries()) {
-          const piece = await trimMedia(clip, part.start, part.seconds, "video");
-          const pieceUrl = await fal.storage.upload(new Blob([new Uint8Array(piece)], { type: "video/mp4" }));
-          const data = await call<{ video?: { url?: string } }>(endpoint, { ...input, video_url: pieceUrl }, `clip-part-${i}`);
-          if (!data?.video?.url) throw Object.assign(new Error(`${endpoint} returned no video.`), { status: 502 });
-          parts.push(await fetchBuffer(data.video.url));
-        }
-        const joined = await joinVideos(parts);
-        resultUrl = await fal.storage.upload(new Blob([new Uint8Array(joined)], { type: "video/mp4" }));
+      if (editor === "wan") {
+        // One request: the clip cut to Wan's length (at most 10 s) and that length sent as the duration.
+        const seconds = wanEditSeconds(plan.seconds);
+        const piece = seconds < plan.seconds - 0.05 ? await trimMedia(clip, 0, seconds, "video") : clip;
+        const pieceUrl = piece === clip ? videoUrl : await fal.storage.upload(new Blob([new Uint8Array(piece)], { type: "video/mp4" }));
+        const data = await call<{ video?: { url?: string } }>(endpoint, { ...input, video_url: pieceUrl, duration: seconds }, "clip");
+        const url = data?.video?.url;
+        if (!url) throw Object.assign(new Error(`${endpoint} returned no video.`), { status: 502 });
+        resultUrl = url;
       } else {
         const data = await call<{ video?: { url?: string } }>(endpoint, input, "clip");
         const url = data?.video?.url;
@@ -608,7 +605,7 @@ async function editVideo(
         resultUrl = url;
       }
       usedModel = endpoint;
-      costUsd = editor === "wan" ? wanEditCostUsd(plan.seconds) : editCostUsd(plan.seconds, plan.resolution);
+      costUsd = editor === "wan" ? wanEditCostUsd(wanEditSeconds(plan.seconds)) : editCostUsd(plan.seconds, plan.resolution);
       break;
     } catch (error) {
       lastError = error;
@@ -631,7 +628,7 @@ async function editVideo(
     user_id: request.userId,
     feature: "remix_project_video",
     // Kling bills the clip in and out; Wan bills only what comes out. Logged at this run's own rate.
-    duration_seconds: usedModel === WAN_EDIT_ENDPOINT ? plan.seconds : plan.seconds * 2,
+    duration_seconds: usedModel === WAN_EDIT_ENDPOINT ? wanEditSeconds(plan.seconds) : plan.seconds * 2,
     cost_usd: costUsd,
   });
 
@@ -673,6 +670,18 @@ export function videoModelInput(
 ): Record<string, unknown> {
   const refs = (kind: string, urls: string[]) => (urls.length ? { [kind]: urls } : {});
   const seeded = seed === undefined ? {} : { seed };
+  if (model.input === "wan27") {
+    // Wan 2.7: the length always sent (it makes 5 s without it), 720p at least (it has no 480p).
+    return {
+      prompt: shot.prompt.slice(0, 5000),
+      ...refs("reference_image_urls", shot.imageUrls),
+      ...refs("reference_video_urls", shot.videoUrls),
+      aspect_ratio: output.aspectRatio,
+      resolution: output.resolution === "1080p" ? "1080p" : "720p",
+      duration: shot.seconds,
+      ...seeded,
+    };
+  }
   if (model.input === "kling") {
     // Standard's model: the same prompt and references as Seedance, in Kling's fields.
     return {

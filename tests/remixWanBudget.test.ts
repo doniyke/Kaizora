@@ -16,16 +16,15 @@ const person = { id: "p1", role: "character", media: "image", position: 0, url: 
 const place = { id: "e1", role: "environment", media: "image", position: 1, url: "https://studio" };
 const product = { id: "g1", role: "product", media: "image", position: 2, url: "https://gloss", dna: { name: "Lip gloss" } };
 
-test("a clip over 10 s stays on Wan, edited in equal parts of 2–10 s", () => {
-  assert.deepEqual(edit.wanSegments(10), [{ start: 0, seconds: 10 }]);
-  assert.deepEqual(edit.wanSegments(10.78), [{ start: 0, seconds: 5.39 }, { start: 5.39, seconds: 5.39 }]);
-  const thirty = edit.wanSegments(30);
-  assert.equal(thirty.length, 3);
-  assert.ok(thirty.every((s: { seconds: number }) => s.seconds >= 2 && s.seconds <= 10));
-  assert.equal(Math.round(thirty.reduce((n: number, s: { seconds: number }) => n + s.seconds, 0) * 100) / 100, 30);
-  const p = plan([person], 10.78);
-  assert.deepEqual(edit.editModelsFor("budget", p), ["wan", "kling"], "Charles's 10.8 s clip: Wan, not Kling");
-  assert.match(edit.budgetEditNote("budget", p, { usedWan: true, wanFailed: false })!, /Your 11 s clip was edited in 2 parts/);
+test("a Wan edit is ONE request with its length sent: up to 10 s (Charles 2026-11-14: 5 s parts, several requests)", () => {
+  assert.equal(edit.wanEditSeconds(10), 10);
+  assert.equal(edit.wanEditSeconds(12), 10, "a 12 s clip: its first 10 s");
+  assert.equal(edit.wanEditSeconds(7.6), 8);
+  assert.equal(edit.wanEditSeconds(1), 2, "Wan's shortest");
+  const p = plan([person], 12);
+  assert.deepEqual(edit.editModelsFor("budget", p), ["wan", "kling"], "Charles's 12 s clip: Wan, not Kling");
+  assert.match(edit.budgetEditNote("budget", p, { usedWan: true, wanFailed: false })!, /the first 10 s of your 12 s clip were edited\. Choose Standard for the whole clip\./);
+  assert.equal(edit.budgetEditNote("budget", plan([person], 10), { usedWan: true, wanFailed: false }), null);
 });
 
 test("a person and a place photo: Wan gets the person, and the creator is told the place photo was left out", () => {
@@ -63,7 +62,8 @@ test("each result records the pictures it was given; no model names on screen", 
   assert.equal(meta.madeOf(null), null);
   const gen = read("../lib/remix/falVideoGenerator.ts");
   assert.match(gen, /pictureIds: usedWan \? \(plan\.leadId \? \[plan\.leadId\] : \[\]\) : \[\.\.\.\(plan\.elementIds \?\? \[\]\), \.\.\.\(plan\.imageIds \?\? \[\]\)\]/);
-  assert.match(gen, /for \(const \[i, part\] of wanSegments\(plan\.seconds\)\.entries\(\)\)/);
+  assert.match(gen, /\{ \.\.\.input, video_url: pieceUrl, duration: seconds \}, "clip"/, "one request, its length sent");
+  assert.doesNotMatch(gen, /wanSegments/);
   const worker = read("../lib/remix/worker.ts");
   assert.match(worker, /if \(r\.made\) madeByUrl\.set\(r\.outputUrl, r\.made\);/);
   // Charles 2026-11-14: "Not sure if I want the user to see which models" (he checks fal's logs).
@@ -72,4 +72,10 @@ test("each result records the pictures it was given; no model names on screen", 
   const canvas = read("../app/remix/studio/[projectId]/CanvasView.tsx");
   assert.match(canvas, /"Picture used:" : "Pictures used:"/);
   assert.doesNotMatch(canvas, /Model: \{detail\.generation/);
+});
+
+test("Wan 2.7 always gets the length (it makes 5 s without it)", () => {
+  const gen = read("../lib/remix/falVideoGenerator.ts");
+  assert.match(gen, /if \(model\.input === "wan27"\) \{[\s\S]*?duration: shot\.seconds,/);
+  assert.match(gen, /resolution: output\.resolution === "1080p" \? "1080p" : "720p",/, "no 480p on Wan 2.7");
 });

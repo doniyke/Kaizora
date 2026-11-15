@@ -45,18 +45,20 @@ export type EditModel = "wan" | "kling";
 export function editModelsFor(quality: string | null | undefined, plan: Pick<EditPlan, "seconds" | "elements" | "imageUrls" | "subjects">): EditModel[] {
   // One person (or product) fits Wan's one picture, even with a sheet and several photos of them
   // (live test 2026-11-14: a character with a sheet went to Kling on Budget, billed like Standard).
-  // A clip over 10 s is edited in parts (wanSegments), and a place or style photo next to the
-  // person is left out and said so (budgetEditNote): Budget stays on Wan (Charles 2026-11-14:
+  // A clip over 10 s has its first 10 s edited (wanEditSeconds), and a place or style photo next to
+  // the person is left out and said so (budgetEditNote): Budget stays on Wan (Charles 2026-11-14:
   // "Budget is still using Kling when the video is sent with the image").
   const wanFits = plan.seconds <= EDIT_MAX_SECONDS && (plan.subjects ?? plan.elements.length) <= 1;
   return quality === "budget" && wanFits ? ["wan", "kling"] : ["kling"];
 }
 
-/** A clip over Wan's 10 s, as equal parts of 2–10 s each (edited one by one, then joined). */
-export function wanSegments(seconds: number): Array<{ start: number; seconds: number }> {
-  const parts = Math.max(1, Math.ceil(seconds / WAN_EDIT_MAX_SECONDS - 1e-9));
-  const each = Math.round((seconds / parts) * 100) / 100;
-  return Array.from({ length: parts }, (_, i) => ({ start: Math.round(i * each * 100) / 100, seconds: i === parts - 1 ? Math.round((seconds - i * each) * 100) / 100 : each }));
+/**
+ * How long a Wan edit is: ONE request of the clip's length, at most 10 s, sent as an explicit
+ * duration (Charles 2026-11-14: without it Wan made 5 s; and splitting a longer clip into parts
+ * meant several requests on fal, one after the other: "Did you set it up that way?").
+ */
+export function wanEditSeconds(seconds: number): number {
+  return Math.max(2, Math.min(WAN_EDIT_MAX_SECONDS, Math.round(seconds)));
 }
 
 /**
@@ -74,8 +76,9 @@ export function budgetEditNote(
   if (outcome.usedWan) {
     const unused = subjects >= 1 ? plan.imageUrls.length : Math.max(0, plan.imageUrls.length - 1);
     if (unused > 0) notes.push(`Budget edits use one picture: ${unused === 1 ? "your place or style photo was" : `${unused} place or style photos were`} not used. Choose Standard to use them too.`);
-    const parts = wanSegments(plan.seconds).length;
-    if (parts > 1) notes.push(`Your ${Math.round(plan.seconds)} s clip was edited in ${parts} parts (Budget edits up to ${WAN_EDIT_MAX_SECONDS} s at a time) and joined.`);
+    if (plan.seconds > WAN_EDIT_MAX_SECONDS + 0.5) {
+      notes.push(`Budget edits up to ${WAN_EDIT_MAX_SECONDS} s: the first ${WAN_EDIT_MAX_SECONDS} s of your ${Math.round(plan.seconds)} s clip were edited. Choose Standard for the whole clip.`);
+    }
   } else if (subjects > 1) {
     notes.push(`This edit has ${subjects} people or products and Budget edits take one picture, so the Standard edit made it, at no extra charge.`);
   } else if (outcome.wanFailed) {
