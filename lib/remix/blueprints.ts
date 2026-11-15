@@ -7,6 +7,7 @@ import { candidateCount } from "@/lib/remix/candidateRules";
 import { loadRetryBilling } from "@/lib/remix/billingSettings";
 import { remixOutputActionKey } from "@/lib/remix/pricing";
 import { longVideoPriceProblem } from "@/lib/remix/videoLengthRules";
+import { referenceVideoActionKey, referenceVideoNote, referenceVideoSeconds } from "@/lib/remix/referenceVideoPricing";
 
 
 /**
@@ -57,9 +58,32 @@ export async function createBlueprint(userId: string, projectId: string, rawInpu
   // back with its fidelity score, and the creator decides whether to pay for another try ("Fix" or
   // Generate again). Automatic retries made fal bill several renders for one paid request.
   const settings = { ...(await loadRetryBilling()), maxRetries: 0 };
+  // Reference videos sent with a new video are billed by fal too (input + output): their seconds
+  // are priced per quality, and the plan says so (referenceVideoPricing.ts).
+  const planned = new Set(built.blueprint.sources.map((s) => s.referenceId));
+  const sent = chosen
+    .filter((r) => planned.has(r.id))
+    .map((r) => ({ role: r.role, media: r.media_type, position: r.position, durationSeconds: r.duration_seconds }));
+  const referenceVideoSecs = referenceVideoSeconds(built.blueprint, sent);
+  const videoQuality = built.blueprint.output.type === "video" ? built.blueprint.output.quality : undefined;
+  const referenceVideoCredits = referenceVideoSecs
+    ? Math.ceil(referenceVideoSecs * (await getActionCost(referenceVideoActionKey(videoQuality))))
+    : 0;
+  if (referenceVideoCredits > 0) {
+    const videos = sent.filter((r) => r.media === "video").length;
+    built.blueprint.conflicts = [
+      ...built.blueprint.conflicts,
+      { code: "reference_video_seconds", severity: "warning", message: referenceVideoNote(referenceVideoSecs, referenceVideoCredits, videos) },
+    ];
+  }
   // The price covers every version the request makes (images: two, best shown first).
   const candidates = candidateCount(built.blueprint.output);
-  const estimate = { ...estimateRemixCredits(cost * candidates, settings), candidates };
+  const estimate = {
+    ...estimateRemixCredits((cost + referenceVideoCredits) * candidates, settings),
+    candidates,
+    referenceVideoSeconds: referenceVideoSecs,
+    referenceVideoCredits,
+  };
 
   const { data: row, error } = await supabaseAdmin
     .from("remix_blueprints")

@@ -84,7 +84,8 @@ test("the price covers every version; videos are made once", async () => {
   assert.equal(cand.candidateCount({ type: "video" }), 1);
   assert.equal(cand.candidateCount({ type: "audio" }), 1);
   const b = read("../lib/remix/blueprints.ts");
-  assert.match(b, /estimateRemixCredits\(cost \* candidates, settings\), candidates \}/);
+  // Reference-video seconds are part of the price of each version (referenceVideoPricing.ts).
+  assert.match(b, /estimateRemixCredits\(\(cost \+ referenceVideoCredits\) \* candidates, settings\),\s+candidates,/);
   assert.match(read("../lib/remix/worker.ts"), /candidates: \(estimate as \{ candidates\?: number \}\)\.candidates \?\? 1/);
 });
 

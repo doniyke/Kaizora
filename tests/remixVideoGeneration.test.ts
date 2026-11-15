@@ -45,7 +45,8 @@ test("the video generator sends images and videos separately with the chosen set
   assert.match(src, /refs\("image_urls", shot\.imageUrls\)/);
   assert.match(src, /refs\("video_urls", shot\.videoUrls\)/);
   assert.match(src, /duration: String\(shot\.seconds\)/);
-  assert.match(src, /imageUrls: images\.map\(\(r\) => r\.url\), videoUrls: videos\.map\(\(r\) => r\.url\)/, "one shot = the whole short video");
+  // One shot = the whole short video; each reference video cut to its length first (referenceVideoPricing.ts).
+  assert.match(src, /imageUrls: images\.map\(\(r\) => r\.url\), videoUrls: await fittedVideoUrls\(videos, output\.duration\)/, "one shot = the whole short video");
   assert.match(src, /generate_audio: output\.audio/);
   assert.match(src, /if \(!route\.ok\) throw new PermanentRemixError\(route\.reason\)/);
 });

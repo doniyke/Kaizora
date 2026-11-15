@@ -15,6 +15,7 @@ import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { extractVideoFrames, joinFitted, joinVideos, lastVideoFrame, prepareEditClip, trimMedia, videoSize } from "@/lib/remix/videoFrames";
 import { SHOT_MAX_SECONDS, planShots, referenceWindow, shotInstruction } from "@/lib/remix/longVideoRules";
+import { referenceNeedsCut, sentVideoSeconds } from "@/lib/remix/referenceVideoPricing";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
   KLING_AVATAR_ENDPOINT,
@@ -161,7 +162,8 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
     aspectRatio: output.aspectRatio,
     resolution: output.resolution,
     duration: output.duration,
-    videoSeconds: videos.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
+    // Each reference video is cut to the video's length before it is sent (fittedVideoUrls).
+    videoSeconds: videos.reduce((sum, r) => sum + sentVideoSeconds(r.durationSeconds, output.duration), 0),
     audioSeconds: sounds.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0),
     quality: output.quality,
   });
@@ -222,7 +224,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   // One shot: as before. Longer: anchored shots, joined.
   if (output.duration <= SHOT_MAX_SECONDS) {
-    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: videos.map((r) => r.url), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
+    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: await fittedVideoUrls(videos, output.duration), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
     void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
     // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
     // A studio voice is always laid over too: the clean track, never the model's copy of it.
@@ -345,7 +347,7 @@ async function makeWithKlingReference(request: GenerationRequest, references: Ge
   const input = buildKlingReferenceInput({
     prompt: prompt || request.blueprint.instruction || "",
     imageUrls: images.map((r) => r.url),
-    videoUrls: videos.map((r) => r.url),
+    videoUrls: await fittedVideoUrls(videos, output.duration),
     duration: output.duration,
     aspectRatio: output.aspectRatio,
     resolution: output.resolution,
@@ -361,10 +363,33 @@ async function makeWithKlingReference(request: GenerationRequest, references: Ge
     if (classifyProviderError(error) === "permanent") throw new PermanentRemixError(describeRejection(error, request.references, "video model").message);
     throw new Error(`Video model temporarily unavailable: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const videoSeconds = videos.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0);
+  const videoSeconds = videos.reduce((sum, r) => sum + sentVideoSeconds(r.durationSeconds, output.duration), 0);
   void logFalUsage(KLING_REFERENCE_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: input.duration });
   const outputUrl = audios[0] ? await layTrack(request.userId, url, audios[0].url, input.duration) : url;
   return { outputUrl, provider: "fal", model: KLING_REFERENCE_ENDPOINT, costUsd: klingReferenceCostUsd(input.duration, input.resolution, videoSeconds), fallbackFrom: ["seedance (likeness refused)"] };
+}
+
+/**
+ * Reference videos for a new video, each cut to the video's length first: fal bills every second
+ * it is sent on top of the video it makes, and the model only uses as much as it makes
+ * (referenceVideoPricing.ts). One that can't be cut is sent whole rather than failing the video.
+ */
+async function fittedVideoUrls(videos: GenerationRequest["references"], seconds: number): Promise<string[]> {
+  const urls: string[] = [];
+  for (const ref of videos) {
+    if (!referenceNeedsCut(ref.durationSeconds, seconds)) {
+      urls.push(ref.url);
+      continue;
+    }
+    try {
+      const piece = await trimMedia(await fetchBuffer(ref.url), 0, seconds, "video");
+      urls.push(await fal.storage.upload(new Blob([new Uint8Array(piece)], { type: "video/mp4" })));
+    } catch (error) {
+      console.warn("[remix/video] could not cut a reference video, sending it whole:", error instanceof Error ? error.message : error);
+      urls.push(ref.url);
+    }
+  }
+  return urls;
 }
 
 const fetchBuffer = async (url: string) => {

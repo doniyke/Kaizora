@@ -17,6 +17,12 @@ export const CREDIT_COST_FALLBACKS: Record<string, number> = {
   remix_project_video_1080p_5s: 60,
   remix_project_video_1080p_10s: 100,
   remix_project_video_1080p_15s: 140,
+  // A second of reference video sent with a new video (fal bills it as well as the video made;
+  // lib/remix/referenceVideoPricing.ts). About 2× fal's input price at the cheapest credits:
+  // Wan and Kling $0.094–0.10 per second, Seedance 2.5 $0.28. Superadmin edits these rows.
+  remix_reference_video_second: 6,
+  remix_reference_video_second_standard: 2,
+  remix_reference_video_second_budget: 2,
   // Project audio remixes: one flat price (superadmin edits it).
   remix_project_audio: 10,
   // Stems and upscaling have NO built-in price: they are free until the superadmin
