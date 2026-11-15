@@ -11,6 +11,7 @@ import {
   CalendarBlank,
   Info,
 } from "phosphor-react";
+import { adminFetch } from "@/lib/adminFetch";
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Save failed";
@@ -52,7 +53,7 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/pricing");
+      const res = await adminFetch("/api/admin/pricing");
       const data = await res.json();
       const all: Pack[] = (data.packs || []).filter(
         (p: Pack) => (p.tier || "month") === tier,
@@ -96,12 +97,12 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
       };
 
       const res = form.id
-        ? await fetch("/api/admin/pricing", {
+        ? await adminFetch("/api/admin/pricing", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ table: "packs", id: form.id, data: payload }),
           })
-        : await fetch("/api/admin/pricing", {
+        : await adminFetch("/api/admin/pricing", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ table: "packs", data: payload }),
@@ -122,7 +123,7 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
     if (!id) return;
     if (!confirm("Delete this pack? This cannot be undone.")) return;
     try {
-      const res = await fetch("/api/admin/pricing", {
+      const res = await adminFetch("/api/admin/pricing", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ table: "packs", id }),

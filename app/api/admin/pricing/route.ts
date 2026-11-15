@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { requireSuperadmin } from "@/lib/superadminServer";
 
 // GET — fetch all packs + action costs
 export async function GET() {
@@ -22,6 +23,8 @@ export async function GET() {
 
 // PUT — update a pack or action cost
 export async function PUT(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   const { table, id, data } = await req.json();
 
   if (!table || !id || !data) {
@@ -44,6 +47,8 @@ export async function PUT(req: NextRequest) {
 
 // POST — create a new pack or action cost
 export async function POST(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   const { table, data } = await req.json();
 
   if (!table || !data) {
@@ -63,6 +68,8 @@ export async function POST(req: NextRequest) {
 
 // DELETE — remove a pack or action cost
 export async function DELETE(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   const { table, id } = await req.json();
 
   if (!table || !id) {

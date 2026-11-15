@@ -16,6 +16,7 @@ import {
   Ticket,
   CaretDown,
 } from "phosphor-react";
+import { adminFetch } from "@/lib/adminFetch";
 
 // Number inputs without the up/down spinner arrows.
 const NO_SPINNER =
@@ -120,7 +121,7 @@ export default function SuperAdminPricingPage() {
 
   async function fetchData() {
     setLoading(true);
-    const res = await fetch("/api/admin/pricing");
+    const res = await adminFetch("/api/admin/pricing");
     const data = await res.json();
     setPacks(data.packs || []);
     setCosts(data.costs || []);
@@ -131,7 +132,7 @@ export default function SuperAdminPricingPage() {
 
   const savePack = async (pack: CreditPack) => {
     setSaving(pack.id);
-    await fetch("/api/admin/pricing", {
+    await adminFetch("/api/admin/pricing", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -158,7 +159,7 @@ export default function SuperAdminPricingPage() {
     if (!newPack.name) return;
     const id = newPack.name!.toLowerCase().replace(/\s+/g, "_");
     setSaving("new_pack");
-    await fetch("/api/admin/pricing", {
+    await adminFetch("/api/admin/pricing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -192,7 +193,7 @@ export default function SuperAdminPricingPage() {
   const deletePack = async (id: string) => {
     if (!confirm("Delete this pack?")) return;
     setSaving(id);
-    await fetch("/api/admin/pricing", {
+    await adminFetch("/api/admin/pricing", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ table: "packs", id }),
@@ -205,7 +206,7 @@ export default function SuperAdminPricingPage() {
 
   const saveCost = async (cost: ActionCost) => {
     setSaving(cost.id);
-    await fetch("/api/admin/pricing", {
+    await adminFetch("/api/admin/pricing", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -228,7 +229,7 @@ export default function SuperAdminPricingPage() {
     if (!action) return;
 
     setSaving("new_cost");
-    const res = await fetch("/api/admin/pricing", {
+    const res = await adminFetch("/api/admin/pricing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -265,13 +266,13 @@ export default function SuperAdminPricingPage() {
   // ─── Discounts CRUD (Stripe-backed) ───
 
   async function fetchDiscounts() {
-    const res = await fetch("/api/admin/discounts");
+    const res = await adminFetch("/api/admin/discounts");
     const data = await res.json();
     setDiscounts(data.discounts || []);
   }
 
   async function fetchFaqs() {
-    const res = await fetch("/api/admin/pricing-faqs");
+    const res = await adminFetch("/api/admin/pricing-faqs");
     const data = await res.json();
     setFaqs(data.faqs || []);
   }
@@ -287,7 +288,7 @@ export default function SuperAdminPricingPage() {
   const createDiscount = async () => {
     if (!newDiscount.code.trim() || !newDiscount.value) return;
     setSaving("new_discount");
-    const res = await fetch("/api/admin/discounts", {
+    const res = await adminFetch("/api/admin/discounts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -320,7 +321,7 @@ export default function SuperAdminPricingPage() {
 
   const toggleDiscount = async (d: Discount) => {
     setSaving(d.id);
-    await fetch("/api/admin/discounts", {
+    await adminFetch("/api/admin/discounts", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: d.id, active: !d.active }),
@@ -332,7 +333,7 @@ export default function SuperAdminPricingPage() {
   const deleteDiscount = async (d: Discount) => {
     if (!confirm(`Delete discount code "${d.code}"?`)) return;
     setSaving(`delete_${d.id}`);
-    const res = await fetch("/api/admin/discounts", {
+    const res = await adminFetch("/api/admin/discounts", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: d.id, couponId: d.coupon_id }),
@@ -377,7 +378,7 @@ export default function SuperAdminPricingPage() {
 
     const isEdit = !!editingFaq;
     setSaving(isEdit ? editingFaq.id : "new_faq");
-    const res = await fetch("/api/admin/pricing-faqs", {
+    const res = await adminFetch("/api/admin/pricing-faqs", {
       method: isEdit ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -402,7 +403,7 @@ export default function SuperAdminPricingPage() {
   const deleteFaq = async (faq: PricingFaq) => {
     if (!confirm(`Delete FAQ "${faq.question}"?`)) return;
     setSaving(`faq_${faq.id}`);
-    const res = await fetch("/api/admin/pricing-faqs", {
+    const res = await adminFetch("/api/admin/pricing-faqs", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: faq.id }),

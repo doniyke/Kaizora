@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { requireSuperadmin } from "@/lib/superadminServer";
 import {
   DEFAULT_PRICING_FAQS,
   normalizePricingFaqs,
@@ -59,6 +60,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const { question, answer, sort_order } = await req.json();
     if (!question || !answer) {
@@ -92,6 +95,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const { id, question, answer, sort_order } = await req.json();
     if (!id || !question || !answer) {
@@ -130,6 +135,8 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = await requireSuperadmin(req);
+  if (denied) return denied;
   try {
     const { id } = await req.json();
     if (!id) {
