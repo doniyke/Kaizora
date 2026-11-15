@@ -14,6 +14,8 @@
 export const CHEAPEST_CREDIT_USD = 1200 / (1300 * 12);
 /** The smallest margin any price may have at the cheapest credit. */
 export const MARGIN_FLOOR = 0.4;
+// Credits are whole numbers per unit, rounded up (Charles 2026-11-15: "need to whole number meaning
+// 2.2 would be 3"): a video is a whole number of credits per second.
 
 export type PriceRow = {
   action: string;
@@ -50,7 +52,7 @@ export const REMIX_PRICE_LIST: PriceRow[] = [
   ...videoRows("remix_project_video_720p", "_standard", SHORT, 7, 0.3024, "a voice ad on Seedance 2.0, $0.3024/s"),
   ...videoRows("remix_project_video_1080p", "_standard", SHORT, 14, 0.235, "Kling 1080p $0.235/s; Seedance 2.0 at 1080p has no published price", false),
   // ── Video, Budget (Wan 2.7 at 720p; its price rows are keyed 480p) ──
-  ...videoRows("remix_project_video_480p", "_budget", SHORT, 2.2, 0.1, "Wan 2.7 at 720p, $0.10/s"),
+  ...videoRows("remix_project_video_480p", "_budget", SHORT, 3, 0.1, "Wan 2.7 at 720p, $0.10/s"),
   // ── Reference video sent with a new video, per second (referenceVideoPricing.ts) ──
   { action: "remix_reference_video_second_budget", credits: 3, unit: "a second of reference video", worstUsd: 0.1, worstCase: "Wan 2.7 bills input video seconds at $0.10" },
   { action: "remix_reference_video_second_standard", credits: 4, unit: "a second of reference video", worstUsd: 0.1814, worstCase: "a voice ad on Seedance 2.0 with video input, $0.1814/s" },

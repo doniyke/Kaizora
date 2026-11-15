@@ -28,11 +28,19 @@ test("every price keeps 40% at the cheapest credit (the unpublished ones are mar
   assert.deepEqual(unverified.filter((a) => !/1080p|agent_chat/.test(a)), [], "only 1080p video and agent messages wait for an invoice");
 });
 
+test("credits are whole numbers per unit: a video is a whole number of credits a second", () => {
+  for (const r of LIST) {
+    assert.ok(Number.isInteger(r.credits), r.action);
+    const video = r.action.match(/_(\d+)s(_standard|_budget)?$/);
+    if (video) assert.ok(Number.isInteger(r.credits / Number(video[1])), `${r.action}: ${r.credits / Number(video[1])} a second`);
+  }
+});
+
 test("what was losing money before is fixed", () => {
   const price = (a: string) => LIST.find((r) => r.action === a)!.credits;
   assert.equal(price("remix_project_video_720p_10s"), 110, "Premium 720p: 8 → 11 a second (was 23%)");
   assert.equal(price("remix_project_video_480p_10s_standard"), 70, "Standard 480p clip edits run at 720p (was 19%)");
-  assert.equal(price("remix_project_video_480p_10s_budget"), 22, "Budget 2 → 2.2 a second (was 35%)");
+  assert.equal(price("remix_project_video_480p_10s_budget"), 30, "Budget 2 → 3 a second (was 35%; whole credits)");
   assert.equal(price("remix_project_video_480p_10s"), 70, "Premium edits run at 1080p whatever the size asked");
   for (const a of ["remix_project_captions", "remix_project_voice_cleanup", "remix_project_sfx_separation", "remix_project_dubbing", "remix_project_narration", "remix_project_upscale_video_standard", "remix_project_upscale_video_premium", "remix_project_upscale_image", "remix_project_agent_chat"]) {
     assert.ok(price(a) > 0, `${a} was free`);
@@ -74,7 +82,7 @@ test("the pricing page lists every tool that costs credits", () => {
   const find = (id: string) => rows.find((r: { id: string }) => r.id === id);
   assert.equal(find("remix-video-Premium").credits, "7 / 11 / 18");
   assert.equal(find("remix-video-Standard").credits, "7 / 7 / 14");
-  assert.equal(find("remix-video-Budget").credits, "2.2");
+  assert.equal(find("remix-video-Budget").credits, "3");
   assert.equal(find("remix-reference-video").credits, "7 / 4 / 3");
   assert.equal(find("remix-tool-remix_project_dubbing").action, "per started minute");
   assert.equal(find("remix-tool-remix_project_dubbing").credits, "13");
