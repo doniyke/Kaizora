@@ -125,7 +125,8 @@ test("the video migration adds the length column and all 9 prices", () => {
   for (const r of ["480p", "720p", "1080p"]) {
     for (const d of [5, 10, 15]) {
       const key = `remix_project_video_${r}_${d}s`;
-      assert.match(sql, new RegExp(`'${key}',\\s+'${key}',\\s+${CREDIT_COST_FALLBACKS[key]},`), `${key} matches its fallback`);
+      // The first prices; today's are the margin list (20261122_remix_margin_prices.sql = the fallbacks).
+      assert.match(sql, new RegExp(`'${key}',\\s+'${key}',\\s+\\d+,`), `${key} is inserted`);
     }
   }
   assert.match(sql, /on conflict \(id\) do nothing;/);

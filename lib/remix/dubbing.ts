@@ -18,6 +18,7 @@ import {
   DUB_NOTE,
   MAX_DUB_SECONDS,
   buildDubInput,
+  dubCredits,
   consentRecord,
   dubFileName,
   dubFolder,
@@ -55,12 +56,20 @@ async function storedDubs(ownerId: string, key: string): Promise<Dub[]> {
   return dubs.sort((a, b) => DUB_LANGUAGES.indexOf(a.language) - DUB_LANGUAGES.indexOf(b.language));
 }
 
-/** Dubs already made for a result or reference, and the price (0 until the superadmin sets one). */
+/** A file's length when nothing stored says it (an audio result): measured from the file itself. */
+async function measuredSeconds(v: StemSource): Promise<number | null> {
+  const { data: blob } = await supabaseAdmin.storage.from(v.bucket).download(v.path);
+  if (!blob || blob.size > MAX_SOURCE_BYTES) return null;
+  return probeDurationSeconds(Buffer.from(await blob.arrayBuffer())).catch(() => null);
+}
+
+/** Dubs already made for a result or reference, and the price for this file (per started minute). */
 export async function listDubs(userId: string, target: StemTarget) {
   const source = await stemSource(userId, target, false, "audio_or_video");
+  const seconds = source.seconds ?? (await measuredSeconds(source));
   return {
     dubs: await storedDubs(source.ownerId, source.key),
-    credits: await getActionCost(DUB_ACTION_KEY),
+    credits: dubCredits(await getActionCost(DUB_ACTION_KEY), seconds ?? 60),
     note: DUB_NOTE,
     consentText: DUB_CONSENT_TEXT,
     mediaType: source.mediaType,
@@ -108,7 +117,8 @@ async function dubLocked(userId: string, v: StemSource, folder: string, language
   if (!seconds) throw new ProjectError(422, "The length of this file could not be read.");
   if (seconds > MAX_DUB_SECONDS) throw new ProjectError(413, `Dubbing works on files up to ${MAX_DUB_SECONDS / 60} minutes long.`);
 
-  const cost = await getActionCost(DUB_ACTION_KEY);
+  // Per started minute of the file (the price listed for it is worked out the same way).
+  const cost = dubCredits(await getActionCost(DUB_ACTION_KEY), seconds);
   const reservation = await reserveCredits(userId, DUB_ACTION_KEY, cost, `Remix dubbing (${language})`);
   if (!reservation.success) throw new ProjectError(402, reservation.error);
 

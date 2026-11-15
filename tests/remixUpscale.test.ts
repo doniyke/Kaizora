@@ -58,7 +58,8 @@ test("prices: superadmin rows with fallbacks; video per started 5 seconds; provi
   assert.equal(up.upscaleActionKey({ kind: "image", factor: 2 }), "remix_project_upscale_image");
   assert.equal(up.upscaleActionKey({ kind: "video", level: "premium", target: "4k" }), "remix_project_upscale_video_premium");
   for (const k of ["remix_project_upscale_video_standard", "remix_project_upscale_video_premium", "remix_project_upscale_image"]) {
-    assert.equal(pricing.getFallbackCreditCost(k), null, `${k}: no built-in price, free until the superadmin sets one`);
+    // A built-in price: never free (Charles 2026-11-15: "we can't ever lose on credits"; marginRules.ts).
+    assert.ok((pricing.getFallbackCreditCost(k) ?? 0) > 0, `${k}: has a built-in price`);
   }
   assert.equal(up.upscaleCostUsd({ kind: "video", level: "standard", target: "4k" }, { width: 1280, height: 720, seconds: 5 }), 0.144);
   assert.equal(up.upscaleCostUsd({ kind: "video", level: "premium", target: "4k" }, { width: 1280, height: 720, seconds: 5 }), 1.3);

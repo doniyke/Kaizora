@@ -87,5 +87,24 @@ export function pricingPageRows(costs: CostRow[]): PricingRow[] {
   if (audio !== null) {
     rows.push({ id: "remix-audio", note: "Remix Studio — Audio", action: "per track", credits: tidy(audio), icon: "Music" });
   }
+
+  // The studio's tools, each once it has a price (they were free until 2026-11-15; marginRules.ts).
+  for (const [action, note, unit, icon] of TOOL_ROWS) {
+    const credits = priced(action);
+    if (credits !== null) rows.push({ id: `remix-tool-${action}`, note: `Remix Studio — ${note}`, action: unit, credits: tidy(credits), icon });
+  }
   return rows;
 }
+
+const TOOL_ROWS: ReadonlyArray<readonly [action: string, note: string, unit: string, icon: string]> = [
+  ["remix_project_stems", "Stems", "per split", "Music"],
+  ["remix_project_captions", "Captions", "per video", "Video"],
+  ["remix_project_voice_cleanup", "Voice cleanup", "per file, up to 6 min", "Music"],
+  ["remix_project_sfx_separation", "Sound separation", "per file, up to 6 min", "Music"],
+  ["remix_project_dubbing", "Dubbing", "per started minute", "Music"],
+  ["remix_project_narration", "Narration", "per script, up to 5,000 characters", "Music"],
+  ["remix_project_upscale_video_standard", "Upscale video, Standard", "per 5 s of video", "Video"],
+  ["remix_project_upscale_video_premium", "Upscale video, Premium", "per 5 s of video", "Video"],
+  ["remix_project_upscale_image", "Upscale picture", "per picture", "Image"],
+  ["remix_project_agent_chat", "Agent message", "per message", "Zap"],
+];
