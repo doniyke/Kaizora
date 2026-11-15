@@ -132,8 +132,9 @@ test("each output resolution has its own credit price key", () => {
   assert.equal(remixImageActionKey("2K"), "remix_image_2k");
   assert.equal(remixImageActionKey("4K"), "remix_image_4k");
   assert.equal(remixImageActionKey(undefined), "remix_image");
-  assert.equal(CREDIT_COST_FALLBACKS.remix_image_2k, 20);
-  assert.equal(CREDIT_COST_FALLBACKS.remix_image_4k, 40);
+  // Built-in prices are the margin list (lib/remix/marginRules.ts, Charles 2026-11-15).
+  assert.equal(CREDIT_COST_FALLBACKS.remix_image_2k, 4);
+  assert.equal(CREDIT_COST_FALLBACKS.remix_image_4k, 7);
 });
 
 test("the new price rows are seeded for superadmin to edit", () => {

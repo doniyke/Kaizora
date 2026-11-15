@@ -11,6 +11,16 @@ export const DUB_MODEL = "fal-ai/elevenlabs/dubbing";
 /** Longest media we dub (a run must finish well inside the route's time limit). */
 export const MAX_DUB_SECONDS = 300;
 
+/** Started minutes of a file: dubbing is priced per started minute, as fal charges ($0.60 a minute; marginRules.ts). */
+export function dubMinutes(seconds: number): number {
+  return Math.max(1, Math.ceil(seconds / 60 - 1e-9));
+}
+
+/** The credits for dubbing a file of this length at the per-minute price. */
+export function dubCredits(perMinute: number, seconds: number): number {
+  return perMinute * dubMinutes(seconds);
+}
+
 /** Target languages (ISO 639-1) supported by the ElevenLabs dubbing model. */
 export const DUB_LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "uk", "ar", "hi", "ta", "id", "ja", "ko", "zh"] as const;
 export type DubLanguage = (typeof DUB_LANGUAGES)[number];
@@ -18,7 +28,7 @@ export type DubLanguage = (typeof DUB_LANGUAGES)[number];
 export const DUB_CONSENT_TEXT = "This is my voice, or I have the speaker's permission to dub their voice into another language.";
 
 export const DUB_NOTE =
-  "Dubbed by AI: the speech is translated and spoken in a copy of the original voice. Lips are not re-synced, so mouths won't match the new words. Check the translation before publishing.";
+  "Dubbed by AI: the speech is translated and spoken in a copy of the original voice. Lips are not re-synced, so mouths won't match the new words. Check the translation before publishing. Priced per started minute.";
 
 /** Consent must be given as the literal `true` on every request. */
 export const dubOptionsSchema = z

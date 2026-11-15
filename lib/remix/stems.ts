@@ -55,6 +55,8 @@ export type StemSource = {
   savedAssetId: string | null;
   noun: "result" | "track";
   mediaType: "audio" | "video";
+  /** Length when it is known without opening the file (a reference's measured length, a video result's planned length). */
+  seconds: number | null;
 };
 
 /** Media a tool accepts (stems, cleanup and sound separation: audio; dubbing: also video). */
@@ -64,14 +66,22 @@ const accepts = (media: SourceMedia, type: unknown) => type === "audio" || (medi
 async function ownedAudioVersion(userId: string, projectId: string, versionId: string, media: SourceMedia): Promise<StemSource> {
   const { data, error } = await supabaseAdmin
     .from("remix_versions")
-    .select("id, project_id, owner_id, media_type, output_path, saved_asset_id")
+    .select("id, project_id, owner_id, media_type, output_path, saved_asset_id, blueprint_id")
     .eq("id", assertUuid(versionId, "version id"))
     .eq("project_id", assertUuid(projectId, "project id"))
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data || data.owner_id !== userId) throw new ProjectError(404, "Version not found.");
   if (!accepts(media, data.media_type)) throw new ProjectError(422, media === "audio" ? "This only works on audio results." : "This only works on audio and video results.");
-  return { ownerId: data.owner_id, key: data.id, bucket: REMIX_OUTPUTS_BUCKET, path: data.output_path, savedAssetId: data.saved_asset_id, noun: "result", mediaType: data.media_type };
+  return { ownerId: data.owner_id, key: data.id, bucket: REMIX_OUTPUTS_BUCKET, path: data.output_path, savedAssetId: data.saved_asset_id, noun: "result", mediaType: data.media_type, seconds: await plannedSeconds(data.blueprint_id) };
+}
+
+/** A result's length from its plan (videos have one; audio results are measured when needed). */
+async function plannedSeconds(blueprintId: string | null): Promise<number | null> {
+  if (!blueprintId) return null;
+  const { data } = await supabaseAdmin.from("remix_blueprints").select("blueprint").eq("id", blueprintId).maybeSingle();
+  const duration = (data?.blueprint as { output?: { type?: string; duration?: number } } | null)?.output;
+  return duration?.type === "video" && typeof duration.duration === "number" ? duration.duration : null;
 }
 
 /**
@@ -82,7 +92,7 @@ async function ownedAudioVersion(userId: string, projectId: string, versionId: s
 async function ownedAudioReference(userId: string, projectId: string, referenceId: string, checkRights: boolean, media: SourceMedia): Promise<StemSource> {
   const { data, error } = await supabaseAdmin
     .from("remix_references")
-    .select("id, project_id, owner_id, media_type, storage_bucket, storage_path, ownership, rights_confirmed, source_asset_id")
+    .select("id, project_id, owner_id, media_type, storage_bucket, storage_path, ownership, rights_confirmed, source_asset_id, duration_seconds")
     .eq("id", assertUuid(referenceId, "reference id"))
     .eq("project_id", assertUuid(projectId, "project id"))
     .maybeSingle();
@@ -98,7 +108,8 @@ async function ownedAudioReference(userId: string, projectId: string, referenceI
       if (!lookup.found || !lookup.rights.canRemix) throw new ProjectError(403, "You don't have remix rights to this track.");
     }
   }
-  return { ownerId: data.owner_id, key: referenceStemKey(data.id), bucket: data.storage_bucket, path: data.storage_path, savedAssetId: null, noun: "track", mediaType: data.media_type };
+  const seconds = Number(data.duration_seconds);
+  return { ownerId: data.owner_id, key: referenceStemKey(data.id), bucket: data.storage_bucket, path: data.storage_path, savedAssetId: null, noun: "track", mediaType: data.media_type, seconds: seconds > 0 ? seconds : null };
 }
 
 /** Resolves an owned result or reference (also used by voice cleanup, sound separation and dubbing). */
