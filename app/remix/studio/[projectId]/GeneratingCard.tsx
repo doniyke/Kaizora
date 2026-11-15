@@ -6,6 +6,11 @@ import Dots from "./Dots";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import type { Job } from "./types";
+import { appEnv } from "@/lib/appEnv";
+import { TIME_CAP_NOTE, stopAllowed } from "@/lib/remix/timeCapRules";
+
+/** Stop is for testing on staging; production has none (Charles 2026-11-15). */
+const CAN_STOP = stopAllowed(appEnv);
 
 // The agent's own steps, shown live. A job exists only after the agent has read the
 // files and planned, so those two are always done here (true, not decoration).
@@ -91,7 +96,9 @@ export default function GeneratingCard({ job }: { job: Job }) {
             })}
           </ol>
 
-          <div className="flex justify-center">
+          <p className="text-center text-[11px] leading-relaxed text-gray-400">{TIME_CAP_NOTE}</p>
+
+          {CAN_STOP && <div className="flex justify-center">
             {asking ? (
               <span className="flex items-center gap-2 text-[12px] text-gray-200">
                 Stop? Credits come back; anything already made is kept.
@@ -109,7 +116,7 @@ export default function GeneratingCard({ job }: { job: Job }) {
                 <Square className="w-3 h-3 fill-current" aria-hidden /> Stop
               </button>
             )}
-          </div>
+          </div>}
         </div>
       </div>
     </div>

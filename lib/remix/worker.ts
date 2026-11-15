@@ -26,7 +26,8 @@ import { autoShapes, autoStills } from "@/lib/remix/variants";
 import { rememberOutcome } from "@/lib/remix/agentMemory";
 import { weakNote } from "@/lib/remix/agentMemoryRules";
 import { overallFidelity } from "@/lib/remix/checkRules";
-import { FalCancelledError, type FalRunHooks } from "@/lib/remix/falRun";
+import { FalCancelledError, FalTimeCapError, type FalRunHooks } from "@/lib/remix/falRun";
+import { jobDeadline, timeCapMessage } from "@/lib/remix/timeCapRules";
 import {
   PermanentRemixError,
   retryBackoffSeconds,
@@ -129,7 +130,23 @@ async function submittedRequests(jobId: string): Promise<Map<string, string>> {
 /** How long a job may keep improving its result before the best try is shown. */
 export const JOB_TIME_BUDGET_MS = 8 * 60_000;
 
+/** When this job first ran (its earliest step), or null on its first run. */
+async function firstStartedAt(jobId: string): Promise<number | null> {
+  const { data } = await supabaseAdmin
+    .from("remix_job_steps")
+    .select("started_at")
+    .eq("job_id", jobId)
+    .order("started_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const at = data?.started_at ? Date.parse(data.started_at as string) : NaN;
+  return Number.isFinite(at) ? at : null;
+}
+
 async function processJob(job: RemixJobRow): Promise<void> {
+  // A generation may run 30 minutes from its first start, re-runs included (timeCapRules.ts).
+  const deadline = jobDeadline(await firstStartedAt(job.id).catch(() => null), Date.now());
+  let quality: string | undefined;
   const stopped = async () => {
     const { data } = await supabaseAdmin.from("remix_jobs").select("status").eq("id", job.id).maybeSingle();
     return data?.status === "cancelled";
@@ -151,6 +168,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
     if (bpError || !bp) throw new PermanentRemixError("The blueprint for this job is missing.");
     const blueprint = bp.blueprint as Blueprint;
     const estimate = bp.billing_snapshot as RemixEstimate;
+    quality = blueprint.output.type === "audio" ? undefined : blueprint.output.quality;
+    // Re-run after its time was already up (a restart, a retry later): nothing more is sent to fal.
+    if (Date.now() > deadline) throw new FalTimeCapError(null);
 
     const outputKind = blueprint.output.type;
     const generator = getGenerator(outputKind);
@@ -242,6 +262,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
                   if (stepId) await supabaseAdmin.from("remix_job_steps").update({ output: { fal_requests: falRequests } }).eq("id", stepId);
                 },
                 stopped,
+                deadline,
               };
               const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy, fal });
               if (r.fallbackFrom?.length) fallbacksByUrl.set(r.outputUrl, r.fallbackFrom);
@@ -367,6 +388,21 @@ async function processJob(job: RemixJobRow): Promise<void> {
     }
     const message = error instanceof Error ? error.message : String(error);
     const permanent = error instanceof PermanentRemixError;
+
+    // Past the time limit: not run again. Refunded, and the creator is told why.
+    if (error instanceof FalTimeCapError || Date.now() > deadline) {
+      await refundCreditReservation(job.credit_reservation_id, "remix job ran past its time limit");
+      await rememberOutcome(job.id, { status: "failed", fidelity: null, versionId: null, note: "ran past the time limit" }).catch(() => {});
+      await updateJob(job.id, {
+        status: "failed",
+        status_detail: timeCapMessage(quality),
+        error: message.slice(0, 500),
+        charged_credits: 0,
+        finished_at: new Date().toISOString(),
+        locked_by: null,
+      });
+      return;
+    }
 
     if (!permanent && job.attempts < job.max_attempts) {
       // Transient (provider timeout, network): try the whole job again later.
