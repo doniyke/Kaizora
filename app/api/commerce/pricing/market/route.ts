@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { analyzePricing, buildMarketContext } from "@/lib/ai/pricingAgent";
+import { requireRemixUser } from "@/lib/remix/auth";
 
 /**
  * POST /api/commerce/pricing/market
@@ -13,6 +14,9 @@ import { analyzePricing, buildMarketContext } from "@/lib/ai/pricingAgent";
  * No asset_id needed — works for temp assets before materialization.
  */
 export async function POST(req: NextRequest) {
+  // Signed-in creators only: each suggestion is an AI call (it had no check, so anyone could run them).
+  const auth = await requireRemixUser(req);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const {

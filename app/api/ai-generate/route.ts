@@ -216,6 +216,7 @@ async function analyzeWithGPT4Vision(imageDataUri: string): Promise<string> {
 
 async function analyzeWithFlorence2(imageDataUri: string): Promise<string> {
   try {
+    trackReplicateUsage("microsoft/florence-2-large", 0);
     const output = await replicate.run(
       "microsoft/florence-2-large:66ec52dc84bf05a9b93dd3f653e562e8c14afc6838fe86b2e6b0bdcba7bb34b7",
       {
@@ -235,6 +236,7 @@ async function analyzeWithFlorence2(imageDataUri: string): Promise<string> {
 
 async function analyzeWithBLIP(imageDataUri: string): Promise<string> {
   try {
+    trackReplicateUsage("salesforce/blip", 0);
     const output = await replicate.run(
       "salesforce/blip:2e1dddc8621f72155f24cf2e0adbde548458d3cab9f00c0139eea840d0ac4746",
       {

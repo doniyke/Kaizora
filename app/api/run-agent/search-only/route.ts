@@ -1,6 +1,9 @@
 import { runSearchOptimizationBatchAgent } from "@/lib/agents/searchOptimizationBatchAgent";
+import { requireAgentRunner } from "@/lib/agentRunAuth";
 
-export async function POST() {
+export async function POST(req: Request) {
+  const denied = await requireAgentRunner(req);
+  if (denied) return denied;
   try {
     const result = await runSearchOptimizationBatchAgent();
     return Response.json({ success: true, result });
@@ -9,6 +12,6 @@ export async function POST() {
   }
 }
 
-export async function GET() {
-  return POST();
+export async function GET(req: Request) {
+  return POST(req);
 }

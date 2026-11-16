@@ -3,6 +3,7 @@ import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import Replicate from "replicate";
+import { logReplicateUsage } from "@/lib/ai/genUsage";
 import {
   COMMERCE_PERSONA,
   PRICE_BANDS,
@@ -31,6 +32,7 @@ const AUDIO_AXES: Record<string, string> = {
 // ── Replicate: Genre classification ──────────────────────────────────────────
 async function classifyGenre(audioUrl: string, replicate: Replicate) {
   try {
+    void logReplicateUsage("mtg/effnet-discogs", { feature: "marketplace_audio_analysis" });
     const output: any = await replicate.run(
       "mtg/effnet-discogs:1532dd069fb4f0e27c6833e28815f6b8c194dfec76fd9cd73460540fd720ffe1",
       { input: { audio: audioUrl, top_n: 6, output_format: "JSON" } },
@@ -56,6 +58,7 @@ async function classifyGenre(audioUrl: string, replicate: Replicate) {
 // ── Replicate: Structure (BPM + key + sections) ───────────────────────────────
 async function analyzeStructure(audioUrl: string, replicate: Replicate) {
   try {
+    void logReplicateUsage("cwalo/all-in-one-music-structure-analysis", { feature: "marketplace_audio_analysis" });
     const output: any = await replicate.run(
       "cwalo/all-in-one-music-structure-analysis:6deeba047db17da69e9826c0285cd137cd2a81af05eb44ff496b7acd69b3a383",
       { input: { music_input: audioUrl, visualize: false, demix: false } },

@@ -177,6 +177,10 @@ const MODEL_LABELS: Record<string, { name: string; provider: ProviderKey; color:
   "nightmareai/real-esrgan": { name: "Real-ESRGAN", provider: "replicate", color: "#fecaca" },
   "luma/modify-video": { name: "Luma Modify Video", provider: "replicate", color: "#f87171" },
   "cjwbw/demucs": { name: "Demucs (Replicate)", provider: "replicate", color: "#dc2626" },
+  "cwalo/all-in-one-music-structure-analysis": { name: "Music structure analysis", provider: "replicate", color: "#f97316" },
+  "mtg/effnet-discogs": { name: "Genre tags (Essentia)", provider: "replicate", color: "#84cc16" },
+  "salesforce/blip": { name: "BLIP image caption", provider: "replicate", color: "#06b6d4" },
+  "microsoft/florence-2-large": { name: "Florence-2 image caption", provider: "replicate", color: "#a855f7" },
 };
 
 function modelMeta(model: string) {
@@ -272,6 +276,10 @@ const MODEL_PRICE_INFO: Record<string, ModelPriceInfo> = {
   "nightmareai/real-esrgan": { price: "$0.002", unit: "per image" },
   "luma/modify-video": { price: "$0.019", unit: "per million output pixels" },
   "cjwbw/demucs": { price: "~$0.02", unit: "per run (estimate)" },
+  "cwalo/all-in-one-music-structure-analysis": { price: "~$0.13", unit: "per run (Decision Layer and marketplace audio/video analysis)" },
+  "mtg/effnet-discogs": { price: "~$0.0002", unit: "per run (audio analysis)" },
+  "salesforce/blip": { price: "~$0.0002", unit: "per run (image caption)" },
+  "microsoft/florence-2-large": { price: "~$0.001", unit: "per run (estimate)" },
 };
 
 const FEATURE_COLORS: Record<string, string> = {
