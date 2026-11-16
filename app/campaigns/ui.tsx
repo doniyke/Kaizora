@@ -559,7 +559,7 @@ export function PayDialog({
           <PayForm amountCents={amountCents} onPaid={onPaid} />
         </Elements>
         <p className="mt-3 text-[11px] text-gray-500">
-          KAIZORA holds the payment. The creator is paid when you approve the final cut; if they withdraw before
+          KAIZORA holds the payment. The creator is paid for each piece when you approve it; if they withdraw before
           delivering, you get it all back.
         </p>
       </div>

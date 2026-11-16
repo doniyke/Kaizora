@@ -91,8 +91,8 @@ test("asking: at once when there's nothing to split, otherwise a request the oth
   const server = read("lib/campaigns/cancellations.ts");
   assert.match(server, /needsAnswer: shareBps > 0 \|\| basis\.rule === "kill_fee" \|\| \(by === "creator" && delivered\)/);
   assert.match(server, /if \(row\.requested_by === by\) throw new CampaignActionError\("The other side answers this request\.", 403\);/);
-  assert.match(server, /if \(Date\.now\(\) > Date\.parse\(row\.respond_by\)\) throw new CampaignActionError\("The time to dispute has passed/);
-  assert.match(server, /if \(!why\) throw new CampaignActionError\("Say why you dispute it/);
+  assert.match(server, /if \(Date\.now\(\) > Date\.parse\(row\.respond_by\)\) throw new CampaignActionError\("The time to answer has passed/);
+  assert.match(server, /if \(!why\) throw new CampaignActionError\("Say why: KAIZORA reads both sides\."\);/, "taking it to KAIZORA needs a reason");
 });
 
 test("the money moves once: the request is claimed first, then the campaign, then refund and payout", () => {
@@ -104,7 +104,7 @@ test("the money moves once: the request is claimed first, then the campaign, the
   const payout = body.indexOf("await releasePayout({ ...payment, payout_cents: split.payoutCents })");
   assert.ok(claim > 0 && claim < cancel && cancel < refund && refund < payout, "claim → cancel → refund → payout");
   const payments = read("lib/campaigns/payments.ts");
-  assert.match(payments, /const share = split \? payment\.payout_cents! : creatorReceives\(payment\);/);
+  assert.match(payments, /const share = remainingPayoutCents\(split \? payment\.payout_cents! : creatorReceives\(payment\), await piecePayoutsTotal\(payment\.id\)\);/, "approved pieces were paid already");
   assert.match(payments, /\{ idempotencyKey: `campaign-refund-part-\$\{key\}` \}/, "a refund happens once per request");
   assert.match(payments, /if \(cents >= payment\.total_cents\) return refundPayment\(payment, reason\);/);
 });
@@ -122,11 +122,10 @@ test("no answer in time accepts it; deliveries nobody reviews are approved; both
   assert.match(deliveries, /kind: by === "system" \? "auto_approved" : "approved",/);
 });
 
-test("approved work paid for on cancelling is the brand's: its originals unlock", () => {
+test("an approved piece is paid for, so its original unlocks, whatever happens to the campaign after", () => {
   const route = read("app/api/campaigns/[id]/submissions/[submissionId]/route.ts");
-  assert.match(route, /campaign\.status === "completed" \|\| \(await paidForApprovedWork\(campaign\)\)/);
-  assert.match(route, /const released = unlocked && deliverable\?\.approved_submission_id === submission\.id;/, "the approved version only");
-  assert.match(read("lib/campaigns/views.ts"), /const released = RELEASED\.has\(campaign\.status\) \|\| \(await paidForApprovedWork\(campaign\)\);/);
+  assert.match(route, /const released = deliverable\?\.status === "approved" && deliverable\.approved_submission_id === submission\.id;/, "the approved version only");
+  assert.match(read("lib/campaigns/views.ts"), /original_available: deliverable\.status === "approved" && deliverable\.approved_submission_id === row\.id,/);
 });
 
 test("disputes are decided by the superadmin only", () => {

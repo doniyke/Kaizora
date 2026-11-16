@@ -7,7 +7,7 @@ import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 import { replyToReview } from "@/lib/campaigns/reviews";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { creatorJobView } from "@/lib/campaigns/views";
-import { cancellationPreview, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
+import { cancellationPreview, escalateCancellation, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -108,10 +108,15 @@ export async function POST(req: Request, { params }: Params) {
         return NextResponse.json({ ok: true });
       }
       case "cancellation_accept":
-      case "cancellation_dispute":
+      case "cancellation_decline":
       case "cancellation_counter":
         if (!validId(String(body.cancellation_id ?? ""))) return badRequest("Choose the request.");
-        await respondToCancellation(campaign, String(body.cancellation_id), "creator", String(body.action).replace("cancellation_", "") as "accept" | "dispute" | "counter", text(body.note, 1000), Number(body.creator_share_bps));
+        await respondToCancellation(campaign, String(body.cancellation_id), "creator", String(body.action).replace("cancellation_", "") as "accept" | "decline" | "counter", text(body.note, 1000), Number(body.creator_share_bps));
+        return NextResponse.json({ ok: true });
+      case "cancellation_dispute":
+        // After a decline, the side that asked takes it to KAIZORA (Fiverr's way).
+        if (!validId(String(body.cancellation_id ?? ""))) return badRequest("Choose the request.");
+        await escalateCancellation(campaign, String(body.cancellation_id), "creator", text(body.note, 1000));
         return NextResponse.json({ ok: true });
       case "cancellation_withdraw":
         if (!validId(String(body.cancellation_id ?? ""))) return badRequest("Choose the request.");

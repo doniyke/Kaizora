@@ -151,6 +151,8 @@ interface CampaignView {
     total_cents: number;
     status: string;
     payout_status: string;
+    /** Paid to the creator so far: each piece when it's approved. */
+    paid_so_far_cents?: number;
     paid_at: string | null;
     released_at: string | null;
     refunded_at: string | null;
@@ -379,6 +381,9 @@ export default function CampaignPage() {
             <Panel title="Payment">
               <dl className="space-y-2 text-sm">
                 <Row label="You paid" value={money(view.payment.total_cents)} />
+                {view.payment.payout_status === "held" && (view.payment.paid_so_far_cents ?? 0) > 0 && (
+                  <Row label="Paid to the creator so far" value={money(view.payment.paid_so_far_cents ?? 0)} />
+                )}
                 <Row
                   label="Status"
                   value={
@@ -387,7 +392,7 @@ export default function CampaignPage() {
                       : view.payment.payout_status === "paid"
                         ? "Paid to the creator"
                         : view.payment.payout_status === "held"
-                          ? "Held until you approve the final cut"
+                          ? "Held by KAIZORA: each piece is paid to the creator when you approve it"
                           : "Released — the creator's payout is on its way"
                   }
                 />
@@ -669,7 +674,7 @@ function CreatorsSection({
   return (
     <Panel
       title="Pick a creator"
-      description="Each price was agreed by the creator's agent within their own rates. That price is all you pay; the creator is paid when you approve the final cut."
+      description="Each price was agreed by the creator's agent within their own rates. That price is all you pay; the creator is paid for each piece when you approve it."
       actions={
         campaign.status === "choosing" ? (
           <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" }), "Looking for more creators.")}>
@@ -780,7 +785,7 @@ function ProductionSection({ view, busy, run }: { view: CampaignView; busy: stri
         campaign.status === "in_production"
           ? campaign.production === "agent"
             ? `${approved} of ${view.deliverables.length} approved. Your agent's work from your own files isn't watermarked; approve each one when it's right.`
-            : `${approved} of ${view.deliverables.length} approved. Previews are watermarked; originals unlock when you approve the last one.`
+            : `${approved} of ${view.deliverables.length} approved. Previews are watermarked; each original unlocks when you approve it.`
           : `${approved} of ${view.deliverables.length} approved.`
       }
     >

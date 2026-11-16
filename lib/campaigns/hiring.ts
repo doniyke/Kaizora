@@ -276,7 +276,7 @@ export async function creatorQuoteAction(
       userId: campaign.owner_id,
       campaignId: campaign.id,
       title: `${name} confirmed ${campaign.name}`,
-      body: `Pay ${formatUsd(quote.total_cents)} to start production. Nothing reaches ${name} until you approve the final cut.`,
+      body: `Pay ${formatUsd(quote.total_cents)} to start production. Nothing reaches ${name} until you approve their work: each piece is paid when you approve it.`,
       link: brandLink(campaign.id),
       email: { subject: `${name} is ready to start`, action: "Pay and start" },
     });
@@ -406,13 +406,13 @@ export async function hireCreator(payment: PaymentRow): Promise<boolean> {
   await logEvent(campaign.id, {
     actor: "brand",
     kind: "hired",
-    message: `Hired ${name} for ${formatUsd(quote.price_cents)}. The payment is held until you approve the final cut.`,
+    message: `Hired ${name} for ${formatUsd(quote.price_cents)}. KAIZORA holds the payment; each piece is paid to the creator when you approve it.`,
   });
   await notify({
     userId: quote.creator_id,
     campaignId: campaign.id,
     title: `You're hired: ${campaign.name}`,
-    body: `${brand?.name ?? "The brand"} paid ${formatUsd(quote.price_cents)}, held by KAIZORA until they approve your final cut. You'll receive ${formatUsd(creatorReceives(quote))} after KAIZORA's fee. The brief and deliverables are ready.`,
+    body: `${brand?.name ?? "The brand"} paid ${formatUsd(quote.price_cents)}, held by KAIZORA. You'll receive ${formatUsd(creatorReceives(quote))} after KAIZORA's fee, paid piece by piece as the brand approves each one. The brief and deliverables are ready.`,
     link: creatorJobLink(campaign.id),
     email: { subject: `You're hired for ${campaign.name}`, action: "Open the job" },
   });

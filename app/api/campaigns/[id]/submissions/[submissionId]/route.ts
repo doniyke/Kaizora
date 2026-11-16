@@ -6,7 +6,6 @@ import { reviewSubmission, type ReviewDecision } from "@/lib/campaigns/deliverie
 import { CampaignActionError } from "@/lib/campaigns/hiring";
 import { reviseRemixRun } from "@/lib/campaigns/remix";
 import { productionOf } from "@/lib/campaigns/remixRules";
-import { paidForApprovedWork } from "@/lib/campaigns/cancellations";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 
 type Params = { params: Promise<{ id: string; submissionId: string }> };
@@ -16,8 +15,8 @@ export const maxDuration = 300;
 
 /**
  * GET /api/campaigns/:id/submissions/:submissionId?file=original
- * A download link. The original only once the campaign is delivered and only
- * for the approved version; before that the brand has the watermarked preview.
+ * A download link. The original of an approved piece only, the approved version: each piece is paid
+ * for when it's approved (Charles 2026-11-16). Before that the brand has the watermarked preview.
  */
 export async function GET(req: Request, { params }: Params) {
   const caller = await requireUser(req);
@@ -36,11 +35,9 @@ export async function GET(req: Request, { params }: Params) {
     }
 
     const deliverable = (await listDeliverables(campaign.id)).find((row) => row.id === submission.deliverable_id);
-    // Delivered, or cancelled with the approved work paid for (cancellations.ts): the approved version's original.
-    const unlocked = campaign.status === "delivered" || campaign.status === "completed" || (await paidForApprovedWork(campaign));
-    const released = unlocked && deliverable?.approved_submission_id === submission.id;
+    const released = deliverable?.status === "approved" && deliverable.approved_submission_id === submission.id;
     if (!released) {
-      return NextResponse.json({ error: "Originals unlock once you approve the final cut and the payment is released." }, { status: 403 });
+      return NextResponse.json({ error: "The original unlocks when you approve this piece." }, { status: 403 });
     }
     const { data, error } = await supabaseAdmin.storage
       .from(DELIVERIES_BUCKET)

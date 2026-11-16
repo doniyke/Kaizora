@@ -44,6 +44,8 @@ import { CampaignActionError } from "@/lib/campaigns/hiring";
 import { isBorrowedAsset, productionOf } from "@/lib/campaigns/remixRules";
 import { renderAudioPreview, renderImagePreview, renderVideoPreview } from "@/lib/campaigns/previewMedia";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
+import { payApprovedPieces } from "@/lib/campaigns/payments";
+import { recordApprovedRights } from "@/lib/campaigns/release";
 import { pipeline } from "node:stream/promises";
 import { Writable } from "node:stream";
 
@@ -492,6 +494,11 @@ export async function reviewSubmission(
     .from("campaign_deliverables")
     .update({ status: "approved", approved_submission_id: submission.id, approved_at: reviewedAt })
     .eq("id", deliverable.id);
+  // Paid and the brand's as soon as it's approved, like a Fiverr milestone (Charles 2026-11-16): the
+  // creator gets this piece's share now, and the brand its original under the agreed rights. Never
+  // blocks the approval: the sweep retries a payout, and the final release pays anything left.
+  await payApprovedPieces(campaign).catch((error) => console.error("[campaigns/deliveries] piece payout failed", error));
+  await recordApprovedRights(campaign).catch((error) => console.error("[campaigns/deliveries] rights record failed", error));
   await logEvent(campaign.id, {
     actor: by,
     kind: by === "system" ? "auto_approved" : "approved",
@@ -520,7 +527,7 @@ export async function reviewSubmission(
     await logEvent(campaign.id, {
       actor: by,
       kind: "final_cut_approved",
-      message: agentMade ? "Approved the final cut. Unlocking the original files." : "Approved the final cut. Releasing the payment and the original files.",
+      message: agentMade ? "Approved the final cut. Unlocking the original files." : "Approved the final cut. Every piece is paid; delivering the campaign.",
     });
     await queueCampaignJob({
       kind: "campaign_release",
