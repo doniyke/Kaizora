@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Captions, Download } from "lucide-react";
-import Dots from "./Dots";
+import { Captions } from "lucide-react";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { CAPTION_LANGUAGES } from "@/lib/remix/captionRules";
 import Hint from "./Hint";
+import { OutputChips, ToolAction, showOnCanvas, type ToolOutput } from "./ToolKit";
 
 type CaptionFile = { file: "captions.srt" | "captions.vtt" | "captioned.mp4"; url: string };
 type ListResponse = { files: CaptionFile[]; credits: number; note: string };
@@ -21,12 +21,11 @@ const FILE_LABELS: Record<CaptionFile["file"], string> = {
   "captions.vtt": "Captions (VTT)",
 };
 
-/** Captions for a video result: transcribed by AI, as caption files and optionally burned into a copy. */
+/** Captions for a video result: transcribed by AI, as caption files and optionally burned into a copy shown on the canvas. */
 export default function CaptionsBar({ projectId, versionId }: { projectId: string; versionId: string }) {
   const [data, setData] = useState<ListResponse | null>(null);
   const [language, setLanguage] = useState("auto");
   const [burn, setBurn] = useState(true);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const base = `/api/remix/projects/${projectId}/versions/${versionId}/captions`;
 
@@ -41,14 +40,23 @@ export default function CaptionsBar({ projectId, versionId }: { projectId: strin
   }, [base]);
 
   if (!data) return null;
+  const output = (f: CaptionFile): ToolOutput => ({
+    label: FILE_LABELS[f.file],
+    url: f.url,
+    // The burned-in copy plays on the canvas; the caption files only download.
+    media: f.file === "captioned.mp4" ? "video" : null,
+    fileName: `kaizora-remix-${versionId.slice(0, 8)}-${f.file}`,
+  });
 
   async function run() {
     setBusy(true);
-    setConfirming(false);
     try {
       const res = await remixFetch<{ files: CaptionFile[]; charged: number }>(base, { body: { burn, language } });
       setData((d) => (d ? { ...d, files: res.files } : d));
-      showGlobalToast("success", res.charged ? `Captions ready. ${res.charged} credits used.` : "Captions ready.");
+      const video = res.files.find((f) => f.file === "captioned.mp4");
+      if (video) showOnCanvas(output(video));
+      const where = video ? "the captioned video is on the canvas" : "download the caption files above";
+      showGlobalToast("success", res.charged ? `Captions ready: ${where}. ${res.charged} credits used.` : `Captions ready: ${where}.`);
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not make captions.");
     } finally {
@@ -56,70 +64,29 @@ export default function CaptionsBar({ projectId, versionId }: { projectId: strin
     }
   }
 
-  async function download(f: CaptionFile) {
-    try {
-      const res = await fetch(f.url);
-      if (!res.ok) throw new Error(String(res.status));
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `kaizora-remix-${versionId.slice(0, 8)}-${f.file}`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      showGlobalToast("error", "Download failed.");
-    }
-  }
-
   const select = "bg-white/[0.05] rounded-lg text-[11px] text-gray-200 px-2 py-1";
   return (
-    <div className="space-y-1" aria-busy={busy}>
+    <div className="space-y-2" aria-busy={busy}>
       <Hint label="About captions">{data.note}</Hint>
-      {data.files.length > 0 && (
-        <div role="group" aria-label="Caption files" className="flex flex-wrap gap-1.5">
-          {data.files.map((f) => (
-            <button
-              key={f.file}
-              type="button"
-              onClick={() => download(f)}
-              className="flex items-center gap-1 px-2 py-1 text-[11px] text-emerald-300"
-            >
-              <Download className="w-3 h-3" /> {FILE_LABELS[f.file]}
-            </button>
-          ))}
-        </div>
-      )}
+      <OutputChips title="Caption files" outputs={data.files.map(output)} />
       <div className="flex flex-wrap items-center gap-1.5">
-        <select aria-label="Spoken language" value={language} disabled={busy} onChange={(e) => (setLanguage(e.target.value), setConfirming(false))} className={select}>
+        <select aria-label="Spoken language" value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value)} className={select}>
           {CAPTION_LANGUAGES.map((l) => (
             <option key={l} value={l}>{LANGUAGE_NAMES[l] ?? l}</option>
           ))}
         </select>
         <label className="flex items-center gap-1 text-[11px] text-gray-300">
-          <input type="checkbox" checked={burn} disabled={busy} onChange={(e) => (setBurn(e.target.checked), setConfirming(false))} />
+          <input type="checkbox" checked={burn} disabled={busy} onChange={(e) => setBurn(e.target.checked)} />
           Burn into the video
         </label>
-        {confirming ? (
-          <>
-            <button type="button" onClick={run} className="px-2 py-1 text-[11px] text-emerald-300">
-              Confirm: use {data.credits} credits
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="px-2 py-1 text-[11px] text-gray-400 hover:text-gray-200">
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            // Free (no price set by the superadmin): one click. Priced: confirm first.
-            onClick={() => (data.credits === 0 ? run() : setConfirming(true))}
-            disabled={busy}
-            className="flex items-center gap-1 px-2 py-1 text-[11px] text-gray-300 disabled:opacity-40"
-          >
-            {busy ? <Dots /> : <Captions className="w-3 h-3" />}
-            {busy ? "Making captions…" : `${data.files.length ? "Make captions again" : "Make captions"} · ${data.credits === 0 ? "Free" : `${data.credits} credits`}`}
-          </button>
-        )}
+        <ToolAction
+          label={data.files.length ? "Make captions again" : "Add captions"}
+          credits={data.credits}
+          busy={busy}
+          busyLabel="Making captions…"
+          icon={<Captions className="w-3.5 h-3.5" aria-hidden />}
+          onRun={run}
+        />
       </div>
     </div>
   );

@@ -181,7 +181,7 @@ test("agent-first studio (Charles 2026-11-08: show confidence in agentic work, n
   const canvas = read(`${D}CanvasView.tsx`);
   assert.match(canvas, /role="group" aria-label="Ask the agent"/, "next steps are one-tap asks to the agent");
   assert.match(canvas, /new CustomEvent\(AGENT_ASK_EVENT, \{ detail: q \}\)/);
-  assert.match(canvas, /Advanced tools/, "the old controls are tucked away, not gone");
+  assert.match(canvas, /Tools: upscale, captions, dub, shapes/, "the tools are tucked away, not gone, and say what they are (Charles 2026-11-16)");
   const card = read(`${D}GeneratingCard.tsx`);
   assert.match(card, /Read your elements & characters/);
   assert.match(card, /Checking the match to your elements & characters/);

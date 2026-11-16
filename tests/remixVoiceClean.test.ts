@@ -43,5 +43,6 @@ test("routes require sign-in; buttons on audio results and audio tracks", () => 
   }
   assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /\{tool === "voice" && \(\s*<VoiceCleanBar/);
   assert.match(read("../app/remix/studio/[projectId]/ReferenceStack.tsx"), /<VoiceCleanBar endpoint=\{`\/api\/remix\/projects\/\$\{projectId\}\/references\/\$\{ref\.id\}\/voice-clean`\}/);
-  assert.match(read("../app/remix/studio/[projectId]/VoiceCleanBar.tsx"), /data\.credits === 0 \? run\(\) : setConfirming\(true\)/, "free: one click; priced: confirm");
+  assert.match(read("../app/remix/studio/[projectId]/VoiceCleanBar.tsx"), /credits=\{data\.credits\}/);
+  assert.match(read("../app/remix/studio/[projectId]/ToolKit.tsx"), /onClick=\{\(\) => \(credits === 0 \? onRun\(\) : setConfirming\(true\)\)\}/, "free: one click; priced: confirm");
 });

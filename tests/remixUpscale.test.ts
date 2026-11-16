@@ -84,5 +84,6 @@ test("server: price first, reserve before the call, refund on failure, once per 
   const route = read("../app/api/remix/projects/[id]/versions/[versionId]/upscale/route.ts");
   assert.match(route, /requireRemixUser/);
   const bar = read("../app/remix/studio/[projectId]/UpscaleBar.tsx");
-  assert.match(bar, /Confirm: use \{price\} credits/);
+  assert.match(bar, /credits=\{price\}/);
+  assert.match(read("../app/remix/studio/[projectId]/ToolKit.tsx"), /Use \{credits\} credits\?/, "a priced run asks once");
 });

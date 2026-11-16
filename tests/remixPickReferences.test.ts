@@ -56,7 +56,7 @@ test("the creator picks which elements go into a generation", () => {
   assert.match(agent, /excludeReferenceIds: this\.excludeReferenceIds/);
   assert.match(read("../app/remix/studio/[projectId]/AgentChat.tsx"), /excludeReferenceIds: readLeftOut\(projectId\)/);
   assert.match(read("../app/remix/studio/[projectId]/IntentPanel.tsx"), /excludeReferenceIds: readLeftOut\(projectId\)/);
-  for (const ui of ["AgentPrompt.tsx", "ReferenceStack.tsx"]) {
-    assert.match(read(`../app/remix/studio/[projectId]/${ui}`), /onClick=\{\(\) => selection\.toggle\((r|ref)\.id\)\}/, ui);
-  }
+  // Manual settings: one eye per picture. The prompt bar: one per element chip, for all its pictures.
+  assert.match(read("../app/remix/studio/[projectId]/ReferenceStack.tsx"), /onClick=\{\(\) => selection\.toggle\(ref\.id\)\}/);
+  assert.match(read("../app/remix/studio/[projectId]/AgentPrompt.tsx"), /onClick=\{\(\) => selection\.toggleMany\(ids\)\}/);
 });

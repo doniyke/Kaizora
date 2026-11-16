@@ -7,6 +7,7 @@ import { ProjectError, addReference, loadProject } from "@/lib/remix/projects";
 import { MAX_REFERENCES_PER_PROJECT } from "@/lib/remix/projectRules";
 import { fetchWithLimit } from "@/lib/remix/safeFetch";
 import { expectMedia } from "@/lib/remix/fileSniff";
+import { storageFileUrl } from "@/lib/remix/storageUrls";
 import {
   NARRATION_ACTION_KEY,
   NARRATION_MODEL,
@@ -82,7 +83,9 @@ export async function createNarration(userId: string, projectId: string, raw: un
     await settleCreditReservation(reservation.reservationId);
     // Billed per 1,000 characters of the script.
     void logFalUsage(NARRATION_MODEL, { user_id: userId, feature: NARRATION_ACTION_KEY, units: parsed.data.script.length / 1000 });
-    return { reference, charged: reservation.reservationId ? cost : 0, note: NARRATION_NOTE };
+    // A link to play it on the canvas right away (Charles 2026-11-16: tools should show like a generation).
+    const url = await storageFileUrl(UPLOAD_BUCKET, path).catch(() => null);
+    return { reference, url, charged: reservation.reservationId ? cost : 0, note: NARRATION_NOTE };
   } finally {
     busyUsers.delete(userId);
   }
