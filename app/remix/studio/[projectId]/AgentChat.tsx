@@ -8,13 +8,15 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import type { QualityTier } from "@/lib/remix/modelCatalog";
 import { AUTO_SPEND_DEFAULT } from "@/lib/remix/agentChatRules";
 import type { ActionCard } from "@/lib/remix/studioAgentRules";
+import { toolOutputFor, type ToolCanvasOutput } from "@/lib/remix/toolOutputRules";
+import { openToolResult } from "./ToolKit";
 import type { Job } from "./types";
 import Hint from "./Hint";
 import { readLeftOut } from "./referenceSelection";
 
 type Sees = { referenceImages: number; result: "image" | "frames" | "none"; notSeen: number };
 type Message = { role: "user" | "assistant"; content: string; actions?: ActionCard[] };
-type CardState = { busy?: boolean; done?: string; error?: string };
+type CardState = { busy?: boolean; done?: string; error?: string; output?: ToolCanvasOutput | null };
 
 /** **bold** shown as bold (the agent writes light markdown); everything else as plain text. */
 function richText(text: string) {
@@ -181,6 +183,10 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
       if (res.job) follow(res.job);
       if (res.job || res.actions?.some((a) => a.auto && a.auto.status !== "failed")) window.dispatchEvent(new Event("credits-updated"));
       if (res.changed) onChanged();
+      // A tool the agent ran (or found already made) opens at once: its new version, or on the canvas
+      // (Charles 2026-11-16: "I didn't know something had came back").
+      const made = [...(res.actions ?? [])].reverse().find((a) => a.kind === "tool" && a.auto?.status === "done" && a.output);
+      if (made?.kind === "tool") openToolResult(made.output?.versionId, made.output);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The agent could not answer.");
       // Keep the message so it can be sent again.
@@ -201,9 +207,12 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
         follow(res.job);
         setCards((c) => ({ ...c, [card.id]: { done: "Started — watch the canvas." } }));
       } else {
-        await remixFetch(`${endpoint}/confirm`, { body: { kind: "tool", tool: card.tool, args: card.args, expected_credits: card.credits } });
-        setCards((c) => ({ ...c, [card.id]: { done: "Done — it's in the result's tabs." } }));
+        const res = await remixFetch<{ result: unknown }>(`${endpoint}/confirm`, { body: { kind: "tool", tool: card.tool, args: card.args, expected_credits: card.credits } });
+        const output = toolOutputFor(card.tool, res.result);
+        const done = output?.versionId ? "Done — it's a new version, open on the canvas." : output ? "Done — it's on the canvas." : "Done — the files are in the result's Tools menu.";
+        setCards((c) => ({ ...c, [card.id]: { done, output } }));
         onChanged();
+        openToolResult(output?.versionId, output);
       }
       window.dispatchEvent(new Event("credits-updated"));
     } catch (err) {
@@ -308,6 +317,19 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
                       {card.kind === "generate" ? "Generate" : "Confirm"} · {price}
                     </button>
                   )}
+                  {(() => {
+                    // What the tool made can be opened again from its card.
+                    const output = card.kind === "tool" ? (state.output ?? (card.auto?.status === "done" ? card.output : null)) : null;
+                    return output ? (
+                      <button
+                        type="button"
+                        onClick={() => openToolResult(output.versionId, output)}
+                        className="text-[11px] font-medium text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
+                      >
+                        {output.versionId ? "Open the new version" : `Show ${output.label.toLowerCase()} on the canvas`}
+                      </button>
+                    ) : null;
+                  })()}
                   {card.auto?.status === "failed" && !state.done && <p className="text-[11px] text-yellow-300">{card.auto.note}</p>}
                   {state.error && <p role="alert" className="text-[11px] text-red-300">{state.error}</p>}
                 </div>

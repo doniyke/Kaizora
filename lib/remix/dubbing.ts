@@ -10,6 +10,7 @@ import { expectMedia } from "@/lib/remix/fileSniff";
 import { probeDurationSeconds } from "@/lib/remix/videoFrames";
 import { releaseStorageLock, takeStorageLock } from "@/lib/remix/storageLock";
 import { stemSource, type StemSource, type StemTarget } from "@/lib/remix/stems";
+import { addToolVersion } from "@/lib/remix/toolVersions";
 import {
   DUB_ACTION_KEY,
   DUB_CONSENT_TEXT,
@@ -151,5 +152,10 @@ async function dubLocked(userId: string, v: StemSource, folder: string, language
   await settleCreditReservation(reservation.reservationId);
   // Billed per started minute: log whole minutes, as fal rounds up.
   void logFalUsage(DUB_MODEL, { user_id: userId, feature: DUB_ACTION_KEY, duration_seconds: Math.ceil(seconds / 60) * 60 });
-  return { dubs: await storedDubs(v.ownerId, v.key), charged: reservation.reservationId ? cost : 0, note: DUB_NOTE };
+  const dubs = await storedDubs(v.ownerId, v.key);
+  // A result's dub becomes a version under it; a track's stays with the track (toolVersions.ts).
+  const made = dubs.find((d) => d.language === language);
+  const languageName = (() => { try { return new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language; } catch { return language; } })();
+  const version_id = made && v.noun === "result" ? await addToolVersion({ ownerId: v.ownerId, sourceVersionId: v.key, url: made.url, mediaType: v.mediaType, label: `${languageName} dub` }) : null;
+  return { dubs, version_id, charged: reservation.reservationId ? cost : 0, note: DUB_NOTE };
 }

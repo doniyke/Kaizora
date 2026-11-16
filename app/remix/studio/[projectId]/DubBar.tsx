@@ -6,7 +6,7 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { DUB_LANGUAGES } from "@/lib/remix/dubRules";
 import Hint from "./Hint";
-import { OutputChips, ToolAction, showOnCanvas, type ToolOutput } from "./ToolKit";
+import { OutputChips, ToolAction, openToolResult, type ToolOutput } from "./ToolKit";
 
 type Dub = { language: string; url: string };
 type State = { dubs: Dub[]; credits: number; note: string; consentText: string; mediaType: "audio" | "video" };
@@ -54,11 +54,12 @@ export default function DubBar({ endpoint, fileTag }: Props) {
   async function run() {
     setBusy(true);
     try {
-      const res = await remixFetch<{ dubs: Dub[]; charged: number }>(endpoint, { body: { language, voiceConsent: true } });
+      const res = await remixFetch<{ dubs: Dub[]; version_id?: string | null; charged: number }>(endpoint, { body: { language, voiceConsent: true } });
       setData((d) => (d ? { ...d, dubs: res.dubs } : d));
       const made = res.dubs.find((d) => d.language === language);
-      if (made) showOnCanvas(output(made));
-      showGlobalToast("success", res.charged ? `${name} dub ready: it's on the canvas. ${res.charged} credits used.` : `${name} dub ready: it's on the canvas.`);
+      if (made) openToolResult(res.version_id, output(made));
+      const where = res.version_id ? "it's a new version" : "it's on the canvas";
+      showGlobalToast("success", res.charged ? `${name} dub ready: ${where}. ${res.charged} credits used.` : `${name} dub ready: ${where}.`);
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not make the dub.");
     } finally {

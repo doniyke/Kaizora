@@ -5,7 +5,7 @@ import { Mic } from "lucide-react";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import Hint from "./Hint";
-import { OutputChips, ToolAction, showOnCanvas, type ToolOutput } from "./ToolKit";
+import { OutputChips, ToolAction, openToolResult, type ToolOutput } from "./ToolKit";
 
 type State = { url: string | null; credits: number; note: string };
 
@@ -37,10 +37,11 @@ export default function VoiceCleanBar({ endpoint, fileTag }: Props) {
   async function run() {
     setBusy(true);
     try {
-      const res = await remixFetch<{ url: string | null; charged: number }>(endpoint, { body: {} });
+      const res = await remixFetch<{ url: string | null; version_id?: string | null; charged: number }>(endpoint, { body: {} });
       setData((d) => (d ? { ...d, url: res.url } : d));
-      if (res.url) showOnCanvas(output(res.url));
-      showGlobalToast("success", res.charged ? `Voice cleaned: it's on the canvas. ${res.charged} credits used.` : "Voice cleaned: it's on the canvas.");
+      if (res.url) openToolResult(res.version_id, output(res.url));
+      const where = res.version_id ? "it's a new version" : "it's on the canvas";
+      showGlobalToast("success", res.charged ? `Voice cleaned: ${where}. ${res.charged} credits used.` : `Voice cleaned: ${where}.`);
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not clean the voice.");
     } finally {

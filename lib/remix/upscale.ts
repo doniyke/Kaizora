@@ -10,6 +10,7 @@ import { fetchWithLimit } from "@/lib/remix/safeFetch";
 import { expectMedia } from "@/lib/remix/fileSniff";
 import { probeDurationSeconds, probeVideoSize } from "@/lib/remix/videoFrames";
 import { releaseStorageLock, takeStorageLock } from "@/lib/remix/storageLock";
+import { addToolVersion } from "@/lib/remix/toolVersions";
 import {
   UPSCALE_NOTE,
   buildUpscaleInput,
@@ -192,7 +193,10 @@ async function runUpscale(
   if (v.saved_asset_id) await saveUpscalesToAsset(v.owner_id, v.id, v.saved_asset_id).catch(() => 0);
   const made = (await storedUpscales(v.owner_id, v.id)).find((u) => u.file === upscaleFileName(options));
   if (!made) throw new Error("Upscale link failed.");
-  return { upscale: made, charged: reservation.reservationId ? cost : 0 };
+  // The upscaled file becomes a version under this one (toolVersions.ts).
+  const label = options.kind === "image" ? `Upscaled ${options.factor}×` : `Upscaled ${options.target === "4k" ? "4K" : "1080p"}`;
+  const version_id = await addToolVersion({ ownerId: v.owner_id, sourceVersionId: v.id, url: made.url, mediaType: v.media_type === "image" ? "image" : "video", label });
+  return { upscale: made, version_id, charged: reservation.reservationId ? cost : 0 };
 }
 
 /**

@@ -388,7 +388,7 @@ export async function agentNarration(ownerId: string, raw: unknown) {
   const estimate = priceFirst("narrate_remix_script", credits, input, note);
   if (estimate) return estimate;
   const res = await createNarration(ownerId, input.project_id, { script: input.script, voice: input.voice, language: input.language });
-  return { reference: shapeReference(res.reference as Record<string, unknown>), charged: res.charged, note: res.note };
+  return { reference: shapeReference(res.reference as Record<string, unknown>), url: (res as { url?: string | null }).url ?? null, charged: res.charged, note: res.note };
 }
 
 // ── Deliverables and housekeeping (free; the studio's own services) ─────────

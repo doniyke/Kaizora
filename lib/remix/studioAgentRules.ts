@@ -25,6 +25,7 @@ import { SPEECH_LABEL } from "./checkRules.ts";
 import { NARRATION_VOICES } from "./narrationRules.ts";
 import { AD_FORMATS, AD_FORMAT_RECIPES, adFormatDefaults, adFormatLabel, isAdFormat } from "./adFormatRules.ts";
 import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
+import type { ToolCanvasOutput } from "./toolOutputRules.ts";
 
 export const STUDIO_AGENT_MODEL = "gemini-4-argon";
 /** Tool calls the agent may chain for one message before it must answer. */
@@ -51,7 +52,17 @@ export type ActionCard =
       /** Set when the agent started it itself, within the creator's limit. */
       auto?: AutoRun;
     }
-  | { id: string; kind: "tool"; tool: PaidTool; args: Record<string, unknown>; credits: number; summary: string; auto?: AutoRun };
+  | {
+      id: string;
+      kind: "tool";
+      tool: PaidTool;
+      args: Record<string, unknown>;
+      credits: number;
+      summary: string;
+      auto?: AutoRun;
+      /** What it made, to show on the canvas (toolOutputRules.ts). */
+      output?: ToolCanvasOutput | null;
+    };
 
 /** A paid step the agent ran itself (within the limit), or why it couldn't. */
 export type AutoRun = { status: "started" | "done" | "failed"; note: string };

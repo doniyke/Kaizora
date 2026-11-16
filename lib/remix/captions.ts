@@ -12,6 +12,7 @@ import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { resolveFfmpegPath } from "@/lib/remix/ffmpeg";
 import { probeDurationSeconds, probeVideoSize } from "@/lib/remix/videoFrames";
 import { releaseStorageLock, takeStorageLock } from "@/lib/remix/storageLock";
+import { addToolVersion } from "@/lib/remix/toolVersions";
 import {
   CAPTIONS_ACTION_KEY,
   CAPTIONS_MODEL,
@@ -147,7 +148,11 @@ async function makeCaptions(
 
   await settleCreditReservation(reservation.reservationId);
   void logFalUsage(CAPTIONS_MODEL, { user_id: userId, feature: CAPTIONS_ACTION_KEY, duration_seconds: seconds });
-  return { files: await storedCaptions(v.owner_id, v.id), charged: reservation.reservationId ? cost : 0, note: CAPTIONS_NOTE };
+  const stored = await storedCaptions(v.owner_id, v.id);
+  // The burned-in copy becomes a version under this one (toolVersions.ts).
+  const burned = options.burn ? stored.find((f) => f.file === "captioned.mp4") : undefined;
+  const version_id = burned ? await addToolVersion({ ownerId: v.owner_id, sourceVersionId: v.id, url: burned.url, mediaType: "video", label: "With captions" }) : null;
+  return { files: stored, version_id, charged: reservation.reservationId ? cost : 0, note: CAPTIONS_NOTE };
 }
 
 /**
