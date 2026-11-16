@@ -8,6 +8,7 @@ import { runSearchOptimizationBatchAgent } from "@/lib/agents/searchOptimization
 import { runPostLaunchBatchAgent } from "@/lib/agents/postLaunchBatchAgent";
 import { runBundlingBatchAgent } from "@/lib/agents/bundlingBatchAgent";
 import { runDebundlingBatchAgent } from "@/lib/agents/debundlingBatchAgent";
+import { requireAgentRunner } from "@/lib/agentRunAuth";
 
 const CRON_ENABLED = true; 
 
@@ -48,7 +49,9 @@ async function runAgentsBatch() {
   return summary;
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  const denied = await requireAgentRunner(req);
+  if (denied) return denied;
   if (!CRON_ENABLED) {
     return Response.json(
       {
@@ -78,6 +81,6 @@ export async function POST() {
   );
 }
 
-export async function GET() {
-  return POST();
+export async function GET(req: Request) {
+  return POST(req);
 }

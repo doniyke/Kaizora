@@ -1382,7 +1382,8 @@ export default function MarketplacePage() {
     setComparePricing({ loading: true, data: null });
     fetch("/api/commerce/pricing/market", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      // Signed-in only: each suggestion is an AI call.
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
       body: JSON.stringify({
         content_type: meta.contentType?.toLowerCase() || "other",
         category: profile.suggested_categories?.[0] ?? null,

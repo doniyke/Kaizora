@@ -32,9 +32,14 @@ serve(async () => {
     }
 
     const cronUrl = new URL("/api/run-agent/cron", appUrl).toString();
+    // The same secret as run-remix-worker: the app refuses this run without it (2026-11-15).
+    const secret = Deno.env.get("KAIZORA_WORKER_SECRET");
+    if (!secret) {
+      return new Response("Missing KAIZORA_WORKER_SECRET for run-agents", { status: 500 });
+    }
 
     // Call the deployed app endpoint, e.g. Railway
-    const response = await fetch(cronUrl, { method: "POST" });
+    const response = await fetch(cronUrl, { method: "POST", headers: { "x-kaizora-worker-secret": secret } });
 
     if (!response.ok) {
       const errorText = await response.text();

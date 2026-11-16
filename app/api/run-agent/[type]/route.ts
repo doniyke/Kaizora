@@ -10,6 +10,8 @@ import { runPostLaunchBatchAgent } from "@/lib/agents/postLaunchBatchAgent";
 import { runBundlingBatchAgent } from "@/lib/agents/bundlingBatchAgent";
 import { runDebundlingBatchAgent } from "@/lib/agents/debundlingBatchAgent";
 import { autoOptimizeBundleAfterCreate } from "@/lib/ai/bundleSearchOptimizationAgent";
+import { requireAgentRunner } from "@/lib/agentRunAuth";
+import { requireRemixUser } from "@/lib/remix/auth";
 
 const RUNNERS: Record<string, () => Promise<any>> = {
   feature: runFeatureAssetAgent,
@@ -30,12 +32,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ type: stri
   try {
     const { type } = await ctx.params;
 
-    const authHeader = req.headers.get("authorization");
-    const token = authHeader?.replace("Bearer ", "");
-    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const { data: userData } = await supabaseAdmin.auth.getUser(token);
-    if (!userData?.user) return NextResponse.json({ error: "Invalid user" }, { status: 401 });
+    // Each runner works across every creator's assets, so only the superadmin (or the scheduled run) starts one.
+    const denied = await requireAgentRunner(req);
+    if (denied) return denied;
+    const auth = await requireRemixUser(req);
+    const userData = { user: auth.userId ? { id: auth.userId } : null };
 
     const runner = RUNNERS[type];
     if (!runner) return NextResponse.json({ error: `Unknown agent: ${type}` }, { status: 400 });
@@ -44,10 +45,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ type: stri
 
     // For search_optimization, ALSO run bundle search-opt for this user's bundles
     if (type === "search_optimization") {
-      const { data: bundles } = await supabaseAdmin
-        .from("bundles")
-        .select("id, name, description, bundle_type, asset_ids")
-        .eq("creator_id", userData.user.id);
+      const { data: bundles } = userData.user
+        ? await supabaseAdmin
+            .from("bundles")
+            .select("id, name, description, bundle_type, asset_ids")
+            .eq("creator_id", userData.user.id)
+        : { data: [] };
       for (const b of bundles || []) {
         await autoOptimizeBundleAfterCreate({
           id: b.id,

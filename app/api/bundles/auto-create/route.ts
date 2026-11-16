@@ -5,32 +5,26 @@ import { GoogleGenerativeAI } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { autoOptimizeBundleAfterCreate } from "@/lib/ai/bundleSearchOptimizationAgent";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { requireAgentRunner } from "@/lib/agentRunAuth";
 
 const genAI = getGoogleAiClient();
 const model = genAI.getGenerativeModel({ model: AI_MODELS.pro });
 
 export async function POST(req: NextRequest) {
+  // It bundles every creator's assets: only the superadmin or the scheduled run starts it.
+  const denied = await requireAgentRunner(req);
+  if (denied) return denied;
   try {
     // Fetch all public assets (no price filter — bundles can include free assets)
-    let { data: assets, error } = await supabaseAdmin
+    const { data: assets, error } = await supabaseAdmin
       .from("assets")
       .select("id, title, description, category, tags, content_type, price_cents, storage_path, thumbnail_path, owner_id")
       .eq("is_public", true)
       .order("created_at", { ascending: false });
 
-    // Fallback: if no public assets found, try all assets
+    // Public assets only: there was a fallback to every asset, which put private ones in bundles.
     if (error || !assets?.length) {
-      const { data: allAssets, error: allErr } = await supabaseAdmin
-        .from("assets")
-        .select("id, title, description, category, tags, content_type, price_cents, storage_path, thumbnail_path, owner_id")
-        .order("created_at", { ascending: false })
-        .limit(200);
-
-      if (allErr || !allAssets?.length) {
-        return NextResponse.json({ error: "No assets found", created: 0, db_error: error?.message });
-      }
-
-      assets = allAssets;
+      return NextResponse.json({ error: "No public assets found", created: 0, db_error: error?.message });
     }
 
     // Group by creator
