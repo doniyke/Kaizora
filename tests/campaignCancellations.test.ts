@@ -1,6 +1,6 @@
 // Cancelling a campaign once a creator is hired, fair to both sides (Charles 2026-11-16, on the
-// pattern of Fiverr's Resolution Center; numbers approved: 48 h to answer, 25% kill fee, half for
-// work delivered but not approved, 3 days to review a delivery).
+// pattern of Fiverr's Resolution Center; numbers approved: 48 h to answer, half for work delivered
+// but not approved, 3 days to review a delivery; then "Match Fiverr" for the kill fee: 0%).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,12 +15,22 @@ const share = (by: "brand" | "creator", deliverables: Array<{ status: string }>,
   rules.proposedCreatorShare({ by, deliverables, hiredAt: new Date(NOW - hiredAgoHours * HOUR).toISOString(), dueDate, now: NOW, settings: S });
 
 test("the numbers Charles approved are the defaults", () => {
-  assert.deepEqual({ ...S }, { responseHours: 48, graceHours: 24, killFeePercent: 25, inProgressPercent: 50, autoApproveDays: 3 });
+  assert.deepEqual({ ...S }, { responseHours: 48, graceHours: 24, killFeePercent: 0, inProgressPercent: 50, autoApproveDays: 3 });
+});
+
+test("like Fiverr: nothing delivered is a full refund, but after the grace period the creator is asked and can dispute", () => {
+  const nothing = share("brand", d("todo", "todo"));
+  assert.deepEqual(nothing, { shareBps: 0, basis: { rule: "kill_fee", approved: 0, inProgress: 0, total: 2 } });
+  assert.equal(rules.shareSentence(nothing.basis, { payout: "$0.00", refund: "$500.00", payoutCents: 0 }), "Nothing delivered yet: the brand gets $500.00 back. If the work had started, the creator can dispute it.");
+  const withFee = rules.proposedCreatorShare({ by: "brand", deliverables: d("todo"), hiredAt: new Date(NOW - 72 * HOUR).toISOString(), dueDate: "2026-12-01", now: NOW, settings: { ...S, killFeePercent: 25 } });
+  assert.equal(withFee.shareBps, 2500, "a kill fee set in Superadmin still applies");
+  assert.match(rules.shareSentence(withFee.basis, { payout: "$112.50", refund: "$387.50", payoutCents: 11250 }), /keeps \$112\.50 \(kill fee\)/);
+  assert.match(read("lib/campaigns/cancellations.ts"), /needsAnswer: shareBps > 0 \|\| basis\.rule === "kill_fee" \|\| \(by === "creator" && delivered\)/);
 });
 
 test("the brand cancels: what the creator keeps depends on what was done", () => {
   assert.deepEqual(share("brand", d("todo", "todo"), 2), { shareBps: 0, basis: { rule: "grace", approved: 0, inProgress: 0, total: 2 } }, "soon after hiring, nothing delivered: full refund");
-  assert.equal(share("brand", d("todo", "todo")).shareBps, 2500, "after the grace period, nothing delivered: the 25% kill fee");
+  assert.equal(share("brand", d("todo", "todo")).shareBps, 0, "after the grace period, nothing delivered: the kill fee, 0% by default");
   assert.equal(share("brand", d("todo", "todo"), 72, "2026-11-10").basis.rule, "late", "past the due date with nothing delivered: the creator is late");
   assert.equal(share("brand", d("todo", "todo"), 72, "2026-11-10").shareBps, 0);
   assert.equal(share("brand", d("approved", "todo")).shareBps, 5000, "1 of 2 approved");
@@ -79,7 +89,7 @@ test("asking: at once when there's nothing to split, otherwise a request the oth
     assert.match(route, /case "cancellation_withdraw":/);
   }
   const server = read("lib/campaigns/cancellations.ts");
-  assert.match(server, /needsAnswer: shareBps > 0 \|\| \(by === "creator" && delivered\)/);
+  assert.match(server, /needsAnswer: shareBps > 0 \|\| basis\.rule === "kill_fee" \|\| \(by === "creator" && delivered\)/);
   assert.match(server, /if \(row\.requested_by === by\) throw new CampaignActionError\("The other side answers this request\.", 403\);/);
   assert.match(server, /if \(Date\.now\(\) > Date\.parse\(row\.respond_by\)\) throw new CampaignActionError\("The time to dispute has passed/);
   assert.match(server, /if \(!why\) throw new CampaignActionError\("Say why you dispute it/);

@@ -4,8 +4,9 @@
 //
 // What the creator keeps of the held payment depends on what was done:
 //   - the brand cancels: approved deliverables in full, the one(s) delivered but not yet approved at
-//     the in-progress share; nothing delivered, after the grace period: the kill fee; nothing
-//     delivered and the due date passed: nothing (the creator is late);
+//     the in-progress share; nothing delivered, after the grace period: the kill fee, 0% by default
+//     like Fiverr (Charles 2026-11-16: "Match Fiverr", "to avoid scams"), but the creator is asked
+//     and can dispute; nothing delivered and the due date passed: nothing, at once (the creator is late);
 //   - the creator cancels: approved deliverables only.
 // KAIZORA's fee is kept on the creator's part only; the brand gets the rest back.
 // The numbers are superadmin settings (platform_settings). Pure.
@@ -26,7 +27,8 @@ export type CancellationSettings = {
 export const CANCELLATION_DEFAULTS: CancellationSettings = {
   responseHours: 48,
   graceHours: 24,
-  killFeePercent: 25,
+  // Charles 2026-11-16: "Match Fiverr" (a cancelled order there is a full refund).
+  killFeePercent: 0,
   inProgressPercent: 50,
   autoApproveDays: 3,
 };
@@ -125,14 +127,16 @@ export function dueForAutoApproval(readyAt: string | null, now: number, settings
 }
 
 /** What the proposal says, in plain words, for the side that is asked. */
-export function shareSentence(basis: ShareBasis, money: { payout: string; refund: string }): string {
+export function shareSentence(basis: ShareBasis, money: { payout: string; refund: string; payoutCents: number }): string {
   switch (basis.rule) {
     case "grace":
       return `Cancelled soon after hiring with nothing delivered: the brand gets ${money.refund} back.`;
     case "late":
       return `Nothing was delivered by the due date: the brand gets ${money.refund} back.`;
     case "kill_fee":
-      return `Nothing delivered yet, but the work had started: the creator keeps ${money.payout} (kill fee) and the brand gets ${money.refund} back.`;
+      return money.payoutCents > 0
+        ? `Nothing delivered yet, but the work had started: the creator keeps ${money.payout} (kill fee) and the brand gets ${money.refund} back.`
+        : `Nothing delivered yet: the brand gets ${money.refund} back. If the work had started, the creator can dispute it.`;
     case "work_done":
       return `${basis.approved} of ${basis.total} approved${basis.inProgress ? `, ${basis.inProgress} delivered and waiting for review` : ""}: the creator gets ${money.payout} and the brand gets ${money.refund} back.`;
     case "approved_only":

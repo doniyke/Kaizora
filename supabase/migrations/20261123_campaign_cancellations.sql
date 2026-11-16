@@ -59,7 +59,7 @@ insert into public.platform_settings (key, value_number)
 values
   ('campaign_cancel_response_hours', 48),
   ('campaign_cancel_grace_hours', 24),
-  ('campaign_cancel_kill_fee_percent', 25),
+  ('campaign_cancel_kill_fee_percent', 0),
   ('campaign_cancel_in_progress_percent', 50),
   ('campaign_delivery_auto_approve_days', 3)
 on conflict (key) do nothing;

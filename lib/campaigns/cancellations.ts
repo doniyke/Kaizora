@@ -125,10 +125,12 @@ export async function cancellationPreview(campaign: CampaignRow, by: Side, setti
     basis,
     payoutCents: split.payoutCents,
     refundCents: split.refundCents,
-    sentence: shareSentence(basis, { payout: formatUsd(split.payoutCents), refund: formatUsd(split.refundCents) }),
+    sentence: shareSentence(basis, { payout: formatUsd(split.payoutCents), refund: formatUsd(split.refundCents), payoutCents: split.payoutCents }),
     // Nothing to split (a full refund the rules already give): the brand cancels at once, and a
-    // creator with nothing delivered withdraws at once (hiring.ts).
-    needsAnswer: shareBps > 0 || (by === "creator" && delivered),
+    // creator with nothing delivered withdraws at once (hiring.ts). After the grace period the
+    // creator may have started, so a brand's request waits for their answer even at a 0% kill fee
+    // (like Fiverr: the seller accepts or disputes; no answer accepts it).
+    needsAnswer: shareBps > 0 || basis.rule === "kill_fee" || (by === "creator" && delivered),
   };
 }
 
@@ -165,7 +167,7 @@ export async function cancellationView(campaign: CampaignRow, viewer: Side) {
       creator_share_bps: row.creator_share_bps,
       payout_cents: split.payoutCents,
       refund_cents: split.refundCents,
-      sentence: shareSentence(row.basis, { payout: formatUsd(split.payoutCents), refund: formatUsd(split.refundCents) }),
+      sentence: shareSentence(row.basis, { payout: formatUsd(split.payoutCents), refund: formatUsd(split.refundCents), payoutCents: split.payoutCents }),
     };
   };
   return {
@@ -308,7 +310,7 @@ async function counterCancellation(campaign: CampaignRow, row: CancellationRow, 
     .single();
   if (error || !data) throw new Error(`Could not save the counter-offer: ${error?.message}`);
   const split = splitPayment(payment, bps);
-  const sentence = shareSentence(basis, { payout: formatUsd(split.payoutCents), refund: formatUsd(split.refundCents) });
+  const sentence = shareSentence(basis, { payout: formatUsd(split.payoutCents), refund: formatUsd(split.refundCents), payoutCents: split.payoutCents });
   await logEvent(campaign.id, { actor: by, kind: "cancellation_countered", message: `Countered: “${why}”. ${sentence}`, data: { cancellation_id: data.id } });
   await notify({
     userId: userFor(campaign, row.requested_by),
