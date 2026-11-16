@@ -45,6 +45,7 @@ import { addSubjectToProject, listSubjectNames } from "@/lib/remix/savedSubjects
 import { LIBRARY_NAMES_MAX, closestLibraryItem, elementName, libraryContextLine } from "@/lib/remix/libraryMatchRules";
 import { nameKey } from "@/lib/remix/sheetRules";
 import { extractVideoFrames } from "@/lib/remix/videoFrames";
+import { toolOutputFor } from "@/lib/remix/toolOutputRules";
 import {
   AGENT_CHAT_ACTION_KEY,
   ATTACHED_IMAGE_WIDTH,
@@ -307,17 +308,32 @@ class AgentTools {
         return { ok: false, error: "Unknown tool." };
     }
     const priced = (await PRICERS[tool](this.userId, call)) as { estimated_credits?: number; already_made?: boolean; already_split?: boolean };
-    if (priced.already_made || priced.already_split) return { ok: true, already_done: true, note: "It already exists; it is in the result's tabs." };
+    if (priced.already_made || priced.already_split) {
+      // Already made: shown on the canvas again, nothing charged.
+      this.cards.push({ id: randomUUID(), kind: "tool", tool, args: call, credits: 0, summary: label, auto: { status: "done", note: "Already made: it's on the canvas." }, output: toolOutputFor(tool, priced) });
+      return { ok: true, already_done: true, note: "It already exists; it is shown on the canvas now." };
+    }
     if (typeof priced.estimated_credits !== "number") return { ok: false, error: "No price came back." };
     const card: ActionCard = { id: randomUUID(), kind: "tool", tool, args: call, credits: priced.estimated_credits, summary: label };
     this.cards.push(card);
     if (this.canAutoSpend(card.credits)) {
       try {
-        await runPaidTool(this.userId, this.projectId, tool, call, card.credits);
+        const result = await runPaidTool(this.userId, this.projectId, tool, call, card.credits);
         this.spent += card.credits;
         this.changed = true;
-        card.auto = { status: "done", note: card.credits ? `Done — ${card.credits} credits, within your limit.` : "Done." };
-        return { ok: true, done_automatically: true, credits: card.credits, note: "It RAN (within the creator's limit). The output is in the result's tabs." };
+        card.output = toolOutputFor(tool, result);
+        const where = card.output?.versionId ? " It's a new version, open on the canvas." : card.output ? " It's on the canvas." : "";
+        card.auto = { status: "done", note: `${card.credits ? `Done — ${card.credits} credits, within your limit.` : "Done."}${where}` };
+        return {
+          ok: true,
+          done_automatically: true,
+          credits: card.credits,
+          note: card.output
+            ? card.output.versionId
+              ? "It RAN (within the creator's limit) and the result was added as a NEW VERSION, open on the canvas now: say so."
+              : "It RAN (within the creator's limit) and the result is shown on the canvas now: say so."
+            : "It RAN (within the creator's limit). The files are in the result's Tools menu.",
+        };
       } catch (error) {
         card.auto = { status: "failed", note: error instanceof Error ? error.message : "It didn't run." };
         return { ok: true, done_automatically: false, needs_click: true, reason: card.auto.note, note: "It could not run by itself; the card is shown for the creator to try." };

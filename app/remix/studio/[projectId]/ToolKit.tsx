@@ -30,6 +30,18 @@ export function showOnCanvas(output: ToolOutput) {
   window.dispatchEvent(new CustomEvent<ToolOutput>(SHOW_TOOL_OUTPUT_EVENT, { detail: output }));
 }
 
+export const SELECT_VERSION_EVENT = "kaizora-remix-select-version";
+
+/**
+ * Opens what a tool just made. Captions burned in, an upscale, a result's dub or cleaned voice is a
+ * new version (Charles 2026-11-16: "it doesn't became a version in the canvas"): the page reloads
+ * the versions and selects it, like a generation. Anything else is shown on the canvas.
+ */
+export function openToolResult(versionId: string | null | undefined, output: ToolOutput | null | undefined) {
+  if (versionId) window.dispatchEvent(new CustomEvent<string>(SELECT_VERSION_EVENT, { detail: versionId }));
+  else if (output) showOnCanvas(output);
+}
+
 export async function downloadFile(url: string, fileName: string) {
   try {
     const res = await fetch(url);

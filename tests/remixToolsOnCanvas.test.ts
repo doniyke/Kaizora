@@ -12,10 +12,11 @@ const chips = await import(new URL(`../${D}elementChips.ts`, import.meta.url).hr
 
 test("every tool puts what it made on the canvas, and each output can be shown again or downloaded", () => {
   const cases: Array<[string, RegExp]> = [
-    ["UpscaleBar.tsx", /showOnCanvas\(output\(res\.upscale\)\)/],
-    ["CaptionsBar.tsx", /if \(video\) showOnCanvas\(output\(video\)\)/],
-    ["DubBar.tsx", /if \(made\) showOnCanvas\(output\(made\)\)/],
-    ["VoiceCleanBar.tsx", /if \(res\.url\) showOnCanvas\(output\(res\.url\)\)/],
+    // These four open the new version they made (remixToolVersions.test.ts), else show it on the canvas.
+    ["UpscaleBar.tsx", /openToolResult\(res\.version_id, output\(res\.upscale\)\)/],
+    ["CaptionsBar.tsx", /if \(video\) openToolResult\(res\.version_id, output\(video\)\)/],
+    ["DubBar.tsx", /if \(made\) openToolResult\(res\.version_id, output\(made\)\)/],
+    ["VoiceCleanBar.tsx", /if \(res\.url\) openToolResult\(res\.version_id, output\(res\.url\)\)/],
     ["SfxBar.tsx", /if \(res\.result\) showOnCanvas\(outputs\(res\.result\)\[0\]\)/],
     ["StemsBar.tsx", /if \(first\) showOnCanvas\(output\(first\)\)/],
     ["NarrationBar.tsx", /if \(res\.url\) showOnCanvas\(\{ label: `Narration · \$\{voice\}`/],

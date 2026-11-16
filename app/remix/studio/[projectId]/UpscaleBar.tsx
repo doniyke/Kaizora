@@ -6,7 +6,7 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { upscaleFileName, type UpscaleOptions } from "@/lib/remix/upscaleRules";
 import Hint from "./Hint";
-import { OutputChips, ToolAction, showOnCanvas, type ToolOutput } from "./ToolKit";
+import { OutputChips, ToolAction, openToolResult, type ToolOutput } from "./ToolKit";
 
 type Options = UpscaleOptions;
 type Upscale = { options: Options; file: string; url: string; method: "ai_upscale"; note: string };
@@ -52,10 +52,11 @@ export default function UpscaleBar({ projectId, versionId }: { projectId: string
   async function run() {
     setBusy(true);
     try {
-      const res = await remixFetch<{ upscale: Upscale; charged: number }>(base, { body: options });
+      const res = await remixFetch<{ upscale: Upscale; version_id?: string | null; charged: number }>(base, { body: options });
       setData((d) => (d ? { ...d, upscales: [...d.upscales.filter((u) => u.file !== res.upscale.file), res.upscale] } : d));
-      showOnCanvas(output(res.upscale));
-      showGlobalToast("success", res.charged ? `Upscaled: it's on the canvas. ${res.charged} credits used.` : "Upscaled: it's on the canvas.");
+      openToolResult(res.version_id, output(res.upscale));
+      const where = res.version_id ? "it's a new version" : "it's on the canvas";
+      showGlobalToast("success", res.charged ? `Upscaled: ${where}. ${res.charged} credits used.` : `Upscaled: ${where}.`);
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not upscale.");
     } finally {

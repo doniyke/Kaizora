@@ -31,6 +31,7 @@ import ProjectTitle from "./ProjectTitle";
 import StudioBackdrop from "./StudioBackdrop";
 import IntentPanel from "./IntentPanel";
 import CanvasView from "./CanvasView";
+import { SELECT_VERSION_EVENT } from "./ToolKit";
 import VersionList from "./VersionList";
 import {
   TERMINAL_JOB_STATUSES,
@@ -292,6 +293,20 @@ function RemixCanvasPage() {
     setVersions(res.versions);
     return res.versions;
   }, [projectId]);
+
+  // A tool made a new version (captions burned in, an upscale, a dub, a cleaned voice): it joins the
+  // list and opens on the canvas, like a generation (Charles 2026-11-16).
+  useEffect(() => {
+    const onSelect = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (!id) return;
+      void loadVersions()
+        .then(() => setSelectedVersion(id))
+        .catch(() => undefined);
+    };
+    window.addEventListener(SELECT_VERSION_EVENT, onSelect);
+    return () => window.removeEventListener(SELECT_VERSION_EVENT, onSelect);
+  }, [loadVersions]);
 
   useEffect(() => {
     if (!userId || projectId === "new") return;

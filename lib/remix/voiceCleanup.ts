@@ -10,6 +10,7 @@ import { expectMedia } from "@/lib/remix/fileSniff";
 import { probeDurationSeconds } from "@/lib/remix/videoFrames";
 import { releaseStorageLock, takeStorageLock } from "@/lib/remix/storageLock";
 import { stemSource, type StemSource, type StemTarget } from "@/lib/remix/stems";
+import { addToolVersion } from "@/lib/remix/toolVersions";
 import {
   MAX_VOICE_CLEAN_SECONDS,
   VOICE_CLEAN_ACTION_KEY,
@@ -110,5 +111,8 @@ async function cleanLocked(userId: string, v: StemSource) {
 
   await settleCreditReservation(reservation.reservationId);
   void logFalUsage(VOICE_CLEAN_MODEL, { user_id: userId, feature: VOICE_CLEAN_ACTION_KEY, duration_seconds: seconds });
-  return { url: await storedClean(v.ownerId, v.key), charged: reservation.reservationId ? cost : 0, note: VOICE_CLEAN_NOTE };
+  const url = await storedClean(v.ownerId, v.key);
+  // A result's cleaned voice becomes a version under it; a track's stays with the track (toolVersions.ts).
+  const version_id = url && v.noun === "result" ? await addToolVersion({ ownerId: v.ownerId, sourceVersionId: v.key, url, mediaType: "audio", label: "Clean voice" }) : null;
+  return { url, version_id, charged: reservation.reservationId ? cost : 0, note: VOICE_CLEAN_NOTE };
 }

@@ -6,7 +6,7 @@ import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import { CAPTION_LANGUAGES } from "@/lib/remix/captionRules";
 import Hint from "./Hint";
-import { OutputChips, ToolAction, showOnCanvas, type ToolOutput } from "./ToolKit";
+import { OutputChips, ToolAction, openToolResult, type ToolOutput } from "./ToolKit";
 
 type CaptionFile = { file: "captions.srt" | "captions.vtt" | "captioned.mp4"; url: string };
 type ListResponse = { files: CaptionFile[]; credits: number; note: string };
@@ -51,11 +51,11 @@ export default function CaptionsBar({ projectId, versionId }: { projectId: strin
   async function run() {
     setBusy(true);
     try {
-      const res = await remixFetch<{ files: CaptionFile[]; charged: number }>(base, { body: { burn, language } });
+      const res = await remixFetch<{ files: CaptionFile[]; version_id?: string | null; charged: number }>(base, { body: { burn, language } });
       setData((d) => (d ? { ...d, files: res.files } : d));
       const video = res.files.find((f) => f.file === "captioned.mp4");
-      if (video) showOnCanvas(output(video));
-      const where = video ? "the captioned video is on the canvas" : "download the caption files above";
+      if (video) openToolResult(res.version_id, output(video));
+      const where = res.version_id ? "the captioned video is a new version" : video ? "the captioned video is on the canvas" : "download the caption files above";
       showGlobalToast("success", res.charged ? `Captions ready: ${where}. ${res.charged} credits used.` : `Captions ready: ${where}.`);
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not make captions.");
