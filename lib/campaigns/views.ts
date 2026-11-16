@@ -242,7 +242,7 @@ function campaignSummary(campaign: CampaignRow) {
 }
 
 export async function brandCampaignView(campaign: CampaignRow) {
-  const [brand, quotes, deliverables, payments, rights, posts, connections, events, agency, review] = await Promise.all([
+  const [brand, quotes, deliverablesBefore, payments, rights, posts, connections, eventsBefore, agency, review] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     listQuotes(campaign.id),
     deliverablesWithVersions(campaign.id, RELEASED.has(campaign.status)),
@@ -258,7 +258,11 @@ export async function brandCampaignView(campaign: CampaignRow) {
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
   const agentMade = productionOf(campaign) === "agent";
   // The brand's own agent: its work on an agent-made campaign, or whether it could take this one over.
-  const remix: RemixWorkView | null = agentMade && deliverables.length > 0 ? await remixWorkView(campaign, campaign.owner_id, brand, deliverables) : null;
+  const remix: RemixWorkView | null = agentMade && deliverablesBefore.length > 0 ? await remixWorkView(campaign, campaign.owner_id, brand, deliverablesBefore) : null;
+  // A finished result went to delivery while the runs were brought up to date: show it being checked.
+  const [deliverables, events] = remix?.moved
+    ? await Promise.all([deliverablesWithVersions(campaign.id, RELEASED.has(campaign.status)), eventsFor(campaign.id, "brand")])
+    : [deliverablesBefore, eventsBefore];
   const agentOffer = !agentMade && ["brief_review", "matching", "choosing"].includes(campaign.status) && (await remixAvailable())
     ? { problem: planRemixProblem(campaign.deliverable_plan) }
     : null;
@@ -327,7 +331,7 @@ export async function brandCampaignView(campaign: CampaignRow) {
 }
 
 export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
-  const [brand, deliverables, payments, rights, events, drafts, quotes, review] = await Promise.all([
+  const [brand, deliverablesBefore, payments, rights, eventsBefore, drafts, quotes, review] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     deliverablesWithVersions(campaign.id, true),
     supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).eq("creator_id", creatorId).in("status", ["paid", "refunded"]).order("created_at", { ascending: false }),
@@ -339,7 +343,11 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
   ]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
   const quote = quotes.find((row) => row.id === campaign.quote_id) ?? null;
-  const remix = campaign.status === "in_production" ? await remixWorkView(campaign, creatorId, brand, deliverables) : null;
+  const remix = campaign.status === "in_production" ? await remixWorkView(campaign, creatorId, brand, deliverablesBefore) : null;
+  // A finished result went to delivery while the runs were brought up to date: show it being checked.
+  const [deliverables, events] = remix?.moved
+    ? await Promise.all([deliverablesWithVersions(campaign.id, true), eventsFor(campaign.id, "creator")])
+    : [deliverablesBefore, eventsBefore];
 
   return {
     campaign: campaignSummary(campaign),

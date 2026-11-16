@@ -319,17 +319,20 @@ export async function runPreviewJob(job: LibraryJob): Promise<Record<string, unk
   // A preview only for a file that opens and is the right kind of media.
   let rendered: { previewPath: string | null; thumbnailPath: string | null } = { previewPath: null, thumbnailPath: null };
   const unusable = checks.some((check) => check.issue === "unreadable" || check.issue === "wrong_media");
+  // The watermark protects a creator's work until it is paid for. What the brand's own agent made from
+  // the brand's own files has nobody to protect: no mark (Charles 2026-11-16).
+  const watermark = productionOf(campaign) !== "agent";
   if (!unusable) {
     try {
-      if (modality === "image" && imageBuffer) rendered = await renderImagePreview(submission.storage_path, imageBuffer);
+      if (modality === "image" && imageBuffer) rendered = await renderImagePreview(submission.storage_path, imageBuffer, watermark);
       else if (modality === "video") {
         rendered = await renderVideoPreview(submission.storage_path, {
           width: probe.width,
           height: probe.height,
           durationSeconds: probe.durationSeconds,
           hasAudio: probe.facts.hasAudioStream !== false,
-        });
-      } else if (modality === "audio") rendered = await renderAudioPreview(submission.storage_path, probe.durationSeconds);
+        }, watermark);
+      } else if (modality === "audio") rendered = await renderAudioPreview(submission.storage_path, probe.durationSeconds, watermark);
     } catch (error) {
       if (job.attempts < job.max_attempts) throw error;
       console.error("[campaigns/preview] preview failed for good", error);

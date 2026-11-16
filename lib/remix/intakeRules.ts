@@ -12,6 +12,8 @@ export type IntakeOrigin = (typeof INTAKE_ORIGINS)[number];
 
 /** Vault assets one request can bring (the project limit still applies). */
 export const INTAKE_MAX_ASSETS = 6;
+/** Saved elements (Elements library: a character, product, outfit, place) one request can bring. */
+export const INTAKE_MAX_SUBJECTS = 4;
 /** The same request sent again within this time returns the first project instead of a second one. */
 export const INTAKE_REPEAT_WINDOW_MS = 10 * 60 * 1000;
 
@@ -23,6 +25,11 @@ export const intakeSchema = z
     origin: z.enum(INTAKE_ORIGINS),
     /** Vault assets (owned, or bought with a Commercial / Royalty-Free licence). Rights are checked for each. */
     assetIds: z.array(UUID).min(1).max(INTAKE_MAX_ASSETS).optional(),
+    /**
+     * Saved elements from the creator's Elements library, every picture of each added (Charles
+     * 2026-11-16: "I don't have access to all my elements when I'm trying to setup campaigns").
+     */
+    subjectIds: z.array(UUID).min(1).max(INTAKE_MAX_SUBJECTS).optional(),
     /** The Decision Layer hand-off, same fields as the `kaizora_remix_session` it already writes. */
     decisionLayer: z
       .object({
@@ -51,14 +58,15 @@ export const intakeSchema = z
       .optional(),
   })
   .strict()
-  .refine((v) => Boolean(v.assetIds) !== Boolean(v.decisionLayer), { message: "Send either assetIds or decisionLayer." })
+  .refine((v) => Boolean(v.assetIds || v.subjectIds) !== Boolean(v.decisionLayer), { message: "Send assetIds and/or subjectIds, or decisionLayer." })
   .refine((v) => !v.decisionLayer || v.rightsConfirmed === true, { message: "rightsConfirmed must be true for Decision Layer files." })
   .refine((v) => Boolean(v.decisionLayer) || Boolean(v.instruction), { message: "instruction is required with assetIds." });
 
 export type IntakeInput = z.infer<typeof intakeSchema>;
 
 /** The project source an intake request is stored as (the table knows these three only). */
-export const intakeProjectSource = (input: IntakeInput): "library" | "decision_layer" => (input.decisionLayer ? "decision_layer" : "library");
+export const intakeProjectSource = (input: IntakeInput): "library" | "decision_layer" | "upload" =>
+  input.decisionLayer ? "decision_layer" : input.assetIds?.length ? "library" : "upload";
 
 /** The message the agent receives. */
 export function intakeMessage(input: IntakeInput): string {

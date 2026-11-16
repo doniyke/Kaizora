@@ -2,11 +2,13 @@ import { resolveAssetMedia } from "@/lib/assetMedia";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { errorResponse, requireUser } from "@/lib/campaigns/http";
+import { listSubjects } from "@/lib/remix/savedSubjects";
 
 /**
  * GET /api/creator/campaign-assets — what the creator can deliver from their
  * KAIZORA work: their own uploads and Remix Studio results built on their
- * own assets. Remixes of someone else's asset aren't theirs to deliver.
+ * own assets, and their saved Elements (characters, products, outfits,
+ * places). Remixes of someone else's asset aren't theirs to deliver.
  */
 export async function GET(req: Request) {
   const caller = await requireUser(req);
@@ -26,7 +28,10 @@ export async function GET(req: Request) {
         (!asset.root_creator_id || asset.root_creator_id === caller.userId) &&
         (!asset.origin_creator_id || asset.origin_creator_id === caller.userId),
     );
+    // The Elements library (Charles 2026-11-16: "I don't have access to all my elements when I'm trying to setup campaigns").
+    const elements = await listSubjects(caller.userId).catch(() => []);
     return NextResponse.json({
+      elements: elements.map((element) => ({ id: element.id, name: element.name, kind: element.kind, photos: element.photos, thumbnail_url: element.thumbnail_url })),
       assets: own.map((asset) => ({
         id: asset.id,
         title: asset.title,

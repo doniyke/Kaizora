@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { ProjectError, addReference, createProject } from "@/lib/remix/projects";
 import { agentChatReply } from "@/lib/remix/agentChat";
+import { addSubjectToProject } from "@/lib/remix/savedSubjects";
 import {
   INTAKE_REPEAT_WINDOW_MS,
   intakeMessage,
@@ -73,7 +74,9 @@ export async function receiveRemixRequest(userId: string, raw: unknown) {
 
   const created = input.decisionLayer
     ? await createProject(userId, { source: "decision_layer", title: input.title, rightsConfirmed: true, decisionLayer: input.decisionLayer })
-    : await createProject(userId, { source: "library", sourceAssetId: assetIds[0], title: input.title });
+    : assetIds.length
+      ? await createProject(userId, { source: "library", sourceAssetId: assetIds[0], title: input.title })
+      : await createProject(userId, { source: "upload", title: input.title });
   const project = created.project;
 
   // Further assets; one that can't be used (no rights, wrong type) is reported, not fatal.
@@ -86,12 +89,21 @@ export async function receiveRemixRequest(userId: string, raw: unknown) {
     }
   }
 
+  // Saved elements, before the agent plans: every picture of each (the sheet and angles keep it consistent).
+  for (const subjectId of Array.from(new Set((input.subjectIds ?? []).map((id) => id.toLowerCase())))) {
+    try {
+      await addSubjectToProject(userId, project.id, subjectId);
+    } catch (error) {
+      skipped.push({ assetId: null, reason: error instanceof Error ? error.message : "A saved element could not be added." });
+    }
+  }
+
   // Kept on the project: the studio shows it, and a repeated request finds it.
   if (project.initial_instruction !== message) {
     await supabaseAdmin.from("remix_projects").update({ initial_instruction: message }).eq("id", project.id);
     project.initial_instruction = message;
   }
-  console.info("[remix/intake] received", { origin: input.origin, projectId: project.id, assets: assetIds.length, decisionLayer: Boolean(input.decisionLayer) });
+  console.info("[remix/intake] received", { origin: input.origin, projectId: project.id, assets: assetIds.length, elements: input.subjectIds?.length ?? 0, decisionLayer: Boolean(input.decisionLayer) });
 
   // The agent analyses the files itself (free), plans, prices, and starts within the limit.
   const answer = await agentChatReply(userId, project.id, {

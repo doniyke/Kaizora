@@ -39,12 +39,26 @@ export interface RemixWork {
 export interface RemixStartBody {
   deliverable_id: string;
   asset_ids: string[];
+  /** Saved elements from the Elements library (every picture of each goes to the studio). */
+  subject_ids: string[];
   instruction: string;
   spend_limit: number;
   auto_submit: boolean;
 }
 
 type Run = (label: string, action: () => Promise<unknown>, done?: string) => Promise<void>;
+
+/** A saved element from the Remix Studio's Elements library. */
+interface SourceElement {
+  id: string;
+  name: string;
+  kind: string;
+  photos: number;
+  thumbnail_url: string | null;
+}
+
+/** Saved elements one request can bring (INTAKE_MAX_SUBJECTS). */
+const MAX_ELEMENTS = 4;
 
 interface SourceAsset {
   id: string;
@@ -96,6 +110,8 @@ export function RemixAgentPanel({
   const [open, setOpen] = useState(false);
   const [assets, setAssets] = useState<SourceAsset[] | null>(null);
   const [picked, setPicked] = useState<string[]>(lastAssets);
+  const [elements, setElements] = useState<SourceElement[]>([]);
+  const [pickedElements, setPickedElements] = useState<string[]>([]);
   const [instruction, setInstruction] = useState(plan?.instruction ?? "");
   const [spend, setSpend] = useState(current?.spend_limit ?? work.spend_default);
   const [autoSubmit, setAutoSubmit] = useState(current?.auto_submit ?? true);
@@ -107,13 +123,18 @@ export function RemixAgentPanel({
     setOpen(true);
     if (assets) return;
     try {
-      const data = await agencyFetch<{ assets: SourceAsset[] }>("/api/creator/campaign-assets");
+      const data = await agencyFetch<{ assets: SourceAsset[]; elements?: SourceElement[] }>("/api/creator/campaign-assets");
       setAssets(data.assets);
+      setElements(data.elements ?? []);
       // Files no longer there drop out of the selection.
       setPicked((ids) => ids.filter((id) => data.assets.some((asset) => asset.id === id)));
     } catch {
       setAssets([]);
     }
+  }
+
+  function toggleElement(id: string) {
+    setPickedElements((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length >= MAX_ELEMENTS ? ids : [...ids, id]));
   }
 
   function toggle(id: string) {
@@ -175,13 +196,44 @@ export function RemixAgentPanel({
 
       {canStart && open && current?.status !== "working" && (
         <div className="space-y-3">
+          {elements.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs text-gray-400">
+                Your elements ({pickedElements.length} of up to {MAX_ELEMENTS}): the characters, products, outfits and places you saved in the Remix Studio. Every picture of each goes in.
+              </p>
+              <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
+                {elements.map((element) => {
+                  const on = pickedElements.includes(element.id);
+                  return (
+                    <button
+                      key={element.id}
+                      type="button"
+                      title={`${element.name} · ${element.kind}`}
+                      aria-pressed={on}
+                      onClick={() => toggleElement(element.id)}
+                      className={`relative aspect-square overflow-hidden rounded-lg border bg-white/5 ${on ? "border-sky-400" : "border-white/10 hover:border-white/30"}`}
+                    >
+                      {element.thumbnail_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a signed storage link
+                        <img src={element.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                      ) : null}
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-1 text-left text-[10px] text-white">
+                        {element.name} <span className="text-gray-400">· {element.kind}</span>
+                      </span>
+                      {on && <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-sky-400" aria-hidden />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div>
             <p className="mb-1 text-xs text-gray-400">
               Your files to make it from ({picked.length} of up to {work.max_assets}). Only your own work: nothing built on another creator&apos;s asset.
             </p>
             {assets === null ? (
               <Skeleton className="h-20 w-full bg-white/10" />
-            ) : assets.length === 0 ? (
+            ) : assets.length === 0 && elements.length === 0 ? (
               <p className="text-xs text-gray-500">
                 You have no files of your own on KAIZORA yet. Upload your product photos or footage to{" "}
                 <Link href="/library" className="underline">
@@ -241,12 +293,12 @@ export function RemixAgentPanel({
           <div className="flex flex-wrap gap-2">
             <button
               className={primaryButtonClass}
-              disabled={busy !== null || picked.length === 0 || !instruction.trim()}
+              disabled={busy !== null || (picked.length === 0 && pickedElements.length === 0) || !instruction.trim()}
               onClick={() =>
                 run(
                   startLabel,
                   async () => {
-                    await onStart({ deliverable_id: deliverableId, asset_ids: picked, instruction, spend_limit: spend, auto_submit: autoSubmit });
+                    await onStart({ deliverable_id: deliverableId, asset_ids: picked, subject_ids: pickedElements, instruction, spend_limit: spend, auto_submit: autoSubmit });
                     setOpen(false);
                   },
                   "Sent to the Remix Studio agent.",
