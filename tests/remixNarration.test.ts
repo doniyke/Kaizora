@@ -47,6 +47,7 @@ test("route requires sign-in; panel under the references; preset says stock voic
   const route = read("../app/api/remix/projects/[id]/narration/route.ts");
   assert.equal((route.match(/await requireRemixUser\(req\)/g) || []).length, 2);
   assert.match(read("../app/remix/studio/[projectId]/page.tsx"), /<NarrationBar projectId=\{project\.id\} onAdded=/);
-  assert.match(read("../app/remix/studio/[projectId]/NarrationBar.tsx"), /info\.credits === 0 \? run\(\) : setConfirming\(true\)/);
+  assert.match(read("../app/remix/studio/[projectId]/NarrationBar.tsx"), /credits=\{info\.credits\}/);
+  assert.match(read("../app/remix/studio/[projectId]/ToolKit.tsx"), /onClick=\{\(\) => \(credits === 0 \? onRun\(\) : setConfirming\(true\)\)\}/, "free: one click; priced: confirm");
   assert.match(read("../lib/remix/presets.ts"), /Narration from a script uses AI stock voices/);
 });

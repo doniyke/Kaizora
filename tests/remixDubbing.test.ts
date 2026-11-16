@@ -62,7 +62,8 @@ test("routes require sign-in; the button needs the consent box ticked", () => {
     assert.equal((route.match(/await requireRemixUser\(req\)/g) || []).length, 2, r);
   }
   const bar = read("../app/remix/studio/[projectId]/DubBar.tsx");
-  assert.match(bar, /disabled=\{busy \|\| !consent \|\| done\}/);
+  // The shared tool button (ToolKit.tsx) keeps it off while it runs, and until the voice is confirmed.
+  assert.match(bar, /disabled=\{!consent \|\| done\}/);
   assert.match(bar, /body: \{ language, voiceConsent: true \}/);
   assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /\{tool === "dub" && \(\s*<DubBar/);
   assert.match(read("../app/remix/studio/[projectId]/ReferenceStack.tsx"), /<DubBar endpoint=/);

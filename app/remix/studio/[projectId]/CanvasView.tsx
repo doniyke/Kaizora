@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, PencilLine, Columns2, SplitSquareHorizontal, Square, Check, AlertTriangle, CircleDashed, Save, Music, FileJson, ChevronDown } from "lucide-react";
 import { friendlyFailure } from "@/lib/remix/friendlyFailure";
 import Dots from "./Dots";
@@ -22,6 +22,7 @@ import Hint from "./Hint";
 import GeneratingCard from "./GeneratingCard";
 import { AGENT_ASK_EVENT } from "./AgentChat";
 import { autoVersionLabel } from "@/lib/remix/versionLabel";
+import { SHOW_TOOL_OUTPUT_EVENT, ToolOutputView, type ToolOutput } from "./ToolKit";
 
 type Mode = "single" | "side" | "split";
 
@@ -57,6 +58,20 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
   // on the score lists them all. The result stays the hero (2026-11-14: less on screen at once).
   const [showChecks, setShowChecks] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  // A tool's output (an upscale, a dub, captions, a cleaned voice…) shown on the canvas like a
+  // generation (Charles 2026-11-16). It belongs to the version it was made from: another version
+  // shows its own result.
+  const currentVersion = detail?.version.id ?? null;
+  const [shown, setShown] = useState<{ output: ToolOutput; forVersion: string | null } | null>(null);
+  useEffect(() => {
+    const onShow = (e: Event) => {
+      setShown({ output: (e as CustomEvent<ToolOutput>).detail, forVersion: currentVersion });
+      setMode("single");
+    };
+    window.addEventListener(SHOW_TOOL_OUTPUT_EVENT, onShow);
+    return () => window.removeEventListener(SHOW_TOOL_OUTPUT_EVENT, onShow);
+  }, [currentVersion]);
+  const visible = shown && shown.forVersion === currentVersion ? shown.output : null;
 
   const running = job && !["done", "failed", "cancelled"].includes(job.status);
 
@@ -77,6 +92,14 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
   }
 
   if (!detail?.version.preview_url) {
+    // A tool used on a reference before there is a result (a narration, a cleaned track).
+    if (visible) {
+      return (
+        <div className="h-[56vh] lg:h-full flex items-center justify-center px-4 lg:px-6 py-4">
+          <ToolOutputView output={visible} onBack={() => setShown(null)} />
+        </div>
+      );
+    }
     return (
       // Empty: the question and the prompt sit centred on the stage (AgentPrompt).
       <div className="hidden lg:block h-full min-h-[200px]" aria-hidden />
@@ -294,7 +317,9 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
 
       {/* Image area */}
       <div data-canvas ref={setCanvasEl} className="h-[56vh] lg:h-auto lg:flex-1 lg:min-h-[200px] flex items-center justify-center px-4 lg:px-6 pb-4 overflow-hidden">
-        {mode === "single" || !reference ? (
+        {visible ? (
+          <ToolOutputView output={visible} onBack={() => setShown(null)} />
+        ) : mode === "single" || !reference ? (
           // A new result rises into view.
           <div key={detail.version.id} className="kz-rise w-full h-full flex items-center justify-center">{media(output, "Remix result", "max-w-full max-h-full object-contain rounded-3xl", outputKind, "output")}</div>
         ) : mode === "side" ? (
@@ -334,7 +359,7 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
         )}
       </div>
 
-      {(isVideo || isAudio) && (
+      {(isVideo || isAudio) && !visible && (
         <MediaTimeline key={`${output}-${mode}`} kind={isVideo ? "video" : "audio"} src={output} canvas={canvasEl} />
       )}
 
@@ -467,7 +492,7 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
             onClick={() => setToolsOpen((v) => !v)}
             className="ml-auto text-[11px] text-gray-400 hover:text-white transition-colors duration-200"
           >
-            Advanced tools <span className={`inline-block transition-transform duration-200 ${toolsOpen ? "rotate-45" : ""}`} aria-hidden>+</span>
+            {isAudio ? "Tools: stems, clean voice, sounds, dub" : isVideo ? "Tools: upscale, captions, dub, shapes" : "Tools: upscale, shapes, thumbnail"} <span className={`inline-block transition-transform duration-200 ${toolsOpen ? "rotate-45" : ""}`} aria-hidden>+</span>
           </button>
         </div>
         {toolsOpen && (

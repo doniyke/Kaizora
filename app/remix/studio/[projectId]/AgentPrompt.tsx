@@ -21,6 +21,7 @@ import { ENHANCE_CLIENT_LIMIT_MS } from "@/lib/remix/promptEnhanceRules";
 import { showGlobalToast } from "@/lib/globalToast";
 import { PromptHistoryButton } from "./PromptHistory";
 import { useLeftOut } from "./referenceSelection";
+import { elementChips } from "./elementChips";
 import { firstFrameSrc, useHoverVideo, useRefreshBeforeExpiry } from "../../HoverVideo";
 import type { Reference } from "./types";
 import { ELEMENT_DESCRIPTION_MAX } from "@/lib/remix/elementGenRules";
@@ -421,8 +422,10 @@ export default function AgentPrompt({
   const openSheet = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_SHEET_EVENT, { detail: id }));
   // Which references go into the next generation (referenceSelection.ts): all unless left out.
   const selection = useLeftOut(projectId, references.map((r) => r.id));
-  const shown = references.slice(0, open ? SHOWN_ELEMENTS : SHOWN_ELEMENTS_AT_REST);
-  const more = references.length - shown.length;
+  // One chip per element: a named character or product with all its pictures (elementChips.ts).
+  const chips = elementChips(references);
+  const shown = chips.slice(0, open ? SHOWN_ELEMENTS : SHOWN_ELEMENTS_AT_REST);
+  const more = chips.length - shown.length;
   const nameOf = (r: Reference) => (r.dna as { name?: string } | null)?.name || r.role;
   const showLength = prefs.type !== "image";
   // What is set, in a few words, on the bar at rest: the quality and its price always (it is paid), then anything fixed by hand.
@@ -506,48 +509,62 @@ export default function AgentPrompt({
               {/* Named in full until the first one is added; then the thumbnails say it. */}
               {!references.length && <span>Elements &amp; Characters</span>}
             </button>
-            {shown.map((r) => (
-              <span key={r.id} className="group relative flex">
+            {shown.map((chip) => {
+              const r = chip.cover;
+              const ids = chip.refs.map((x) => x.id);
+              const out = ids.every((id) => selection.isLeftOut(id));
+              const partly = !out && ids.some((id) => selection.isLeftOut(id));
+              const label = chip.name ?? nameOf(r);
+              const count = chip.refs.length;
+              const reading = chip.refs.some((x) => x.dna_status === "pending" || x.dna_status === "analyzing");
+              return (
+              <span key={chip.key} className="group relative flex">
               <button
                 type="button"
                 onClick={() => openSheet(r.id)}
-                title={`${nameOf(r)} · open its ${sheetTitle(r.role).toLowerCase()}${selection.isLeftOut(r.id) ? " · left out of the next generation" : ""}`}
-                className={`relative w-8 h-8 rounded-md overflow-hidden bg-white/[0.06] hover:ring-1 hover:ring-white/40 transition-[box-shadow,opacity] duration-200 ${selection.isLeftOut(r.id) ? "opacity-35 grayscale" : ""}`}
+                title={`${label}${count > 1 ? ` · ${count} pictures` : ""} · open its ${sheetTitle(r.role).toLowerCase()}${out ? " · left out of the next generation" : partly ? " · some pictures left out" : ""}`}
+                className={`relative flex h-8 items-center gap-1.5 rounded-md bg-white/[0.06] hover:ring-1 hover:ring-white/40 transition-[box-shadow,opacity] duration-200 ${chip.name ? "pr-2" : ""} ${out ? "opacity-35 grayscale" : ""}`}
               >
-                {r.media_type === "image" && r.preview_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.preview_url} alt={`${nameOf(r)} element`} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="grid place-items-center w-full h-full text-gray-300" aria-label={`${r.role} ${r.media_type}`}>
-                    {r.media_type === "audio" ? <Music className="w-3.5 h-3.5" /> : <Film className="w-3.5 h-3.5" />}
-                  </span>
-                )}
-                {(r.dna_status === "pending" || r.dna_status === "analyzing") && (
-                  <span className="absolute inset-0 bg-black/60 animate-pulse" aria-label="Reading" />
-                )}
+                <span className="relative block w-8 h-8 shrink-0 overflow-hidden rounded-md">
+                  {r.media_type === "image" && r.preview_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.preview_url} alt={`${label} element`} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="grid place-items-center w-full h-full text-gray-300" aria-label={`${r.role} ${r.media_type}`}>
+                      {r.media_type === "audio" ? <Music className="w-3.5 h-3.5" /> : <Film className="w-3.5 h-3.5" />}
+                    </span>
+                  )}
+                  {reading && <span className="absolute inset-0 bg-black/60 animate-pulse" aria-label="Reading" />}
+                </span>
+                {chip.name && <span className="max-w-[5.5rem] truncate text-[11px] text-gray-200">{chip.name}</span>}
+                {count > 1 && <span className="text-[10px] tabular-nums text-gray-400" aria-label={`${count} pictures`}>{count}</span>}
               </button>
               <button
                 type="button"
-                onClick={() => selection.toggle(r.id)}
-                aria-pressed={!selection.isLeftOut(r.id)}
-                aria-label={selection.isLeftOut(r.id) ? `Use ${nameOf(r)} in the next generation` : `Leave ${nameOf(r)} out of the next generation`}
-                title={selection.isLeftOut(r.id) ? "Left out: tap to use it" : "Used: tap to leave it out"}
-                className={`absolute -bottom-1.5 -left-1.5 grid place-items-center w-4 h-4 rounded-full border text-gray-200 hover:text-white transition-opacity duration-150 ${selection.isLeftOut(r.id) ? "bg-rose-600 border-rose-400 opacity-100" : "bg-black border-white/25 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"}`}
+                onClick={() => selection.toggleMany(ids)}
+                aria-pressed={!out}
+                aria-label={out ? `Use ${label} in the next generation` : `Leave ${label} out of the next generation`}
+                title={out ? "Left out: tap to use it" : partly ? "Some pictures are left out: tap to leave it all out" : "Used: tap to leave it out"}
+                className={`absolute -bottom-1.5 -left-1.5 grid place-items-center w-4 h-4 rounded-full border text-gray-200 hover:text-white transition-opacity duration-150 ${out ? "bg-rose-600 border-rose-400 opacity-100" : "bg-black border-white/25 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"}`}
               >
-                {selection.isLeftOut(r.id) ? <EyeOff className="w-2.5 h-2.5" aria-hidden /> : <Eye className="w-2.5 h-2.5" aria-hidden />}
+                {out ? <EyeOff className="w-2.5 h-2.5" aria-hidden /> : <Eye className="w-2.5 h-2.5" aria-hidden />}
               </button>
+              {/* A whole element is removed in Elements, where each picture is shown. */}
+              {count === 1 && (
               <button
                 type="button"
                 onClick={() => void removeElement(r)}
                 disabled={removing === r.id}
-                aria-label={`Remove ${nameOf(r)}`}
-                title={`Remove ${nameOf(r)}`}
+                aria-label={`Remove ${label}`}
+                title={`Remove ${label}`}
                 className="absolute -top-1.5 -right-1.5 grid place-items-center w-4 h-4 rounded-full bg-black border border-white/25 text-gray-200 hover:text-white hover:bg-rose-600 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity duration-150 disabled:opacity-40"
               >
                 <X className="w-2.5 h-2.5" aria-hidden />
               </button>
+              )}
               </span>
-            ))}
+              );
+            })}
             {more > 0 && <span className="text-[11px] text-gray-400">+{more}</span>}
             {selection.leftOut.length > 0 && (
               <button type="button" onClick={selection.useAll} className="text-[11px] text-rose-200 hover:text-white whitespace-nowrap" title="Use every element again">

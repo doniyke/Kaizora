@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Mic } from "lucide-react";
-import Dots from "./Dots";
+import { Mic } from "lucide-react";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import Hint from "./Hint";
+import { OutputChips, ToolAction, showOnCanvas, type ToolOutput } from "./ToolKit";
 
 type State = { url: string | null; credits: number; note: string };
 
@@ -16,10 +16,9 @@ type Props = {
   fileTag: string;
 };
 
-/** Cleans the voice of an audio result or track (AI voice isolation), then offers it to play and download. */
+/** Cleans the voice of an audio result or track (AI voice isolation); the cleaned voice plays on the canvas. */
 export default function VoiceCleanBar({ endpoint, fileTag }: Props) {
   const [data, setData] = useState<State | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -33,14 +32,15 @@ export default function VoiceCleanBar({ endpoint, fileTag }: Props) {
   }, [endpoint]);
 
   if (!data) return null;
+  const output = (url: string): ToolOutput => ({ label: "Cleaned voice", url, media: "audio", fileName: `kaizora-remix-${fileTag}-voice-clean.mp3` });
 
   async function run() {
     setBusy(true);
-    setConfirming(false);
     try {
       const res = await remixFetch<{ url: string | null; charged: number }>(endpoint, { body: {} });
       setData((d) => (d ? { ...d, url: res.url } : d));
-      showGlobalToast("success", res.charged ? `Voice cleaned. ${res.charged} credits used.` : "Voice cleaned.");
+      if (res.url) showOnCanvas(output(res.url));
+      showGlobalToast("success", res.charged ? `Voice cleaned: it's on the canvas. ${res.charged} credits used.` : "Voice cleaned: it's on the canvas.");
     } catch (err) {
       showGlobalToast("error", err instanceof Error ? err.message : "Could not clean the voice.");
     } finally {
@@ -48,64 +48,21 @@ export default function VoiceCleanBar({ endpoint, fileTag }: Props) {
     }
   }
 
-  async function download(src: string) {
-    try {
-      const res = await fetch(src);
-      if (!res.ok) throw new Error(String(res.status));
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `kaizora-remix-${fileTag}-voice-clean.mp3`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      showGlobalToast("error", "Download failed.");
-    }
-  }
-
-  if (data.url) {
-    const src = data.url;
-    return (
-      <div className="space-y-1">
-        <Hint label="About voice cleanup">{data.note}</Hint>
-        <audio src={src} controls preload="none" className="w-full h-8" aria-label="Play cleaned voice" />
-        <button
-          type="button"
-          onClick={() => download(src)}
-          className="flex items-center gap-1 px-2 py-1 text-[11px] text-emerald-300"
-        >
-          <Download className="w-3 h-3" /> Cleaned voice
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-1" aria-busy={busy}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {confirming ? (
-          <>
-            <button type="button" onClick={run} className="px-2 py-1 text-[11px] text-emerald-300">
-              Confirm: use {data.credits} credits
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="px-2 py-1 text-[11px] text-gray-400 hover:text-gray-200">
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            // Free (no price set by the superadmin): one click. Priced: confirm first.
-            onClick={() => (data.credits === 0 ? run() : setConfirming(true))}
-            disabled={busy}
-            className="flex items-center gap-1 px-2 py-1 text-[11px] text-gray-300 disabled:opacity-40"
-          >
-            {busy ? <Dots /> : <Mic className="w-3 h-3" />}
-            {busy ? "Cleaning voice…" : `Clean voice · ${data.credits === 0 ? "Free" : `${data.credits} credits`}`}
-          </button>
-        )}
-      </div>
+    <div className="space-y-2" aria-busy={busy}>
       <Hint label="About voice cleanup">{data.note} Up to 6 minutes.</Hint>
+      {data.url ? (
+        <OutputChips title="Cleaned voice" outputs={[output(data.url)]} />
+      ) : (
+        <ToolAction
+          label="Clean the voice"
+          credits={data.credits}
+          busy={busy}
+          busyLabel="Cleaning the voice…"
+          icon={<Mic className="w-3.5 h-3.5" aria-hidden />}
+          onRun={run}
+        />
+      )}
     </div>
   );
 }

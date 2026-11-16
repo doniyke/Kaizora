@@ -57,10 +57,21 @@ export function useLeftOut(projectId: string, referenceIds: readonly string[]) {
     },
     [projectId],
   );
+  // One element chip (all its pictures): left out together, or used together again.
+  const toggleMany = useCallback(
+    (many: readonly string[]) => {
+      const current = readLeftOut(projectId);
+      const allOut = many.every((id) => current.includes(id));
+      const next = allOut ? current.filter((x) => !many.includes(x)) : [...new Set([...current, ...many])];
+      setIds(next);
+      writeLeftOut(projectId, next);
+    },
+    [projectId],
+  );
   const useAll = useCallback(() => {
     setIds([]);
     writeLeftOut(projectId, []);
   }, [projectId]);
 
-  return { leftOut, isLeftOut: (id: string) => leftOut.includes(id), toggle, useAll };
+  return { leftOut, isLeftOut: (id: string) => leftOut.includes(id), toggle, toggleMany, useAll };
 }

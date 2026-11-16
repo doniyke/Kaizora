@@ -45,5 +45,6 @@ test("routes require sign-in; panel on audio results and audio tracks", () => {
   }
   assert.match(read("../app/remix/studio/[projectId]/CanvasView.tsx"), /\{tool === "sfx" && \(\s*<SfxBar/);
   assert.match(read("../app/remix/studio/[projectId]/ReferenceStack.tsx"), /<SfxBar endpoint=\{`\/api\/remix\/projects\/\$\{projectId\}\/references\/\$\{ref\.id\}\/sfx`\}/);
-  assert.match(read("../app/remix/studio/[projectId]/SfxBar.tsx"), /data\.credits === 0 \? run\(\) : setConfirming\(true\)/);
+  assert.match(read("../app/remix/studio/[projectId]/SfxBar.tsx"), /credits=\{data\.credits\}/);
+  assert.match(read("../app/remix/studio/[projectId]/ToolKit.tsx"), /onClick=\{\(\) => \(credits === 0 \? onRun\(\) : setConfirming\(true\)\)\}/, "free: one click; priced: confirm");
 });
