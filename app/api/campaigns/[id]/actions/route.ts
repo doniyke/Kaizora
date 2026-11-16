@@ -4,12 +4,12 @@ import { loadOwnedCampaign } from "@/lib/campaigns/data";
 import { cancelCampaign } from "@/lib/campaigns/hiring";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { brandCampaignAction, type BrandCampaignAction } from "@/lib/campaigns/manage";
-import { cancellationPreview, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
+import { cancellationPreview, escalateCancellation, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
 
-type CancellationAction = "cancel" | "cancellation_accept" | "cancellation_dispute" | "cancellation_counter" | "cancellation_withdraw";
+type CancellationAction = "cancel" | "cancellation_accept" | "cancellation_decline" | "cancellation_dispute" | "cancellation_counter" | "cancellation_withdraw";
 const ACTIONS = new Set<BrandCampaignAction | CancellationAction>([
   "approve_brief", "redraft_brief", "find_creators", "produce_with_agent",
-  "cancel", "cancellation_accept", "cancellation_dispute", "cancellation_counter", "cancellation_withdraw",
+  "cancel", "cancellation_accept", "cancellation_decline", "cancellation_dispute", "cancellation_counter", "cancellation_withdraw",
 ]);
 
 /**
@@ -40,10 +40,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         return NextResponse.json({ ok: true });
       }
       case "cancellation_accept":
-      case "cancellation_dispute":
+      case "cancellation_decline":
       case "cancellation_counter":
         if (!validId(requestId)) return badRequest("Choose the request.");
-        await respondToCancellation(campaign, requestId, "brand", action.replace("cancellation_", "") as "accept" | "dispute" | "counter", text(note, 1000), Number(body.creator_share_bps));
+        await respondToCancellation(campaign, requestId, "brand", action.replace("cancellation_", "") as "accept" | "decline" | "counter", text(note, 1000), Number(body.creator_share_bps));
+        return NextResponse.json({ ok: true });
+      case "cancellation_dispute":
+        // After a decline, the side that asked takes it to KAIZORA (Fiverr's way).
+        if (!validId(requestId)) return badRequest("Choose the request.");
+        await escalateCancellation(campaign, requestId, "brand", text(note, 1000));
         return NextResponse.json({ ok: true });
       case "cancellation_withdraw":
         if (!validId(requestId)) return badRequest("Choose the request.");

@@ -80,7 +80,7 @@ interface JobView {
   brand: { name: string; website: string | null; industry: string | null } | null;
   quote: { you_receive_cents: number | null } | null;
   deliverables: Deliverable[];
-  payment: { you_receive_cents: number; status: string; payout_status: string; payout_error: string | null; released_at: string | null } | null;
+  payment: { you_receive_cents: number; status: string; payout_status: string; paid_so_far_cents?: number; payout_error: string | null; released_at: string | null } | null;
   rights: Array<{ id: string; record_number: string; deliverable_id: string; starts_at: string; ends_at: string | null }>;
   storefront: Array<{
     id: string;
@@ -186,7 +186,7 @@ export default function CreatorJobPage() {
             title="Deliverables"
             description={
               inProduction
-                ? `The check agent looks at each version first${campaign.autopilot ? " and sends back anything that won't work on the platform" : ""}. The brand sees a watermarked preview until they approve the final cut.`
+                ? `The check agent looks at each version first${campaign.autopilot ? " and sends back anything that won't work on the platform" : ""}. The brand sees a watermarked preview until they approve it; each approved piece is paid to you at once.`
                 : undefined
             }
           >
@@ -216,7 +216,9 @@ export default function CreatorJobPage() {
                         ? "Approved — set up payouts to receive it."
                         : view.payment.payout_status === "failed"
                           ? "The transfer hit a problem; KAIZORA retries it automatically."
-                          : "Held by KAIZORA. It's sent to you when the brand approves the final cut."}
+                          : (view.payment.paid_so_far_cents ?? 0) > 0
+                            ? `${money(view.payment.paid_so_far_cents ?? 0)} paid so far. The rest is held by KAIZORA and sent as the brand approves each piece.`
+                            : "Held by KAIZORA. Each piece is sent to you when the brand approves it."}
                 </p>
                 {view.payment.payout_status === "waiting_for_account" && (
                   <Link href="/creator/creatorSettings?tab=payouts" className={primaryButtonClass}>

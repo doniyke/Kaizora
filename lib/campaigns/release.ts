@@ -2,8 +2,10 @@
 // final cut. Each step is safe to repeat, so a retry after a crash picks up
 // where it stopped:
 //
-//   1. Pay the creator (or hold the payout until they connect an account).
-//   2. Record the rights for every approved file.
+//   1. Pay the creator whatever is left: each piece was already paid when it
+//      was approved (payApprovedPieces), so usually nothing.
+//   2. Record the rights for every approved file (each was recorded when it
+//      was approved too; this only fills a gap).
 //   3. File the originals in the brand's agency library, under the brand as
 //      the client and the campaign as the campaign — private, never listed.
 //   4. Unlock the originals: the campaign is delivered.
@@ -54,6 +56,15 @@ async function approvedSubmissions(campaign: CampaignRow): Promise<Array<{ submi
   return deliverables
     .filter((row) => row.status === "approved" && row.approved_submission_id && byId.has(row.approved_submission_id))
     .map((row) => ({ submission: byId.get(row.approved_submission_id!)!, title: row.title }));
+}
+
+/**
+ * Each approved piece is the brand's at once (Charles 2026-11-16, paid per piece): its rights are
+ * recorded when it's approved. Safe to repeat: a piece already recorded is skipped.
+ */
+export async function recordApprovedRights(campaign: CampaignRow): Promise<void> {
+  const [brand, approved] = await Promise.all([loadBrand(campaign.owner_id, campaign.brand_id), approvedSubmissions(campaign)]);
+  if (approved.length > 0) await recordRights(campaign, approved, brand?.name ?? null);
 }
 
 async function recordRights(campaign: CampaignRow, approved: Array<{ submission: SubmissionRow }>, brandName: string | null) {
@@ -244,7 +255,7 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
       campaignId: campaign.id,
       title: `${campaign.name}: final cut approved`,
       body: payment
-        ? `The brand approved everything. ${formatUsd(creatorReceives(payment))} is on its way to you.`
+        ? `The brand approved everything: ${formatUsd(creatorReceives(payment))} in all, paid piece by piece as each was approved.`
         : "The brand approved everything.",
       link: creatorJobLink(campaign.id),
       email: { subject: `Approved: ${campaign.name}`, action: "Open the job" },

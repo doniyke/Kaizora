@@ -3,8 +3,11 @@
 //   The brand pays the agreed price when it hires, to KAIZORA's own Stripe
 //   account, so nothing reaches the creator before the
 //   work is approved.
-//   On final approval the price less KAIZORA's fee is transferred to their Stripe
-//   Connect account (tied to the original charge with source_transaction).
+//   Each piece the brand approves pays the creator that piece's share (the
+//   price less KAIZORA's fee, split evenly) to their Stripe Connect account,
+//   tied to the original charge with source_transaction (Charles 2026-11-16,
+//   like Fiverr milestones: payApprovedPieces). The final release, or a
+//   cancellation, pays only what is left (releasePayout).
 //   A creator who withdraws before delivering anything means a full refund.
 //
 // The webhook and the browser both report a finished payment; the pending
@@ -14,7 +17,9 @@ import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { formatUsd } from "@/lib/campaigns/catalog";
 import { creatorReceives } from "@/lib/campaigns/pricing";
+import { pieceShareCents, remainingPayoutCents } from "@/lib/campaigns/piecePayRules";
 import {
+  listDeliverables,
   loadCampaign,
   type CampaignRow,
   type PaymentRow,
@@ -227,9 +232,17 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
   if (!claimed) return "skipped";
 
   const campaign = await loadCampaign(payment.campaign_id);
-  // A cancellation that split the payment pays its share; otherwise the creator's full share.
+  // A cancellation that split the payment pays its share; otherwise the creator's full share. Pieces
+  // already paid (or on their way) come off it: this sends only what is left.
   const split = payment.payout_cents != null;
-  const share = split ? payment.payout_cents! : creatorReceives(payment);
+  const share = remainingPayoutCents(split ? payment.payout_cents! : creatorReceives(payment), await piecePayoutsTotal(payment.id));
+  if (share === 0) {
+    await supabaseAdmin
+      .from("campaign_payments")
+      .update({ payout_status: "paid", payout_error: null, released_at: new Date().toISOString() })
+      .eq("id", payment.id);
+    return "paid";
+  }
   const accountId = await payoutAccount(payment.creator_id);
   if (!accountId) {
     await supabaseAdmin
@@ -305,4 +318,175 @@ export async function paymentForQuote(quote: QuoteRow): Promise<PaymentRow | nul
     .eq("status", "paid")
     .maybeSingle();
   return (data as PaymentRow | null) ?? null;
+}
+
+// ── Pay per piece ────────────────────────────────────────────────────────────
+
+const PIECES = "campaign_piece_payouts";
+
+type PiecePayoutRow = {
+  id: string;
+  campaign_id: string;
+  payment_id: string;
+  deliverable_id: string;
+  creator_id: string;
+  amount_cents: number;
+  status: "held" | "releasing" | "paid" | "waiting_for_account" | "failed";
+  stripe_transfer_id: string | null;
+  error: string | null;
+  released_at: string | null;
+};
+
+/** Everything the approved pieces of this payment take (paid, or on their way). */
+export async function piecePayoutsTotal(paymentId: string): Promise<number> {
+  const { data, error } = await supabaseAdmin.from(PIECES).select("amount_cents").eq("payment_id", paymentId);
+  if (error) throw new Error(`Could not read the piece payouts: ${error.message}`);
+  return (data ?? []).reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0);
+}
+
+/** What was already sent for approved pieces (status paid), for the payment panels. */
+export async function piecesPaidCents(paymentId: string): Promise<number> {
+  const { data } = await supabaseAdmin.from(PIECES).select("amount_cents").eq("payment_id", paymentId).eq("status", "paid");
+  return (data ?? []).reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0);
+}
+
+/** A piece's payout is waiting for the creator to set up payouts. */
+export async function pieceWaitingForAccount(paymentId: string): Promise<boolean> {
+  const { count } = await supabaseAdmin.from(PIECES).select("id", { count: "exact", head: true }).eq("payment_id", paymentId).eq("status", "waiting_for_account");
+  return (count ?? 0) > 0;
+}
+
+/**
+ * Pays the creator for every approved piece not paid yet (Charles 2026-11-16: approved and paid as
+ * they are delivered). One row per piece, so a piece is never paid twice; a transfer that can't go
+ * yet (no payout account, a Stripe error) is retried by the sweep. The whole payout is settled once
+ * the payment's own payout has moved (final release, cancellation, refund): nothing more per piece.
+ */
+export async function payApprovedPieces(campaign: Pick<CampaignRow, "id" | "name">): Promise<number> {
+  const { data: found } = await supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).eq("status", "paid").maybeSingle();
+  const payment = found as PaymentRow | null;
+  if (!payment || payment.payout_status !== "held") return 0;
+  const [deliverables, { data: existing }] = await Promise.all([
+    listDeliverables(campaign.id),
+    supabaseAdmin.from(PIECES).select("deliverable_id").eq("payment_id", payment.id),
+  ]);
+  const done = new Set((existing ?? []).map((row) => row.deliverable_id as string));
+  const creatorCents = creatorReceives(payment);
+  let paid = 0;
+  for (const [index, deliverable] of deliverables.entries()) {
+    if (deliverable.status !== "approved" || done.has(deliverable.id)) continue;
+    const { data: row, error } = await supabaseAdmin
+      .from(PIECES)
+      .insert({
+        campaign_id: campaign.id,
+        payment_id: payment.id,
+        deliverable_id: deliverable.id,
+        creator_id: payment.creator_id,
+        amount_cents: pieceShareCents(creatorCents, deliverables.length, index),
+      })
+      .select("*")
+      .single();
+    if (error) {
+      if (error.code === "23505") continue; // Another approval got there first.
+      throw new Error(`Could not record the piece payout: ${error.message}`);
+    }
+    if ((await sendPiecePayout(row as PiecePayoutRow, payment, deliverable.title, campaign.name)) === "paid") paid += 1;
+  }
+  return paid;
+}
+
+/** One piece's transfer. Safe to call again: only a held, waiting or failed piece moves. */
+async function sendPiecePayout(row: PiecePayoutRow, payment: PaymentRow, title: string, campaignName: string): Promise<PayoutOutcome> {
+  const now = () => new Date().toISOString();
+  const { data: claimed } = await supabaseAdmin
+    .from(PIECES)
+    .update({ status: "releasing", updated_at: now() })
+    .eq("id", row.id)
+    .in("status", ["held", "waiting_for_account", "failed"])
+    .select("id")
+    .maybeSingle();
+  if (!claimed) return "skipped";
+  if (row.amount_cents <= 0) {
+    await supabaseAdmin.from(PIECES).update({ status: "paid", released_at: now(), updated_at: now() }).eq("id", row.id);
+    return "paid";
+  }
+
+  const accountId = await payoutAccount(row.creator_id);
+  if (!accountId) {
+    await supabaseAdmin.from(PIECES).update({ status: "waiting_for_account", error: "Payouts aren't set up yet.", updated_at: now() }).eq("id", row.id);
+    // One reminder per campaign while payouts aren't set up, not one per piece.
+    const { count } = await supabaseAdmin.from(PIECES).select("id", { count: "exact", head: true }).eq("payment_id", payment.id).eq("status", "waiting_for_account");
+    if (row.status !== "waiting_for_account" && (count ?? 0) <= 1) {
+      await notify({
+        userId: row.creator_id,
+        campaignId: row.campaign_id,
+        title: `Set up payouts to receive ${formatUsd(row.amount_cents)}`,
+        body: `The brand approved ${title} on ${campaignName}. Connect a payout account and we'll send your payment straight away.`,
+        link: "/creator/creatorSettings?tab=payouts",
+        email: { subject: "Your campaign payment is waiting", action: "Set up payouts" },
+      });
+    }
+    return "waiting_for_account";
+  }
+
+  try {
+    const transfer = await stripe.transfers.create(
+      {
+        amount: row.amount_cents,
+        currency: payment.currency || "usd",
+        destination: accountId,
+        transfer_group: `campaign_${row.campaign_id}`,
+        ...(payment.stripe_charge_id ? { source_transaction: payment.stripe_charge_id } : {}),
+        description: `KAIZORA campaign: ${campaignName} · ${title}`.slice(0, 300),
+        metadata: { kind: "campaign_piece_payout", campaign_id: row.campaign_id, payment_id: payment.id, deliverable_id: row.deliverable_id },
+      },
+      { idempotencyKey: `campaign-piece-payout-${row.id}` },
+    );
+    await supabaseAdmin
+      .from(PIECES)
+      .update({ status: "paid", stripe_transfer_id: transfer.id, error: null, released_at: now(), updated_at: now() })
+      .eq("id", row.id);
+    await logEvent(row.campaign_id, {
+      actor: "agent",
+      actorLabel: AGENT_LABELS.delivery,
+      kind: "payout_sent",
+      message: `Sent ${formatUsd(row.amount_cents)} to the creator for ${title}.`,
+      data: { transfer_id: transfer.id, deliverable_id: row.deliverable_id },
+    });
+    await notify({
+      userId: row.creator_id,
+      campaignId: row.campaign_id,
+      title: `You've been paid ${formatUsd(row.amount_cents)} for ${title}`,
+      body: `The brand approved ${title} on ${campaignName}. It's on its way to your bank through Stripe.`,
+      link: creatorJobLink(row.campaign_id),
+    });
+    return "paid";
+  } catch (error) {
+    const message = (error as Error).message?.slice(0, 500) ?? "Transfer failed";
+    console.error("[campaigns/payments] piece payout failed", error);
+    await supabaseAdmin.from(PIECES).update({ status: "failed", error: message, updated_at: now() }).eq("id", row.id);
+    return "failed";
+  }
+}
+
+/** The sweep: pieces waiting for a payout account, or whose transfer failed, are tried again hourly. */
+export async function retryPiecePayouts(): Promise<number> {
+  const { data } = await supabaseAdmin
+    .from(PIECES)
+    .select("*")
+    .in("status", ["waiting_for_account", "failed"])
+    .lt("updated_at", new Date(Date.now() - 3_600_000).toISOString())
+    .limit(20);
+  let paid = 0;
+  for (const row of (data ?? []) as PiecePayoutRow[]) {
+    const [{ data: payment }, { data: deliverable }, campaign] = await Promise.all([
+      supabaseAdmin.from("campaign_payments").select("*").eq("id", row.payment_id).maybeSingle(),
+      supabaseAdmin.from("campaign_deliverables").select("title").eq("id", row.deliverable_id).maybeSingle(),
+      loadCampaign(row.campaign_id),
+    ]);
+    // A payment refunded in full meanwhile pays nothing more.
+    if (!payment || (payment as PaymentRow).status !== "paid") continue;
+    if ((await sendPiecePayout(row, payment as PaymentRow, (deliverable?.title as string) ?? "a piece", campaign?.name ?? "your campaign")) === "paid") paid += 1;
+  }
+  return paid;
 }

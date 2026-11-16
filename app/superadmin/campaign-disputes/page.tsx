@@ -14,11 +14,12 @@ type Item = {
   requested_by: "brand" | "creator";
   reason: string;
   response_note: string | null;
+  escalation_note?: string | null;
   creator_share_bps: number;
   respond_by: string;
   created_at: string;
   campaign: { id: string; name: string; due_date: string | null; hired_at: string | null } | null;
-  payment: { total_cents: number; fee_cents: number } | null;
+  payment: { total_cents: number; fee_cents: number; paid_pieces_cents?: number } | null;
   deliverables: Array<{ title: string; status: string }>;
 };
 
@@ -123,7 +124,9 @@ function DisputeCard({ item, busy, onResolve }: { item: Item; busy: boolean; onR
   const [dollars, setDollars] = useState((proposed / 100).toFixed(2));
   const [note, setNote] = useState("");
   const cents = Math.round(Number(dollars) * 100);
-  const valid = Number.isFinite(cents) && cents >= 0 && cents <= creatorPart;
+  // Approved pieces were paid as they were approved (like Fiverr milestones): never less than those.
+  const paidPieces = item.payment?.paid_pieces_cents ?? 0;
+  const valid = Number.isFinite(cents) && cents >= paidPieces && cents <= creatorPart;
   return (
     <article className="space-y-2 rounded-xl border border-white/10 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -136,6 +139,7 @@ function DisputeCard({ item, busy, onResolve }: { item: Item; busy: boolean; onR
         Asked by the {item.requested_by}: “{item.reason}”
       </p>
       {item.response_note && <p className="text-gray-300">Answer: “{item.response_note}”</p>}
+      {item.escalation_note && <p className="text-gray-300">Why KAIZORA should decide: “{item.escalation_note}”</p>}
       <p className="text-gray-400">
         Paid {item.payment ? money(item.payment.total_cents) : "nothing"} · proposed for the creator {money(proposed)} of {money(creatorPart)} · hired {item.campaign?.hired_at ? new Date(item.campaign.hired_at).toLocaleDateString() : "?"} · due {item.campaign?.due_date ?? "?"}
       </p>
@@ -151,7 +155,9 @@ function DisputeCard({ item, busy, onResolve }: { item: Item; busy: boolean; onR
           <label className="flex flex-wrap items-center gap-2">
             <span className="text-gray-300">The creator gets $</span>
             <input className="w-28 rounded-lg border border-white/10 bg-black px-2 py-1" inputMode="decimal" value={dollars} onChange={(e) => setDollars(e.target.value)} />
-            <span className="text-gray-400">of {money(creatorPart)}; the brand gets the rest back (KAIZORA keeps its fee on the creator&apos;s part).</span>
+            <span className="text-gray-400">
+              of {money(creatorPart)}{paidPieces > 0 ? `, at least ${money(paidPieces)} already paid for approved pieces` : ""}; the brand gets the rest back (KAIZORA keeps its fee on the creator&apos;s part).
+            </span>
           </label>
           <textarea className="w-full rounded-lg border border-white/10 bg-black px-2 py-1" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note both sides see (optional)" />
           <button

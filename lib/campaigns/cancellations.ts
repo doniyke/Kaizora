@@ -2,19 +2,25 @@
 // pattern of Fiverr's Resolution Center). The rules are in cancellationRules.ts; this file asks,
 // answers, decides and moves the money:
 //   1. requestCancellation   — either side asks, with a reason; the split is proposed.
-//   2. respondToCancellation — the other side accepts (the money moves) or disputes (KAIZORA decides).
-//   3. sweepCancellations    — no answer in time accepts it.
-//   4. resolveDispute        — the superadmin sets the creator's share; the money moves.
-//   5. autoApproveDeliveries — a delivery nobody reviews is approved after the review days.
+//   2. respondToCancellation — the other side accepts (the money moves), offers a different split,
+//      or declines: the campaign goes on (Charles 2026-11-16: "Want me to switch it to Fiverr's
+//      way? Yes").
+//   3. escalateCancellation  — after a decline, the side that asked may ask KAIZORA to decide.
+//   4. sweepCancellations    — no answer in time accepts it.
+//   5. resolveDispute        — the superadmin sets the creator's share; the money moves.
+//   6. autoApproveDeliveries — a delivery nobody reviews is approved after the review days.
 // The money: part refunded to the brand (refundPart) and part paid to the creator (releasePayout),
-// both from the payment KAIZORA holds; KAIZORA's fee is kept on the creator's part only.
+// both from the payment KAIZORA holds; KAIZORA's fee is kept on the creator's part only. Approved
+// pieces are already paid (payApprovedPieces), so the creator never gets less than those.
 
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { formatUsd } from "@/lib/campaigns/catalog";
 import { listDeliverables, loadCampaign, transitionCampaign, type CampaignRow, type PaymentRow } from "@/lib/campaigns/data";
 import { brandLink, creatorJobLink, logEvent, notify } from "@/lib/campaigns/events";
 import { CampaignActionError } from "@/lib/campaigns/hiring";
-import { refundPart, releasePayout } from "@/lib/campaigns/payments";
+import { piecePayoutsTotal, refundPart, releasePayout } from "@/lib/campaigns/payments";
+import { paidShareBps } from "@/lib/campaigns/piecePayRules";
+import { creatorReceives } from "@/lib/campaigns/pricing";
 import { reviewSubmission } from "@/lib/campaigns/deliveries";
 import { productionOf } from "@/lib/campaigns/remixRules";
 import {
@@ -41,10 +47,12 @@ export type CancellationRow = {
   reason: string;
   creator_share_bps: number;
   basis: ShareBasis;
-  status: "open" | "accepted" | "auto_accepted" | "disputed" | "resolved" | "withdrawn";
+  status: "open" | "accepted" | "auto_accepted" | "declined" | "disputed" | "resolved" | "withdrawn";
   respond_by: string;
   response_note: string | null;
   responded_at: string | null;
+  /** Why the side that asked took a declined request to KAIZORA. */
+  escalation_note?: string | null;
   resolved_share_bps: number | null;
   resolved_by: string | null;
   resolution_note: string | null;
@@ -134,19 +142,35 @@ export async function cancellationPreview(campaign: CampaignRow, by: Side, setti
   };
 }
 
-/**
- * A cancelled campaign whose creator was paid for approved work: the brand gets those originals
- * (only the approved versions; a kill fee approves nothing, so it unlocks nothing).
- */
-export async function paidForApprovedWork(campaign: Pick<CampaignRow, "id" | "status">): Promise<boolean> {
-  if (campaign.status !== "cancelled") return false;
-  const { data, error } = await supabaseAdmin.from(TABLE).select("id").eq("campaign_id", campaign.id).not("executed_at", "is", null).gt("payout_cents", 0).limit(1);
-  return !error && (data ?? []).length > 0;
+/** Approved pieces are paid for good: the least a cancellation can give the creator (cents, and as a share). */
+async function piecesFloor(payment: PaymentRow): Promise<{ cents: number; bps: number }> {
+  const cents = await piecePayoutsTotal(payment.id);
+  return { cents, bps: paidShareBps(cents, creatorReceives(payment)) };
+}
+
+/** The request the other side declined, while the side that asked can still take it to KAIZORA. */
+async function declinedCancellation(campaignId: string): Promise<CancellationRow | null> {
+  const { data } = await supabaseAdmin
+    .from(TABLE)
+    .select("*")
+    .eq("campaign_id", campaignId)
+    .eq("status", "declined")
+    .gt("respond_by", new Date().toISOString())
+    .order("responded_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data as CancellationRow | null) ?? null;
 }
 
 /** What each side sees: the request waiting (and what it means for them), or what asking now would propose. */
 export async function cancellationView(campaign: CampaignRow, viewer: Side) {
-  const [open, settings, payment] = await Promise.all([openCancellation(campaign.id), loadCancellationSettings(), paidPayment(campaign.id)]);
+  const [open, declined, settings, payment] = await Promise.all([
+    openCancellation(campaign.id),
+    declinedCancellation(campaign.id),
+    loadCancellationSettings(),
+    paidPayment(campaign.id),
+  ]);
+  const floor = payment ? await piecesFloor(payment) : { cents: 0, bps: 0 };
   const { data: lastRows } = await supabaseAdmin
     .from(TABLE)
     .select("requested_by, status, refund_cents, payout_cents, executed_at, resolution_note")
@@ -155,7 +179,7 @@ export async function cancellationView(campaign: CampaignRow, viewer: Side) {
     .order("executed_at", { ascending: false })
     .limit(1);
   const describe = (row: CancellationRow) => {
-    const split = payment ? splitPayment(payment, row.creator_share_bps) : { payoutCents: 0, refundCents: 0 };
+    const split = payment ? splitPayment(payment, Math.max(row.creator_share_bps, floor.bps)) : { payoutCents: 0, refundCents: 0 };
     return {
       id: row.id,
       requested_by: row.requested_by,
@@ -164,6 +188,7 @@ export async function cancellationView(campaign: CampaignRow, viewer: Side) {
       status: row.status,
       respond_by: row.respond_by,
       response_note: row.response_note,
+      escalation_note: row.escalation_note ?? null,
       creator_share_bps: row.creator_share_bps,
       payout_cents: split.payoutCents,
       refund_cents: split.refundCents,
@@ -172,10 +197,14 @@ export async function cancellationView(campaign: CampaignRow, viewer: Side) {
   };
   return {
     open: open ? describe(open) : null,
+    /** Declined: the campaign goes on, and the side that asked can take it to KAIZORA until respond_by. */
+    declined: !open && declined ? describe(declined) : null,
     preview: open ? null : await cancellationPreview(campaign, viewer, settings).catch(() => null),
     /** For a counter-offer: the most the creator can get (the whole creator share). */
     total_cents: payment?.total_cents ?? null,
     fee_cents: payment?.fee_cents ?? null,
+    /** For a counter-offer: the least, the approved pieces already paid. */
+    paid_pieces_cents: floor.cents,
     response_hours: settings.responseHours,
     done: (lastRows ?? [])[0] ?? null,
   };
@@ -224,7 +253,7 @@ export async function requestCancellation(campaign: CampaignRow, by: Side, userI
     userId: userFor(campaign, other(by)),
     campaignId: campaign.id,
     title: `${by === "brand" ? "The brand" : "The creator"} asked to cancel ${campaign.name}`,
-    body: `${why}\n\n${preview.sentence}\n\nAccept or dispute within ${settings.responseHours} hours; with no answer it's accepted.`,
+    body: `${why}\n\n${preview.sentence}\n\nAccept, offer a different split, or decline (the campaign goes on) within ${settings.responseHours} hours; with no answer it's accepted.`,
     link: linkFor(campaign, other(by)),
     email: { subject: `Cancellation request: ${campaign.name}`, action: "Answer the request" },
   });
@@ -235,7 +264,7 @@ export async function respondToCancellation(
   campaign: CampaignRow,
   id: string,
   by: Side,
-  action: "accept" | "dispute" | "counter",
+  action: "accept" | "decline" | "counter",
   note: string | null,
   /** A counter-offer: the creator's share of the price, in basis points. */
   counterShareBps?: number | null,
@@ -251,29 +280,66 @@ export async function respondToCancellation(
     await counterCancellation(campaign, row, by, counterShareBps, note);
     return;
   }
-  if (Date.now() > Date.parse(row.respond_by)) throw new CampaignActionError("The time to dispute has passed, so the request stands.", 409);
-  const why = note?.trim().slice(0, 1000);
-  if (!why) throw new CampaignActionError("Say why you dispute it: KAIZORA reads both sides.");
+  // Declined (Fiverr's way): the campaign goes on. The side that asked can take it to KAIZORA for as
+  // long as the answer time, or ask again later.
+  if (Date.now() > Date.parse(row.respond_by)) throw new CampaignActionError("The time to answer has passed, so the request stands.", 409);
+  const why = note?.trim().slice(0, 1000) || null;
+  const settings = await loadCancellationSettings();
+  const now = new Date().toISOString();
   const { data: moved } = await supabaseAdmin
     .from(TABLE)
-    .update({ status: "disputed", response_note: why, responded_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .update({ status: "declined", response_note: why, responded_at: now, respond_by: respondByFrom(Date.now(), settings), updated_at: now })
     .eq("id", row.id)
     .eq("status", "open")
-    .select("id")
+    .select("respond_by")
     .maybeSingle();
   if (!moved) throw new CampaignActionError("This request has moved on.", 409);
   await logEvent(campaign.id, {
     actor: by,
-    kind: "cancellation_disputed",
-    message: `Disputed the cancellation: “${why}”. KAIZORA will decide; the payment stays held until then.`,
+    kind: "cancellation_declined",
+    message: `Declined the cancellation${why ? `: “${why}”` : ""}. The campaign goes on.`,
     data: { cancellation_id: row.id },
   });
   await notify({
     userId: userFor(campaign, row.requested_by),
     campaignId: campaign.id,
-    title: `Your cancellation request for ${campaign.name} was disputed`,
-    body: `${why}\n\nKAIZORA will look at both sides and decide. The payment stays held until then.`,
+    title: `${by === "brand" ? "The brand" : "The creator"} declined to cancel ${campaign.name}`,
+    body: `${why ? `${why}\n\n` : ""}The campaign goes on. If you can't agree, ask KAIZORA to decide within ${settings.responseHours} hours, or ask again later.`,
     link: linkFor(campaign, row.requested_by),
+    email: { subject: `Cancellation declined: ${campaign.name}`, action: "Open the campaign" },
+  });
+}
+
+/** After a decline, the side that asked takes it to KAIZORA: the payment stays held until it decides. */
+export async function escalateCancellation(campaign: CampaignRow, id: string, by: Side, note: string | null): Promise<void> {
+  const row = await declinedCancellation(campaign.id);
+  if (!row || row.id !== id) throw new CampaignActionError("This request can't go to KAIZORA now.", 409);
+  if (row.requested_by !== by) throw new CampaignActionError("The side that asked takes it to KAIZORA.", 403);
+  if (await openCancellation(campaign.id)) throw new CampaignActionError("Another cancellation request is open on this campaign.", 409);
+  const why = note?.trim().slice(0, 1000);
+  if (!why) throw new CampaignActionError("Say why: KAIZORA reads both sides.");
+  const now = new Date().toISOString();
+  const { data: moved, error } = await supabaseAdmin
+    .from(TABLE)
+    .update({ status: "disputed", escalation_note: why, updated_at: now })
+    .eq("id", row.id)
+    .eq("status", "declined")
+    .select("id")
+    .maybeSingle();
+  if (error?.code === "23505") throw new CampaignActionError("Another cancellation request is open on this campaign.", 409);
+  if (!moved) throw new CampaignActionError("This request has moved on.", 409);
+  await logEvent(campaign.id, {
+    actor: by,
+    kind: "cancellation_disputed",
+    message: `Asked KAIZORA to decide the cancellation: “${why}”. The payment stays held until then.`,
+    data: { cancellation_id: row.id },
+  });
+  await notify({
+    userId: userFor(campaign, other(by)),
+    campaignId: campaign.id,
+    title: `KAIZORA will decide the cancellation of ${campaign.name}`,
+    body: `${why}\n\nKAIZORA will look at both sides and decide. The payment stays held until then.`,
+    link: linkFor(campaign, other(by)),
     email: { subject: `Cancellation disputed: ${campaign.name}`, action: "Open the campaign" },
   });
   await notifySuperadmins(campaign, `Cancellation disputed: ${campaign.name}`);
@@ -292,6 +358,8 @@ async function counterCancellation(campaign: CampaignRow, row: CancellationRow, 
   const why = note?.trim().slice(0, 1000) || "Counter-offer.";
   const payment = await paidPayment(campaign.id);
   if (!payment) throw new CampaignActionError("There's no payment to split on this campaign.");
+  const floor = await piecesFloor(payment);
+  if (bps < floor.bps) throw new CampaignActionError(`Approved pieces are already paid (${formatUsd(floor.cents)}): the creator gets at least that.`);
   const settings = await loadCancellationSettings();
   const now = new Date().toISOString();
   const { data: closed } = await supabaseAdmin
@@ -316,7 +384,7 @@ async function counterCancellation(campaign: CampaignRow, row: CancellationRow, 
     userId: userFor(campaign, row.requested_by),
     campaignId: campaign.id,
     title: `Counter-offer on cancelling ${campaign.name}`,
-    body: `${why}\n\n${sentence}\n\nAccept, counter or dispute within ${settings.responseHours} hours; with no answer it's accepted.`,
+    body: `${why}\n\n${sentence}\n\nAccept, counter or decline within ${settings.responseHours} hours; with no answer it's accepted.`,
     link: linkFor(campaign, row.requested_by),
     email: { subject: `Counter-offer: ${campaign.name}`, action: "Answer the offer" },
   });
@@ -375,7 +443,9 @@ async function executeCancellation(
   }
 
   const payment = await paidPayment(campaign.id);
-  const split = payment ? splitPayment(payment, shareBps) : { payoutCents: 0, kaizoraCents: 0, refundCents: 0 };
+  // Approved pieces are paid for good: never less than those (they may have been approved since the request).
+  const floor = payment ? await piecesFloor(payment) : { cents: 0, bps: 0 };
+  const split = payment ? splitPayment(payment, Math.max(shareBps, floor.bps)) : { payoutCents: 0, kaizoraCents: 0, refundCents: 0 };
   if (payment) {
     await refundPart(payment, split.refundCents, row.id, `Campaign cancelled (${status}).`);
     if (split.payoutCents > 0) {
@@ -401,7 +471,7 @@ async function executeCancellation(
     actor: "system",
     kind: "cancelled",
     message: `Cancelled. ${how}: ${money}.${extra.resolution_note ? ` ${extra.resolution_note}` : ""}`,
-    data: { cancellation_id: row.id, share_bps: shareBps },
+    data: { cancellation_id: row.id, share_bps: Math.max(shareBps, floor.bps) },
   });
   for (const side of ["brand", "creator"] as const) {
     await notify({
@@ -441,6 +511,9 @@ export async function resolveDispute(id: string, adminId: string, shareBps: numb
   const campaign = await loadCampaign(row.campaign_id);
   if (!campaign) throw new CampaignActionError("Campaign not found.", 404);
   const share = Math.min(10000, Math.max(0, Math.round(shareBps)));
+  const payment = await paidPayment(campaign.id);
+  const floor = payment ? await piecesFloor(payment) : { cents: 0, bps: 0 };
+  if (share < floor.bps) throw new CampaignActionError(`Approved pieces are already paid (${formatUsd(floor.cents)}): the creator gets at least that.`);
   await executeCancellation(campaign, row, share, "resolved", {
     resolved_share_bps: share,
     resolved_by: adminId,
@@ -463,7 +536,7 @@ export async function listCancellationsForAdmin() {
         return {
           ...row,
           campaign: campaign ? { id: campaign.id, name: campaign.name, due_date: campaign.due_date, hired_at: campaign.hired_at } : null,
-          payment: payment ? { total_cents: payment.total_cents, fee_cents: payment.fee_cents } : null,
+          payment: payment ? { total_cents: payment.total_cents, fee_cents: payment.fee_cents, paid_pieces_cents: (await piecesFloor(payment)).cents } : null,
           deliverables: deliverables.map((d) => ({ title: d.title, status: d.status })),
         };
       }),

@@ -16,7 +16,7 @@ import {
 } from "@/lib/campaigns/data";
 import { AGENT_LABELS, brandLink, creatorJobLink, logEvent, notify } from "@/lib/campaigns/events";
 import { expireRequests } from "@/lib/campaigns/hiring";
-import { releasePayout } from "@/lib/campaigns/payments";
+import { releasePayout, retryPiecePayouts } from "@/lib/campaigns/payments";
 import { sweepDuePosts } from "@/lib/campaigns/posts";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { sweepRemixRuns } from "@/lib/campaigns/remix";
@@ -118,6 +118,8 @@ export async function scheduleCampaignSweep(): Promise<Record<string, number>> {
     expired: await run("expire requests", expireRequests),
     posts: await run("due posts", sweepDuePosts),
     payouts: await run("payouts", retryPayouts),
+    // Pieces paid as they are approved: a missing payout account or a failed transfer is tried again.
+    piecePayouts: await run("piece payouts", retryPiecePayouts),
     reminders: await run("reminders", dueDateReminders),
     restarted: await run("restart stalled", restartStalled),
     remix: await run("remix runs", sweepRemixRuns),
