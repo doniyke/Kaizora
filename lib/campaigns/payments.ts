@@ -170,6 +170,24 @@ export async function refundPayment(payment: PaymentRow, reason: string): Promis
     .eq("id", payment.id);
 }
 
+/**
+ * Gives part of the payment back to the brand (a cancellation that split it). All of it is a full
+ * refund. Safe to call again with the same key: Stripe refunds once per key.
+ */
+export async function refundPart(payment: PaymentRow, cents: number, key: string, reason: string): Promise<void> {
+  if (cents <= 0) return;
+  if (cents >= payment.total_cents) return refundPayment(payment, reason);
+  if (!payment.stripe_payment_intent_id || payment.status !== "paid") return;
+  await stripe.refunds.create(
+    { payment_intent: payment.stripe_payment_intent_id, amount: cents, metadata: { campaign_id: payment.campaign_id, reason: reason.slice(0, 450) } },
+    { idempotencyKey: `campaign-refund-part-${key}` },
+  );
+  await supabaseAdmin
+    .from("campaign_payments")
+    .update({ refunded_cents: cents, refunded_at: new Date().toISOString() })
+    .eq("id", payment.id);
+}
+
 /** The creator's connected account, if Stripe says it can take payouts. */
 async function payoutAccount(creatorId: string): Promise<string | null> {
   const { data: profile } = await supabaseAdmin
@@ -209,7 +227,9 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
   if (!claimed) return "skipped";
 
   const campaign = await loadCampaign(payment.campaign_id);
-  const share = creatorReceives(payment);
+  // A cancellation that split the payment pays its share; otherwise the creator's full share.
+  const split = payment.payout_cents != null;
+  const share = split ? payment.payout_cents! : creatorReceives(payment);
   const accountId = await payoutAccount(payment.creator_id);
   if (!accountId) {
     await supabaseAdmin
@@ -221,7 +241,7 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
         userId: payment.creator_id,
         campaignId: payment.campaign_id,
         title: `Set up payouts to receive ${formatUsd(share)}`,
-        body: `${campaign?.name ?? "Your campaign"} was approved. Connect a payout account and we'll send your payment straight away.`,
+        body: `${campaign?.name ?? "Your campaign"} was ${split ? "cancelled; this is your share for the work done" : "approved"}. Connect a payout account and we'll send your payment straight away.`,
         link: "/creator/creatorSettings?tab=payouts",
         email: { subject: "Your campaign payment is waiting", action: "Set up payouts" },
       });
@@ -262,7 +282,7 @@ export async function releasePayout(payment: PaymentRow): Promise<PayoutOutcome>
       userId: payment.creator_id,
       campaignId: payment.campaign_id,
       title: `You've been paid ${formatUsd(share)}`,
-      body: `Payment for ${campaign?.name ?? "your campaign"} is on its way to your bank through Stripe.`,
+      body: `${split ? "Your share for the work done on" : "Payment for"} ${campaign?.name ?? "your campaign"} is on its way to your bank through Stripe.`,
       link: creatorJobLink(payment.campaign_id),
     });
     return "paid";

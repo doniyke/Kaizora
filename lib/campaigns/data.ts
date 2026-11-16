@@ -211,6 +211,10 @@ export interface PaymentRow {
   payout_error: string | null;
   released_at: string | null;
   refunded_at: string | null;
+  /** Refunded to the brand so far (a cancellation can refund part of it). */
+  refunded_cents?: number;
+  /** The creator's payout when a cancellation split the payment; null = their full share. */
+  payout_cents?: number | null;
   created_at: string;
   updated_at: string;
 }

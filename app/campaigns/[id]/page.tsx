@@ -46,6 +46,7 @@ import {
 } from "../ui";
 import { REVIEW_ASPECTS, REVIEW_COMMENT_MAX } from "@/lib/campaigns/reputation";
 import { RemixAgentPanel, remixWorking, type RemixWork } from "../RemixAgent";
+import { CancellationPanel, type CancellationState } from "../CancellationPanel";
 
 interface Version {
   id: string;
@@ -120,6 +121,8 @@ interface Connection {
 }
 
 interface CampaignView {
+  /** Cancelling once a creator is hired: the request waiting, or what asking would propose (cancellations.ts). */
+  cancellation?: CancellationState;
   campaign: {
     id: string;
     name: string;
@@ -348,7 +351,16 @@ export default function CampaignPage() {
                 </span>
               </label>
             )}
-            {cancellable && (
+            {view.cancellation && (view.cancellation.open || view.cancellation.preview?.needsAnswer || (campaign.status === "cancelled" && view.cancellation.done)) ? (
+              <div className="mt-4">
+                <CancellationPanel
+                  state={view.cancellation}
+                  viewer="brand"
+                  busy={busy !== null}
+                  send={(action, body, done) => run(`cancellation:${action}`, () => postJson(`/api/campaigns/${id}/actions`, { action, ...body }), done)}
+                />
+              </div>
+            ) : cancellable && (
               <button
                 className={`${dangerButtonClass} mt-4 w-full`}
                 disabled={busy === "cancel"}

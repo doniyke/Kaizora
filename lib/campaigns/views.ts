@@ -30,6 +30,7 @@ import {
 } from "@/lib/campaigns/data";
 import { creatorReceives } from "@/lib/campaigns/pricing";
 import { remixAvailable, remixWorkView, type RemixWorkView } from "@/lib/campaigns/remix";
+import { cancellationView, paidForApprovedWork } from "@/lib/campaigns/cancellations";
 import { planRemixProblem, productionOf } from "@/lib/campaigns/remixRules";
 import { resolveAssetMedia, type AssetMedia } from "@/lib/assetMedia";
 import { connectionView, listConnections, socialAvailability } from "@/lib/campaigns/social";
@@ -242,10 +243,12 @@ function campaignSummary(campaign: CampaignRow) {
 }
 
 export async function brandCampaignView(campaign: CampaignRow) {
-  const [brand, quotes, deliverablesBefore, payments, rights, posts, connections, eventsBefore, agency, review] = await Promise.all([
+  // Cancelled with the approved work paid for: those originals are the brand's (cancellations.ts).
+  const released = RELEASED.has(campaign.status) || (await paidForApprovedWork(campaign));
+  const [brand, quotes, deliverablesBefore, payments, rights, posts, connections, eventsBefore, agency, review, cancellation] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     listQuotes(campaign.id),
-    deliverablesWithVersions(campaign.id, RELEASED.has(campaign.status)),
+    deliverablesWithVersions(campaign.id, released),
     supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).in("status", ["paid", "refunded"]).order("created_at", { ascending: false }),
     rightsFor(campaign.id),
     listPosts(campaign.id),
@@ -253,6 +256,7 @@ export async function brandCampaignView(campaign: CampaignRow) {
     eventsFor(campaign.id, "brand"),
     loadAgencyAccount(campaign.owner_id),
     loadCampaignReview(campaign.id),
+    cancellationView(campaign, "brand"),
   ]);
   const cards = await creatorCards([...quotes.map((quote) => quote.creator_id), campaign.creator_id ?? ""]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
@@ -261,7 +265,7 @@ export async function brandCampaignView(campaign: CampaignRow) {
   const remix: RemixWorkView | null = agentMade && deliverablesBefore.length > 0 ? await remixWorkView(campaign, campaign.owner_id, brand, deliverablesBefore) : null;
   // A finished result went to delivery while the runs were brought up to date: show it being checked.
   const [deliverables, events] = remix?.moved
-    ? await Promise.all([deliverablesWithVersions(campaign.id, RELEASED.has(campaign.status)), eventsFor(campaign.id, "brand")])
+    ? await Promise.all([deliverablesWithVersions(campaign.id, released), eventsFor(campaign.id, "brand")])
     : [deliverablesBefore, eventsBefore];
   const agentOffer = !agentMade && ["brief_review", "matching", "choosing"].includes(campaign.status) && (await remixAvailable())
     ? { problem: planRemixProblem(campaign.deliverable_plan) }
@@ -299,6 +303,7 @@ export async function brandCampaignView(campaign: CampaignRow) {
     }),
     creator: campaign.creator_id ? cards.get(campaign.creator_id) ?? null : null,
     deliverables,
+    cancellation,
     payment: payment
       ? {
           total_cents: payment.total_cents,
@@ -331,7 +336,7 @@ export async function brandCampaignView(campaign: CampaignRow) {
 }
 
 export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
-  const [brand, deliverablesBefore, payments, rights, eventsBefore, drafts, quotes, review] = await Promise.all([
+  const [brand, deliverablesBefore, payments, rights, eventsBefore, drafts, quotes, review, cancellation] = await Promise.all([
     loadBrand(campaign.owner_id, campaign.brand_id),
     deliverablesWithVersions(campaign.id, true),
     supabaseAdmin.from("campaign_payments").select("*").eq("campaign_id", campaign.id).eq("creator_id", creatorId).in("status", ["paid", "refunded"]).order("created_at", { ascending: false }),
@@ -340,6 +345,7 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
     listStorefrontDrafts(creatorId, campaign.id),
     listQuotes(campaign.id),
     loadCampaignReview(campaign.id),
+    cancellationView(campaign, "creator"),
   ]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
   const quote = quotes.find((row) => row.id === campaign.quote_id) ?? null;
@@ -354,6 +360,7 @@ export async function creatorJobView(campaign: CampaignRow, creatorId: string) {
     brand: brand ? { name: brand.name, website: brand.website, industry: brand.industry } : null,
     quote: quote ? { you_receive_cents: creatorReceives(quote), transcript: quote.transcript ?? [] } : null,
     deliverables,
+    cancellation,
     payment: payment
       ? {
           you_receive_cents: creatorReceives(payment),

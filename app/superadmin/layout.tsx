@@ -219,6 +219,19 @@ export default function SuperAdminLayout({
             Transactions
           </a>
 
+          {/* Campaign disputes: cancellations KAIZORA decides (Charles 2026-11-16) */}
+          <a
+            href="/superadmin/campaign-disputes"
+            className={`flex items-center gap-3 px-4 py-2 rounded-md transition-all ${
+              pathname === "/superadmin/campaign-disputes"
+                ? "bg-white/10 text-white"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Receipt size={20} weight="duotone" />
+            Campaign disputes
+          </a>
+
           {/* Earnings */}
           <a
             href="/superadmin/earnings"

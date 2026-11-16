@@ -7,6 +7,7 @@ import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 import { replyToReview } from "@/lib/campaigns/reviews";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { creatorJobView } from "@/lib/campaigns/views";
+import { cancellationPreview, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -96,8 +97,25 @@ export async function POST(req: Request, { params }: Params) {
       case "remix_send":
         if (!validId(String(body.run_id ?? ""))) return badRequest("Choose a result.");
         return NextResponse.json({ run: await submitRemixRun(campaign, caller.userId, String(body.run_id)) });
-      case "withdraw":
+      case "withdraw": {
+        // With work delivered there's money to split: a request the brand answers (cancellations.ts).
+        const preview = await cancellationPreview(campaign, "creator");
+        if (preview?.needsAnswer) {
+          await requestCancellation(campaign, "creator", caller.userId, text(body.reason, 1000) ?? "");
+          return NextResponse.json({ ok: true, requested: true });
+        }
         await withdrawFromJob(caller.userId, campaign, text(body.reason, 300));
+        return NextResponse.json({ ok: true });
+      }
+      case "cancellation_accept":
+      case "cancellation_dispute":
+      case "cancellation_counter":
+        if (!validId(String(body.cancellation_id ?? ""))) return badRequest("Choose the request.");
+        await respondToCancellation(campaign, String(body.cancellation_id), "creator", String(body.action).replace("cancellation_", "") as "accept" | "dispute" | "counter", text(body.note, 1000), Number(body.creator_share_bps));
+        return NextResponse.json({ ok: true });
+      case "cancellation_withdraw":
+        if (!validId(String(body.cancellation_id ?? ""))) return badRequest("Choose the request.");
+        await withdrawCancellation(campaign, String(body.cancellation_id), "creator");
         return NextResponse.json({ ok: true });
       case "reply_review":
         await replyToReview(campaign, caller.userId, text(body.reply, REVIEW_REPLY_MAX));

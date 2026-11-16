@@ -20,6 +20,7 @@ import { releasePayout } from "@/lib/campaigns/payments";
 import { sweepDuePosts } from "@/lib/campaigns/posts";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { sweepRemixRuns } from "@/lib/campaigns/remix";
+import { autoApproveDeliveries, sweepCancellations } from "@/lib/campaigns/cancellations";
 
 const HOUR = 3_600_000;
 
@@ -120,6 +121,9 @@ export async function scheduleCampaignSweep(): Promise<Record<string, number>> {
     reminders: await run("reminders", dueDateReminders),
     restarted: await run("restart stalled", restartStalled),
     remix: await run("remix runs", sweepRemixRuns),
+    // No answer to a cancellation request in time accepts it; a delivery nobody reviews is approved.
+    cancellations: await run("cancellation answers", sweepCancellations),
+    autoApproved: await run("auto-approve deliveries", autoApproveDeliveries),
   };
 }
 

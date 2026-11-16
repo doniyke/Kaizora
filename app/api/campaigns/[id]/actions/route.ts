@@ -4,23 +4,55 @@ import { loadOwnedCampaign } from "@/lib/campaigns/data";
 import { cancelCampaign } from "@/lib/campaigns/hiring";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { brandCampaignAction, type BrandCampaignAction } from "@/lib/campaigns/manage";
+import { cancellationPreview, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
 
-const ACTIONS = new Set<BrandCampaignAction | "cancel">(["approve_brief", "redraft_brief", "find_creators", "produce_with_agent", "cancel"]);
+type CancellationAction = "cancel" | "cancellation_accept" | "cancellation_dispute" | "cancellation_counter" | "cancellation_withdraw";
+const ACTIONS = new Set<BrandCampaignAction | CancellationAction>([
+  "approve_brief", "redraft_brief", "find_creators", "produce_with_agent",
+  "cancel", "cancellation_accept", "cancellation_dispute", "cancellation_counter", "cancellation_withdraw",
+]);
 
-/** POST /api/campaigns/:id/actions — { action: approve_brief | redraft_brief | find_creators | produce_with_agent | cancel, note? } */
+/**
+ * POST /api/campaigns/:id/actions — { action, note?, cancellation_id? }
+ * cancel: at once when there's nothing to split (before a creator, or a full refund the rules give);
+ * otherwise a request the creator answers (cancellations.ts).
+ */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const caller = await requireUser(req);
   if (!caller.ok) return caller.response;
   const { id } = await params;
   if (!validId(id)) return notFound();
-  const { action, note } = await readBody(req);
+  const body = await readBody(req);
+  const { action, note } = body;
   if (typeof action !== "string" || !ACTIONS.has(action as BrandCampaignAction)) return badRequest("Unknown action.");
   try {
     const campaign = await loadOwnedCampaign(caller.userId, id);
     if (!campaign) return notFound("Campaign not found.");
-    if (action === "cancel") await cancelCampaign(campaign);
-    else await brandCampaignAction(campaign, action as BrandCampaignAction, text(note, REDRAFT_NOTE_MAX));
-    return NextResponse.json({ ok: true });
+    const requestId = String(body.cancellation_id ?? "");
+    switch (action) {
+      case "cancel": {
+        const preview = await cancellationPreview(campaign, "brand");
+        if (preview?.needsAnswer) {
+          await requestCancellation(campaign, "brand", caller.userId, text(note, 1000) ?? "");
+          return NextResponse.json({ ok: true, requested: true });
+        }
+        await cancelCampaign(campaign);
+        return NextResponse.json({ ok: true });
+      }
+      case "cancellation_accept":
+      case "cancellation_dispute":
+      case "cancellation_counter":
+        if (!validId(requestId)) return badRequest("Choose the request.");
+        await respondToCancellation(campaign, requestId, "brand", action.replace("cancellation_", "") as "accept" | "dispute" | "counter", text(note, 1000), Number(body.creator_share_bps));
+        return NextResponse.json({ ok: true });
+      case "cancellation_withdraw":
+        if (!validId(requestId)) return badRequest("Choose the request.");
+        await withdrawCancellation(campaign, requestId, "brand");
+        return NextResponse.json({ ok: true });
+      default:
+        await brandCampaignAction(campaign, action as BrandCampaignAction, text(note, REDRAFT_NOTE_MAX));
+        return NextResponse.json({ ok: true });
+    }
   } catch (error) {
     return errorResponse(error, `campaign action ${action}`);
   }

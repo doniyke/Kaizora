@@ -32,6 +32,7 @@ import {
 } from "@/app/campaigns/ui";
 import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 import { RemixAgentPanel, remixWorking, type RemixWork } from "@/app/campaigns/RemixAgent";
+import { CancellationPanel, type CancellationState } from "@/app/campaigns/CancellationPanel";
 
 interface Version {
   id: string;
@@ -62,6 +63,8 @@ interface Deliverable {
 }
 
 interface JobView {
+  /** Cancelling once hired: the request waiting, or what asking would propose (cancellations.ts). */
+  cancellation?: CancellationState;
   campaign: {
     id: string;
     name: string;
@@ -254,7 +257,14 @@ export default function CreatorJobPage() {
             <ActivityFeed events={view.events} viewer="creator" />
           </Panel>
 
-          {inProduction && nothingSent && (
+          {view.cancellation && (view.cancellation.open || view.cancellation.preview?.needsAnswer || (campaign.status === "cancelled" && view.cancellation.done)) ? (
+            <CancellationPanel
+              state={view.cancellation}
+              viewer="creator"
+              busy={busy !== null}
+              send={(action, body, done) => run(`cancellation:${action}`, () => postJson(`/api/creator/jobs/${campaign.id}`, { action, ...body }), done)}
+            />
+          ) : inProduction && nothingSent && (
             <button
               className={`${dangerButtonClass} w-full`}
               disabled={busy !== null}

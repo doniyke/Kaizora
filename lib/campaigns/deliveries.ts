@@ -345,6 +345,8 @@ export async function runPreviewJob(job: LibraryJob): Promise<Record<string, unk
     .from("campaign_submissions")
     .update({
       status: "ready",
+      // From now the brand has its review days; then it is approved automatically (cancellationRules.ts).
+      ready_at: new Date().toISOString(),
       width: probe.width,
       height: probe.height,
       duration_seconds: probe.durationSeconds,
@@ -428,6 +430,8 @@ export async function reviewSubmission(
   submissionId: string,
   decision: ReviewDecision,
   notes: string | null,
+  /** "system": approved automatically after the review days passed with no answer. */
+  by: "brand" | "system" = "brand",
 ): Promise<{ deliverableStatus: string; allApproved: boolean }> {
   if (campaign.status !== "in_production") throw new CampaignActionError("This campaign isn't in review.");
   const submission = await loadSubmission(submissionId);
@@ -489,9 +493,11 @@ export async function reviewSubmission(
     .update({ status: "approved", approved_submission_id: submission.id, approved_at: reviewedAt })
     .eq("id", deliverable.id);
   await logEvent(campaign.id, {
-    actor: "brand",
-    kind: "approved",
-    message: `Approved ${deliverable.title} (version ${submission.version}).`,
+    actor: by,
+    kind: by === "system" ? "auto_approved" : "approved",
+    message: by === "system"
+      ? `Approved ${deliverable.title} (version ${submission.version}) automatically: it waited for a review past the review time.`
+      : `Approved ${deliverable.title} (version ${submission.version}).`,
     data: { submission_id: submission.id },
   });
 
@@ -512,7 +518,7 @@ export async function reviewSubmission(
   const moved = await transitionCampaign(campaign.id, "in_production", { status: "delivering" });
   if (moved) {
     await logEvent(campaign.id, {
-      actor: "brand",
+      actor: by,
       kind: "final_cut_approved",
       message: agentMade ? "Approved the final cut. Unlocking the original files." : "Approved the final cut. Releasing the payment and the original files.",
     });
