@@ -12,6 +12,7 @@ import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { uploadAudioTempAndGetSignedUrl } from "@/lib/audioTempStorage";
 import { logReplicateError, maskSecret } from "@/lib/replicateDebug";
 import type { FrameNote } from "@/lib/decisionLayerEvaluation";
+import { logReplicateUsage } from "@/lib/ai/genUsage";
 import {
   formatMarkerSeconds,
   parseFrameNoteLines,
@@ -1079,6 +1080,8 @@ async function classifyMusicFromVideo(
     console.log("Audio temp storage path:", storagePath);
     console.log("Audio signed URL generated for Replicate");
 
+    void logReplicateUsage("mtg/effnet-discogs", { feature: "decision_layer_video_analysis" });
+    void logReplicateUsage("cwalo/all-in-one-music-structure-analysis", { feature: "decision_layer_video_analysis" });
     const [classificationOutput, structureOutput] = await Promise.allSettled([
       replicate.run(
         "mtg/effnet-discogs:1532dd069fb4f0e27c6833e28815f6b8c194dfec76fd9cd73460540fd720ffe1",

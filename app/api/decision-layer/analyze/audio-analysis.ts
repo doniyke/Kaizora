@@ -10,6 +10,7 @@ import {
   normalizeFrameNotes,
 } from "@/lib/decisionLayerFrameNotes";
 import { logReplicateError, maskSecret } from "@/lib/replicateDebug";
+import { logReplicateUsage } from "@/lib/ai/genUsage";
 const genai = getGoogleAiClient();
 const DECISION_LAYER_PRIMARY_MODEL = AI_MODELS.pro;
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
@@ -323,6 +324,7 @@ async function classifyMusic(
   console.log("  → Replicate: Music classifiers (genre, mood, instruments)...");
 
   try {
+    void logReplicateUsage("mtg/effnet-discogs", { feature: "decision_layer_audio_analysis" });
     const output: any = await replicate.run(
       "mtg/effnet-discogs:1532dd069fb4f0e27c6833e28815f6b8c194dfec76fd9cd73460540fd720ffe1",
       {
@@ -401,6 +403,7 @@ async function analyzeStructure(
   );
 
   try {
+    void logReplicateUsage("cwalo/all-in-one-music-structure-analysis", { feature: "decision_layer_audio_analysis" });
     const output: any = await replicate.run(
       "cwalo/all-in-one-music-structure-analysis:6deeba047db17da69e9826c0285cd137cd2a81af05eb44ff496b7acd69b3a383",
       {

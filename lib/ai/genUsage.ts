@@ -76,6 +76,11 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "nightmareai/real-esrgan": { provider: "replicate", unit: "image", amount_usd: 0.002, label: "Real-ESRGAN" },
   "luma/modify-video": { provider: "replicate", unit: "pixel_million", amount_usd: 0.019, label: "Luma Modify Video" },
   "cjwbw/demucs": { provider: "replicate", unit: "run", amount_usd: 0.02, label: "Demucs (Replicate)" },
+  // Logged from 2026-11-16 (they ran without a usage row). Prices from replicate.com that day.
+  "cwalo/all-in-one-music-structure-analysis": { provider: "replicate", unit: "run", amount_usd: 0.13, label: "Music structure analysis (audio analysis)" },
+  "mtg/effnet-discogs": { provider: "replicate", unit: "run", amount_usd: 0.00019, label: "Genre tags, Essentia (audio analysis)" },
+  "salesforce/blip": { provider: "replicate", unit: "run", amount_usd: 0.00022, label: "BLIP image caption" },
+  "microsoft/florence-2-large": { provider: "replicate", unit: "run", amount_usd: 0.001, label: "Florence-2 image caption (estimate: no longer listed)" },
   // Remix upscalers (verified on fal.ai 2026-10-30). Their prices depend on resolution, model and length,
   // so the caller passes the run's USD cost as units (see lib/remix/upscaleRules.ts upscaleCostUsd).
   "fal-ai/bytedance-upscaler/upscale/video": { provider: "fal", unit: "image", amount_usd: 1, label: "ByteDance Video Upscaler (Remix; units = USD)" },
@@ -156,8 +161,10 @@ export async function logFalUsage(
 ): Promise<void> {
   try {
     const price = MODEL_PRICES[modelId];
-    if (!price) return;
-    const cost_usd = estimateCost(modelId, meta);
+    // A model with no price is still logged (at $0, and said so) so it shows on AI Costs instead of
+    // disappearing: before 2026-11-16 four Replicate models ran without any usage row.
+    if (!price) console.warn(`[falUsage] no price for ${modelId}: logged at $0; add it to MODEL_PRICES`);
+    const cost_usd = price ? estimateCost(modelId, meta) : 0;
     await supabaseAdmin.from("ai_usage_logs").insert({
       user_id: meta.user_id || null,
       feature: meta.feature || "generation",
@@ -179,8 +186,10 @@ export async function logReplicateUsage(
 ): Promise<void> {
   try {
     const price = MODEL_PRICES[modelId];
-    if (!price) return;
-    const cost_usd = estimateCost(modelId, meta);
+    // A model with no price is still logged (at $0, and said so) so it shows on AI Costs instead of
+    // disappearing: before 2026-11-16 four Replicate models ran without any usage row.
+    if (!price) console.warn(`[replicateUsage] no price for ${modelId}: logged at $0; add it to MODEL_PRICES`);
+    const cost_usd = price ? estimateCost(modelId, meta) : 0;
     await supabaseAdmin.from("ai_usage_logs").insert({
       user_id: meta.user_id || null,
       feature: meta.feature || "generation",
