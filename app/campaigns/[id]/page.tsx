@@ -766,7 +766,9 @@ function ProductionSection({ view, busy, run }: { view: CampaignView; busy: stri
       title="Production"
       description={
         campaign.status === "in_production"
-          ? `${approved} of ${view.deliverables.length} approved. Previews are watermarked; originals unlock when you approve the last one.`
+          ? campaign.production === "agent"
+            ? `${approved} of ${view.deliverables.length} approved. Your agent's work from your own files isn't watermarked; approve each one when it's right.`
+            : `${approved} of ${view.deliverables.length} approved. Previews are watermarked; originals unlock when you approve the last one.`
           : `${approved} of ${view.deliverables.length} approved.`
       }
     >

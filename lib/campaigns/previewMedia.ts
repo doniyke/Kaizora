@@ -35,7 +35,12 @@ async function watermarkPng(width: number, height: number): Promise<Buffer> {
   return sharp(Buffer.from(watermarkSvg(width, height))).png().toBuffer();
 }
 
-export async function renderImagePreview(originalPath: string, original: Buffer): Promise<RenderedPreview> {
+/**
+ * `watermark: false` for what the brand's own agent made from the brand's own files (Charles
+ * 2026-11-16: "this [is] something that Kaizora generated for itself and not by a creator"): the
+ * preview is still made (it streams, it has a thumbnail), just without the mark.
+ */
+export async function renderImagePreview(originalPath: string, original: Buffer, watermark = true): Promise<RenderedPreview> {
   const base = sharp(original, { failOn: "none" }).rotate();
   const metadata = await base.metadata();
   // .rotate() turns EXIF-rotated photos upright; swap the sides to match.
@@ -48,10 +53,12 @@ export async function renderImagePreview(originalPath: string, original: Buffer)
     .rotate()
     .resize(size.width, size.height, { fit: "fill" })
     .toBuffer();
-  const preview = await sharp(resized)
-    .composite([{ input: await watermarkPng(size.width, size.height), top: 0, left: 0 }])
-    .jpeg({ quality: 80 })
-    .toBuffer();
+  const preview = watermark
+    ? await sharp(resized)
+        .composite([{ input: await watermarkPng(size.width, size.height), top: 0, left: 0 }])
+        .jpeg({ quality: 80 })
+        .toBuffer()
+    : await sharp(resized).jpeg({ quality: 88 }).toBuffer();
 
   const previewPath = siblingPath(originalPath, "preview.jpg");
   const thumbnailPath = siblingPath(originalPath, "thumb.jpg");
@@ -63,6 +70,7 @@ export async function renderImagePreview(originalPath: string, original: Buffer)
 export async function renderVideoPreview(
   originalPath: string,
   shape: { width: number | null; height: number | null; durationSeconds: number | null; hasAudio: boolean },
+  watermark = true,
 ): Promise<RenderedPreview> {
   ensureMediaTooling();
   const size = previewSize(shape.width || 1280, shape.height || 720, VIDEO_MAX_EDGE);
@@ -70,15 +78,16 @@ export async function renderVideoPreview(
   try {
     const overlay = join(dir, "watermark.png");
     const output = join(dir, "preview.mp4");
-    await writeFile(overlay, await watermarkPng(size.width, size.height));
+    if (watermark) await writeFile(overlay, await watermarkPng(size.width, size.height));
     const url = await signedUrl(originalPath, WORKER_URL_TTL_SECONDS, DELIVERIES_BUCKET);
 
     await ffmpegToFile(
       [
         "-v", "error", "-y",
         "-i", url,
-        "-i", overlay,
-        "-filter_complex", `[0:v]scale=${size.width}:${size.height},setsar=1[base];[base][1:v]overlay=0:0:format=auto[v]`,
+        ...(watermark
+          ? ["-i", overlay, "-filter_complex", `[0:v]scale=${size.width}:${size.height},setsar=1[base];[base][1:v]overlay=0:0:format=auto[v]`]
+          : ["-filter_complex", `[0:v]scale=${size.width}:${size.height},setsar=1[v]`]),
         "-map", "[v]",
         ...(shape.hasAudio ? ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "128k"] : ["-an"]),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p",
@@ -104,14 +113,16 @@ export async function renderVideoPreview(
   }
 }
 
-export async function renderAudioPreview(originalPath: string, durationSeconds: number | null): Promise<RenderedPreview> {
+export async function renderAudioPreview(originalPath: string, durationSeconds: number | null, watermark = true): Promise<RenderedPreview> {
   ensureMediaTooling();
   const dir = await mkdtemp(join(tmpdir(), "kz-preview-"));
   try {
     const output = join(dir, "preview.m4a");
     const url = await signedUrl(originalPath, WORKER_URL_TTL_SECONDS, DELIVERIES_BUCKET);
     const timeout = Math.max(5 * 60_000, (durationSeconds ?? 60) * 4 * 1000);
-    try {
+    if (!watermark) {
+      await ffmpegToFile(["-v", "error", "-y", "-i", url, "-vn", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output], timeout);
+    } else try {
       // A quiet 880 Hz tone for 0.35 s every 8 s: obvious on a listen, easy to review through.
       await ffmpegToFile(
         [

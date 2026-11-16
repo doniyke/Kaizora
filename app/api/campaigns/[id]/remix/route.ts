@@ -30,6 +30,7 @@ export async function POST(req: Request, { params }: Params) {
         const run = await startRemixRun(campaign, caller.userId, {
           deliverableId,
           assetIds: body.asset_ids,
+          subjectIds: body.subject_ids,
           instruction: text(body.instruction, 2000),
           spendLimit: body.spend_limit,
           autoSubmit: true,

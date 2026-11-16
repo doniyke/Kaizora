@@ -22,7 +22,7 @@ import { isUuid } from "@/lib/agency/access";
 import { agentChatReply } from "@/lib/remix/agentChat";
 import { friendlyFailure } from "@/lib/remix/friendlyFailure";
 import { receiveRemixRequest } from "@/lib/remix/intake";
-import { intakeOutcome, type IntakeOutcome } from "@/lib/remix/intakeRules";
+import { INTAKE_MAX_SUBJECTS, intakeOutcome, type IntakeOutcome } from "@/lib/remix/intakeRules";
 import { ProjectError } from "@/lib/remix/projects";
 import { saveVersionToLibrary } from "@/lib/remix/saveVersion";
 import { formatFor } from "@/lib/campaigns/catalog";
@@ -189,10 +189,18 @@ async function recordRun(
   return data as RemixRunRow;
 }
 
-/** The person's own assets, in the order they picked them. Anything borrowed or missing is refused before the studio is asked. */
-async function ownAssetIds(userId: string, raw: unknown): Promise<string[]> {
+/** Saved elements picked from the Elements library (the studio checks they are the person's own). */
+function subjectIdsFrom(raw: unknown): string[] {
   const ids = Array.from(new Set((Array.isArray(raw) ? raw : []).filter((id): id is string => isUuid(id)).map((id) => id.toLowerCase())));
-  if (ids.length === 0) throw new CampaignActionError("Pick at least one of your assets for the agent to work from.");
+  if (ids.length > INTAKE_MAX_SUBJECTS) throw new CampaignActionError(`Pick up to ${INTAKE_MAX_SUBJECTS} saved elements.`);
+  return ids;
+}
+
+/** The person's own assets, in the order they picked them. Anything borrowed or missing is refused before the studio is asked. */
+async function ownAssetIds(userId: string, raw: unknown, elements = 0): Promise<string[]> {
+  const ids = Array.from(new Set((Array.isArray(raw) ? raw : []).filter((id): id is string => isUuid(id)).map((id) => id.toLowerCase())));
+  if (ids.length === 0 && elements > 0) return ids;
+  if (ids.length === 0) throw new CampaignActionError("Pick at least one of your files or saved elements for the agent to work from.");
   if (ids.length > REMIX_MAX_ASSETS) throw new CampaignActionError(`Pick up to ${REMIX_MAX_ASSETS} assets.`);
 
   const { data } = await supabaseAdmin
@@ -237,7 +245,7 @@ function formatProblem(deliverable: DeliverableRow): string | null {
 export async function startRemixRun(
   campaign: CampaignRow,
   userId: string,
-  input: { deliverableId: string; assetIds: unknown; instruction: string | null; spendLimit: unknown; autoSubmit: boolean },
+  input: { deliverableId: string; assetIds: unknown; subjectIds?: unknown; instruction: string | null; spendLimit: unknown; autoSubmit: boolean },
 ): Promise<RemixRunRow> {
   const worker = workerFor(campaign);
   if (!worker || worker.userId !== userId) throw new CampaignActionError("This campaign's work isn't yours to make.", 403);
@@ -256,7 +264,8 @@ export async function startRemixRun(
     throw new CampaignActionError("The agent is already making this one. Wait for it to finish.", 409);
   }
 
-  const assetIds = await ownAssetIds(userId, input.assetIds);
+  const subjectIds = subjectIdsFrom(input.subjectIds);
+  const assetIds = await ownAssetIds(userId, input.assetIds, subjectIds.length);
   const brand = await loadBrand(campaign.owner_id, campaign.brand_id);
   const instruction = input.instruction?.trim().slice(0, REMIX_INSTRUCTION_MAX) || defaultInstruction(campaign, brand, deliverable);
   const spendLimit = spendLimitFrom(input.spendLimit);
@@ -265,7 +274,8 @@ export async function startRemixRun(
   const received = await askStudio(() =>
     receiveRemixRequest(userId, {
       origin: "campaign",
-      assetIds,
+      ...(assetIds.length ? { assetIds } : {}),
+      ...(subjectIds.length ? { subjectIds } : {}),
       instruction,
       title: `${campaign.name} · ${deliverable.title}`.slice(0, 200),
       autoSpendLimit: spendLimit,
@@ -499,6 +509,12 @@ export interface RemixWorkView {
   runs: RemixRunView[];
   /** Per deliverable: what the agent would be asked, or why it can't make it. */
   deliverables: Array<{ deliverable_id: string; problem: string | null; instruction: string }>;
+  /**
+   * A run moved while this view was made (a finished result went to delivery): the caller reads its
+   * deliverables again, or the page shows them as they were and stops following (Charles 2026-11-16:
+   * "I have to refresh for it to render to the campaigns").
+   */
+  moved?: boolean;
 }
 
 /**
@@ -524,18 +540,20 @@ export async function remixWorkView(campaign: CampaignRow, userId: string, brand
     if (!latest.has(row.deliverable_id)) latest.set(row.deliverable_id, row);
   }
   const runs: RemixRunRow[] = [];
+  let moved = false;
   for (const run of latest.values()) {
     // The person is looking at the page, so no notification about what they can see.
-    runs.push(
-      await syncRemixRun(campaign, run, { quiet: true }).catch((syncError) => {
-        console.error("[campaigns/remix] sync failed", run.id, syncError);
-        return run;
-      }),
-    );
+    const synced = await syncRemixRun(campaign, run, { quiet: true }).catch((syncError) => {
+      console.error("[campaigns/remix] sync failed", run.id, syncError);
+      return run;
+    });
+    if (synced.status !== run.status) moved = true;
+    runs.push(synced);
   }
 
   return {
     available: true,
+    moved,
     ...STUDIO_LIMITS,
     runs: runs.map((run) => ({
       id: run.id,
