@@ -5,7 +5,7 @@
 // itself within the spend limit. Pure (no server imports).
 import { z } from "zod";
 import { QUALITY_TIERS } from "./modelCatalog.ts";
-import { AUTO_SPEND_DEFAULT, AUTO_SPEND_MAX, HAND_OFF_AUTO_FIX, MAX_MESSAGE_CHARS } from "./agentChatRules.ts";
+import { AUTO_SPEND_DEFAULT, AUTO_SPEND_MAX, MAX_MESSAGE_CHARS, handOffRequest } from "./agentChatRules.ts";
 
 export const INTAKE_ORIGINS = ["campaign", "decision_layer", "purchase"] as const;
 export type IntakeOrigin = (typeof INTAKE_ORIGINS)[number];
@@ -71,8 +71,8 @@ export const intakeProjectSource = (input: IntakeInput): "library" | "decision_l
 /** The message the agent receives. */
 export function intakeMessage(input: IntakeInput): string {
   if (input.instruction) return input.instruction;
-  const prompt = typeof input.decisionLayer?.firstPrompt === "string" ? input.decisionLayer.firstPrompt.trim().slice(0, MAX_MESSAGE_CHARS) : "";
-  return prompt || HAND_OFF_AUTO_FIX;
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_MESSAGE_CHARS) : null);
+  return handOffRequest(text(input.decisionLayer?.remixPlan), text(input.decisionLayer?.firstPrompt));
 }
 
 export const intakeSpendLimit = (input: IntakeInput): number => input.autoSpendLimit ?? AUTO_SPEND_DEFAULT;

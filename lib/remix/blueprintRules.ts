@@ -126,6 +126,15 @@ export type OutputQuality = "budget" | "standard";
 /** Charles 2026-11-11: "We should have the option of keeping original sound or generating new." */
 export const VIDEO_SOUNDS = ["original", "new"] as const;
 export type VideoSound = (typeof VIDEO_SOUNDS)[number];
+/**
+ * Who speaks in a new video. Unset = the video model's own voice (Charles 2026-11-17: "The Seedance
+ * audio may be fine on its own", and on Standard Kling, which can't take a voice track, makes the
+ * video). "studio" = a studio voice read by ElevenLabs first, the mouth animated to it and its clean
+ * mix as the sound: the creator's way to fix a weak voice ("the user should have a way to fix the
+ * audio"). It needs a model that takes a voice track, so on Standard it is made by Seedance.
+ */
+export const VIDEO_VOICES = ["studio"] as const;
+export type VideoVoice = (typeof VIDEO_VOICES)[number];
 export type ImageOutput = { type: "image"; aspectRatio: string; resolution: string; quality?: OutputQuality };
 export type VideoOutput = {
   type: "video";
@@ -139,6 +148,8 @@ export type VideoOutput = {
   quality?: OutputQuality;
   /** For a remix of a clip: keep the clip's own sound, or have new sound made. Unset = Kaizora decides. */
   sound?: VideoSound;
+  /** "studio" = an ElevenLabs studio voice for the lines; unset = the model's own voice (VIDEO_VOICES). */
+  voice?: VideoVoice;
 };
 /** Audio remix of one source track (same length as the source). */
 export type AudioOutput = { type: "audio" };
@@ -153,11 +164,15 @@ const outputSchema = z
     audio: z.boolean().optional(),
     quality: z.enum(QUALITY_TIERS).optional(),
     sound: z.enum(VIDEO_SOUNDS).optional(),
+    voice: z.enum(VIDEO_VOICES).optional(),
   })
   .strict()
   .superRefine((o, ctx) => {
     if (o.type !== "video" && o.sound !== undefined) {
       ctx.addIssue({ code: "custom", path: ["sound"], message: "Only videos have a sound choice" });
+    }
+    if (o.type !== "video" && o.voice !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["voice"], message: "Only videos have a voice choice" });
     }
     if (o.type === "audio") {
       if (o.aspectRatio !== undefined || o.resolution !== undefined || o.duration !== undefined || o.audio !== undefined) {
@@ -193,6 +208,7 @@ const outputSchema = z
           audio: o.sound === "new" ? true : o.audio ?? true,
           fps: VIDEO_FPS,
           ...(o.sound ? { sound: o.sound } : {}),
+          ...(o.voice ? { voice: o.voice } : {}),
         }, o.quality)
       : {
           type: "image",

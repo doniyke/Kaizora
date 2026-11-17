@@ -48,6 +48,11 @@ const QUALITY_KEY = "kaizora_remix_quality";
 const PREFS_KEY = "kaizora_remix_prefs";
 /** The project this tab just made from a Decision Layer hand-off (its fix starts by itself, once). */
 const AUTO_FIX_KEY = "kaizora_remix_autofix";
+/** The project a Decision Layer hand-off already became (sessionStorage), so it is never made twice. */
+const HAND_OFF_DONE_KEY = "kaizora_remix_session_project";
+/** A hand-off's files name it: each plan uploads them under a new time stamp. */
+const handOffKey = (assets: unknown): string =>
+  JSON.stringify((Array.isArray(assets) ? assets : []).map((a) => (a && typeof a === "object" ? String((a as { storagePath?: unknown }).storagePath ?? "") : "")));
 const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
 export default function RemixCanvasRoute() {
@@ -131,7 +136,6 @@ function RemixCanvasPage() {
     setPanelOpen(true);
   };
   const [error, setError] = useState<string | null>(null);
-  const [dlRights, setDlRights] = useState(false);
   // A Decision Layer hand-off is fixed automatically on arrival (Charles 2026-11-10:
   // "the agent can automatically fix it when it arrives"). The project just made
   // from one is remembered for this tab, so its fix goes to the agent once, with
@@ -165,8 +169,6 @@ function RemixCanvasPage() {
   };
   const [dropping, setDropping] = useState(false);
   const creating = useRef(false);
-  // Derived, not stored: a Decision Layer hand-off waits for the rights confirmation.
-  const needsDlConfirm = projectId === "new" && search.get("from") === "decision-layer";
   // The shown version lags the selected one while its detail loads.
   const loadingDetail = selectedVersion !== null && detail?.version.id !== selectedVersion;
 
@@ -199,6 +201,9 @@ function RemixCanvasPage() {
           if (body.source === "decision_layer") {
             try {
               window.sessionStorage.setItem(AUTO_FIX_KEY, res.project.id);
+              // One hand-off, one project: coming back to it (Back, a reload) opens this one again.
+              const key = handOffKey((body.decisionLayer as { uploadedAssets?: unknown } | undefined)?.uploadedAssets);
+              window.sessionStorage.setItem(HAND_OFF_DONE_KEY, JSON.stringify({ key, projectId: res.project.id }));
             } catch {}
             setAutoFixId(res.project.id);
           }
@@ -213,14 +218,10 @@ function RemixCanvasPage() {
     [router],
   );
 
-  useEffect(() => {
-    if (!userId || projectId !== "new") return;
-    const assetId = search.get("asset");
-    if (assetId) createProject({ source: "library", sourceAssetId: assetId });
-    else if (search.get("from") !== "decision-layer") createProject({ source: "upload", reuseBlank: true });
-  }, [userId, projectId, search, createProject]);
-
-  function confirmDecisionLayer() {
+  // A Decision Layer hand-off goes straight into a project, with no page in between (Charles
+  // 2026-11-17: "The original decision layer didn't have an extra page asking about ownership it just
+  // sent it over to the remix studio with the prompt"). The files are the creator's own uploads.
+  const startFromDecisionLayer = useCallback(() => {
     let session: Record<string, unknown> | null = null;
     try {
       session = JSON.parse(sessionStorage.getItem("kaizora_remix_session") || "null");
@@ -228,9 +229,17 @@ function RemixCanvasPage() {
       session = null;
     }
     if (!session) {
-      setError("The Decision Layer hand-off has expired. Start again from Decision Layer.");
+      // Not synchronously: this runs from an effect.
+      setTimeout(() => setError("The Decision Layer hand-off has expired. Start again from Decision Layer."), 0);
       return;
     }
+    try {
+      const done = JSON.parse(sessionStorage.getItem(HAND_OFF_DONE_KEY) || "null") as { key?: string; projectId?: string } | null;
+      if (done?.projectId && done.key === handOffKey(session.uploadedAssets)) {
+        router.replace(`/remix/studio/${done.projectId}`);
+        return;
+      }
+    } catch {}
     createProject({
       source: "decision_layer",
       rightsConfirmed: true,
@@ -242,7 +251,15 @@ function RemixCanvasPage() {
         evaluation: session.evaluation,
       },
     });
-  }
+  }, [createProject, router]);
+
+  useEffect(() => {
+    if (!userId || projectId !== "new") return;
+    const assetId = search.get("asset");
+    if (assetId) createProject({ source: "library", sourceAssetId: assetId });
+    else if (search.get("from") === "decision-layer") startFromDecisionLayer();
+    else createProject({ source: "upload", reuseBlank: true });
+  }, [userId, projectId, search, createProject, startFromDecisionLayer]);
 
   // ── Load a project ───────────────────────────────────────
   const loadProject = useCallback(async () => {
@@ -425,32 +442,6 @@ function RemixCanvasPage() {
           <p className="text-sm">{error}</p>
           <button type="button" onClick={() => router.push("/remix")} className="text-xs text-gray-400 hover:text-white">
             Back to Remix
-          </button>
-        </div>
-      </main>
-    );
-  }
-
-  if (needsDlConfirm) {
-    return (
-      <main className="min-h-screen bg-black text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white/[0.02] p-6 space-y-4">
-          <h1 className="text-lg font-light">Bring your Decision Layer files into a remix project</h1>
-          <p className="text-xs text-gray-400">
-            Your files become the references and the Kaizora Agent starts the fix from the Decision Layer plan as soon as you continue. It uses your
-            credits: the price shows as it starts, and unused credits come back.
-          </p>
-          <label className="flex items-start gap-2 text-xs text-gray-300">
-            <input type="checkbox" checked={dlRights} onChange={(e) => setDlRights(e.target.checked)} className="mt-0.5 accent-red-600" />
-            I own these files or have the rights (and any needed consent from people shown) to use them.
-          </label>
-          <button
-            type="button"
-            disabled={!dlRights}
-            onClick={confirmDecisionLayer}
-            className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Continue and fix
           </button>
         </div>
       </main>

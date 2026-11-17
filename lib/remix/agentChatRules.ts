@@ -64,6 +64,8 @@ export const agentChatSchema = z
         aspectRatio: z.string().regex(/^\d{1,2}:\d{1,2}$/).optional(),
         duration: z.number().int().min(1).max(60).optional(),
         sound: z.enum(["original", "new"]).optional(),
+        /** The voice switch: studio = an ElevenLabs studio voice; model = the video model's own. */
+        voice: z.enum(["studio", "model"]).optional(),
       })
       .strict()
       .optional(),
@@ -106,8 +108,27 @@ export type ContextVersion = {
   attached: "image" | "frames" | "none";
 };
 
-/** Sent to the agent by the studio when a Decision Layer hand-off arrives without a prompt of its own. */
+/** Sent to the agent by the studio when a Decision Layer hand-off arrives without a plan or prompt. */
 export const HAND_OFF_AUTO_FIX = "Fix this following the Decision Layer plan.";
+
+/**
+ * The request a Decision Layer hand-off arrives with: fix it following the plan, with the whole plan
+ * in it (up to the instruction limit), so the detailed repair is loaded in the studio and the agent
+ * starts on it (Charles 2026-11-17: "Content should arrive at remix studio with detailed repair
+ * prompt/plan already loaded. The agent should be able to auto fix as well."). Before, only the
+ * plan's first quoted prompt was sent (often one picture's prompt for another app).
+ */
+export function handOffRequest(plan: string | null | undefined, firstPrompt: string | null | undefined): string {
+  const steps = (plan ?? "").trim();
+  if (!steps) {
+    const prompt = (firstPrompt ?? "").trim();
+    return prompt ? `${HAND_OFF_AUTO_FIX.replace(/\.$/, ":")} ${prompt}`.slice(0, INSTRUCTION_MAX) : HAND_OFF_AUTO_FIX;
+  }
+  const intro = "Fix this following the Decision Layer plan below. Make the fixed version here in the studio from my files, with the studio's own tools for any step the plan gives to another app.";
+  const room = INSTRUCTION_MAX - intro.length - 2;
+  const body = steps.length <= room ? steps : `${steps.slice(0, room - 1).replace(/\s+\S*$/, "")}…`;
+  return `${intro}\n\n${body}`;
+}
 /** How much of the hand-off plan the agent reads. */
 export const HAND_OFF_PLAN_CHARS = 3000;
 

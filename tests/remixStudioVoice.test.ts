@@ -10,13 +10,17 @@ const v = await import(new URL("../lib/remix/voiceRules.ts", import.meta.url).hr
 const edit = await import(new URL("../lib/remix/videoEditRules.ts", import.meta.url).href);
 const pb = await import(new URL("../lib/remix/promptBuilder.ts", import.meta.url).href);
 
-test("a studio voice only for new speaking videos; the creator's own sound is never replaced", () => {
-  assert.equal(v.shouldUseStudioVoice({ audio: true, lines: "Try it.", audioRefs: 0 }), true);
-  assert.equal(v.shouldUseStudioVoice({ audio: true, lines: null, brief: "The woman must speak directly to the camera. Include her actual spoken dialogue.", audioRefs: 0 }), true, "talking asked for, words not written");
-  assert.equal(v.shouldUseStudioVoice({ audio: true, lines: "Try it.", sound: "original", audioRefs: 0 }), false, "the clip's own sound");
-  assert.equal(v.shouldUseStudioVoice({ audio: true, lines: "Try it.", audioRefs: 1 }), false, "an uploaded voice or song");
-  assert.equal(v.shouldUseStudioVoice({ audio: false, lines: "Try it.", audioRefs: 0 }), false, "a silent video");
-  assert.equal(v.shouldUseStudioVoice({ audio: true, lines: null, brief: "A slow product turntable shot, no dialogue, soft music.", audioRefs: 0 }), false);
+test("a studio voice only when chosen, for new speaking videos; the creator's own sound is never replaced", () => {
+  const studio = "studio";
+  // Charles 2026-11-17: "The seedance audio may be fine on its own" / "Use Kling as the default for
+  // standard": the video model speaks unless the studio voice is chosen.
+  assert.equal(v.shouldUseStudioVoice({ audio: true, lines: "Try it.", audioRefs: 0 }), false, "not chosen: the model speaks");
+  assert.equal(v.shouldUseStudioVoice({ audio: true, voice: studio, lines: "Try it.", audioRefs: 0 }), true);
+  assert.equal(v.shouldUseStudioVoice({ audio: true, voice: studio, lines: null, brief: "The woman must speak directly to the camera. Include her actual spoken dialogue.", audioRefs: 0 }), true, "talking asked for, words not written");
+  assert.equal(v.shouldUseStudioVoice({ audio: true, voice: studio, lines: "Try it.", sound: "original", audioRefs: 0 }), false, "the clip's own sound");
+  assert.equal(v.shouldUseStudioVoice({ audio: true, voice: studio, lines: "Try it.", audioRefs: 1 }), false, "an uploaded voice or song");
+  assert.equal(v.shouldUseStudioVoice({ audio: false, voice: studio, lines: "Try it.", audioRefs: 0 }), false, "a silent video");
+  assert.equal(v.shouldUseStudioVoice({ audio: true, voice: studio, lines: null, brief: "A slow product turntable shot, no dialogue, soft music.", audioRefs: 0 }), false);
   assert.equal(v.wantsSpeech("She talks to camera like a friend"), true);
   assert.equal(v.wantsSpeech("A cinematic shot of the can on a table"), false);
 });

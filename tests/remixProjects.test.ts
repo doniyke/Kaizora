@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const {
   MAX_REFERENCES_PER_PROJECT,
   checkOwnStoragePath,
   cleanText,
+  fileMime,
   isReferenceRole,
   isSupportedReferenceMedia,
   mediaTypeFromMime,
@@ -63,14 +67,45 @@ test("Decision Layer hand-off keeps own images, videos and audio, reports the re
     ],
     ME,
   );
+  // Hand-offs from before 2026-11-17 name no bucket: they were in decision-layer-temp.
   assert.deepEqual(accepted, [
-    { path: `${ME}/1_0.png`, name: "face.png", media: "image" },
-    { path: `${ME}/1_1.mp4`, name: "clip.mp4", media: "video" },
-    { path: `${ME}/1_4.mp3`, name: "song.mp3", media: "audio" },
+    { path: `${ME}/1_0.png`, name: "face.png", media: "image", bucket: "decision-layer-temp" },
+    { path: `${ME}/1_1.mp4`, name: "clip.mp4", media: "video", bucket: "decision-layer-temp" },
+    { path: `${ME}/1_4.mp3`, name: "song.mp3", media: "audio", bucket: "decision-layer-temp" },
   ]);
   assert.equal(skipped.length, 4);
   assert.match(skipped[0].reason, /Only image, video and audio/);
   assert.match(skipped[1].reason, /another user/);
+});
+
+test("Charles 2026-11-17: Decision Layer files go to the studio's own upload bucket and arrive (\"None of the handed-over files can be used\")", () => {
+  const { accepted, skipped } = selectDecisionLayerReferences(
+    [
+      { storagePath: `${ME}/decision-layer/1_0.mov`, name: "ad.mov", content_type: "video/quicktime", bucket: "remix-references" },
+      // A file the browser gave no type (or a generic one) is known by its name.
+      { storagePath: `${ME}/decision-layer/1_1.mp4`, name: "cut.mp4", content_type: "", bucket: "remix-references" },
+      { storagePath: `${ME}/decision-layer/1_2.png`, name: "still.png", content_type: "application/octet-stream", bucket: "remix-references" },
+      // Only the two hand-off buckets: anything else is read as the old one (and so is the user's own folder there).
+      { storagePath: `${ME}/1_3.png`, name: "x.png", content_type: "image/png", bucket: "remix-outputs" },
+    ],
+    ME,
+  );
+  assert.deepEqual(accepted.map((a: { media: string; bucket: string }) => [a.media, a.bucket]), [
+    ["video", "remix-references"],
+    ["video", "remix-references"],
+    ["image", "remix-references"],
+    ["image", "decision-layer-temp"],
+  ]);
+  assert.equal(skipped.length, 0);
+  assert.equal(fileMime("", "a.MOV"), "video/quicktime");
+  assert.equal(fileMime("image/png", "a.mp4"), "image/png", "a real browser type wins");
+  assert.equal(fileMime("application/octet-stream", "notes.txt"), "application/octet-stream");
+
+  const dl = read("../app/decision-layer/page.tsx");
+  assert.match(dl, /\.from\("remix-references"\)\s*\.upload\(storagePath, f\.file, \{ contentType: fileMime\(f\.file\.type, f\.file\.name\) \}\)/, "the studio's own upload: no upsert, a real type");
+  assert.match(dl, /storagePath = `\$\{userId\}\/decision-layer\//, "in the user's own folder (the bucket's upload rule)");
+  assert.match(dl, /bucket: "remix-references",/);
+  assert.match(read("../lib/remix/projects.ts"), /uploadedReference\(userId, a\.bucket, a\.path, input\.rightsConfirmed\)/);
 });
 
 test("Decision Layer hand-off stops at the reference limit", () => {

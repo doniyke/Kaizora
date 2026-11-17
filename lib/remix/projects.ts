@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { INSTRUCTION_MAX } from "@/lib/remix/blueprintRules";
+import { handOffRequest } from "@/lib/remix/agentChatRules";
 import { DEFAULT_PROJECT_TITLE } from "@/lib/remix/versionLabel";
 import { lookupRemixRights } from "@/lib/remix/rights";
 import {
@@ -28,7 +29,6 @@ import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { isDuplicateReference, pictureLimitProblem } from "@/lib/remix/elementLimitRules";
 
 const UPLOAD_BUCKET = "remix-references";
-const DECISION_LAYER_BUCKET = "decision-layer-temp";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class ProjectError extends Error {
@@ -283,12 +283,11 @@ export async function createProject(userId: string, input: CreateProjectInput) {
       throw new ProjectError(422, `None of the Decision Layer files reached the studio.${why}`.slice(0, 600));
     }
     firstRefs = await Promise.all(
-      picked.accepted.map((a) =>
-        uploadedReference(userId, DECISION_LAYER_BUCKET, a.path, input.rightsConfirmed),
-      ),
+      picked.accepted.map((a) => uploadedReference(userId, a.bucket, a.path, input.rightsConfirmed)),
     );
-    initialInstruction = cleanText(dl.firstPrompt, 2000);
     initialPlan = cleanText(dl.remixPlan, 8000);
+    // The detailed repair, loaded: the agent is sent this when the project opens (handOffRequest).
+    initialInstruction = handOffRequest(initialPlan, cleanText(dl.firstPrompt, 2000));
     dlPricing = cleanDecisionLayerPricing(dl.suggestedPrice, dl.evaluation);
     title = title || "Decision Layer remix";
   }

@@ -41,11 +41,14 @@ export function wantsSpeech(brief: string | null | undefined): boolean {
 }
 
 /**
- * Only a new video whose people speak: the creator's own sound (original clip,
- * uploaded voice or song) is never replaced.
+ * Only when the creator (or the agent fixing a weak voice) chose the studio voice, and only for a new
+ * video whose people speak: the creator's own sound (original clip, uploaded voice or song) is never
+ * replaced. Otherwise the video model speaks (Charles 2026-11-17: "We're calling elevenlabs for audio
+ * upgrade for the video but it not working right. The seedance audio may be fine on its own." and
+ * "Use Kling as the default for standard": a studio voice track sent to the model rules Kling out).
  */
-export function shouldUseStudioVoice(o: { audio?: boolean; sound?: string; lines: string | null | undefined; brief?: string | null; audioRefs: number }): boolean {
-  return o.audio !== false && o.sound !== "original" && o.audioRefs === 0 && (!!o.lines?.trim() || wantsSpeech(o.brief));
+export function shouldUseStudioVoice(o: { audio?: boolean; sound?: string; voice?: string; lines: string | null | undefined; brief?: string | null; audioRefs: number }): boolean {
+  return o.voice === "studio" && o.audio !== false && o.sound !== "original" && o.audioRefs === 0 && (!!o.lines?.trim() || wantsSpeech(o.brief));
 }
 
 const quote = (s: string) => s.replace(/["“”]/g, "'").replace(/\s+/g, " ").trim();

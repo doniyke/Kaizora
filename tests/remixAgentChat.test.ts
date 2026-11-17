@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const rules = await import(new URL("../lib/remix/agentChatRules.ts", import.meta.url).href);
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+const { INSTRUCTION_MAX } = await import(new URL("../lib/remix/blueprintRules.ts", import.meta.url).href);
 const msg = (role: string, content: string) => ({ role, content });
 
 test("messages: bounded, ending with the user's; no project data accepted from the browser", () => {
@@ -114,9 +115,24 @@ test("Charles 2026-11-10: a Decision Layer hand-off is fixed automatically when 
   assert.match(page, /autoStart && p\.source === "decision_layer" && v\.length === 0 && !activeJob/, "only a fresh hand-off with nothing made or running");
   assert.match(page, /setAutoFix\(p\.initial_instruction \|\| HAND_OFF_AUTO_FIX\)/, "the hand-off's own prompt, or the plan when it has none");
   assert.match(page, /autoFixSent\.current = true;[\s\S]{0,200}sessionStorage\.removeItem\(AUTO_FIX_KEY\)[\s\S]{0,120}new CustomEvent\(AGENT_ASK_EVENT, \{ detail: autoFix \}\)/, "once: a reload never sends it again");
-  // The click that starts it says it spends.
-  assert.match(page, /starts the fix from the Decision Layer plan as soon as you continue\. It uses your\s+credits/);
-  assert.match(page, /Continue and fix/);
+  // Charles 2026-11-17: no page in between ("The original decision layer didn't have an extra page
+  // asking about ownership it just sent it over to the remix studio with the prompt").
+  assert.doesNotMatch(page, /Continue and fix|needsDlConfirm|I own these files/);
+  assert.match(page, /else if \(search\.get\("from"\) === "decision-layer"\) startFromDecisionLayer\(\);/);
+  assert.match(page, /source: "decision_layer",\s+rightsConfirmed: true,/);
+  // One hand-off, one project: Back or a reload opens the same project, never a second paid fix.
+  assert.match(page, /done\?\.projectId && done\.key === handOffKey\(session\.uploadedAssets\)\) \{\s+router\.replace\(`\/remix\/studio\/\$\{done\.projectId\}`\);\s+return;/);
+  assert.match(page, /sessionStorage\.setItem\(HAND_OFF_DONE_KEY, JSON\.stringify\(\{ key, projectId: res\.project\.id \}\)\)/);
+
+  // The detailed repair arrives loaded: the whole plan is the request the agent is sent.
+  const request = rules.handOffRequest("SHOT 1: re-frame the push-in at 0:06.\nSHOT 2: lift the helmet.", 'Prompt: "a helmet"');
+  assert.match(request, /^Fix this following the Decision Layer plan below\./);
+  assert.match(request, /SHOT 1: re-frame the push-in at 0:06\.\nSHOT 2: lift the helmet\.$/);
+  assert.equal(rules.handOffRequest(null, "make the bottle glow"), "Fix this following the Decision Layer plan: make the bottle glow");
+  assert.equal(rules.handOffRequest("  ", null), rules.HAND_OFF_AUTO_FIX);
+  const long = rules.handOffRequest("word ".repeat(3000), null);
+  assert.ok(long.length <= INSTRUCTION_MAX && long.endsWith("…"), "a long plan is cut at a word, within the instruction limit");
+  assert.match(read("../lib/remix/projects.ts"), /initialInstruction = handOffRequest\(initialPlan, cleanText\(dl\.firstPrompt, 2000\)\)/);
   // A clip's thumbnail names its own sheet.
   assert.match(read("../app/remix/studio/[projectId]/AgentPrompt.tsx"), /open its \$\{sheetTitle\(r\.role\)\.toLowerCase\(\)\}/);
 });

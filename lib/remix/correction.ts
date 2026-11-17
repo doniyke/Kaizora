@@ -66,6 +66,11 @@ export function glitchCorrection(results: Record<string, unknown> | null | undef
   if (speech?.verdict === "weak" && typeof speech.score === "number" && speech.score <= SPEECH_RETRY_MAX_SCORE) {
     return { strengthen: [], reseed: true, reason: "garbled speech" };
   }
+  // The voice audibly changes or turns robotic ("noticeable" or worse): a fresh take.
+  const voice = (results || {})["voice_consistency"] as { verdict?: string; score?: number } | undefined;
+  if (voice?.verdict === "weak" && typeof voice.score === "number" && voice.score <= SPEECH_RETRY_MAX_SCORE) {
+    return { strengthen: [], reseed: true, reason: "a changing voice" };
+  }
   return null;
 }
 
