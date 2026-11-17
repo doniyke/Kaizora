@@ -1386,6 +1386,10 @@ function DecisionLayerFlowContent() {
           const userId = user?.id || "anonymous";
           const timestamp = Date.now();
 
+          // A file that doesn't reach storage can't go to the Remix Studio: say so instead of
+          // handing over without it (Charles 2026-11-17: "The flow from sending content from the
+          // decision layer to the remix studio is broken").
+          const uploadFailures: string[] = [];
           const uploadedAssets = await Promise.all(
             uploadedFiles.map(async (f, i) => {
               const ext = f.file.name.split(".").pop() || "bin";
@@ -1400,6 +1404,7 @@ function DecisionLayerFlowContent() {
 
               if (uploadError) {
                 console.error("Upload error:", uploadError);
+                uploadFailures.push(`${f.file.name}: ${uploadError.message}`);
                 return null;
               }
 
@@ -1414,6 +1419,18 @@ function DecisionLayerFlowContent() {
           );
 
           const validAssets = uploadedAssets.filter(Boolean);
+          if (uploadFailures.length > 0) {
+            setAgentMessages((prev) => [
+              ...prev,
+              {
+                role: "agent",
+                content:
+                  validAssets.length === 0
+                    ? `Your files couldn't be sent to the Remix Studio (${uploadFailures.join("; ")}). Try again, or upload them in the Remix Studio directly.`
+                    : `${uploadFailures.length} file(s) couldn't be sent to the Remix Studio and will be missing there: ${uploadFailures.join("; ")}.`,
+              },
+            ]);
+          }
 
           sessionStorage.setItem(
             "kaizora_remix_session",

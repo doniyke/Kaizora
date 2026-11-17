@@ -9,14 +9,14 @@ const chat = await import(new URL("../lib/remix/agentChatRules.ts", import.meta.
 const hist = await import(new URL("../lib/remix/promptHistoryRules.ts", import.meta.url).href);
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
-test("a long prompt fits the agent's box; the plan it writes stays the size the models take", () => {
+test("a long prompt fits the agent's box, and its plan keeps up to 6,000 characters of it (Charles 2026-11-16)", () => {
   assert.equal(chat.MAX_MESSAGE_CHARS, 8000);
-  assert.equal(chat.PLAN_INSTRUCTION_MAX, 2000);
+  assert.equal(chat.PLAN_INSTRUCTION_MAX, 6000);
   assert.ok(chat.MAX_HISTORY_CHARS >= chat.MAX_MESSAGE_CHARS * 2, "a long message and its context both fit");
   const long = "x".repeat(7500);
   assert.ok(chat.agentChatSchema.safeParse({ messages: [{ role: "user", content: long }] }).success);
   const rules = read("../lib/remix/studioAgentRules.ts");
-  assert.match(rules, /Only if it is longer than 2,000 characters, condense it to fit: keep every section and its heading/);
+  assert.match(rules, /Only if it is longer than 6,000 characters, condense it to fit: keep every section and its heading/);
   assert.match(rules, /Never cut it off at the end\./);
   assert.match(read("../app/remix/studio/[projectId]/IntentPanel.tsx"), /for a longer brief, write it to the agent \(up to 8,000\)/);
 });

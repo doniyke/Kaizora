@@ -11,7 +11,7 @@ import { analyzeWithRetry } from "@/lib/remix/autoAnalysis";
 import { NARRATION_LANGUAGES, NARRATION_VOICES } from "@/lib/remix/narrationRules";
 import { adFormatLabel, detectAdFormats, isAdFormat } from "@/lib/remix/adFormatRules";
 import { CAMPAIGN_MAX_VARIANTS } from "@/lib/remix/blueprintRules";
-import { AUTO_SPEND_DEFAULT, MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
+import { AUTO_SPEND_DEFAULT, MAX_MESSAGE_CHARS, PLAN_INSTRUCTION_MAX } from "@/lib/remix/agentChatRules";
 import { randomUUID } from "node:crypto";
 import { createBlueprint } from "@/lib/remix/blueprints";
 import { getVersion } from "@/lib/remix/versions";
@@ -567,7 +567,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         contents.push({ role: "user", parts: responses });
       }
       if (direct || asWritten) {
-        const out = await tools.run("plan_remix", direct ? briefPlanArgs(lastUser) : { instruction: lastUser.slice(0, 2000) });
+        const out = await tools.run("plan_remix", direct ? briefPlanArgs(lastUser) : { instruction: lastUser.slice(0, PLAN_INSTRUCTION_MAX) });
         reply = tools.startedJob
           ? "Started your video from your prompt. It appears on the canvas when ready."
           : out.ok === false

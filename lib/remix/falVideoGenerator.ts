@@ -14,7 +14,6 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { extractVideoFrames, joinFitted, joinVideos, lastVideoFrame, prepareEditClip, trimMedia, videoSize } from "@/lib/remix/videoFrames";
-import { SHOT_MAX_SECONDS, planShots, referenceWindow, shotInstruction } from "@/lib/remix/longVideoRules";
 import { referenceNeedsCut, sentVideoSeconds } from "@/lib/remix/referenceVideoPricing";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
@@ -200,9 +199,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       return url;
     };
     try {
-      // A short shot fits the backup model too, so long videos keep a fallback.
-      const models = shot.seconds === output.duration ? route.models : routeShotModels(shot.seconds, shot.videoUrls.length, shot.audioUrls.length);
-      return await runWithFallback(models, callModel);
+      return await runWithFallback(route.models, callModel);
     } catch (error) {
       if (error instanceof FalLostContactError) throw error;
       const message = error instanceof Error ? error.message : String(error);
@@ -212,36 +209,25 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
       throw new Error(`Video model temporarily unavailable: ${message}`);
     }
   };
-  const routeShotModels = (seconds: number, videoCount: number, audioCount: number) => {
-    const r = routeVideoModels({
-      imageCount: images.length + 1, videoCount, audioCount,
-      aspectRatio: output.aspectRatio, resolution: output.resolution, duration: seconds,
-      videoSeconds: Math.min(seconds, SHOT_MAX_SECONDS) * videoCount, audioSeconds: Math.min(seconds, SHOT_MAX_SECONDS) * audioCount,
-      quality: output.quality,
-    });
-    return r.ok ? r.models : route.models;
-  };
-
-  // One shot: as before. Longer: anchored shots, joined.
-  if (output.duration <= SHOT_MAX_SECONDS) {
-    const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: await fittedVideoUrls(videos, output.duration), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
-    void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
-    // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
-    // A studio voice is always laid over too: the clean track, never the model's copy of it.
-    const outputUrl = studio
-      ? await layTrack(request.userId, run.result, studio.mixUrl, output.duration)
-      : run.droppedAudio ? await layTrack(request.userId, run.result, sounds[0].url, output.duration) : run.result;
-    return withVoiceCost({
-      outputUrl,
-      provider: run.model.provider,
-      model: run.model.endpoint,
-      costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration, videos.length > 0) ?? undefined,
-      ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
-    });
-  }
-  const long = await generateInShots(request, { prompt, images, videos, audios: sounds, generateShot });
-  // The joined shots carry the dry voice; the finished sound (voice + room) goes over them.
-  return withVoiceCost(studio ? { ...long, outputUrl: await layTrack(request.userId, long.outputUrl, studio.mixUrl, output.duration) } : long);
+  // One request for the whole video, whatever its length (Charles 2026-11-16: "the Standard and the
+  // Premium are set to make multiple generations", "Budget ... reverted back to creating multiple
+  // videos"). The route only offers models that make the full length in one go; videos over 10 s
+  // used to be cut into shots made one after another (twice the wait, a request per shot, and a
+  // later shot's last-frame picture refused by Seedance as a real person's likeness).
+  const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: await fittedVideoUrls(videos, output.duration), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
+  void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
+  // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
+  // A studio voice is always laid over too: the clean track, never the model's copy of it.
+  const outputUrl = studio
+    ? await layTrack(request.userId, run.result, studio.mixUrl, output.duration)
+    : run.droppedAudio ? await layTrack(request.userId, run.result, sounds[0].url, output.duration) : run.result;
+  return withVoiceCost({
+    outputUrl,
+    provider: run.model.provider,
+    model: run.model.endpoint,
+    costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration, videos.length > 0) ?? undefined,
+    ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
+  });
   }
 }
 
@@ -397,89 +383,6 @@ const fetchBuffer = async (url: string) => {
   if (!res.ok) throw new Error(`Could not read a file for the next shot (${res.status}).`);
   return Buffer.from(await res.arrayBuffer());
 };
-
-/**
- * A long video as anchored shots (longVideoRules.ts): each shot gets the same
- * references, the matching piece of any reference clip or track, and, after the
- * first, the last frame of the shot before. The shots are joined; a reference
- * music track replaces the shots' own sound so it runs unbroken.
- */
-async function generateInShots(
-  request: GenerationRequest,
-  ctx: {
-    prompt: string;
-    images: GenerationRequest["references"];
-    videos: GenerationRequest["references"];
-    audios: GenerationRequest["references"];
-    generateShot: (shot: { prompt: string; imageUrls: string[]; videoUrls: string[]; audioUrls: string[]; seconds: number }) => Promise<{ result: string; model: VideoModel; fallbackFrom: string[] }>;
-  },
-): Promise<GenerationResult> {
-  const output = request.blueprint.output as { duration: number; resolution: string };
-  const folder = `${request.userId}/shots/${randomUUID()}`;
-  const put = async (name: string, bytes: Buffer, contentType: string) => {
-    const path = `${folder}/${name}`;
-    const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, bytes, { contentType, upsert: true });
-    if (error) throw new Error(`Shot file upload failed: ${error.message}`);
-    const url = await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60);
-    if (!url) throw new Error("Shot file link failed.");
-    return url;
-  };
-  const sources = new Map<string, Buffer>();
-  const source = async (ref: { id: string; url: string }) => {
-    if (!sources.has(ref.id)) sources.set(ref.id, await fetchBuffer(ref.url));
-    return sources.get(ref.id)!;
-  };
-
-  const shots = planShots(output.duration);
-  const clips: Buffer[] = [];
-  const models: string[] = [];
-  const fallbackFrom: string[] = [];
-  let costUsd = 0;
-  let lastFrameUrl: string | null = null;
-  for (const shot of shots) {
-    const pieces = async (refs: GenerationRequest["references"], kind: "video" | "audio") => {
-      const urls: string[] = [];
-      for (const ref of refs) {
-        const window = referenceWindow(ref.durationSeconds, shot);
-        if (!window) continue;
-        const piece = await trimMedia(await source(ref), window.start, window.seconds, kind);
-        urls.push(await put(`shot-${shot.index}-${ref.id}.${kind === "video" ? "mp4" : "mp3"}`, piece, kind === "video" ? "video/mp4" : "audio/mpeg"));
-      }
-      return urls;
-    };
-    const videoUrls = await pieces(ctx.videos, "video");
-    const audioUrls = await pieces(ctx.audios, "audio");
-    const imageUrls = [...ctx.images.map((r) => r.url), ...(lastFrameUrl ? [lastFrameUrl] : [])];
-    const lastFrameLabel = lastFrameUrl ? `@Image${imageUrls.length}` : null;
-    const run = await ctx.generateShot({
-      prompt: `${ctx.prompt}\n\n${shotInstruction(shot, shots.length, lastFrameLabel)}`,
-      imageUrls,
-      videoUrls,
-      audioUrls,
-      seconds: shot.seconds,
-    });
-    const clip = await fetchBuffer(run.result);
-    clips.push(clip);
-    models.push(run.model.endpoint);
-    fallbackFrom.push(...run.fallbackFrom);
-    costUsd += estimateVideoCostUsd(run.model, output.resolution, shot.seconds, videoUrls.length > 0) ?? 0;
-    void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: shot.seconds });
-    if (shot.index < shots.length - 1) lastFrameUrl = await put(`shot-${shot.index}-last.png`, await lastVideoFrame(clip), "image/png");
-  }
-
-  // A reference track plays unbroken over the whole video.
-  const track = ctx.audios[0] ? await trimMedia(await source(ctx.audios[0]), 0, output.duration, "audio") : null;
-  const joined = await joinVideos(clips, track);
-  const outputUrl = await put("joined.mp4", joined, "video/mp4");
-  const model = [...new Set(models)].join(" + ");
-  return {
-    outputUrl,
-    provider: "fal",
-    model: `${model} (${shots.length} shots)`,
-    costUsd: costUsd || undefined,
-    ...(fallbackFrom.length ? { fallbackFrom: [...new Set(fallbackFrom)] } : {}),
-  };
-}
 
 /** Refusals where the model thinks its output copies the uploaded song. */
 const COPYRIGHT_REFUSAL = /copyright/i;

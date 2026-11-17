@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { INSTRUCTION_MAX } from "@/lib/remix/blueprintRules";
 import { DEFAULT_PROJECT_TITLE } from "@/lib/remix/versionLabel";
 import { lookupRemixRights } from "@/lib/remix/rights";
 import {
@@ -277,7 +278,9 @@ export async function createProject(userId: string, input: CreateProjectInput) {
     const picked = selectDecisionLayerReferences(dl.uploadedAssets, userId);
     skipped = picked.skipped;
     if (picked.accepted.length === 0) {
-      throw new ProjectError(422, "None of the handed-over files can be used as image references.");
+      // Say why (no files arrived, or which were refused), not a dead end.
+      const why = picked.skipped.length ? ` ${picked.skipped.map((s) => `${s.name ?? "A file"}: ${s.reason}`).join(" ")}` : " No files came with it: open the Decision Layer and send them again, or add them in the studio.";
+      throw new ProjectError(422, `None of the Decision Layer files reached the studio.${why}`.slice(0, 600));
     }
     firstRefs = await Promise.all(
       picked.accepted.map((a) =>
@@ -672,7 +675,7 @@ export async function createMarketplaceRemixProject(
       title: input.title.slice(0, 200) || "Marketplace production",
       source: "marketplace",
       mp_project_id: input.mpProjectId,
-      initial_instruction: input.instruction.slice(0, 2000),
+      initial_instruction: input.instruction.slice(0, INSTRUCTION_MAX),
       initial_plan: input.plan.slice(0, 8000),
     })
     .select("*")

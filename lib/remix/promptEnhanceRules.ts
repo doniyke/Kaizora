@@ -7,6 +7,7 @@
 // this creator; the creator reads and edits the result before generating. Pure.
 import { z } from "zod";
 import { AI_MODELS } from "../ai/modelTiers.ts";
+import { INSTRUCTION_MAX } from "./blueprintRules.ts";
 
 /** Room for the prompt in the box (2,000) with a margin. */
 export const ENHANCED_MAX_CHARS = 1900;
@@ -173,7 +174,7 @@ export function briefPlanArgs(text: string): Record<string, unknown> {
   const image = /\b(image|photo|still|poster|picture)\b/i.test(format) && !/\bvideo\b/i.test(format);
   const spoken = briefSpokenLines(text);
   return {
-    instruction: text.slice(0, 2000),
+    instruction: text.slice(0, INSTRUCTION_MAX),
     output_type: image ? "image" : "video",
     ...(shape ? { aspect_ratio: shape } : {}),
     ...(!image && Number.isFinite(seconds) ? { duration_seconds: seconds } : {}),
