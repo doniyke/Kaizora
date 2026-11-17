@@ -9,6 +9,7 @@ import { z } from "zod";
 import { QUALITY_TIERS } from "./modelCatalog.ts";
 import { AI_MODELS } from "../ai/modelTiers.ts";
 import { elementName } from "./libraryMatchRules.ts";
+import { INSTRUCTION_MAX } from "./blueprintRules.ts";
 
 export const AGENT_CHAT_ACTION_KEY = "remix_project_agent_chat";
 /** The model the classic studio's assistant already uses. */
@@ -16,12 +17,13 @@ export const AGENT_CHAT_MODEL = AI_MODELS.lite;
 
 /**
  * What a creator can type to the agent (Charles 2026-11-14: "the prompt boxes are limited and
- * large complex prompts don't fit"). The agent reads all of it; the plan it writes stays within
- * PLAN_INSTRUCTION_MAX, the size every model path is tuned for (Kling stops at 2,500 characters
- * and the studio adds its own rules to the brief).
+ * large complex prompts don't fit"). The agent reads all of it; the plan keeps up to
+ * PLAN_INSTRUCTION_MAX of it (Charles 2026-11-16: "still not enough room for long advanced
+ * prompts"): the prompt director turns it into the model's shots, and the model prompt is fitted
+ * to each model's own limit (promptBuilder.ts; Kling stops at 2,500 characters).
  */
 export const MAX_MESSAGE_CHARS = 8000;
-export const PLAN_INSTRUCTION_MAX = 2000;
+export const PLAN_INSTRUCTION_MAX = INSTRUCTION_MAX;
 /** The highest auto-spend limit a creator can choose per request. */
 export const AUTO_SPEND_MAX = 1000;
 /** Limits offered in the agent panel; the default is the creator's until they change it. */

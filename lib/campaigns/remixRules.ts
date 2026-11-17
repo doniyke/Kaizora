@@ -116,6 +116,59 @@ function shapeOf(deliverable: InstructionDeliverable): string {
   return `a ${deliverable.aspect ? `${deliverable.aspect} ` : ""}video, ${length}`;
 }
 
+/** A saved element picked for the piece, with what its pictures show (their analysis). */
+export interface InstructionElement {
+  name: string;
+  kind: string;
+  face?: string;
+  hair?: string;
+  build?: string;
+  wardrobe?: string[];
+  accessories?: string[];
+  subject?: string;
+}
+
+/**
+ * Who and what is in the piece, by name, with the look and clothes to keep in every shot (Charles
+ * 2026-11-16: "the prompt coming over from campaigns needs more detail to keep character and
+ * clothing consistent"). Null when no saved element was picked.
+ */
+export function elementsBlock(elements: readonly InstructionElement[]): string | null {
+  if (elements.length === 0) return null;
+  const lines = elements.slice(0, 8).map((e) => {
+    const name = oneLine(e.name, 60);
+    const look = [
+      e.face ? `face ${oneLine(e.face, 120)}` : null,
+      e.hair ? `hair ${oneLine(e.hair, 100)}` : null,
+      e.build ? `build ${oneLine(e.build, 60)}` : null,
+      e.wardrobe?.length ? `wears ${oneLine(e.wardrobe.join(", "), 220)}` : null,
+      e.accessories?.length ? `with ${oneLine(e.accessories.join(", "), 120)}` : null,
+    ].filter(Boolean);
+    const what = look.length ? look.join("; ") : oneLine(e.subject, 200);
+    return `- ${name} (${oneLine(e.kind, 20)})${what ? `: ${what}` : ""}`;
+  });
+  const people = elements.some((e) => e.kind === "character");
+  const products = elements.some((e) => e.kind === "product");
+  return [
+    "Who and what is in it (the picked elements; their pictures are the source of truth):",
+    ...lines,
+    people
+      ? "Keep each person identical in every shot: the same face, hair and body, and exactly the clothes and accessories in their pictures (each garment, colour, fit and detail). Never change, swap or add clothes unless asked."
+      : null,
+    products ? "Keep each product exactly as in its pictures: shape, colour, label, logo and details." : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** A creator's own instruction with the picked elements added, while it fits. */
+export function withElements(instruction: string, elements: readonly InstructionElement[]): string {
+  const block = elementsBlock(elements);
+  if (!block || instruction.includes(block)) return instruction.slice(0, REMIX_INSTRUCTION_MAX);
+  const joined = `${instruction}\n\n${block}`;
+  return joined.length <= REMIX_INSTRUCTION_MAX ? joined : instruction.slice(0, REMIX_INSTRUCTION_MAX);
+}
+
 export interface InstructionDeliverable {
   title: string;
   modality: DeliverableModality;
@@ -135,6 +188,8 @@ export function remixInstruction(input: {
   product: string | null;
   brief: Pick<CampaignBrief, "summary" | "key_messages" | "mandatories" | "donts"> | null;
   deliverable: InstructionDeliverable;
+  /** The saved elements picked for it: named, with the look and clothes to keep. */
+  elements?: readonly InstructionElement[];
 }): string {
   const { deliverable, brief } = input;
   const who = input.brandName ? `${oneLine(input.brandName, 80)}'s campaign` : "the campaign";
@@ -144,6 +199,7 @@ export function remixInstruction(input: {
     `Make "${oneLine(deliverable.title, 80)}" for ${who} "${oneLine(input.campaignName, 120)}": ${shapeOf(deliverable)}.`,
     "Use the attached files as the source. Keep the product, any people and any logo exactly as they are in them.",
     piece ? `This piece: ${piece}` : null,
+    elementsBlock(input.elements ?? []),
   ].filter(Boolean) as string[];
   // Added in this order while there's room.
   const more = [

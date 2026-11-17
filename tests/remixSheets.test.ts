@@ -160,5 +160,5 @@ test("a request to make something never ends in 'could not answer'; the chat tur
   const chat = read("../lib/remix/agentChat.ts");
   assert.match(chat, /if \(round === 0 && isMakeRequest\(lastUser\)\) \{/);
   assert.match(chat, /\.\.\.mergeTurns\(history\)\.map/);
-  assert.match(chat, /direct \? briefPlanArgs\(lastUser\) : \{ instruction: lastUser\.slice\(0, 2000\) \}/);
+  assert.match(chat, /direct \? briefPlanArgs\(lastUser\) : \{ instruction: lastUser\.slice\(0, PLAN_INSTRUCTION_MAX\) \}/);
 });

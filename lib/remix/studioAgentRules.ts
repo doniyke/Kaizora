@@ -25,6 +25,7 @@ import { SPEECH_LABEL } from "./checkRules.ts";
 import { NARRATION_VOICES } from "./narrationRules.ts";
 import { AD_FORMATS, AD_FORMAT_RECIPES, adFormatDefaults, adFormatLabel, isAdFormat } from "./adFormatRules.ts";
 import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
+import { INSTRUCTION_MAX } from "./blueprintRules.ts";
 import type { ToolCanvasOutput } from "./toolOutputRules.ts";
 
 export const STUDIO_AGENT_MODEL = "gemini-4-argon";
@@ -83,7 +84,7 @@ export function studioAgentTools() {
           parameters: {
             type: "OBJECT",
             properties: {
-              instruction: S("The full production brief (up to 2,000 characters), written like a director's shot description: who is in it and their exact look from the references, what they do beat by beat, where the product sits and the details that must stay accurate, the setting, camera and movement, light, mood, and for video the sound and who speaks. Keep every detail the creator gave; never shorten a detailed request."),
+              instruction: S("The full production brief (up to 6,000 characters), written like a director's shot description: who is in it and their exact look from the references, what they do beat by beat, where the product sits and the details that must stay accurate, the setting, camera and movement, light, mood, and for video the sound and who speaks. Keep every detail the creator gave; never shorten a detailed request."),
               output_type: S("Only if the creator asked for a type.", { enum: ["image", "video", "audio"] }),
               aspect_ratio: S("Only if asked (e.g. vertical for Reels = 9:16).", { enum: [...new Set([...IMAGE_ASPECT_RATIOS, ...VIDEO_ASPECT_RATIOS])] }),
               duration_seconds: { type: "INTEGER", description: `Video length in seconds, only if asked: one of ${VIDEO_DURATIONS.join(", ")}.` },
@@ -299,7 +300,7 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
     change,
     add: base?.add ?? [],
     texts: withSpokenLines(base?.texts ?? [], str(args.spoken_lines), type),
-    instruction: str(args.instruction).slice(0, 2000),
+    instruction: str(args.instruction).slice(0, INSTRUCTION_MAX),
     fidelity: base?.fidelity ?? 70,
     threshold: base?.threshold ?? 80,
     output,
@@ -331,7 +332,7 @@ How to act:
 - When the creator asks for something to be made or changed, call plan_remix right away with a professional production brief as the instruction, built from their words and the project's references: the creator should never need another tool to write the prompt. A short request ("a UGC ad for this") is expanded into a full brief: the person's look from the reference, the action beat by beat, how the product is shown and which of its details must stay exact (shape, parts, logo, as seen in the reference), setting, camera, light, mood, and for video natural speech to camera with matching lip movement when someone talks. A detailed request is kept whole: every detail the creator wrote stays, nothing is summarised away. Don't ask about settings the studio fills in itself (type, shape, length, what to keep). Ask one short question only if the request is truly ambiguous.
 - Know the kind of work before you write. From the request and the references decide the ad type, the remix type, the content type and the visual style (the Craft library in your playbook lists them and how each one is made), then write the brief the way that kind is really shot: its own hook, beats, camera, light, pacing and sound. Name the kind you chose in your reply ("Made it as a UGC ad").
 - Keep the whole brief under 1,900 characters (anything longer is cut off), and always leave room for the locks at the end.
-- When the creator's message is already a full brief (it has FORMAT, SOURCES OF TRUTH and SHOTS sections, e.g. written by Enhance), call plan_remix at once with that message as the instruction WORD FOR WORD: don't rewrite or shorten it. Only if it is longer than 2,000 characters, condense it to fit: keep every section and its heading, every named person, product, colour, garment and detail, every shot beat and the PERFORMANCE line, and drop only repeated or filler words. Never cut it off at the end. Set spoken_lines to the quoted words on its PERFORMANCE line, if any, and the other arguments from it.
+- When the creator's message is already a full brief (it has FORMAT, SOURCES OF TRUTH and SHOTS sections, e.g. written by Enhance), call plan_remix at once with that message as the instruction WORD FOR WORD: don't rewrite or shorten it. Only if it is longer than 6,000 characters, condense it to fit: keep every section and its heading, every named person, product, colour, garment and detail, every shot beat and the PERFORMANCE line, and drop only repeated or filler words. Never cut it off at the end. Set spoken_lines to the quoted words on its PERFORMANCE line, if any, and the other arguments from it.
 - Every brief ends with its locks: the details of the person and the product that must not change, and what must not appear (no extra people, no extra logos or text, no changed product parts, no extra fingers or warped hands).
 - Learn from this creator. The <what_worked_before> notes are your own past work for them: write new briefs in the style and detail of the ones that scored high or were kept, follow what they usually make (shape, length, ad type) when they did not say, and where a past result was weak, write that part more exactly this time.
 - An outfit or clothing element gives the garments only. The main character (or the person in the reference video) wears them and keeps their own face, hair and body. Never cast the person, model or mannequin shown in an outfit photo, and say so in the brief when an outfit photo shows someone wearing it.

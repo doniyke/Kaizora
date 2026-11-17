@@ -52,6 +52,8 @@ import {
   revisionInstruction,
   runStatusForOutcome,
   spendLimitFrom,
+  withElements,
+  type InstructionElement,
   type RemixRunStatus,
 } from "@/lib/campaigns/remixRules";
 
@@ -222,13 +224,46 @@ async function ownAssetIds(userId: string, raw: unknown, elements = 0): Promise<
   return ids;
 }
 
-function defaultInstruction(campaign: CampaignRow, brand: BrandRow | null, deliverable: DeliverableRow): string {
+function defaultInstruction(campaign: CampaignRow, brand: BrandRow | null, deliverable: DeliverableRow, elements: InstructionElement[] = []): string {
   return remixInstruction({
     campaignName: campaign.name,
     brandName: brand?.name ?? null,
     product: campaign.product,
     brief: campaign.brief,
     deliverable,
+    elements,
+  });
+}
+
+/**
+ * The saved elements picked for a piece, named, with what their pictures show: face, hair, clothes
+ * and accessories (from each picture's analysis), so the agent keeps them in every shot.
+ */
+async function pickedElements(userId: string, subjectIds: string[]): Promise<InstructionElement[]> {
+  if (subjectIds.length === 0) return [];
+  const { data, error } = await supabaseAdmin.from("remix_saved_subjects").select("id, name, kind, files").eq("owner_id", userId).in("id", subjectIds);
+  if (error) {
+    console.error("[campaigns/remix] could not read the picked elements", error.message);
+    return [];
+  }
+  const byId = new Map((data ?? []).map((row) => [row.id as string, row]));
+  return subjectIds.flatMap((id) => {
+    const row = byId.get(id);
+    if (!row) return [];
+    type Dna = { subject?: string; identity?: { face?: string; hair?: string; build?: string }; wardrobe?: string[]; accessories?: string[] };
+    const dnas = ((row.files as Array<{ dna?: Dna | null }> | null) ?? []).map((file) => file.dna ?? {});
+    // The picture that shows the most of the outfit leads (a sheet or a close-up shows less).
+    const best = [...dnas].sort((a, b) => (b.wardrobe?.length ?? 0) - (a.wardrobe?.length ?? 0))[0] ?? {};
+    return [{
+      name: String(row.name),
+      kind: String(row.kind),
+      face: best.identity?.face || undefined,
+      hair: best.identity?.hair || undefined,
+      build: best.identity?.build || undefined,
+      wardrobe: best.wardrobe?.length ? best.wardrobe : undefined,
+      accessories: best.accessories?.length ? best.accessories : undefined,
+      subject: best.subject || undefined,
+    }];
   });
 }
 
@@ -267,7 +302,10 @@ export async function startRemixRun(
   const subjectIds = subjectIdsFrom(input.subjectIds);
   const assetIds = await ownAssetIds(userId, input.assetIds, subjectIds.length);
   const brand = await loadBrand(campaign.owner_id, campaign.brand_id);
-  const instruction = input.instruction?.trim().slice(0, REMIX_INSTRUCTION_MAX) || defaultInstruction(campaign, brand, deliverable);
+  // The picked elements by name, with the look and clothes to keep (Charles 2026-11-16).
+  const elements = await pickedElements(userId, subjectIds);
+  const own = input.instruction?.trim().slice(0, REMIX_INSTRUCTION_MAX);
+  const instruction = own ? withElements(own, elements) : defaultInstruction(campaign, brand, deliverable, elements);
   const spendLimit = spendLimitFrom(input.spendLimit);
   const prefs = remixPrefs(deliverable);
 

@@ -3,7 +3,7 @@
 // creator's choices produce is testable. References are numbered in the same
 // order their URLs are sent to the model.
 
-import type { Blueprint, KeepElement } from "./blueprintRules.ts";
+import { DIRECTION_LINE_MAX, type Blueprint, type KeepElement } from "./blueprintRules.ts";
 import { needsSceneCheck } from "./checkRules.ts";
 import { getPreset } from "./presets.ts";
 import { adFormatDirection } from "./adFormatRules.ts";
@@ -284,7 +284,14 @@ export function buildRemixPrompt(
     for (const t of texts) plan.push(`- ${t.label}: "${t.content.replace(/\s+/g, " ").replace(/"/g, "'")}"`);
   }
 
-  if (blueprint.instruction) plan.push("", `Direction: ${blueprint.instruction}`);
+  // A long direction was read whole by the prompt director, whose shots lead the prompt: its first
+  // part goes word for word too, so the director's shots aren't crowded out of the model's limit.
+  if (blueprint.instruction) {
+    const own = direction && blueprint.instruction.length > DIRECTION_LINE_MAX
+      ? `${blueprint.instruction.slice(0, DIRECTION_LINE_MAX - 1).replace(/\s+\S*$/, "")}…`
+      : blueprint.instruction;
+    plan.push("", `Direction: ${own}`);
+  }
   if (blueprint.style && !blueprint.modify.style) plan.push(`Style: ${blueprint.style}`);
   const guidance = getPreset(blueprint.preset)?.promptGuidance;
   if (guidance) plan.push(guidance);

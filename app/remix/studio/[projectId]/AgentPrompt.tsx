@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Eye, EyeOff, Loader2, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Eye, EyeOff, Loader2, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal, Maximize2 } from "lucide-react";
 import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
@@ -307,6 +307,9 @@ export default function AgentPrompt({
     if (!open) el.scrollTop = 0;
   }, [text, hasResult, active, open]);
   const [beforeEnhance, setBeforeEnhance] = useState<string | null>(null);
+  // A long prompt gets the whole screen to write in (Charles 2026-11-16: "There still not enough
+  // room for long advanced prompts"): the same text, in a big box.
+  const [bigEditor, setBigEditor] = useState(false);
   async function enhance() {
     if (enhancing) return;
     setEnhancing(true);
@@ -612,6 +615,17 @@ export default function AgentPrompt({
               </button>
             )}
             {/* Always mounted, so its panel survives the bar folding; only the button hides with the bar. */}
+            {open && (
+              <button
+                type="button"
+                onClick={() => setBigEditor(true)}
+                aria-label="Write in a bigger box"
+                title="Write a long prompt in a bigger box"
+                className="grid place-items-center w-9 h-9 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors duration-200"
+              >
+                <Maximize2 className="w-4 h-4" aria-hidden />
+              </button>
+            )}
             <PromptHistoryButton
               projectId={projectId}
               hidden={!open}
@@ -811,6 +825,47 @@ export default function AgentPrompt({
         </div>
       )}
 
+      {bigEditor && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4" onClick={() => setBigEditor(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="bigprompt-title" onClick={(e) => e.stopPropagation()} className="kz-rise flex w-full max-w-4xl flex-col gap-3 rounded-xl bg-[#161618] border border-white/10 p-5">
+            <h3 id="bigprompt-title" className="text-[14px] font-medium text-white">Your prompt</h3>
+            <p className="text-[12px] leading-relaxed text-gray-400">
+              Write as much as you need, up to {MAX_MESSAGE_CHARS.toLocaleString("en-US")} characters. The agent reads all of it and keeps every
+              detail: who is in it, their look and clothes, the product, each shot.
+            </p>
+            <textarea
+              autoFocus
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value.slice(0, MAX_MESSAGE_CHARS));
+                setActive(true);
+              }}
+              data-lenis-prevent
+              aria-label="Your prompt for the Kaizora Agent"
+              className="h-[60vh] w-full resize-none rounded-lg border border-white/10 bg-black/40 p-3 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none focus:border-white/25"
+              placeholder="Tell the agent what you want: the people, what they wear, the product, the shots, the lines…"
+            />
+            <LengthNote length={text.length} max={MAX_MESSAGE_CHARS} />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setBigEditor(false)} className="h-9 px-4 rounded-lg border border-white/10 text-[13px] text-gray-200 hover:text-white hover:border-white/20">
+                Done
+              </button>
+              <button
+                type="button"
+                disabled={!text.trim()}
+                onClick={() => {
+                  setBigEditor(false);
+                  ask();
+                }}
+                className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-[13px] font-semibold text-white disabled:opacity-40"
+              >
+                Send to the agent
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
       {newCharacter !== null && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4" onClick={() => !charBusy && setNewCharacter(null)}>
           <div role="dialog" aria-modal="true" aria-labelledby="newchar-title" onClick={(e) => e.stopPropagation()} className="kz-rise w-full max-w-lg rounded-xl bg-[#161618] border border-white/10 p-5 space-y-4">

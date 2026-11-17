@@ -11,6 +11,16 @@ import { AD_FORMATS, AD_FORMAT_NOTE } from "./adFormatRules.ts";
 import { workflowFor, type RemixWorkflow } from "./workflowRules.ts";
 import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
 
+/**
+ * The longest direction a plan keeps (Charles 2026-11-16: "There still not enough room for long
+ * advanced prompts"; a full brief was cut at 2,000 characters, losing the character and clothing
+ * details at its end). The prompt director reads all of it and writes the model's shots; the model
+ * prompt itself stays within its own limit (promptBuilder.ts).
+ */
+export const INSTRUCTION_MAX = 6000;
+/** How much of a long direction goes to the model word for word next to the director's shots. */
+export const DIRECTION_LINE_MAX = 2000;
+
 export const KEEP_ELEMENTS = [
   "character_identity",
   "face",
@@ -228,7 +238,7 @@ export const blueprintInputSchema = z
       label: z.string().trim().min(1).max(60),
       content: z.string().trim().min(1).max(1500),
     }).strict()).max(5).default([]),
-    instruction: z.string().trim().max(2000).default(""),
+    instruction: z.string().trim().max(INSTRUCTION_MAX).default(""),
     fidelity: z.number().int().min(0).max(100).default(70),
     /** Minimum AI rating (0–100) a kept element needs; below it Kaizora corrects automatically (§31). */
     threshold: z.number().int().min(50).max(100).default(80),

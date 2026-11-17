@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { INSTRUCTION_MAX } from "@/lib/remix/blueprintRules";
 import { DEFAULT_PROJECT_TITLE } from "@/lib/remix/versionLabel";
 import { lookupRemixRights } from "@/lib/remix/rights";
 import {
@@ -672,7 +673,7 @@ export async function createMarketplaceRemixProject(
       title: input.title.slice(0, 200) || "Marketplace production",
       source: "marketplace",
       mp_project_id: input.mpProjectId,
-      initial_instruction: input.instruction.slice(0, 2000),
+      initial_instruction: input.instruction.slice(0, INSTRUCTION_MAX),
       initial_plan: input.plan.slice(0, 8000),
     })
     .select("*")
