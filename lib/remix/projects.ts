@@ -278,7 +278,9 @@ export async function createProject(userId: string, input: CreateProjectInput) {
     const picked = selectDecisionLayerReferences(dl.uploadedAssets, userId);
     skipped = picked.skipped;
     if (picked.accepted.length === 0) {
-      throw new ProjectError(422, "None of the handed-over files can be used as image references.");
+      // Say why (no files arrived, or which were refused), not a dead end.
+      const why = picked.skipped.length ? ` ${picked.skipped.map((s) => `${s.name ?? "A file"}: ${s.reason}`).join(" ")}` : " No files came with it: open the Decision Layer and send them again, or add them in the studio.";
+      throw new ProjectError(422, `None of the Decision Layer files reached the studio.${why}`.slice(0, 600));
     }
     firstRefs = await Promise.all(
       picked.accepted.map((a) =>
