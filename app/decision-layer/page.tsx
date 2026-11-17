@@ -24,6 +24,7 @@ import InsufficientCreditsBadge from "@/app/components/InsufficientCreditsBadge"
 import CreditGate from "@/app/components/CreditGate";
 import { useCreditBalance, useActionCost } from "@/app/hooks/useCreditStatus";
 import { validateImageFile } from "@/lib/imageValidation";
+import { fileMime } from "@/lib/remix/projectRules";
 import {
   CoachingRoadmapDisplay,
   PricingTiersDisplay,
@@ -1389,18 +1390,18 @@ function DecisionLayerFlowContent() {
           // A file that doesn't reach storage can't go to the Remix Studio: say so instead of
           // handing over without it (Charles 2026-11-17: "The flow from sending content from the
           // decision layer to the remix studio is broken").
+          // The files go where the Remix Studio keeps its own uploads (remix-references, made by a
+          // migration, the same upload the studio does), not the hand-made decision-layer-temp bucket
+          // (Charles 2026-11-17: "None of the handed-over files can be used as image references").
           const uploadFailures: string[] = [];
           const uploadedAssets = await Promise.all(
             uploadedFiles.map(async (f, i) => {
-              const ext = f.file.name.split(".").pop() || "bin";
-              const storagePath = `${userId}/${timestamp}_${i}.${ext}`;
+              const ext = (f.file.name.split(".").pop() || "bin").replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "bin";
+              const storagePath = `${userId}/decision-layer/${timestamp}_${i}.${ext}`;
 
               const { error: uploadError } = await supabase.storage
-                .from("decision-layer-temp")
-                .upload(storagePath, f.file, {
-                  contentType: f.file.type,
-                  upsert: true,
-                });
+                .from("remix-references")
+                .upload(storagePath, f.file, { contentType: fileMime(f.file.type, f.file.name) });
 
               if (uploadError) {
                 console.error("Upload error:", uploadError);
@@ -1410,9 +1411,10 @@ function DecisionLayerFlowContent() {
 
               return {
                 name: f.file.name,
-                content_type: f.file.type,
+                content_type: fileMime(f.file.type, f.file.name),
                 size: f.file.size,
                 type: f.type,
+                bucket: "remix-references",
                 storagePath,
               };
             }),

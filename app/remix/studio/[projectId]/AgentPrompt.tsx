@@ -90,7 +90,7 @@ function useQualityPrices(): Prices | null {
 }
 
 /** What the creator fixed by hand; unset = Auto (the agent decides). */
-export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
+export type Prefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new"; voice?: "studio" | "model" };
 
 type Recent = { id: string; title: string; versions: number; latest: { media_type: string; preview_url: string | null } | null };
 
@@ -438,6 +438,7 @@ export default function AgentPrompt({
     prefs.type === "video" ? "Video" : prefs.type === "image" ? "Image" : null,
     prefs.aspectRatio ?? null,
     showLength && prefs.duration ? `${prefs.duration} s` : null,
+    showLength && prefs.voice === "studio" ? "Studio voice" : null,
   ].filter(Boolean).join(" · ");
 
   // Type first: Auto lets the agent choose; Video or Image fixes it. Above the box on a new project, in the settings row after.
@@ -721,6 +722,22 @@ export default function AgentPrompt({
                 { value: "new" as const, label: "New", hint: "make new sound" },
               ]}
               onChange={(v) => onPrefs({ ...prefs, sound: v ?? undefined })}
+            />
+          )}
+          {/* Who speaks (Charles 2026-11-17: "the user should have a way to fix the audio"): the video
+              model's own voice, or a studio voice read by ElevenLabs that the mouth follows. */}
+          {showLength && (
+            <ChipMenu
+              label="Voice"
+              icon={<Mic className="w-3.5 h-3.5" />}
+              value={prefs.voice ?? null}
+              up={hasResult}
+              options={[
+                { value: null, label: "Auto", hint: "the model's voice; studio to fix a weak one" },
+                { value: "model" as const, label: "Model", hint: "the video model speaks" },
+                { value: "studio" as const, label: "Studio", hint: "ElevenLabs voice, clean and level (Seedance)" },
+              ]}
+              onChange={(v) => onPrefs({ ...prefs, voice: v ?? undefined })}
             />
           )}
           <QualitySwitch value={quality} onChange={onQuality} prices={prices} />

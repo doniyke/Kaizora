@@ -30,7 +30,11 @@ test("a Decision Layer request: its hand-off fields, rights confirmed, no instru
   assert.equal(ok({ origin: "decision_layer", decisionLayer: dl, rightsConfirmed: true, assetIds: [A] }), false, "one kind of source per request");
   const parsed = rules.intakeSchema.parse({ origin: "decision_layer", decisionLayer: dl, rightsConfirmed: true });
   assert.equal(rules.intakeProjectSource(parsed), "decision_layer");
-  assert.equal(rules.intakeMessage(parsed), "Fix the lighting");
+  // The whole plan is the request (handOffRequest), as in the studio (Charles 2026-11-17).
+  assert.equal(rules.intakeMessage(parsed), chat.handOffRequest("1. relight", "Fix the lighting"));
+  assert.match(rules.intakeMessage(parsed), /Decision Layer plan below\.[\s\S]*\n\n1\. relight$/);
+  const promptOnly = rules.intakeSchema.parse({ origin: "decision_layer", decisionLayer: { uploadedAssets: [], firstPrompt: "Fix the lighting" }, rightsConfirmed: true });
+  assert.equal(rules.intakeMessage(promptOnly), "Fix this following the Decision Layer plan: Fix the lighting");
   const noPrompt = rules.intakeSchema.parse({ origin: "decision_layer", decisionLayer: { uploadedAssets: [] }, rightsConfirmed: true });
   assert.equal(rules.intakeMessage(noPrompt), chat.HAND_OFF_AUTO_FIX);
 });

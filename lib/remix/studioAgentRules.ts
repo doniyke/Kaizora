@@ -89,6 +89,7 @@ export function studioAgentTools() {
               aspect_ratio: S("Only if asked (e.g. vertical for Reels = 9:16).", { enum: [...new Set([...IMAGE_ASPECT_RATIOS, ...VIDEO_ASPECT_RATIOS])] }),
               duration_seconds: { type: "INTEGER", description: `Video length in seconds, only if asked: one of ${VIDEO_DURATIONS.join(", ")}.` },
               sound: S("Only for a video made from a reference clip, and only if the creator said it: original = keep the clip's own sound, new = make new sound.", { enum: ["original", "new"] }),
+              voice: S("Who speaks in a video. Leave it out normally: the video model speaks. studio = a studio voice read by ElevenLabs, the mouth animated to it, clean and level: when the creator asks for a better, cleaner or studio voice, or to fix the sound when the check found speech_clarity, voice_consistency or sound_levels weakest. model = back to the model's own voice.", { enum: ["studio", "model"] }),
               keep: { type: "ARRAY", description: "Only if the creator named what must stay the same.", items: S("", { enum: [...VISUAL_KEEP_ELEMENTS, ...AUDIO_KEEP_ELEMENTS] }) },
               changes: {
                 type: "ARRAY",
@@ -172,6 +173,8 @@ export type PlanArgs = {
   aspect_ratio?: unknown;
   duration_seconds?: unknown;
   sound?: unknown;
+  /** studio = an ElevenLabs studio voice; model = the video model's own (VIDEO_VOICES). */
+  voice?: unknown;
   keep?: unknown;
   changes?: unknown;
   /** One ad type for this plan (the agent makes one plan per type). */
@@ -206,16 +209,17 @@ export function asksForStill(request: string | null | undefined): boolean {
 }
 
 /** What the creator fixed by hand under the prompt; each one wins over the agent's guess. */
-export type StudioPrefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new" };
+export type StudioPrefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new"; voice?: "studio" | "model" };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const VOICE_CHOICES = ["studio", "model"] as const;
 const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null => (allowed as readonly string[]).includes(str(v)) ? (str(v) as T) : null;
 
 /** The plan input the studio would send, built from the request and the references. Pure. */
 export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
   const base = (ctx.base ?? null) as {
     keep?: string[]; change?: Record<string, string>; add?: string[]; texts?: unknown[]; fidelity?: number; threshold?: number; adFormat?: string;
-    output?: { type?: string; aspectRatio?: string; resolution?: string; duration?: number; audio?: boolean; quality?: string; sound?: string };
+    output?: { type?: string; aspectRatio?: string; resolution?: string; duration?: number; audio?: boolean; quality?: string; sound?: string; voice?: string };
   } | null;
   const prefs = ctx.prefs ?? {};
   // A project with a video reference makes a video unless the creator's own words ask for a still
@@ -291,7 +295,10 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
             (videoSeconds > 0 ? autoVideoLength(videoSeconds, offered) : null) ??
             (adDuration !== null && offered.includes(adDuration) ? adDuration : null) ??
             (autoVideoLength(videoSeconds, offered) ?? 5));
-      output = { type, aspectRatio, resolution, duration, audio: base?.output?.audio ?? true, ...tier, ...(sound ? { sound } : {}) };
+      // Who speaks: the switch under the prompt, then the agent (a creator asking for a better voice, or a
+      // weak voice to fix), then the last version; the model's own voice when none says.
+      const voice = pick(prefs.voice, VOICE_CHOICES) ?? pick(args.voice, VOICE_CHOICES) ?? (base?.output?.voice === "studio" ? "studio" : null);
+      output = { type, aspectRatio, resolution, duration, audio: base?.output?.audio ?? true, ...tier, ...(sound ? { sound } : {}), ...(voice === "studio" ? { voice } : {}) };
     }
   }
 
@@ -348,6 +355,8 @@ How to act:
 - Elements have names (the reference list shows named "…"). When the creator names one ("use Maya as the character, Vavo as the product"), use that element in that role. Spoken requests come through speech typing, which mishears names: match a name to the closest element or library name ("Bravo" or "Javo" for "Vavo") and say which one you used.
 - A named element that is only in the creator's saved library: call add_from_library first, then plan with it, and say you added it. One that is in neither: say so, and offer to make it in Elements (New character, New product).
 - Paid tools (upscale, captions, stems, voice clean-up, sound separation, narration): call price_tool; it runs by itself within the limit, otherwise it waits on a card. Dubbing needs their own voice consent in the Dub tab, so point them there.
+- Fixing the sound: when the creator says the voice or audio is bad, or the check found speech_clarity, voice_consistency or sound_levels the weakest part, call plan_remix with revise_selected=true and voice=studio (a studio voice read by ElevenLabs, the mouth animated to it, clean and level). If the selected version already had the studio voice, make a fresh take with clearer spoken_lines. A voice that is only noisy is fixed more cheaply with voice clean-up (price_tool).
+- A Decision Layer plan (the project arrived with one) may give steps to other apps (an image app, an editing timeline, a sound app): do them with the studio's own tools, as one plan_remix that makes the fixed version from the creator's files.
 - Questions about results: answer directly, about THIS project (name the reference #n, the weak element, the fix), and offer to do the fix.
 - Reply in one or two short sentences: what you did and what happens next. Never repeat the price or credits (the card shows them). No lists, no headings.
 

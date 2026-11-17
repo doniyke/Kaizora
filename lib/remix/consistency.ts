@@ -9,7 +9,7 @@ import {
   MOTION_ELEMENT,
   VIDEO_CHECK_FRACTIONS,
   SCENE_ELEMENT,
-  SPEECH_ELEMENT,
+  LISTENING_ELEMENTS,
   SPEECH_LABEL,
   buildSpeechCheckPrompt,
   needsSceneCheck,
@@ -61,8 +61,9 @@ class TooLargeToCheck extends Error {
 }
 
 /**
- * Listens to a generated video's own speech. Nobody speaking = no rating at all;
- * a checker failure = "not_evaluated" (never a made-up result, never a paid retry).
+ * Listens to a generated video's sound: the speech, the voice's consistency and the volume. Nothing to
+ * rate (nobody speaks, no sound) = no rating for it; a checker failure = "not_evaluated" (never a
+ * made-up result, never a paid retry).
  */
 async function checkSpeech(video: Buffer, blueprint: Blueprint, threshold: number): Promise<Record<string, ElementCheck>> {
   try {
@@ -76,14 +77,15 @@ async function checkSpeech(video: Buffer, blueprint: Blueprint, threshold: numbe
         { inlineData: { mimeType: "audio/mpeg", data: sound.toString("base64") } },
         { text: buildSpeechCheckPrompt(lines) },
       ] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 1000, responseMimeType: "application/json" },
+      generationConfig: { temperature: 0, maxOutputTokens: 1500, responseMimeType: "application/json" },
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
-    const rated = parseVisualAnswer(result.response.text(), [SPEECH_ELEMENT], "ai_listening_check", threshold);
-    return rated[SPEECH_ELEMENT]?.verdict === "not_evaluated" ? {} : rated;
+    const rated = parseVisualAnswer(result.response.text(), [...LISTENING_ELEMENTS], "ai_listening_check", threshold);
+    // Nothing to rate (nobody speaks, no sound): left out, not shown as unchecked.
+    return Object.fromEntries(Object.entries(rated).filter(([, r]) => r.verdict !== "not_evaluated"));
   } catch (error) {
     console.error("[remix/consistency] speech check failed", { message: (error as Error).message });
-    return notEvaluated([SPEECH_ELEMENT], "The listening check was unavailable for this result.", "ai_listening_check");
+    return notEvaluated([...LISTENING_ELEMENTS], "The listening check was unavailable for this result.", "ai_listening_check");
   }
 }
 

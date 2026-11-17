@@ -85,6 +85,29 @@ export function roleFitsMedia(role: string, media: string | null | undefined): b
   return !!allowed && (allowed as readonly string[]).includes(role);
 }
 
+/** A media type from a file name, for a file whose browser type is empty or generic ("application/octet-stream"). */
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", avif: "image/avif",
+  mp4: "video/mp4", mov: "video/quicktime", m4v: "video/x-m4v", webm: "video/webm",
+  mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", flac: "audio/flac",
+};
+export function mimeFromFileName(name: string | null | undefined): string | null {
+  const ext = (name ?? "").split(".").pop()?.toLowerCase() ?? "";
+  return MIME_BY_EXTENSION[ext] ?? null;
+}
+
+/** The browser's type when it names image/video/audio; otherwise one from the file name; otherwise the browser's. */
+export function fileMime(type: string | null | undefined, name: string | null | undefined): string {
+  return mediaTypeFromMime(type) ? (type as string) : mimeFromFileName(name) ?? (type || "application/octet-stream");
+}
+
+/**
+ * Where Decision Layer files can be handed over from: the studio's own upload bucket (since
+ * 2026-11-17), or the older hand-made decision-layer-temp (hand-offs started before then).
+ */
+export const DECISION_LAYER_BUCKETS = ["remix-references", "decision-layer-temp"] as const;
+export type DecisionLayerBucket = (typeof DECISION_LAYER_BUCKETS)[number];
+
 /** image/video/audio from a mime type, or null for anything else. */
 export function mediaTypeFromMime(mime: string | null | undefined): ReferenceMedia | null {
   const m = (mime || "").toLowerCase();
@@ -150,17 +173,17 @@ export function cleanDecisionLayerPricing(suggestedPrice: unknown, evaluation: u
 
 /**
  * Picks the Decision Layer uploads the studio can use now: the user's own
- * files, images only, up to the reference limit. Everything else is reported
+ * images, videos and sounds, up to the reference limit. Everything else is reported
  * back so the creator knows what was skipped and why.
  */
 export function selectDecisionLayerReferences(
   uploads: unknown,
   userId: string,
 ): {
-  accepted: Array<{ path: string; name: string | null; media: ReferenceMedia }>;
+  accepted: Array<{ path: string; name: string | null; media: ReferenceMedia; bucket: DecisionLayerBucket }>;
   skipped: Array<{ name: string | null; reason: string }>;
 } {
-  const accepted: Array<{ path: string; name: string | null; media: ReferenceMedia }> = [];
+  const accepted: Array<{ path: string; name: string | null; media: ReferenceMedia; bucket: DecisionLayerBucket }> = [];
   const skipped: Array<{ name: string | null; reason: string }> = [];
   const list = Array.isArray(uploads) ? uploads : [];
 
@@ -172,7 +195,8 @@ export function selectDecisionLayerReferences(
       skipped.push({ name, reason: pathCheck.reason });
       continue;
     }
-    const media = mediaTypeFromMime(typeof item.content_type === "string" ? item.content_type : null);
+    const bucket = (DECISION_LAYER_BUCKETS as readonly unknown[]).includes(item.bucket) ? (item.bucket as DecisionLayerBucket) : "decision-layer-temp";
+    const media = mediaTypeFromMime(fileMime(typeof item.content_type === "string" ? item.content_type : null, name));
     if (!isSupportedReferenceMedia(media)) {
       skipped.push({ name, reason: "Only image, video and audio references are supported." });
       continue;
@@ -181,7 +205,7 @@ export function selectDecisionLayerReferences(
       skipped.push({ name, reason: `A project can have at most ${MAX_REFERENCES_PER_PROJECT} references.` });
       continue;
     }
-    accepted.push({ path: pathCheck.path, name, media });
+    accepted.push({ path: pathCheck.path, name, media, bucket });
   }
 
   return { accepted, skipped };

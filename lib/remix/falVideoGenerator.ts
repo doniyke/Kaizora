@@ -140,7 +140,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   const output = videoOutput;
   // A studio voice, made first (voiceRules.ts): the model animates the mouth to it and it is the sound.
   const lines = request.blueprint.texts?.find((t) => t.label === SPEECH_LABEL)?.content ?? null;
-  const studio = shouldUseStudioVoice({ audio: output.audio, sound: output.sound, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
+  const studio = shouldUseStudioVoice({ audio: output.audio, sound: output.sound, voice: output.voice, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
     ? await makeStudioVoice({
         userId: request.userId,
         lines,
