@@ -26,6 +26,11 @@ function isNetworkFailure(error: SupabaseLikeError): boolean {
 
 export function isClientAuthFailure(error: SupabaseLikeError | null | undefined) {
   if (!error) return false;
+  // No session at all is a signed-out visitor, not an expired session: getUser() reports it as
+  // AuthSessionMissingError (status 400), which the "session"/"auth" patterns below matched, so the
+  // site-wide ban check (BanGuard) sent every guest from any page to "Your session expired" (found
+  // 2026-11-18 opening /marketplace signed out). A real expiry fails on its refresh token instead.
+  if (error.name === "AuthSessionMissingError" || /auth session missing/i.test(error.message || "")) return false;
   if (error.status === 401 || error.status === 403) return true;
   // A slow or dropped connection is not an expired session: never sign the user out for it.
   // (Supabase names it AuthRetryableFetchError, which the "auth" pattern below would match.)
