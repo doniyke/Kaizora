@@ -18,7 +18,8 @@ test("a long prompt fits the agent's box, and its plan keeps up to 6,000 charact
   const rules = read("../lib/remix/studioAgentRules.ts");
   assert.match(rules, /Only if it is longer than 6,000 characters, condense it to fit: keep every section and its heading/);
   assert.match(rules, /Never cut it off at the end\./);
-  assert.match(read("../app/remix/studio/[projectId]/IntentPanel.tsx"), /for a longer brief, write it to the agent \(up to 8,000\)/);
+  // Every prompt box holds 6,000 (Charles 2026-11-17: "Adjust prompt boxes to 6,000").
+  assert.match(read("../app/remix/studio/[projectId]/IntentPanel.tsx"), /maxLength=\{INSTRUCTION_MAX\}/);
 });
 
 test("prompt history: what is kept, its short name, and what counts as the same prompt", () => {

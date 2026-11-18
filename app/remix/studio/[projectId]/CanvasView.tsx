@@ -21,6 +21,7 @@ import type { Job, VersionDetail } from "./types";
 import Hint from "./Hint";
 import GeneratingCard from "./GeneratingCard";
 import { AGENT_ASK_EVENT } from "./AgentChat";
+import { REMAKE_WITH_OWN_VOICE, REMAKE_WITH_STUDIO_VOICE } from "@/lib/remix/agentChatRules";
 import { autoVersionLabel } from "@/lib/remix/versionLabel";
 import { SHOW_TOOL_OUTPUT_EVENT, ToolOutputView, type ToolOutput } from "./ToolKit";
 
@@ -180,12 +181,15 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
         ...(isVideo ? [{ key: "captions", label: "Captions" }, { key: "dub", label: "Dub" }] : []),
       ];
   const fidelity = overallFidelity(detail.version.validation);
+  // A video's voice can be remade where it is heard (Charles 2026-11-17: "I didn't see where to
+  // manually add elevenlabs"): with a studio voice, or back to the video's own.
+  const studioVoice = (detail.refineInput?.output as { voice?: string } | undefined)?.voice === "studio";
   const suggestions: string[] = [
     ...(weakestElement(detail.version.validation) ? ["Fix the weakest part"] : []),
     ...(isAudio
       ? ["Separate the stems", "Clean the voice"]
       : isVideo
-        ? ["Make all shapes and the poster", "Add captions", "Upscale to 4K", "Dub it into Spanish"]
+        ? [studioVoice ? REMAKE_WITH_OWN_VOICE : REMAKE_WITH_STUDIO_VOICE, "Make all shapes and the poster", "Add captions", "Upscale to 4K", "Dub it into Spanish"]
         : ["Make all shapes", "Upscale to 4K"]),
   ];
   const weakest = weakestElement(detail.version.validation);

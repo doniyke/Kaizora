@@ -54,7 +54,7 @@ test("the agent's plan uses the type's usual shape and length unless asked", () 
   assert.equal(ugc.adFormat, "ugc");
   assert.equal(ugc.output.aspectRatio, "9:16", "vertical, not the photo's 16:9");
   assert.equal(ugc.output.duration, 15);
-  assert.match(sa.planSummary(ugc), /^UGC ad · Video · 9:16 · 15 s/);
+  assert.match(sa.planSummary(ugc), /^Premium · UGC ad · Video · 9:16 · 15 s/, "the quality first (none chosen = Premium)");
   const asked = sa.buildPlanInput({ instruction: "ad", output_type: "video", ad_format: "dtc", aspect_ratio: "16:9", duration_seconds: 5 }, ctx);
   assert.equal(asked.output.aspectRatio, "16:9");
   assert.equal(asked.output.duration, 5);

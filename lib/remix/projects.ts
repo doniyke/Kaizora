@@ -240,6 +240,8 @@ export type CreateProjectInput = {
     uploadedAssets?: unknown;
     firstPrompt?: unknown;
     remixPlan?: unknown;
+    /** The Decision Layer's studio brief (decisionLayerRemixBrief.ts), sent as the request when it is one. */
+    remakeBrief?: unknown;
     suggestedPrice?: unknown;
     evaluation?: unknown;
   } | null;
@@ -287,7 +289,7 @@ export async function createProject(userId: string, input: CreateProjectInput) {
     );
     initialPlan = cleanText(dl.remixPlan, 8000);
     // The detailed repair, loaded: the agent is sent this when the project opens (handOffRequest).
-    initialInstruction = handOffRequest(initialPlan, cleanText(dl.firstPrompt, 2000));
+    initialInstruction = handOffRequest(initialPlan, cleanText(dl.firstPrompt, 2000), cleanText(dl.remakeBrief, INSTRUCTION_MAX));
     dlPricing = cleanDecisionLayerPricing(dl.suggestedPrice, dl.evaluation);
     title = title || "Decision Layer remix";
   }

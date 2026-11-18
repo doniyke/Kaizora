@@ -16,6 +16,7 @@ import {
   VIDEO_ASPECT_RATIOS,
   VIDEO_DURATIONS,
   VIDEO_RESOLUTIONS,
+  INSTRUCTION_MAX,
   type KeepElement,
 } from "@/lib/remix/blueprintRules";
 import { PRESETS, getPreset, presetStartingInput, type OutputKind } from "@/lib/remix/presets";
@@ -458,14 +459,14 @@ export default function IntentPanel({ projectId, userId, seed, busy, references,
             edit({ instruction: e.target.value });
             saveOutput(projectId, { instruction: e.target.value });
           }}
-          maxLength={2000}
+          maxLength={INSTRUCTION_MAX}
           rows={4}
           placeholder="What should it make? e.g. She walks through a neon street at night holding the product"
           className="w-full bg-white/[0.05] focus:bg-white/[0.08] rounded-lg text-sm px-3 py-2 resize-y placeholder-gray-500 focus:outline-none"
         />
-        {input.instruction.length > 1500 && (
-          <span className={`mt-1 block text-right text-[11px] ${input.instruction.length >= 2000 ? "text-amber-300" : "text-gray-400"}`}>
-            {input.instruction.length.toLocaleString()} / 2,000 · for a longer brief, write it to the agent (up to 8,000)
+        {input.instruction.length > INSTRUCTION_MAX - 1000 && (
+          <span className={`mt-1 block text-right text-[11px] ${input.instruction.length >= INSTRUCTION_MAX ? "text-amber-300" : "text-gray-400"}`}>
+            {input.instruction.length.toLocaleString("en-US")} / {INSTRUCTION_MAX.toLocaleString("en-US")}
           </span>
         )}
       </label>

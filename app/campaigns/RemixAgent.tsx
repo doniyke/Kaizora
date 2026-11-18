@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AssetMedia } from "@/lib/assetMedia";
 import { agencyFetch } from "@/lib/agency/client";
+import { REMIX_INSTRUCTION_MAX } from "@/lib/campaigns/remixRules";
 import { AssetTile, inputClass, Pill, primaryButtonClass, secondaryButtonClass } from "./ui";
 
 export type RemixRunStatus = "working" | "needs_approval" | "needs_input" | "ready" | "submitted" | "failed";
@@ -267,7 +268,7 @@ export function RemixAgentPanel({
           </div>
           <label className="block text-xs">
             <span className="text-gray-400">What to make (from the brief; change anything)</span>
-            <textarea className={`${inputClass} mt-1 min-h-28 text-xs`} value={instruction} maxLength={2000} onChange={(e) => setInstruction(e.target.value)} />
+            <textarea className={`${inputClass} mt-1 min-h-28 text-xs`} value={instruction} maxLength={REMIX_INSTRUCTION_MAX} onChange={(e) => setInstruction(e.target.value)} />
           </label>
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <label className="flex items-center gap-2">

@@ -247,6 +247,7 @@ function RemixCanvasPage() {
         uploadedAssets: session.uploadedAssets,
         firstPrompt: session.firstPrompt,
         remixPlan: session.remixPlan,
+        remakeBrief: session.remakeBrief,
         suggestedPrice: session.suggestedPrice,
         evaluation: session.evaluation,
       },
