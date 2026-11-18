@@ -31,6 +31,8 @@ import {
   ReadinessRadar,
 } from "@/app/components/decision-layer/EvaluationVisuals";
 import type { Evaluation } from "@/lib/decisionLayerEvaluation";
+import QuickStart, { type QuickStartInput } from "./QuickStart";
+import { briefMessage, mediaTypeFor } from "@/lib/decisionLayerIntakeRules";
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 const DECISION_LAYER_INPUT_DEBUG =
   process.env.NEXT_PUBLIC_DECISION_LAYER_INPUT_DEBUG === "true";
@@ -281,6 +283,13 @@ function DecisionLayerFlowContent() {
     "image" | "video" | "audio" | "text" | null
   >(null);
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("fast");
+  // One screen first (Charles 2026-11-18: "identifying blockers and uploads all on one screen. Or even
+  // talk to the agent"): QuickStart.tsx. The step-by-step chat is one click away and runs as before.
+  const [quickStartOpen, setQuickStartOpen] = useState<boolean>(true);
+  // Files handed over by the start screen, analysed once the state they need is in place (the tick
+  // re-runs the effect; the ref holds the files).
+  const pendingQuickRunRef = useRef<UploadedFile[] | null>(null);
+  const [quickRunTick, setQuickRunTick] = useState<number>(0);
   const analysisStartedAtRef = useRef<number | null>(null);
   const analysisTimerRef = useRef<number | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
@@ -2838,11 +2847,61 @@ function DecisionLayerFlowContent() {
     }, 30);
   };
 
+  // ─── Start screen → analysis ───────────────────────────────────────
+  // Everything the step-by-step chat collected, set at once; the analysis runs on the next render
+  // (runEvaluation reads the mode, context and files from state).
+  const startFromQuickStart = (input: QuickStartInput) => {
+    const prepared: UploadedFile[] = input.files.map((file, i) => {
+      const pdf = isPdfFile(file);
+      const text = !pdf && isPrimaryTypeForMode(file, "text");
+      return {
+        file,
+        preview: pdf || text ? null : URL.createObjectURL(file),
+        type: pdf ? "pdf" : text ? "text" : file.type.split("/")[0],
+        role: i === 0 ? "primary" : "supporting",
+      };
+    });
+    const context = { ...creatorContext, ...input.context, mediaType: mediaTypeFor(input.mode) };
+    setFileMode(input.mode);
+    setAnalysisMode(input.analysisMode);
+    setCreatorContext(context);
+    if (input.words) {
+      setUserIntent(input.words);
+      setCustomPrompt(input.words);
+    }
+    setHasAskedPreQuestion(true);
+    setContextStep(6);
+    setShowButtons(false);
+    setButtons([]);
+    setShowUploadArea(true);
+    setAgentMessages((prev) => [
+      ...prev,
+      { role: "user", content: briefMessage(context, input.words, prepared.map((f) => f.file.name)) },
+    ]);
+    setUploadedFiles(prepared);
+    setFileHash(computeFileHash(prepared));
+    setStepProgress((prev) => Math.max(prev, 15));
+    setConversationPhase("extracting-media");
+    setQuickStartOpen(false);
+    pendingQuickRunRef.current = prepared;
+    setQuickRunTick((t) => t + 1);
+    Promise.all(prepared.map((f) => extractSignals(f.file))).then((signals) => setClientSignals(signals));
+  };
+  useEffect(() => {
+    const files = pendingQuickRunRef.current;
+    if (!files) return;
+    pendingQuickRunRef.current = null;
+    void runEvaluation(files);
+    // runEvaluation is this render's (it reads the state set with the files).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickRunTick]);
+
   const reset = () => {
     uploadedFiles.forEach((f) => {
       if (f.preview) URL.revokeObjectURL(f.preview);
     });
     sessionStorage.removeItem("kz_dl_session");
+    setQuickStartOpen(true);
     setUploadedFiles([]);
     setCustomPrompt("");
     setEvaluation(null);
@@ -3522,6 +3581,8 @@ function DecisionLayerFlowContent() {
     if (pathname !== "/decision-layer") return;
     if (!shouldLaunchTourFromTriggerRef.current || showTour || !tourEnabled)
       return;
+    // The tour points at the chat and the upload panel: not while the start screen is up.
+    if (quickStartOpen) return;
     if (!showButtons || buttons.length === 0 || agentMessages.length === 0) {
       return;
     }
@@ -3539,6 +3600,7 @@ function DecisionLayerFlowContent() {
     showButtons,
     showTour,
     tourEnabled,
+    quickStartOpen,
   ]);
 
   useEffect(() => {
@@ -3549,7 +3611,8 @@ function DecisionLayerFlowContent() {
       showButtons &&
       agentMessages.length > 0 &&
       !isMuted &&
-      !isAgentTyping;
+      !isAgentTyping &&
+      !quickStartOpen;
 
     if (!shouldSpeakInitialGreeting) return;
 
@@ -3560,7 +3623,7 @@ function DecisionLayerFlowContent() {
     const greetingNarration =
       "Welcome to the Decision Layer — the part of KAIZORA that thinks with you. Most creators have more content than they know what to do with. The problem isn't talent — it's knowing what's ready, what needs work, and what to charge. That's what I do. I'll analyze your work across creative clarity, technical quality, consistency, audience fit, differentiation, and packaging readiness — then tell you exactly where you stand and what to do next. No fluff. No generic advice. Everything tailored to your goals, your audience, and your blockers. Let's start — what are you stuck on right now?";
     void speakText(greetingNarration);
-  }, [agentMessages, conversationPhase, isAgentTyping, isMuted, showButtons]);
+  }, [agentMessages, conversationPhase, isAgentTyping, isMuted, showButtons, quickStartOpen]);
   const handleDragStart = (e: React.MouseEvent) => {
     e.preventDefault();
     isDragging.current = true;
@@ -3588,6 +3651,18 @@ function DecisionLayerFlowContent() {
     window.addEventListener("mousemove", handleDragMove);
     window.addEventListener("mouseup", handleDragEnd);
   };
+  // The start screen until the creator starts (or opens the chat); a conversation already under way,
+  // an evaluation, files handed over from the Library or a running analysis keep the full view.
+  const chatStarted = agentMessages.some((m) => m.role === "user");
+  if (quickStartOpen && !chatStarted && !evaluation && !isAnalyzing && uploadedFiles.length === 0 && !incomingAsset) {
+    return (
+      <>
+        <CreditGate />
+        <QuickStart onStart={startFromQuickStart} onTalk={() => setQuickStartOpen(false)} />
+      </>
+    );
+  }
+
   return (
     <>
       <CreditGate />

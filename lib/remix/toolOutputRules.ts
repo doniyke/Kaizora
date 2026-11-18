@@ -40,6 +40,10 @@ function outputOf(tool: string, r: Anything): ToolCanvasOutput | null {
       const url = str(r?.url);
       return url ? { label: "Cleaned voice", url, media: "audio", fileName: "kaizora-voice-clean.mp3" } : null;
     }
+    case "lip_sync": {
+      const url = str(r?.url);
+      return url ? { label: "Lip sync fixed", url, media: "video", fileName: "kaizora-lip-sync.mp4" } : null;
+    }
     case "sfx": {
       const res = r?.result as { sound?: string; soundUrl?: string } | undefined;
       return res?.soundUrl ? { label: `“${res.sound ?? "sound"}” only`, url: res.soundUrl, media: "audio", fileName: "kaizora-sound.mp3" } : null;

@@ -163,6 +163,7 @@ const MODEL_LABELS: Record<string, { name: string; provider: ProviderKey; color:
   "fal-ai/kling-video/ai-avatar/v2/pro": { name: "Kling AI Avatar v2 Pro (Remix talking video)", provider: "fal", color: "#b45309" },
   "fal-ai/elevenlabs/dubbing": { name: "ElevenLabs Dubbing (Remix)", provider: "fal", color: "#0e7490" },
   "fal-ai/elevenlabs/tts/eleven-v3": { name: "ElevenLabs v3 Narration (Remix)", provider: "fal", color: "#155e75" },
+  "fal-ai/sync-lipsync/v2/pro": { name: "Sync Lipsync 2.0 Pro (Remix lip sync fix)", provider: "fal", color: "#9d174d" },
   // Replicate
   "meta/musicgen": { name: "MusicGen", provider: "replicate", color: "#3b82f6" },
   "suno-ai/bark": { name: "Bark", provider: "replicate", color: "#6366f1" },
@@ -262,6 +263,7 @@ const MODEL_PRICE_INFO: Record<string, ModelPriceInfo> = {
   "fal-ai/kling-video/ai-avatar/v2/pro": { price: "$0.115", unit: "per second of output" },
   "fal-ai/elevenlabs/dubbing": { price: "$0.60", unit: "per minute (rounded up)" },
   "fal-ai/elevenlabs/tts/eleven-v3": { price: "$0.10", unit: "per 1K characters" },
+  "fal-ai/sync-lipsync/v2/pro": { price: "$5.00", unit: "per minute of video" },
   // Replicate
   "meta/musicgen": { price: "$0.051", unit: "per run (~37s on A100)" },
   "suno-ai/bark": { price: "$0.015", unit: "per run (T4)" },

@@ -71,6 +71,7 @@ export const REMIX_PRICE_LIST: PriceRow[] = [
   { action: "remix_project_voice_cleanup", credits: 13, unit: "a cleanup", worstUsd: 0.6, worstCase: "ElevenLabs isolation, 6 minutes at $0.10/min" },
   { action: "remix_project_sfx_separation", credits: 13, unit: "a separation", worstUsd: 0.6, worstCase: "SAM Audio, 6 minutes at $0.05 per 30 s" },
   { action: "remix_project_dubbing", credits: 13, unit: "a started minute of dubbing", worstUsd: 0.6, worstCase: "ElevenLabs dubbing, $0.60 a minute" },
+  { action: "remix_project_lipsync", credits: 2, unit: "a second of lip-synced video", worstUsd: 0.0834, worstCase: "Sync Lipsync 2.0 Pro, $5 a minute" },
   { action: "remix_project_narration", credits: 11, unit: "a narration", worstUsd: 0.5, worstCase: "ElevenLabs v3, 5,000 characters at $0.10 per 1,000" },
   { action: "remix_project_upscale_video_standard", credits: 4, unit: "5 s of upscaled video", worstUsd: 0.144, worstCase: "ByteDance upscaler at 4K, $0.0288/s" },
   { action: "remix_project_upscale_video_premium", credits: 29, unit: "5 s of upscaled video", worstUsd: 1.3, worstCase: "Topaz at 4K, $2.60 per 10 s" },

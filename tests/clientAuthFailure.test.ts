@@ -13,3 +13,8 @@ test("network failures are not auth failures; real ones still are", () => {
   assert.match(src, /error\.name === "AuthRetryableFetchError" \|\| error\.status === 0/);
   for (const p of ["failed to fetch", "fetch failed", "network", "timeout"]) assert.ok(src.includes(`"${p}"`), p);
 });
+
+test("a signed-out visitor is not an expired session (every guest was sent to login)", async () => {
+  assert.match(src, /if \(error\.name === "AuthSessionMissingError" \|\| \/auth session missing\/i\.test\(error\.message \|\| ""\)\) return false;/);
+  assert.ok(src.indexOf("AuthSessionMissingError\" ||") < src.indexOf("error.status === 401"), "checked before the status and word patterns");
+});

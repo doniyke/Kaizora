@@ -268,7 +268,14 @@ class AgentTools {
   private async priceTool(args: Record<string, unknown>) {
     const tool = String(args.tool) as PaidTool;
     const refNo = Number(args.reference_number);
-    const ref = Number.isInteger(refNo) ? this.refs.find((r) => r.position + 1 === refNo && r.media_type === "audio") : undefined;
+    // Lip sync works on a video clip; the audio tools on an audio file.
+    const refMedia = tool === "lip_sync" ? "video" : "audio";
+    let ref = Number.isInteger(refNo) ? this.refs.find((r) => r.position + 1 === refNo && r.media_type === refMedia) : undefined;
+    // "Fix the sync of this clip" with nothing made yet: the project's one uploaded clip.
+    if (!ref && tool === "lip_sync" && !this.versionId) {
+      const clips = this.refs.filter((r) => r.media_type === "video");
+      if (clips.length === 1) ref = clips[0];
+    }
     // Narration makes a new audio file from words alone: no result or file is needed.
     const target = tool === "narration" ? {} : ref ? { reference_id: ref.id } : { version_id: this.needVersion() };
     const base = { project_id: this.projectId, ...target };
@@ -291,6 +298,10 @@ class AgentTools {
       case "voice_clean":
         call = base;
         label = "Clean up the voice";
+        break;
+      case "lip_sync":
+        call = base;
+        label = "Fix the lip sync (mouths follow the sound)";
         break;
       case "sfx":
         call = { ...base, sound: String(args.sound ?? "").slice(0, 80) };

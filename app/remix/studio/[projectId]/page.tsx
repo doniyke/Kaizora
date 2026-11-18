@@ -54,6 +54,18 @@ const HAND_OFF_DONE_KEY = "kaizora_remix_session_project";
 const handOffKey = (assets: unknown): string =>
   JSON.stringify((Array.isArray(assets) ? assets : []).map((a) => (a && typeof a === "object" ? String((a as { storagePath?: unknown }).storagePath ?? "") : "")));
 const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+/** The project last open in the studio, per creator: the navbar's Remix Studio link goes back to it. */
+const LAST_PROJECT_KEY = "kaizora_remix_last_project";
+/** How long a project counts as the one being worked on. */
+const RESUME_MS = 7 * 24 * 60 * 60 * 1000;
+function lastProject(userId: string): string | null {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(LAST_PROJECT_KEY) ?? "null") as { id?: string; userId?: string; at?: number } | null;
+    return saved?.id && saved.userId === userId && Date.now() - (saved.at ?? 0) < RESUME_MS ? saved.id : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function RemixCanvasRoute() {
   // useSearchParams needs a Suspense boundary in the App Router.
@@ -257,10 +269,16 @@ function RemixCanvasPage() {
   useEffect(() => {
     if (!userId || projectId !== "new") return;
     const assetId = search.get("asset");
-    if (assetId) createProject({ source: "library", sourceAssetId: assetId });
+    // The navbar link: the project being worked on, when there is one.
+    const resume = search.get("resume") ? lastProject(userId) : null;
+    if (resume) router.replace(`/remix/studio/${resume}?resumed=1`);
+    else if (assetId) createProject({ source: "library", sourceAssetId: assetId });
     else if (search.get("from") === "decision-layer") startFromDecisionLayer();
     else createProject({ source: "upload", reuseBlank: true });
-  }, [userId, projectId, search, createProject, startFromDecisionLayer]);
+  }, [userId, projectId, search, createProject, startFromDecisionLayer, router]);
+
+  // Opened by the navbar's Remix Studio link (the last project), not by a link to this one.
+  const resumed = search.get("resumed") === "1";
 
   // ── Load a project ───────────────────────────────────────
   const loadProject = useCallback(async () => {
@@ -331,6 +349,9 @@ function RemixCanvasPage() {
     (async () => {
       try {
         const { project: p, activeJob } = await loadProject();
+        try {
+          window.localStorage.setItem(LAST_PROJECT_KEY, JSON.stringify({ id: p.id, userId, at: Date.now() }));
+        } catch {}
         // Resume live progress for a job started before the page was (re)opened.
         if (activeJob) setJob(activeJob);
         const v = await loadVersions();
@@ -343,10 +364,18 @@ function RemixCanvasPage() {
           prefill({ input: { instruction: p.initial_instruction }, parentVersionId: null, key: Date.now() });
         }
       } catch (err) {
+        // The project the navbar went back to is gone (deleted): a fresh one instead of an error.
+        if (resumed) {
+          try {
+            window.localStorage.removeItem(LAST_PROJECT_KEY);
+          } catch {}
+          router.replace("/remix/studio/new");
+          return;
+        }
         setError(err instanceof Error ? err.message : "Could not open this project.");
       }
     })();
-  }, [userId, projectId, loadProject, loadVersions, autoStart]);
+  }, [userId, projectId, loadProject, loadVersions, autoStart, resumed, router]);
 
   // Sent once the project (and so the agent) is on the page. If the agent can't take it,
   // the words come back into the prompt box to send by hand.

@@ -11,6 +11,9 @@ import {
   SCENE_ELEMENT,
   LISTENING_ELEMENTS,
   SPEECH_LABEL,
+  SYNC_CHECK_FPS,
+  SYNC_ELEMENT,
+  buildLipSyncCheckPrompt,
   buildSpeechCheckPrompt,
   needsSceneCheck,
   buildListeningCheckPrompt,
@@ -26,7 +29,7 @@ import {
 import { getFaceMatcher } from "@/lib/remix/faceMatch";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
-import { extractVideoFrames, probeDurationSeconds, videoSoundtrack } from "@/lib/remix/videoFrames";
+import { extractVideoFrames, probeDurationSeconds, soundCheckCopy, videoSoundtrack } from "@/lib/remix/videoFrames";
 
 // Gemini 4 Argon: Google's flagship (GA 2026-10-13), the step up from 3.1 Pro; reads images, video and audio, structured JSON.
 const CHECK_MODEL = "gemini-4-argon";
@@ -90,6 +93,39 @@ async function checkSpeech(video: Buffer, blueprint: Blueprint, threshold: numbe
 }
 
 /**
+ * Watches a video with its sound for lips that don't match the words (SYNC_ELEMENT). Nobody speaking
+ * on screen, or no sound = no rating; a checker failure = "not_evaluated" (never a paid retry).
+ * Shown a few frames a second so mouths can be followed; if the model takes no frame rate, it is
+ * asked again at its default.
+ */
+async function checkLipSync(video: Buffer, threshold: number): Promise<Record<string, ElementCheck>> {
+  try {
+    const copy = await soundCheckCopy(video);
+    if (!copy) return {};
+    const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
+    const ask = (fps: boolean) =>
+      model.generateContent({
+        contents: [{ role: "user", parts: [
+          { text: "The generated video, with its sound:" },
+          { inlineData: { mimeType: "video/mp4", data: copy.toString("base64") }, ...(fps ? { videoMetadata: { fps: SYNC_CHECK_FPS } } : {}) },
+          { text: buildLipSyncCheckPrompt() },
+        ] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 800, responseMimeType: "application/json" },
+      } as never);
+    const result = await ask(true).catch((error) => {
+      console.warn("[remix/consistency] sync check at a set frame rate failed, asking at the default:", (error as Error).message);
+      return ask(false);
+    });
+    logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
+    const rated = parseVisualAnswer(result.response.text(), [SYNC_ELEMENT], "ai_listening_check", threshold);
+    return Object.fromEntries(Object.entries(rated).filter(([, r]) => r.verdict !== "not_evaluated"));
+  } catch (error) {
+    console.error("[remix/consistency] sync check failed", { message: (error as Error).message });
+    return notEvaluated([SYNC_ELEMENT], "The lip sync check was unavailable for this result.", "ai_listening_check");
+  }
+}
+
+/**
  * Checks a generated image against the references for every kept element in
  * the blueprint. Failures of the checker itself never fail the job: affected
  * elements are reported "not_evaluated" (and do not trigger paid retries).
@@ -147,6 +183,9 @@ export async function validateRemixOutput(input: {
   // The video's own speech is listened to at the same time (not a laid track or the original clip's sound).
   const ownSound = isVideo && outputVideo && (input.blueprint.output as { audio?: boolean }).audio !== false && !editRef && !refs.some((r) => r.media === "audio");
   const speechCheck = ownSound ? checkSpeech(outputVideo!, input.blueprint, threshold) : null;
+  // Lips against the sound, on every video with sound: edits and laid voice tracks too (their mouths
+  // are redrawn, their sound is not), which the listening check above leaves out.
+  const syncCheck = isVideo && outputVideo && (input.blueprint.output as { audio?: boolean }).audio !== false ? checkLipSync(outputVideo, threshold) : null;
 
   // The scene of an edit (original vs edit) is checked at the same time as the rest: faster, same result.
   const editCheck =
@@ -232,6 +271,7 @@ export async function validateRemixOutput(input: {
 
   if (editCheck) results = { ...results, ...(await editCheck) };
   if (speechCheck) results = { ...results, ...(await speechCheck) };
+  if (syncCheck) results = { ...results, ...(await syncCheck) };
   return toValidationOutcome(results);
 }
 
