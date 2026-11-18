@@ -25,7 +25,7 @@ import { SPEECH_LABEL } from "./checkRules.ts";
 import { NARRATION_VOICES } from "./narrationRules.ts";
 import { AD_FORMATS, AD_FORMAT_RECIPES, adFormatDefaults, adFormatLabel, isAdFormat } from "./adFormatRules.ts";
 import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
-import { INSTRUCTION_MAX } from "./blueprintRules.ts";
+import { BACKUP_VIDEO_MAX_SECONDS, INSTRUCTION_MAX } from "./blueprintRules.ts";
 import type { ToolCanvasOutput } from "./toolOutputRules.ts";
 
 export const STUDIO_AGENT_MODEL = "gemini-4-argon";
@@ -322,13 +322,28 @@ function withSpokenLines(texts: unknown[], lines: string, type: OutputType): unk
   return [...others, { label: SPEECH_LABEL, content: lines.slice(0, 600) }].slice(-5);
 }
 
-/** One line the creator reads on the card: what will be made. */
+/**
+ * The quality a plan is really made and priced at. A video over 15 seconds is always Premium (no
+ * Budget or Standard model makes it in one go), whatever the switch says (Charles 2026-11-17: "It's
+ * confusing when we have Budget 30s but it's actually premium").
+ */
+export function planTier(output: { type?: string; duration?: number; quality?: string }): { tier: QualityTier; raised: boolean } {
+  const asked: QualityTier = output.quality === "budget" || output.quality === "standard" ? output.quality : "premium";
+  const long = output.type === "video" && (output.duration ?? 0) > BACKUP_VIDEO_MAX_SECONDS;
+  return long ? { tier: "premium", raised: asked !== "premium" } : { tier: asked, raised: false };
+}
+
+const TIER_LABEL: Record<QualityTier, string> = { budget: "Budget", standard: "Standard", premium: "Premium" };
+
+/** One line the creator reads on the card: what will be made, and at which quality. */
 export function planSummary(input: ReturnType<typeof buildPlanInput>): string {
-  const o = input.output as { type: string; aspectRatio?: string; duration?: number };
+  const o = input.output as { type: string; aspectRatio?: string; duration?: number; quality?: string };
   const shape = [o.type.charAt(0).toUpperCase() + o.type.slice(1), o.aspectRatio, o.type === "video" ? `${o.duration} s` : null].filter(Boolean).join(" · ");
   const keep = input.keep.length ? ` · keeps ${input.keep.map((k) => k.replace(/_/g, " ")).join(", ")}` : "";
   const ad = isAdFormat(input.adFormat) ? `${adFormatLabel(input.adFormat)} ad · ` : "";
-  return `${ad}${shape}${keep}`;
+  const { tier, raised } = planTier(o);
+  const quality = o.type === "audio" ? "" : raised ? "Premium (videos over 15 s are Premium only) · " : `${TIER_LABEL[tier]} · `;
+  return `${quality}${ad}${shape}${keep}`;
 }
 
 // ── The agent's instructions ───────────────────────────────────────────────
@@ -355,6 +370,7 @@ How to act:
 - Elements have names (the reference list shows named "…"). When the creator names one ("use Maya as the character, Vavo as the product"), use that element in that role. Spoken requests come through speech typing, which mishears names: match a name to the closest element or library name ("Bravo" or "Javo" for "Vavo") and say which one you used.
 - A named element that is only in the creator's saved library: call add_from_library first, then plan with it, and say you added it. One that is in neither: say so, and offer to make it in Elements (New character, New product).
 - Paid tools (upscale, captions, stems, voice clean-up, sound separation, narration): call price_tool; it runs by itself within the limit, otherwise it waits on a card. Dubbing needs their own voice consent in the Dub tab, so point them there.
+- "Remake it with a studio voice": call plan_remix with revise_selected=true and voice=studio, keeping everything else. "Remake it with the video's own voice": the same with voice=model.
 - Fixing the sound: when the creator says the voice or audio is bad, or the check found speech_clarity, voice_consistency or sound_levels the weakest part, call plan_remix with revise_selected=true and voice=studio (a studio voice read by ElevenLabs, the mouth animated to it, clean and level). If the selected version already had the studio voice, make a fresh take with clearer spoken_lines. A voice that is only noisy is fixed more cheaply with voice clean-up (price_tool).
 - A Decision Layer plan (the project arrived with one) may give steps to other apps (an image app, an editing timeline, a sound app): do them with the studio's own tools, as one plan_remix that makes the fixed version from the creator's files.
 - Questions about results: answer directly, about THIS project (name the reference #n, the weak element, the fix), and offer to do the fix.

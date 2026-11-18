@@ -5,6 +5,7 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { serverLog } from "@/lib/debugLogs";
 import { formatFrameNotesForPrompt } from "@/lib/decisionLayerFrameNotes";
+import { splitRemixPlan, studioBriefInstructions } from "@/lib/decisionLayerRemixBrief";
 const genai = getGoogleAiClient();
 export async function POST(request: NextRequest) {
   try {
@@ -978,6 +979,8 @@ Be specific to what they asked about. No generic responses. Mention the actual p
             .map((p: any) => `${p.title}: ${p.actions?.join(", ")}`)
             .join("\n")
           : "";
+        // What was seen at each moment, so the studio brief can fix each beat where it went wrong.
+        const remixFrameNotes = formatFrameNotesForPrompt(evaluation?.frameNotes);
 
         systemPrompt = `You are KAIZORA's remix strategist. Based on the evaluation results, create a detailed remix plan that fixes every weakness found.
 
@@ -999,7 +1002,7 @@ ${coachingBlock}
 
 VISUAL DESCRIPTION:
 ${evaluation?.honestAssessment || ""}
-
+${remixFrameNotes ? `\nWHAT WAS SEEN, MOMENT BY MOMENT:\n${remixFrameNotes}\n` : ""}
 YOUR JOB: Generate a structured remix plan with specific "shots" — each shot is one actionable content piece that directly fixes a weakness.
 
 RESPOND IN THIS EXACT FORMAT (plain text, not JSON):
@@ -1042,9 +1045,11 @@ RULES:
 - Prompts must be detailed enough to paste into an AI tool
 - Scale shots to time: "${creatorContext?.timeConstraint || "unknown"}". Under-1-hour = max 2 shots. Few-hours = 3. Full-day+ = 4-5.
 - Reference the target buyer in at least one shot
-- Consistency locks should prevent style drift across all shots`;
+- Consistency locks should prevent style drift across all shots
 
-        userPrompt = `Generate the remix plan now. Every shot must reference actual weaknesses from the evaluation.`;
+${studioBriefInstructions()}`;
+
+        userPrompt = `Generate the remix plan now, then the studio brief. Every shot must reference actual weaknesses from the evaluation.`;
         showButtons = false;
       } else if (buttonClicked === "improve") {
         // Coaching mode. Creators told us the old 3-sentence answer was too
@@ -1243,7 +1248,10 @@ Answer their question, then ask if they're satisfied and ready to continue with 
       phase === "companion" && buttonClicked === "improve";
     const wantsLongOutput = isRemixPlan || isDetailedCoaching;
     const streamingModelName = AI_MODELS.lite;
-    const chatModelName = AI_MODELS.lite;
+    // The remix plan carries the studio's remake brief: the stronger model writes it (Charles
+    // 2026-11-17: "The more detailed the better").
+    const chatModelName = isRemixPlan ? AI_MODELS.flash : AI_MODELS.lite;
+    const outputTokens = isRemixPlan ? 12000 : isDetailedCoaching ? 3000 : 1800;
     const requestOptions = {};
     const baseModelConfig = {
       systemInstruction: systemPrompt,
@@ -1260,7 +1268,7 @@ Answer their question, then ask if they're satisfied and ready to continue with 
       model: chatModelName,
       systemInstruction: systemPrompt,
       generationConfig: {
-        maxOutputTokens: wantsLongOutput ? 3000 : 1800,
+        maxOutputTokens: outputTokens,
         temperature: 0.4,
       },
     });
@@ -1353,9 +1361,12 @@ Answer their question, then ask if they're satisfied and ready to continue with 
     if (cleanedMessage.startsWith('"') && cleanedMessage.endsWith('"')) {
       cleanedMessage = cleanedMessage.slice(1, -1);
     }
+    // The creator reads the plan; the studio brief under it goes to the Remix Studio with the files.
+    const split = isRemixPlan ? splitRemixPlan(cleanedMessage) : null;
     return NextResponse.json({
       success: true,
-      message: cleanedMessage,
+      message: split ? split.plan : cleanedMessage,
+      ...(split ? { remakeBrief: split.brief } : {}),
       showButtons,
       buttons,
     });

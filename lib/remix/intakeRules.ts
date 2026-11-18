@@ -36,6 +36,7 @@ export const intakeSchema = z
         uploadedAssets: z.unknown(),
         firstPrompt: z.unknown().optional(),
         remixPlan: z.unknown().optional(),
+        remakeBrief: z.unknown().optional(),
         suggestedPrice: z.unknown().optional(),
         evaluation: z.unknown().optional(),
       })
@@ -72,7 +73,7 @@ export const intakeProjectSource = (input: IntakeInput): "library" | "decision_l
 export function intakeMessage(input: IntakeInput): string {
   if (input.instruction) return input.instruction;
   const text = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_MESSAGE_CHARS) : null);
-  return handOffRequest(text(input.decisionLayer?.remixPlan), text(input.decisionLayer?.firstPrompt));
+  return handOffRequest(text(input.decisionLayer?.remixPlan), text(input.decisionLayer?.firstPrompt), text(input.decisionLayer?.remakeBrief));
 }
 
 export const intakeSpendLimit = (input: IntakeInput): number => input.autoSpendLimit ?? AUTO_SPEND_DEFAULT;

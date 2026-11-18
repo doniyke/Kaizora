@@ -1438,6 +1438,8 @@ function DecisionLayerFlowContent() {
             "kaizora_remix_session",
             JSON.stringify({
               remixPlan: data.message,
+              // The detailed remake brief for the studio (written under the plan; null when missing).
+              remakeBrief: typeof data.remakeBrief === "string" ? data.remakeBrief : null,
               firstPrompt,
               uploadedAssets: validAssets,
               evaluation,

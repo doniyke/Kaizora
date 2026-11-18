@@ -10,6 +10,7 @@ import { QUALITY_TIERS } from "./modelCatalog.ts";
 import { AI_MODELS } from "../ai/modelTiers.ts";
 import { elementName } from "./libraryMatchRules.ts";
 import { INSTRUCTION_MAX } from "./blueprintRules.ts";
+import { isFullBrief } from "./promptEnhanceRules.ts";
 
 export const AGENT_CHAT_ACTION_KEY = "remix_project_agent_chat";
 /** The model the classic studio's assistant already uses. */
@@ -108,6 +109,10 @@ export type ContextVersion = {
   attached: "image" | "frames" | "none";
 };
 
+/** The voice fixes offered under a video result (the agent plans them with voice=studio / voice=model). */
+export const REMAKE_WITH_STUDIO_VOICE = "Remake it with a studio voice";
+export const REMAKE_WITH_OWN_VOICE = "Remake it with the video's own voice";
+
 /** Sent to the agent by the studio when a Decision Layer hand-off arrives without a plan or prompt. */
 export const HAND_OFF_AUTO_FIX = "Fix this following the Decision Layer plan.";
 
@@ -118,7 +123,13 @@ export const HAND_OFF_AUTO_FIX = "Fix this following the Decision Layer plan.";
  * prompt/plan already loaded. The agent should be able to auto fix as well."). Before, only the
  * plan's first quoted prompt was sent (often one picture's prompt for another app).
  */
-export function handOffRequest(plan: string | null | undefined, firstPrompt: string | null | undefined): string {
+export function handOffRequest(plan: string | null | undefined, firstPrompt: string | null | undefined, brief?: string | null): string {
+  // The Decision Layer's studio brief, when it wrote one: a full brief is planned word for word
+  // (Charles 2026-11-17: "a more detailed remix remake prompt ... The more detailed the better").
+  const studioBrief = (brief ?? "").trim();
+  if (studioBrief && isFullBrief(studioBrief)) {
+    return studioBrief.length <= INSTRUCTION_MAX ? studioBrief : studioBrief.slice(0, INSTRUCTION_MAX).replace(/\n[^\n]*$/, "").trim();
+  }
   const steps = (plan ?? "").trim();
   if (!steps) {
     const prompt = (firstPrompt ?? "").trim();

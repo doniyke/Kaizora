@@ -106,7 +106,7 @@ test("Charles 2026-11-17: the model's own voice by default; the studio voice is 
   assert.match(read("../lib/remix/falVideoGenerator.ts"), /shouldUseStudioVoice\(\{ audio: output\.audio, sound: output\.sound, voice: output\.voice,/);
   // The switch under the prompt.
   const prompt = read("../app/remix/studio/[projectId]/AgentPrompt.tsx");
-  assert.match(prompt, /label="Voice"[\s\S]{0,400}value: "studio" as const, label: "Studio"/);
+  assert.match(prompt, /label="Voice"[\s\S]{0,400}value: "studio" as const, label: "Studio voice"/);
 });
 
 test("Charles 2026-11-17: \"Use Kling as the default for standard\": a talking video on Standard is made by Kling", async () => {

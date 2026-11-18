@@ -6,7 +6,10 @@ import { ArrowUp, Eye, EyeOff, Loader2, Plus, Music, Film, Volume2, Mic, MicOff,
 import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
-import { MAX_MESSAGE_CHARS } from "@/lib/remix/agentChatRules";
+import { INSTRUCTION_MAX } from "@/lib/remix/blueprintRules";
+
+/** The prompt boxes hold what a plan keeps whole: 6,000 characters (Charles 2026-11-17: "Adjust prompt boxes to 6,000"). */
+const PROMPT_MAX = INSTRUCTION_MAX;
 import { AGENT_ASK_EVENT, AGENT_RESTORE_EVENT } from "./AgentChat";
 import { OPEN_LIBRARY_EVENT, NEW_CHARACTER_EVENT } from "./ReferenceStack";
 import { OPEN_SHEET_EVENT, sheetTitle } from "./CharacterSheet";
@@ -595,7 +598,7 @@ export default function AgentPrompt({
                 ask();
               }
             }}
-            maxLength={MAX_MESSAGE_CHARS}
+            maxLength={PROMPT_MAX}
             rows={1}
             placeholder={dictation.listening ? "Listening… speak to the agent" : idea ? `${idea}  ⇥` : "Tell the agent what you want, or tap the mic and say it…"}
             aria-label="Tell the Kaizora Agent what to make"
@@ -631,7 +634,7 @@ export default function AgentPrompt({
               projectId={projectId}
               hidden={!open}
               onPick={(prompt) => {
-                setText(prompt.slice(0, MAX_MESSAGE_CHARS));
+                setText(prompt.slice(0, PROMPT_MAX));
                 setBeforeEnhance(null);
                 setActive(true);
               }}
@@ -705,8 +708,13 @@ export default function AgentPrompt({
               icon={<Clock className="w-3.5 h-3.5" />}
               value={prefs.duration ?? null}
               up={hasResult}
-              options={[{ value: null, label: "Auto", hint: "agent picks" }, ...LENGTHS.map((l) => ({ value: l, label: `${l} s`, hint: l > 15 ? "Premium" : undefined }))]}
-              onChange={(v) => onPrefs({ ...prefs, duration: v ?? undefined })}
+              options={[{ value: null, label: "Auto", hint: "agent picks" }, ...LENGTHS.map((l) => ({ value: l, label: `${l} s`, hint: l > 15 ? "Premium only" : undefined }))]}
+              onChange={(v) => {
+                onPrefs({ ...prefs, duration: v ?? undefined });
+                // Over 15 s is made and priced as Premium: the switch says so (Charles 2026-11-17:
+                // "It's confusing when we have Budget 30s but it's actually premium").
+                if (v != null && v > 15 && quality !== "premium") onQuality("premium");
+              }}
             />
           )}
           {/* Only when a clip is being remixed: keep its sound or make new (Charles 2026-11-11). */}
@@ -724,8 +732,8 @@ export default function AgentPrompt({
               onChange={(v) => onPrefs({ ...prefs, sound: v ?? undefined })}
             />
           )}
-          {/* Who speaks (Charles 2026-11-17: "the user should have a way to fix the audio"): the video
-              model's own voice, or a studio voice read by ElevenLabs that the mouth follows. */}
+          {/* Who speaks (Charles 2026-11-17: "the user should have a way to fix the audio"): the video's
+              own voice, or a studio voice read first that the mouth follows. No model names on screen. */}
           {showLength && (
             <ChipMenu
               label="Voice"
@@ -733,14 +741,22 @@ export default function AgentPrompt({
               value={prefs.voice ?? null}
               up={hasResult}
               options={[
-                { value: null, label: "Auto", hint: "the model's voice; studio to fix a weak one" },
-                { value: "model" as const, label: "Model", hint: "the video model speaks" },
-                { value: "studio" as const, label: "Studio", hint: "ElevenLabs voice, clean and level (Seedance)" },
+                { value: null, label: "Auto", hint: "the video's own voice" },
+                { value: "model" as const, label: "Video's own", hint: "the video speaks with its own voice" },
+                { value: "studio" as const, label: "Studio voice", hint: "a natural studio read, clean and level, the lips follow it" },
               ]}
               onChange={(v) => onPrefs({ ...prefs, voice: v ?? undefined })}
             />
           )}
-          <QualitySwitch value={quality} onChange={onQuality} prices={prices} />
+          <QualitySwitch
+            value={quality}
+            onChange={(q) => {
+              // Budget or Standard with a length only Premium makes: the length goes back to Auto.
+              if (q !== "premium" && showLength && (prefs.duration ?? 0) > 15) onPrefs({ ...prefs, duration: undefined });
+              onQuality(q);
+            }}
+            prices={prices}
+          />
         </div>}
       </div>
 
@@ -823,7 +839,7 @@ export default function AgentPrompt({
             </button>
             <input
               value={text}
-              onChange={(e) => setText(e.target.value.slice(0, MAX_MESSAGE_CHARS))}
+              onChange={(e) => setText(e.target.value.slice(0, PROMPT_MAX))}
               tabIndex={boxGone ? 0 : -1}
               placeholder="Tell the agent what you want…"
               aria-label="Tell the Kaizora Agent what to make"
@@ -847,14 +863,14 @@ export default function AgentPrompt({
           <div role="dialog" aria-modal="true" aria-labelledby="bigprompt-title" onClick={(e) => e.stopPropagation()} className="kz-rise flex w-full max-w-4xl flex-col gap-3 rounded-xl bg-[#161618] border border-white/10 p-5">
             <h3 id="bigprompt-title" className="text-[14px] font-medium text-white">Your prompt</h3>
             <p className="text-[12px] leading-relaxed text-gray-400">
-              Write as much as you need, up to {MAX_MESSAGE_CHARS.toLocaleString("en-US")} characters. The agent reads all of it and keeps every
+              Write as much as you need, up to {PROMPT_MAX.toLocaleString("en-US")} characters. The agent reads all of it and keeps every
               detail: who is in it, their look and clothes, the product, each shot.
             </p>
             <textarea
               autoFocus
               value={text}
               onChange={(e) => {
-                setText(e.target.value.slice(0, MAX_MESSAGE_CHARS));
+                setText(e.target.value.slice(0, PROMPT_MAX));
                 setActive(true);
               }}
               data-lenis-prevent
@@ -862,7 +878,7 @@ export default function AgentPrompt({
               className="h-[60vh] w-full resize-none rounded-lg border border-white/10 bg-black/40 p-3 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none focus:border-white/25"
               placeholder="Tell the agent what you want: the people, what they wear, the product, the shots, the lines…"
             />
-            <LengthNote length={text.length} max={MAX_MESSAGE_CHARS} />
+            <LengthNote length={text.length} max={PROMPT_MAX} />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setBigEditor(false)} className="h-9 px-4 rounded-lg border border-white/10 text-[13px] text-gray-200 hover:text-white hover:border-white/20">
                 Done

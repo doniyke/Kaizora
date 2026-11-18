@@ -35,7 +35,8 @@ test("the agent's box opens big for a long prompt", () => {
   const box = read("app/remix/studio/[projectId]/AgentPrompt.tsx");
   assert.match(box, /aria-label="Write in a bigger box"/);
   assert.match(box, /className="h-\[60vh\] w-full resize-none/);
-  assert.match(box, /<LengthNote length=\{text\.length\} max=\{MAX_MESSAGE_CHARS\} \/>/);
+  assert.match(box, /<LengthNote length=\{text\.length\} max=\{PROMPT_MAX\} \/>/);
+  assert.match(box, /const PROMPT_MAX = INSTRUCTION_MAX;/, "6,000, what a plan keeps (Charles 2026-11-17)");
 });
 
 test("campaigns name the picked elements, with the look and clothes to keep in every shot", () => {

@@ -7,8 +7,8 @@
 
 import type { CampaignBrief } from "./brief.ts";
 import { expandPlan, type DeliverableFormat, type DeliverableModality, type PlannedDeliverable } from "./catalog.ts";
-import { AUTO_SPEND_CHOICES, AUTO_SPEND_DEFAULT, MAX_MESSAGE_CHARS } from "../remix/agentChatRules.ts";
-import { IMAGE_ASPECT_RATIOS, LONG_VIDEO_DURATIONS, VIDEO_ASPECT_RATIOS, VIDEO_DURATIONS } from "../remix/blueprintRules.ts";
+import { AUTO_SPEND_CHOICES, AUTO_SPEND_DEFAULT } from "../remix/agentChatRules.ts";
+import { IMAGE_ASPECT_RATIOS, INSTRUCTION_MAX, LONG_VIDEO_DURATIONS, VIDEO_ASPECT_RATIOS, VIDEO_DURATIONS } from "../remix/blueprintRules.ts";
 import { INTAKE_MAX_ASSETS } from "../remix/intakeRules.ts";
 
 /** Who makes a campaign's work: a hired creator, or the Remix Studio agent for the brand. */
@@ -21,7 +21,8 @@ export function productionOf(campaign: { production?: string | null }): Producti
 export const REMIX_MAX_ASSETS = INTAKE_MAX_ASSETS;
 export const REMIX_SPEND_CHOICES: readonly number[] = AUTO_SPEND_CHOICES;
 export const REMIX_SPEND_DEFAULT = AUTO_SPEND_DEFAULT;
-export const REMIX_INSTRUCTION_MAX = MAX_MESSAGE_CHARS;
+/** What the studio keeps whole in a plan, and the campaign's request box (Charles 2026-11-17: "Adjust prompt boxes to 6,000"). */
+export const REMIX_INSTRUCTION_MAX = INSTRUCTION_MAX;
 
 /** Clip lengths the studio always offers; longer ones exist only once the superadmin prices them. */
 const CLIP_SECONDS = VIDEO_DURATIONS.filter((seconds) => !(LONG_VIDEO_DURATIONS as readonly number[]).includes(seconds));
