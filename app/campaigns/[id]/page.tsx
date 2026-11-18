@@ -45,6 +45,8 @@ import {
   useLiveData,
 } from "../ui";
 import { REVIEW_ASPECTS, REVIEW_COMMENT_MAX } from "@/lib/campaigns/reputation";
+import { CREATOR_POOLS, type CreatorPool } from "@/lib/campaigns/matching";
+import { TrustPills } from "../CreatorPicks";
 import { RemixAgentPanel, remixWorking, type RemixWork } from "../RemixAgent";
 import { CancellationPanel, type CancellationState } from "../CancellationPanel";
 
@@ -95,6 +97,8 @@ interface Quote {
   transcript: TranscriptLine[];
   expires_at: string | null;
   creator: CreatorCardData | null;
+  /** Why the brand's own choice put them on the shortlist. */
+  trust?: { invited: boolean; on_team: boolean; worked_with: boolean };
 }
 
 interface Post {
@@ -142,9 +146,13 @@ interface CampaignView {
     budget_cents: number;
     posting: { start_date: string | null; time: string; timezone: string; spacing_hours: number };
     created_at: string;
+    /** Who the matching agent shortlists from. */
+    creator_pool?: CreatorPool;
   };
   brand: { name: string } | null;
   quotes: Quote[];
+  /** Invited before the brief was approved: shortlisted first when matching starts. */
+  invited?: Array<{ id: string; name: string }>;
   creator: CreatorCardData | null;
   deliverables: Deliverable[];
   payment: {
@@ -184,6 +192,8 @@ interface CampaignView {
 }
 
 const AGENTS_WORKING = new Set(["drafting_brief", "matching", "delivering"]);
+/** Before a creator is picked: who the shortlist comes from can still change. */
+const POOL_EDITABLE = new Set(["drafting_brief", "brief_review", "matching", "choosing"]);
 const OPEN_FOR_CHOICE = new Set(["choosing", "awaiting_creator", "awaiting_payment"]);
 
 function isWorking(view: CampaignView | null): boolean {
@@ -352,6 +362,32 @@ export default function CampaignPage() {
                   <span className="block text-xs text-gray-500">Agents handle every step between your approvals.</span>
                 </span>
               </label>
+            )}
+            {!agentMade && POOL_EDITABLE.has(campaign.status) && (
+              <label className="mt-4 block text-sm">
+                <span className="text-white">Shortlist from</span>
+                <select
+                  className={`${inputClass} mt-1`}
+                  value={campaign.creator_pool ?? "everyone"}
+                  disabled={busy === "pool"}
+                  onChange={(e) => run("pool", () => postJson(`/api/campaigns/${id}`, { creator_pool: e.target.value }, "PATCH"), "Saved. The next shortlist follows it.")}
+                >
+                  {(Object.keys(CREATOR_POOLS) as CreatorPool[]).map((key) => (
+                    <option key={key} value={key}>{CREATOR_POOLS[key].label}</option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs text-gray-500">{CREATOR_POOLS[campaign.creator_pool ?? "everyone"].hint}</span>
+              </label>
+            )}
+            {(view.invited ?? []).length > 0 && (
+              <p className="mt-3 text-xs text-gray-400">
+                Invited: <span className="text-gray-200">{view.invited!.map((person) => person.name).join(", ")}</span>. Shortlisted first when you approve the brief.
+              </p>
+            )}
+            {!agentMade && POOL_EDITABLE.has(campaign.status) && (
+              <Link href="/campaigns/creators" className="mt-2 inline-block text-xs text-gray-400 underline-offset-2 hover:text-white hover:underline">
+                Invite a creator by name →
+              </Link>
             )}
             {view.cancellation && (view.cancellation.open || view.cancellation.preview?.needsAnswer || (campaign.status === "cancelled" && view.cancellation.done)) ? (
               <div className="mt-4">
@@ -646,7 +682,11 @@ function CreatorsSection({
             ? campaign.status_detail === "no_candidates"
               ? "No creators fit this campaign yet. The matching agent looks again every day — a bigger budget or wider niches find more."
               : "The matching agent hit a problem. Try again."
-            : "The matching agent is scoring creators, and the agents are agreeing a price with the best three."
+            : campaign.creator_pool === "team_only"
+              ? "The matching agent is scoring your creators, and the agents are agreeing a price with the best three."
+              : campaign.creator_pool === "team_first"
+                ? "The matching agent is looking at your creators first, and the agents are agreeing a price with the best three."
+                : "The matching agent is scoring creators, and the agents are agreeing a price with the best three. Creators you invited, keep on your team or approved before come first."
         }
         actions={
           stuck ? (
@@ -677,9 +717,14 @@ function CreatorsSection({
       description="Each price was agreed by the creator's agent within their own rates. That price is all you pay; the creator is paid for each piece when you approve it."
       actions={
         campaign.status === "choosing" ? (
-          <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" }), "Looking for more creators.")}>
-            Find more creators
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/campaigns/creators" className={secondaryButtonClass}>
+              Invite a creator
+            </Link>
+            <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" }), "Looking for more creators.")}>
+              Find more creators
+            </button>
+          </div>
         ) : undefined
       }
     >
@@ -705,6 +750,7 @@ function CreatorsSection({
                         </span>
                       )}
                     </div>
+                    {quote.trust && <TrustPills invited={quote.trust.invited} onTeam={quote.trust.on_team} workedWith={quote.trust.worked_with} />}
                     <ul className="space-y-1 text-xs text-gray-300">
                       {quote.match_reasons.map((reason, index) => (
                         <li key={index}>· {reason}</li>

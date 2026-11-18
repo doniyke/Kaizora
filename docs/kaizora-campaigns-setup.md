@@ -23,6 +23,7 @@ agents do the rest.
 | Posting agent: posts on schedule through connected accounts, or reminds the brand to post | Agent | `/campaigns/<id>`, `/campaigns/social` |
 | Brand rates the creator (verified hire, once per campaign); the creator can reply | Brand, creator | `/campaigns/<id>`, `/creator/jobs/<id>` |
 | Creator profile: track record, level, reviews, brands worked with | Anyone signed in | `/campaigns/creators/<id>` |
+| Find creators: search the creator network, keep "My creators", invite a creator to a campaign | Brand | `/campaigns/creators` |
 | Creator campaign profile and the card brands see | Creator | `/creator/briefs/profile` |
 
 Creators keep their account. The creator dashboard gains **Briefs** and
@@ -102,6 +103,47 @@ brand's campaign page once delivered; the review and reply box on the
 creator's job page; "Your record" on the creator's campaign profile. The
 creator's record on `creator_campaign_profiles` is rebuilt from the campaigns
 and reviews by `refresh_creator_reputation()` on every delivery and review.
+
+## Choosing your own creators
+
+Charles asked on 2026-11-17 and approved on 2026-11-18. The rules are in
+`lib/campaigns/directoryRules.ts` and `lib/campaigns/matching.ts`.
+
+- **Find creators** (`/campaigns/creators`) lists every creator open to briefs.
+  - Filters: name or headline, niche, platform, what they make, budget per
+    piece, level (and up), brand rating, and turnaround. Sorts: best for you,
+    highest rated, most campaigns, fastest.
+  - The budget filter checks whether the creator's full price for one piece
+    fits, with the usual rights. The page never shows a rate, and never uses
+    the lowest price the creator's agent may agree.
+- **My creators** is the account's own team, at most 200, each with a private
+  note. Add or remove creators from the directory or their profile. It's one
+  team per account, so an agency shares it across its clients.
+- **Worked with you.** A creator gets this when their campaign for this account
+  was delivered (every piece approved), and the brand's latest review of them
+  is 4+ stars with "would hire again", or there's no review. A later bad review
+  takes it away.
+- **Inviting a creator** works from the directory, their profile, or "Start a
+  new campaign with…".
+  - Before the brief is approved, the invite waits; it shows under Details on
+    the campaign page. When matching starts, the creator goes on the shortlist
+    first, even over the budget: the brand sees their lowest price and can meet
+    it.
+  - After the brief is approved (and before anyone is picked), the agents
+    agree a price at once and the creator joins the shortlist, to hire or pick
+    as usual. The creator hears when they're picked, as with any shortlist.
+  - A creator who can't be priced (they don't make that format, or stopped
+    taking briefs) is reported in the campaign's activity.
+- **Shortlist from** is set on the new-campaign form and in the campaign's
+  Details until someone is picked:
+  - *Every creator* (default): the best fit, with your creators and creators
+    you worked with first.
+  - *My creators first*: only your team while any of them fits; once none is
+    left, every creator.
+  - *Only my creators*: nobody else is shortlisted.
+- Invited creators always come before the rest, whatever the setting.
+  Shortlist cards say why a creator is there ("You invited them", "One of your
+  creators", "You approved their work on…").
 
 ## Agent guidelines and memory
 
@@ -205,7 +247,15 @@ restarts a stalled release, and follows work the Remix Studio agent is making.
    then, only if it should go for good, run
    `supabase/rollbacks/20261118_campaign_remix_runs_rollback.sql`. It refuses
    while an agent-made campaign is still open.
-8. **Social posting (optional). Set the keys below. A platform without keys
+8. **Your own creators.** Run `supabase/migrations/20261125_campaign_creator_network.sql`
+   (idempotent) after the campaigns migration. It adds `campaign_team_members`,
+   `campaigns.creator_pool` and `campaigns.invited_creator_ids`. Until it's run,
+   matching works as before. Find creators still lists creators, and an
+   invite after the brief is approved still works. Saving a team member, an
+   invite before the brief is approved, or a "Shortlist from" other than
+   Every creator fails. Rollback:
+   `supabase/rollbacks/20261125_campaign_creator_network_rollback.sql`.
+9. **Social posting (optional). Set the keys below. A platform without keys
    shows "Not switched on yet" and its posts become reminders.
 
 ### Instagram (Instagram API with Instagram Login)
@@ -340,11 +390,32 @@ set up in test mode).
     - A campaign with a voiceover in its plan → the offer says audio is why it
       can't, and the button isn't there.
 
+19. Your own creators (after `20261125_campaign_creator_network.sql`), with
+    two creators open to briefs:
+    - Brand → Find creators: filter by Skincare + Instagram + budget $250 → only
+      creators whose full price for one Reel fits; no rates on the cards.
+    - "Add to my creators" on one → My creators (1) lists them; remove and add
+      again works.
+    - "Invite to a campaign" → a campaign still in brief review → "Invited…".
+      It shows under Details. Approve the brief → they're first on the
+      shortlist, marked "You invited them", even if over the budget.
+    - On a campaign that's picking (Pick a creator), invite another creator →
+      they're on the shortlist at once, with a price.
+    - New campaign with "Only my creators" → only team members are shortlisted;
+      with none who fit → the "None of your creators fits" message.
+    - "My creators first" with one team member → only them; "Find more
+      creators" → every creator, with the "looked at every creator" note.
+    - After a delivered campaign with a 5-star "would hire again" review, that
+      creator is first on the next campaign's shortlist ("You approved their
+      work on…"). A 3-star review on a later campaign takes that away.
+
 ## Known limits
 
 - One creator per campaign. Several creators means several campaigns.
-- Creators are only matched if they've opened their campaign profile to briefs;
-  there's no invite-by-email yet.
+- Creators are only matched or invited if they've opened their campaign profile
+  to briefs. Brands can invite creators by name from Find creators, but not by
+  email someone who isn't on KAIZORA yet.
+- "My creators" is one team per account: an agency's clients share it.
 - No dispute flow: after something is delivered, cancelling or refunding goes
   through KAIZORA support (Stripe dashboard refund + the campaign row).
 - Deliveries upload in one request (no resume); very large files on slow

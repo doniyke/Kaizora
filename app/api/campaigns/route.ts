@@ -4,6 +4,7 @@ import { CAMPAIGN_STATUS } from "@/lib/campaigns/catalog";
 import { listOwnedCampaigns } from "@/lib/campaigns/data";
 import { errorResponse, readBody, requireUser } from "@/lib/campaigns/http";
 import { createCampaign } from "@/lib/campaigns/manage";
+import { productionOf } from "@/lib/campaigns/remixRules";
 
 /** GET /api/campaigns — the signed-in brand's campaigns. */
 export async function GET(req: Request) {
@@ -36,6 +37,7 @@ export async function GET(req: Request) {
         status_label: CAMPAIGN_STATUS[campaign.status].label,
         stage: CAMPAIGN_STATUS[campaign.status].stage,
         autopilot: campaign.autopilot,
+        production: productionOf(campaign),
         budget_cents: campaign.budget_cents,
         due_date: campaign.due_date,
         platforms: campaign.platforms,

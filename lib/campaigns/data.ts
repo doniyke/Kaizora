@@ -39,6 +39,10 @@ export interface CampaignRow {
   autopilot: boolean;
   /** 'agent': no creator; the Remix Studio agent makes it for the brand. Missing before 20261118 is run. */
   production?: "creator" | "agent";
+  /** Who the matching agent shortlists from (matching.ts CreatorPool). Missing before 20261125 is run. */
+  creator_pool?: string;
+  /** Invited before the brief was approved; the matching agent shortlists them first, then clears it. */
+  invited_creator_ids?: string[];
   posting: PostingPlan;
   status: CampaignStatus;
   status_detail: string | null;
