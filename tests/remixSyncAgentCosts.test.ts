@@ -97,3 +97,9 @@ test("leaving the studio and coming back keeps the project and the conversation"
   assert.match(chatUi, /messages: messages\.slice\(-MAX_SAVED_MESSAGES\)/);
   assert.match(chatUi, /const unanswered = msgs\[msgs\.length - 1\]\?\.role === "user";/, "an answer lost by leaving is said, not silent");
 });
+
+test("the admin side panel scrolls by itself, so every link below Activity can be reached", () => {
+  const layout = read("../app/superadmin/layout.tsx");
+  assert.match(layout, /<aside\s+data-lenis-prevent\s+className="fixed left-0 top-14 h-\[calc\(100vh-3\.5rem\)\][^"]*overflow-y-auto overscroll-contain"/);
+  for (const href of ["/superadmin/activity", "/superadmin/moderation", "/superadmin/dmca", "/superadmin/community"]) assert.ok(layout.includes(`href="${href}"`), href);
+});

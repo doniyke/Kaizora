@@ -53,8 +53,13 @@ export default function SuperAdminLayout({
 
   return (
     <div className="bg-black text-white">
-      {/* Sidebar */}
-      <aside className="fixed left-0 top-14 h-[calc(100vh-3.5rem)] w-64 border-r border-white/10 px-4 py-6 bg-black overflow-y-auto">
+      {/* Sidebar. Scrolls on its own: the site's smooth scrolling (Lenis, SmoothScroll.tsx) takes the
+          mouse wheel unless told not to, and scrollbars are hidden site-wide, so on a laptop screen the
+          links below Activity (Moderation, DMCA, Community) could not be reached (Charles 2026-11-18). */}
+      <aside
+        data-lenis-prevent
+        className="fixed left-0 top-14 h-[calc(100vh-3.5rem)] w-64 border-r border-white/10 px-4 py-6 bg-black overflow-y-auto overscroll-contain"
+      >
         <h2 className="text-sm uppercase tracking-wider text-gray-500 mb-6">
           Admin Dashboard
         </h2>
