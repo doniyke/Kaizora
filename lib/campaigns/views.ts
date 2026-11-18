@@ -28,6 +28,7 @@ import {
   type PaymentRow,
   type SubmissionRow,
 } from "@/lib/campaigns/data";
+import { normalizePool, type MatchFacts } from "@/lib/campaigns/matching";
 import { creatorReceives } from "@/lib/campaigns/pricing";
 import { remixAvailable, remixWorkView, type RemixWorkView } from "@/lib/campaigns/remix";
 import { cancellationView } from "@/lib/campaigns/cancellations";
@@ -235,6 +236,7 @@ function campaignSummary(campaign: CampaignRow) {
     rights_summary: rightsSummary(campaign.rights),
     autopilot: campaign.autopilot,
     production: productionOf(campaign),
+    creator_pool: normalizePool(campaign.creator_pool),
     brief: campaign.brief,
     deliverable_plan: campaign.deliverable_plan,
     created_at: campaign.created_at,
@@ -258,7 +260,8 @@ export async function brandCampaignView(campaign: CampaignRow) {
     loadCampaignReview(campaign.id),
     cancellationView(campaign, "brand"),
   ]);
-  const cards = await creatorCards([...quotes.map((quote) => quote.creator_id), campaign.creator_id ?? ""]);
+  const invitedIds = campaign.invited_creator_ids ?? [];
+  const cards = await creatorCards([...quotes.map((quote) => quote.creator_id), campaign.creator_id ?? "", ...invitedIds]);
   const payment = ((payments.data ?? []) as PaymentRow[])[0] ?? null;
   // Paid per piece as each is approved (Charles 2026-11-16): what has gone to the creator so far.
   const paidSoFar = payment ? await piecesPaidCents(payment.id) : 0;
@@ -301,8 +304,16 @@ export async function brandCampaignView(campaign: CampaignRow) {
         transcript: quote.transcript ?? [],
         expires_at: quote.expires_at,
         creator: cards.get(quote.creator_id) ?? null,
+        // Why the brand's own choice put them here (quotes before 20261125 have none of these).
+        trust: {
+          invited: (quote.match_facts as Partial<MatchFacts>)?.invited === true,
+          on_team: (quote.match_facts as Partial<MatchFacts>)?.on_team === true,
+          worked_with: Boolean((quote.match_facts as Partial<MatchFacts>)?.worked_with),
+        },
       };
     }),
+    // Invited before the brief was approved: shortlisted first when matching starts.
+    invited: invitedIds.map((creatorId) => ({ id: creatorId, name: cards.get(creatorId)?.display_name ?? "KAIZORA creator" })),
     creator: campaign.creator_id ? cards.get(campaign.creator_id) ?? null : null,
     deliverables,
     cancellation,

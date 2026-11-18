@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import {
   DEFAULT_RIGHTS,
@@ -22,6 +22,7 @@ import {
   type Territory,
   type Usage,
 } from "@/lib/campaigns/catalog";
+import { CREATOR_POOLS, type CreatorPool } from "@/lib/campaigns/matching";
 import { rightsMultiplier } from "@/lib/campaigns/pricing";
 import { inputClass, Notice, Panel, primaryButtonClass, secondaryButtonClass } from "../ui";
 
@@ -45,8 +46,23 @@ function browserTimeZone(): string {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function NewCampaignPage() {
+  return (
+    <Suspense>
+      <NewCampaignForm />
+    </Suspense>
+  );
+}
+
+function NewCampaignForm() {
   const router = useRouter();
+  // "Start a new campaign with …" from the creator directory or a profile.
+  const inviteParam = useSearchParams().get("invite");
+  const [invite, setInvite] = useState<{ id: string; name: string } | null>(null);
+  const [pool, setPool] = useState<CreatorPool>("everyone");
+  const [teamCount, setTeamCount] = useState<number | null>(null);
   const [brands, setBrands] = useState<BrandOption[]>([]);
   const [isAgency, setIsAgency] = useState(false);
   const [brandId, setBrandId] = useState<string>("new");
@@ -76,7 +92,23 @@ export default function NewCampaignPage() {
         if (data.brands.length > 0) setBrandId(data.brands[0].id);
       })
       .catch(() => undefined);
+    agencyFetch<{ count: number }>("/api/campaigns/team")
+      .then((data) => setTeamCount(data.count))
+      .catch(() => setTeamCount(0));
   }, []);
+
+  useEffect(() => {
+    if (!inviteParam || !UUID.test(inviteParam)) return;
+    let cancelled = false;
+    agencyFetch<{ card: { id: string; display_name: string } }>(`/api/campaigns/creators/${inviteParam}`)
+      .then((data) => {
+        if (!cancelled) setInvite({ id: data.card.id, name: data.card.display_name });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteParam]);
 
   const plan = useMemo(
     () => Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([format, quantity]) => ({ format, quantity })),
@@ -122,6 +154,8 @@ export default function NewCampaignPage() {
         rights,
         autopilot,
         posting: { ...posting, start_date: posting.start_date || null },
+        creator_pool: pool,
+        ...(invite ? { invite_creator_ids: [invite.id] } : {}),
       });
       router.push(`/campaigns/${created.id}`);
     } catch (err) {
@@ -349,6 +383,53 @@ export default function NewCampaignPage() {
             </p>
           </div>
         </div>
+      </Panel>
+
+      <Panel
+        title="Creators"
+        description="Who the matching agent shortlists once you approve the brief. You can also invite creators from Find creators at any time before you hire."
+      >
+        {invite && (
+          <div className="mb-4">
+            <Notice tone="success">
+              Inviting {invite.name}: their agent prices this campaign when you approve the brief, and they go on the shortlist first.{" "}
+              <button type="button" className="underline hover:text-white" onClick={() => setInvite(null)}>
+                Don&apos;t invite
+              </button>
+            </Notice>
+          </div>
+        )}
+        <div className="grid gap-2 md:grid-cols-3">
+          {(Object.keys(CREATOR_POOLS) as CreatorPool[]).map((key) => (
+            <label
+              key={key}
+              className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${pool === key ? "border-red-400/50 bg-red-500/5" : "border-white/10"}`}
+            >
+              <input type="radio" name="creator_pool" className="mt-1 accent-red-500" checked={pool === key} onChange={() => setPool(key)} />
+              <span>
+                <span className="text-white">{CREATOR_POOLS[key].label}</span>
+                <span className="mt-0.5 block text-xs text-gray-400">{CREATOR_POOLS[key].hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {pool !== "everyone" && teamCount === 0 && (
+          <p className="mt-3 text-xs text-amber-200">
+            You have no creators on your team yet.{" "}
+            <Link href="/campaigns/creators" className="underline hover:text-white">
+              Add them from Find creators
+            </Link>
+            {pool === "team_first" ? ", or every creator is shortlisted." : " before you approve the brief."}
+          </p>
+        )}
+        {pool !== "everyone" && (teamCount ?? 0) > 0 && (
+          <p className="mt-3 text-xs text-gray-400">
+            {teamCount} creator{teamCount === 1 ? "" : "s"} on your team.{" "}
+            <Link href="/campaigns/creators?view=team" className="underline hover:text-white">
+              See them
+            </Link>
+          </p>
+        )}
       </Panel>
 
       <Panel title="Autopilot" description="Agents run every step between your three approvals: the brief, the creator, and the final cut.">

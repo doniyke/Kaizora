@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 const TABS = [
   { href: "/campaigns", label: "Campaigns" },
+  { href: "/campaigns/creators", label: "Find creators" },
   { href: "/campaigns/brands", label: "Brands and clients" },
   { href: "/campaigns/social", label: "Social accounts" },
 ];

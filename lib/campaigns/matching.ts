@@ -7,12 +7,18 @@
 // Out of 100: niche 25, platform 20, budget 20, track record 20 (delivery
 // record and brand reviews, see reputation.ts), portfolio 10, timing 5.
 //
+// The brand's own choices come before the score (Charles 2026-11-17): the
+// creators it invited, then the creators it trusts — its own team ("My
+// creators") and creators whose work it approved before — then everyone
+// else, unless the campaign is for its own creators only.
+//
 // Pure — the node:test suite loads this file directly.
 
 import {
   platformsForPlan,
   rateKeysForPlan,
   type PlannedDeliverable,
+  type RateKey,
   type RightsTerms,
 } from "./catalog.ts";
 import { creatorPrice, daysUntil, type CreatorTerms } from "./pricing.ts";
@@ -59,28 +65,38 @@ export interface MatchFacts {
   level: CreatorLevel;
   portfolio_count: number;
   points: Record<"niche" | "platform" | "budget" | "track_record" | "portfolio" | "timing", number>;
+  /** The brand invited this creator. Missing on quotes made before 20261125. */
+  invited?: boolean;
+  /** On the brand's own team ("My creators"). */
+  on_team?: boolean;
+  /** The brand approved this creator's work before, and was happy with it. */
+  worked_with?: PastWork | null;
 }
 
 export type MatchResult =
   | { eligible: true; score: number; facts: MatchFacts }
-  | { eligible: false; reason: string };
+  | { eligible: false; reason: string; missing?: RateKey[] };
 
 /** A creator whose lowest price is this far over the brand's ceiling isn't worth showing. */
 const OVER_BUDGET_TOLERANCE = 1.25;
 
 export const SHORTLIST_SIZE = 3;
 
-export function scoreCandidate(campaign: MatchCampaign, profile: CandidateProfile): MatchResult {
+/**
+ * invited: the brand asked for this creator by name, so a price well over the budget doesn't rule
+ * them out — the brand sees their lowest price and decides.
+ */
+export function scoreCandidate(campaign: MatchCampaign, profile: CandidateProfile, options: { invited?: boolean } = {}): MatchResult {
   const neededKeys = rateKeysForPlan(campaign.plan);
   const missing = neededKeys.filter((key) => !(Number(profile.rates[key]) > 0));
-  if (missing.length > 0) return { eligible: false, reason: `No rate for ${missing.join(", ")}` };
+  if (missing.length > 0) return { eligible: false, reason: `No rate for ${missing.join(", ")}`, missing };
 
   const price = creatorPrice(profile, campaign.plan, campaign.rights, {
     dueDate: campaign.due_date,
     today: campaign.today,
   });
   if (!price) return { eligible: false, reason: "Can't price this job" };
-  if (price.floor_cents > campaign.ceiling_cents * OVER_BUDGET_TOLERANCE) {
+  if (!options.invited && price.floor_cents > campaign.ceiling_cents * OVER_BUDGET_TOLERANCE) {
     return { eligible: false, reason: "Well above the budget" };
   }
 
@@ -146,32 +162,162 @@ export interface RankedCandidate {
 }
 
 /** Best first; ties go to the lower price, then the better reviews, then the longer track record. */
-export function rankCandidates(
-  campaign: MatchCampaign,
-  profiles: CandidateProfile[],
-  options: { exclude?: Iterable<string>; limit?: number } = {},
-): RankedCandidate[] {
-  const excluded = new Set(options.exclude ?? []);
+function compareRanked(a: RankedCandidate, b: RankedCandidate): number {
+  return (
+    b.score - a.score ||
+    a.facts.ask_cents - b.facts.ask_cents ||
+    weightedRating(b.facts.rating_average, b.facts.rating_count) - weightedRating(a.facts.rating_average, a.facts.rating_count) ||
+    b.facts.completed_campaigns - a.facts.completed_campaigns ||
+    a.user_id.localeCompare(b.user_id)
+  );
+}
+
+function scoreAll(campaign: MatchCampaign, profiles: CandidateProfile[], excluded: Set<string>): RankedCandidate[] {
   const ranked: RankedCandidate[] = [];
   for (const profile of profiles) {
     if (excluded.has(profile.user_id)) continue;
     const result = scoreCandidate(campaign, profile);
     if (result.eligible) ranked.push({ user_id: profile.user_id, score: result.score, facts: result.facts });
   }
-  ranked.sort(
-    (a, b) =>
-      b.score - a.score ||
-      a.facts.ask_cents - b.facts.ask_cents ||
-      weightedRating(b.facts.rating_average, b.facts.rating_count) - weightedRating(a.facts.rating_average, a.facts.rating_count) ||
-      b.facts.completed_campaigns - a.facts.completed_campaigns ||
-      a.user_id.localeCompare(b.user_id),
-  );
+  return ranked;
+}
+
+export function rankCandidates(
+  campaign: MatchCampaign,
+  profiles: CandidateProfile[],
+  options: { exclude?: Iterable<string>; limit?: number } = {},
+): RankedCandidate[] {
+  const ranked = scoreAll(campaign, profiles, new Set(options.exclude ?? []));
+  ranked.sort(compareRanked);
   return ranked.slice(0, options.limit ?? SHORTLIST_SIZE);
+}
+
+// ── The brand's own creators ────────────────────────────────────────────────
+
+/** Who the matching agent shortlists from. */
+export type CreatorPool = "everyone" | "team_first" | "team_only";
+
+export const CREATOR_POOLS: Record<CreatorPool, { label: string; hint: string }> = {
+  everyone: {
+    label: "Every creator",
+    hint: "The best fit from every creator open to briefs. Your creators, and creators whose work you approved, come first.",
+  },
+  team_first: {
+    label: "My creators first",
+    hint: "Only your creators are shortlisted while any of them fit. Once none is left, every creator.",
+  },
+  team_only: {
+    label: "Only my creators",
+    hint: "Nobody outside your team is shortlisted.",
+  },
+};
+
+export function isCreatorPool(value: unknown): value is CreatorPool {
+  return value === "everyone" || value === "team_first" || value === "team_only";
+}
+
+/** Missing (before 20261125) or unknown: every creator, as before. */
+export function normalizePool(value: unknown): CreatorPool {
+  return isCreatorPool(value) ? value : "everyone";
+}
+
+/** Work the brand approved from this creator: delivered campaigns, and the latest one's name. */
+export interface PastWork {
+  campaigns: number;
+  last_campaign: string | null;
+}
+
+export interface BrandTrust {
+  /** Asked for by name, in the order the brand invited them. */
+  invited?: string[];
+  team?: Iterable<string>;
+  workedWith?: Map<string, PastWork>;
+}
+
+export interface Shortlist {
+  picks: RankedCandidate[];
+  /** Invited creators who can't be quoted for this campaign, and why. */
+  skipped: Array<{ user_id: string; reason: string; missing?: RateKey[] }>;
+  /** My creators first: none of them is left, so every creator was looked at. */
+  widened: boolean;
+}
+
+/**
+ * The shortlist: invited creators first (all of them that can be priced), then up to `limit` in all
+ * from the pool, trusted creators (team or approved work) ahead of the rest, best fit within each.
+ */
+export function pickShortlist(
+  campaign: MatchCampaign,
+  profiles: CandidateProfile[],
+  options: { exclude?: Iterable<string>; pool?: CreatorPool; trust?: BrandTrust; limit?: number } = {},
+): Shortlist {
+  const limit = options.limit ?? SHORTLIST_SIZE;
+  const excluded = new Set(options.exclude ?? []);
+  const team = new Set(options.trust?.team ?? []);
+  const workedWith = options.trust?.workedWith ?? new Map<string, PastWork>();
+  const byId = new Map(profiles.map((profile) => [profile.user_id, profile]));
+  const tag = (row: RankedCandidate, invited: boolean): RankedCandidate => ({
+    ...row,
+    facts: { ...row.facts, invited, on_team: team.has(row.user_id), worked_with: workedWith.get(row.user_id) ?? null },
+  });
+
+  const picks: RankedCandidate[] = [];
+  const skipped: Shortlist["skipped"] = [];
+  for (const id of unique(options.trust?.invited ?? [])) {
+    if (excluded.has(id)) continue;
+    const profile = byId.get(id);
+    if (!profile) {
+      skipped.push({ user_id: id, reason: "Not taking briefs right now" });
+      continue;
+    }
+    const result = scoreCandidate(campaign, profile, { invited: true });
+    if (!result.eligible) {
+      skipped.push({ user_id: id, reason: result.reason, ...(result.missing ? { missing: result.missing } : {}) });
+      continue;
+    }
+    picks.push(tag({ user_id: id, score: result.score, facts: result.facts }, true));
+  }
+
+  const room = Math.max(0, limit - picks.length);
+  const taken = new Set([...excluded, ...picks.map((row) => row.user_id), ...skipped.map((row) => row.user_id)]);
+  const trusted = (id: string) => (team.has(id) || workedWith.has(id) ? 1 : 0);
+  const order = (rows: RankedCandidate[]) => rows.sort((a, b) => trusted(b.user_id) - trusted(a.user_id) || compareRanked(a, b));
+
+  const pool = normalizePool(options.pool);
+  let widened = false;
+  let rest: RankedCandidate[];
+  if (pool === "everyone") {
+    rest = order(scoreAll(campaign, profiles, taken));
+  } else {
+    rest = order(scoreAll(campaign, profiles.filter((profile) => team.has(profile.user_id)), taken));
+    if (rest.length === 0 && pool === "team_first") {
+      widened = true;
+      rest = order(scoreAll(campaign, profiles, taken));
+    }
+  }
+  picks.push(...rest.slice(0, room).map((row) => tag(row, false)));
+  return { picks, skipped, widened };
+}
+
+/** Why the brand's own choice put this creator on the shortlist, first in the reasons. */
+export function trustReasons(facts: MatchFacts): string[] {
+  const reasons: string[] = [];
+  if (facts.invited) reasons.push("You invited them");
+  else if (facts.on_team) reasons.push("One of your creators");
+  if (facts.worked_with) {
+    const more = facts.worked_with.campaigns > 1 ? ` and ${facts.worked_with.campaigns - 1} more` : "";
+    reasons.push(
+      facts.worked_with.last_campaign
+        ? `You approved their work on ${facts.worked_with.last_campaign}${more}`
+        : "You approved their work before",
+    );
+  }
+  return reasons;
 }
 
 /** Plain reasons from the facts — what the brand sees when the model can't be reached. */
 export function factReasons(facts: MatchFacts, labels: { niche: (key: string) => string; platform: (key: string) => string }): string[] {
-  const reasons: string[] = [];
+  const reasons: string[] = trustReasons(facts);
   if (facts.niche_overlap.length > 0) {
     reasons.push(`Makes ${facts.niche_overlap.map(labels.niche).join(" and ").toLowerCase()} content`);
   }
@@ -190,7 +336,7 @@ export function factReasons(facts: MatchFacts, labels: { niche: (key: string) =>
     reasons.push("New to KAIZORA campaigns");
   }
   if (facts.rush) reasons.push("Due date is tighter than their usual turnaround");
-  return reasons.slice(0, 4);
+  return reasons.slice(0, 4 + trustReasons(facts).length);
 }
 
 function unique(values: string[]): string[] {

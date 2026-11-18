@@ -20,6 +20,7 @@ import {
   type CreatorCardData,
   type ReviewData,
 } from "../../ui";
+import { InviteMenu, TeamButton, TrustPills, type PastWorkData } from "../../CreatorPicks";
 
 interface ProfileView {
   card: CreatorCardData;
@@ -29,6 +30,8 @@ interface ProfileView {
   deliverables_delivered: number;
   levels: Record<CreatorLevel, { label: string; rule: string }>;
   reviews: ReviewData[];
+  /** What the signed-in account has to do with this creator. */
+  viewer?: { is_self: boolean; on_team: boolean; team_note: string | null; worked_with_you: PastWorkData | null };
 }
 
 const percent = (rate: number | null | undefined) => (rate == null ? "—" : `${Math.round(rate * 100)}%`);
@@ -36,7 +39,7 @@ const percent = (rate: number | null | undefined) => (rate == null ? "—" : `${
 export default function CreatorProfilePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data: view, error } = useLiveData<ProfileView>(`/api/campaigns/creators/${id}`, () => null);
+  const { data: view, error, refresh } = useLiveData<ProfileView>(`/api/campaigns/creators/${id}`, () => null);
 
   if (!view) {
     return error ? (
@@ -171,6 +174,28 @@ export default function CreatorProfilePage() {
         </div>
 
         <aside className="space-y-4 md:space-y-6">
+          {view.viewer && !view.viewer.is_self && (
+            <Panel
+              title="Work with them"
+              description={
+                view.viewer.worked_with_you
+                  ? `You approved their work${view.viewer.worked_with_you.last_campaign ? ` on ${view.viewer.worked_with_you.last_campaign}` : ""}, so the matching agent puts them first on your shortlists.`
+                  : "Keep them in My creators, and a campaign can go to them first. Or invite them to one now."
+              }
+            >
+              <div className="space-y-3">
+                <TrustPills onTeam={view.viewer.on_team} workedWith={view.viewer.worked_with_you} />
+                {view.viewer.team_note && <p className="text-xs text-gray-300">Your note: “{view.viewer.team_note}”</p>}
+                <TeamButton creatorId={card.id} onTeam={view.viewer.on_team} onChange={() => refresh()} />
+                {view.open_to_briefs ? (
+                  <InviteMenu creatorId={card.id} creatorName={card.display_name} />
+                ) : (
+                  <p className="text-xs text-amber-200">Not taking briefs right now, so they can&apos;t be invited.</p>
+                )}
+              </div>
+            </Panel>
+          )}
+
           <Panel title="Level" description="Worked out by KAIZORA from delivered campaigns and brand reviews — not bought, not self-declared.">
             <ol className="space-y-2">
               {LEVEL_ORDER.map((key) => {

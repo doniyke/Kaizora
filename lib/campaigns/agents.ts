@@ -30,14 +30,19 @@ import {
   expandPlan,
   formatUsd,
   NICHES,
+  OPEN_QUOTE_STATUSES,
   PLATFORMS,
+  RATE_KEYS,
   rightsSummary,
   type Platform,
+  type QuoteStatus,
+  type RateKey,
 } from "@/lib/campaigns/catalog";
 import {
   listQuotes,
   loadBrand,
   loadCampaign,
+  loadCreatorProfile,
   peopleById,
   transitionCampaign,
   updateCampaign,
@@ -46,15 +51,29 @@ import {
   type CreatorProfileRow,
   type TranscriptEntry,
 } from "@/lib/campaigns/data";
+import { INVITES_MAX } from "@/lib/campaigns/directoryRules";
 import { AGENT_LABELS, brandLink, logEvent, notify } from "@/lib/campaigns/events";
-import { factReasons, rankCandidates, SHORTLIST_SIZE, type CandidateProfile, type RankedCandidate } from "@/lib/campaigns/matching";
+import { CampaignActionError } from "@/lib/campaigns/hiring";
+import {
+  factReasons,
+  normalizePool,
+  pickShortlist,
+  SHORTLIST_SIZE,
+  trustReasons,
+  type CandidateProfile,
+  type MatchCampaign,
+  type RankedCandidate,
+} from "@/lib/campaigns/matching";
 import {
   creatorPrice,
   feeFor,
   negotiate,
+  type CreatorPrice,
   type NegotiationOutcome,
   type NegotiationStep,
 } from "@/lib/campaigns/pricing";
+import { productionOf } from "@/lib/campaigns/remixRules";
+import { loadTrust, type Trust } from "@/lib/campaigns/trust";
 
 export function briefContextFor(campaign: CampaignRow, brand: BrandRow | null): BriefContext {
   return {
@@ -184,6 +203,29 @@ export async function runBriefJob(job: LibraryJob): Promise<Record<string, unkno
 
 // ── Matching agent ──────────────────────────────────────────────────────────
 
+/** A creator's campaign profile as the matching rules read it. */
+function candidateFrom(row: CreatorProfileRow): CandidateProfile {
+  return {
+    user_id: row.user_id,
+    niches: row.niches ?? [],
+    platforms: row.platforms ?? [],
+    formats: row.formats ?? [],
+    rates: row.rates ?? {},
+    minimum_cents: row.minimum_cents ?? 0,
+    flexibility_percent: row.flexibility_percent ?? 0,
+    turnaround_days: row.turnaround_days ?? 7,
+    agent_can_accept: row.agent_can_accept ?? false,
+    completed_campaigns: row.completed_campaigns ?? 0,
+    on_time_campaigns: row.on_time_campaigns ?? 0,
+    deliverables_delivered: row.deliverables_delivered ?? 0,
+    deliverables_first_pass: row.deliverables_first_pass ?? 0,
+    rating_count: row.rating_count ?? 0,
+    rating_average: row.rating_average == null ? null : Number(row.rating_average),
+    hire_again_count: row.hire_again_count ?? 0,
+    portfolio_count: (row.portfolio_asset_ids ?? []).length,
+  };
+}
+
 /** Creators open to briefs, as the matching rules read them. */
 async function openCreators(excludeOwner: string): Promise<{ candidates: CandidateProfile[]; profiles: Map<string, CreatorProfileRow> }> {
   const { data } = await supabaseAdmin
@@ -194,28 +236,38 @@ async function openCreators(excludeOwner: string): Promise<{ candidates: Candida
     .limit(5000);
   const rows = (data ?? []) as CreatorProfileRow[];
   const profiles = new Map(rows.map((row) => [row.user_id, row]));
+  return { profiles, candidates: rows.map(candidateFrom) };
+}
+
+function matchCampaignOf(campaign: CampaignRow, today: Date): MatchCampaign {
   return {
-    profiles,
-    candidates: rows.map((row) => ({
-      user_id: row.user_id,
-      niches: row.niches ?? [],
-      platforms: row.platforms ?? [],
-      formats: row.formats ?? [],
-      rates: row.rates ?? {},
-      minimum_cents: row.minimum_cents ?? 0,
-      flexibility_percent: row.flexibility_percent ?? 0,
-      turnaround_days: row.turnaround_days ?? 7,
-      agent_can_accept: row.agent_can_accept ?? false,
-      completed_campaigns: row.completed_campaigns ?? 0,
-      on_time_campaigns: row.on_time_campaigns ?? 0,
-      deliverables_delivered: row.deliverables_delivered ?? 0,
-      deliverables_first_pass: row.deliverables_first_pass ?? 0,
-      rating_count: row.rating_count ?? 0,
-      rating_average: row.rating_average == null ? null : Number(row.rating_average),
-      hire_again_count: row.hire_again_count ?? 0,
-      portfolio_count: (row.portfolio_asset_ids ?? []).length,
-    })),
+    niches: campaign.niches,
+    plan: campaign.deliverable_plan,
+    rights: campaign.rights,
+    // KAIZORA's fee comes out of the creator's price, so the whole budget can go to the job.
+    ceiling_cents: campaign.budget_cents,
+    due_date: campaign.due_date,
+    today,
   };
+}
+
+function trustFor(campaign: CampaignRow, trust: Trust) {
+  return { invited: campaign.invited_creator_ids ?? [], team: trust.team.keys(), workedWith: trust.workedWith };
+}
+
+const LABELS = {
+  niche: (key: string) => NICHES[key] ?? key,
+  platform: (key: string) => PLATFORMS[key as Platform]?.label ?? key,
+};
+
+/** Why an invited creator can't be priced, in the brand's words. */
+export function inviteProblem(name: string, skipped: { reason: string; missing?: RateKey[] }): string {
+  if (skipped.missing?.length) {
+    const kinds = skipped.missing.map((key) => RATE_KEYS[key]?.label.toLowerCase() ?? key).join(" or ");
+    return `${name} doesn't take ${kinds} work yet, so their agent can't price this campaign.`;
+  }
+  if (skipped.reason === "Not taking briefs right now") return `${name} isn't taking briefs right now.`;
+  return `${name}'s agent can't price this campaign.`;
 }
 
 interface Drafted {
@@ -325,32 +377,57 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
   const campaign = await loadCampaign(job.campaign_id);
   if (!campaign || campaign.status !== "matching") return { skipped: "campaign moved on" };
 
-  const [feePercent, brand, existing, { candidates, profiles }, connection] = await Promise.all([
+  const [feePercent, brand, existing, { candidates, profiles }, connection, trust] = await Promise.all([
     getPlatformFeePercent(),
     loadBrand(campaign.owner_id, campaign.brand_id),
     listQuotes(campaign.id),
     openCreators(campaign.owner_id),
     loadModelConnection(campaign.owner_id),
+    loadTrust(campaign.owner_id),
   ]);
-  // KAIZORA's fee comes out of the creator's price, so the whole budget can go to the job.
   const ceiling = campaign.budget_cents;
   const today = new Date();
+  const pool = normalizePool(campaign.creator_pool);
+  const invited = campaign.invited_creator_ids ?? [];
 
-  // Everyone asked before stays out: a creator who declined isn't asked again.
-  const ranked = rankCandidates(
-    {
-      niches: campaign.niches,
-      plan: campaign.deliverable_plan,
-      rights: campaign.rights,
-      ceiling_cents: ceiling,
-      due_date: campaign.due_date,
-      today,
-    },
-    candidates,
-    { exclude: existing.map((quote) => quote.creator_id), limit: SHORTLIST_SIZE },
-  );
+  // Everyone asked before stays out: a creator who declined isn't asked again. The brand's own
+  // choices come first: who it invited, then its own creators and creators whose work it approved.
+  const { picks: ranked, skipped, widened } = pickShortlist(matchCampaignOf(campaign, today), candidates, {
+    exclude: existing.map((quote) => quote.creator_id),
+    pool,
+    trust: trustFor(campaign, trust),
+    limit: SHORTLIST_SIZE,
+  });
+  if (skipped.length > 0) {
+    const names = await peopleById(skipped.map((row) => row.user_id));
+    for (const row of skipped) {
+      await logEvent(campaign.id, {
+        actor: "agent",
+        actorLabel: AGENT_LABELS.matching,
+        kind: "invite_skipped",
+        message: `Couldn't shortlist an invited creator. ${inviteProblem(names.get(row.user_id)?.display_name ?? "This creator", row)}`,
+        visibleTo: "brand",
+      });
+    }
+  }
+  // Invites are answered once: on the shortlist, or told why not. Cleared once the shortlist is saved.
+  const clearInvites = async () => {
+    if (invited.length > 0) await updateCampaign(campaign.id, { invited_creator_ids: [] });
+  };
+  if (widened && ranked.length > 0) {
+    await logEvent(campaign.id, {
+      actor: "agent",
+      actorLabel: AGENT_LABELS.matching,
+      kind: "pool_widened",
+      message: trust.team.size > 0
+        ? "None of your creators is left for this campaign, so I looked at every creator."
+        : "You have no creators on your team yet, so I looked at every creator.",
+      visibleTo: "brand",
+    });
+  }
 
   if (ranked.length === 0) {
+    await clearInvites();
     const anyOpen = existing.some((quote) => ["ready", "needs_creator", "over_budget"].includes(quote.status));
     if (anyOpen) {
       await transitionCampaign(campaign.id, "matching", { status: "choosing", status_detail: null });
@@ -368,7 +445,9 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
       actor: "agent",
       actorLabel: AGENT_LABELS.matching,
       kind: "no_candidates",
-      message: "No creators fit this campaign yet. I'll look again every day — a bigger budget or wider niches find more.",
+      message: pool === "team_only"
+        ? "None of your creators fits this campaign yet. I'll look again every day — add creators to your team, or let every creator see it."
+        : "No creators fit this campaign yet. I'll look again every day — a bigger budget or wider niches find more.",
       visibleTo: "brand",
     });
     return { shortlisted: 0 };
@@ -394,48 +473,33 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
   const startRank = existing.reduce((max, quote) => Math.max(max, quote.rank), 0);
   const now = new Date().toISOString();
 
-  const rows = shortlist.map(({ ranked: row, price, outcome, name }, index) => {
-    const drafts = copy.messages.get(row.user_id) ?? [];
-    const transcript: TranscriptEntry[] = outcome.steps.map((step, stepIndex) => {
-      const drafted = drafts[stepIndex] ?? "";
-      // The model's message only stands if every amount in it is this step's.
-      const amounts = amountsIn(drafted);
-      const usable = drafted && amounts.length > 0 && amounts.every((amount) => amount === step.amount_cents);
-      return {
-        from: step.from,
-        text: usable ? drafted : plainMessage(step, price.ask_cents, { brand: brandName, creator: name }, summary),
-        amount_cents: step.amount_cents,
-        at: now,
-      };
-    });
-    const priceCents = outcome.price_cents;
-    const reasons = copy.reasons.get(row.user_id) ??
-      factReasons(row.facts, {
-        niche: (key) => NICHES[key] ?? key,
-        platform: (key) => PLATFORMS[key as Platform]?.label ?? key,
-      });
-    return {
-      campaign_id: campaign.id,
-      creator_id: row.user_id,
+  const negotiatedBy = connection ? `${connection.provider}:${connection.model}` : "default";
+  const built = shortlist.map(({ ranked: row, price, outcome, name }, index) =>
+    quoteRowFor({
+      campaign,
+      row,
+      price,
+      outcome,
+      names: { brand: brandName, creator: name },
+      summary,
+      drafts: copy.messages.get(row.user_id) ?? [],
+      // The brand's own reasons first; the model writes the rest from the facts.
+      reasons: copy.reasons.has(row.user_id) ? [...trustReasons(row.facts), ...copy.reasons.get(row.user_id)!] : factReasons(row.facts, LABELS),
       rank: startRank + index + 1,
-      match_score: row.score,
-      match_reasons: reasons,
-      match_facts: row.facts,
-      status: outcome.status,
-      ask_cents: price.ask_cents,
-      floor_cents: price.floor_cents,
-      ceiling_cents: ceiling,
-      price_cents: priceCents,
-      fee_cents: priceCents != null ? feeFor(priceCents, feePercent) : null,
-      total_cents: priceCents,
-      price_breakdown: { ...price.breakdown, fee_percent: feePercent, counter_cents: outcome.counter_cents },
-      transcript,
-      negotiated_by_model: connection ? `${connection.provider}:${connection.model}` : "default",
-    };
-  });
+      feePercent,
+      negotiatedBy,
+      now,
+    }),
+  );
+  // A creator the brand invited while this ran already has a quote: keep theirs.
+  const quotedNow = new Set((await listQuotes(campaign.id)).map((quote) => quote.creator_id));
+  const rows = built.filter((row) => !quotedNow.has(row.creator_id));
 
-  const { error } = await supabaseAdmin.from("campaign_quotes").upsert(rows, { onConflict: "campaign_id,creator_id" });
-  if (error) throw new Error(`Could not save the shortlist: ${error.message}`);
+  if (rows.length > 0) {
+    const { error } = await supabaseAdmin.from("campaign_quotes").upsert(rows, { onConflict: "campaign_id,creator_id" });
+    if (error) throw new Error(`Could not save the shortlist: ${error.message}`);
+  }
+  await clearInvites();
 
   const moved = await transitionCampaign(campaign.id, "matching", { status: "choosing", status_detail: null });
   if (!moved) {
@@ -449,11 +513,12 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
   }
 
   const agreed = rows.filter((row) => row.status !== "over_budget").length;
+  const yours = rows.filter((row) => row.match_facts.invited || row.match_facts.on_team || row.match_facts.worked_with).length;
   await logEvent(campaign.id, {
     actor: "agent",
     actorLabel: AGENT_LABELS.matching,
     kind: "shortlisted",
-    message: `Shortlisted ${rows.length} creator${rows.length === 1 ? "" : "s"}; agents agreed a price with ${agreed}.`,
+    message: `Shortlisted ${rows.length} creator${rows.length === 1 ? "" : "s"}${yours > 0 ? `, ${yours} of them from your invites, your team or work you approved` : ""}; agents agreed a price with ${agreed}.`,
     visibleTo: "brand",
     data: { creators: rows.map((row) => row.creator_id) },
   });
@@ -466,4 +531,167 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
     email: { subject: `Pick a creator for ${campaign.name}`, action: "See the shortlist" },
   });
   return { shortlisted: rows.length, agreed };
+}
+
+
+/** One shortlist quote: the agreed price, KAIZORA's fee and the agents' messages. */
+function quoteRowFor(input: {
+  campaign: CampaignRow;
+  row: RankedCandidate;
+  price: CreatorPrice;
+  outcome: NegotiationOutcome;
+  names: { brand: string; creator: string };
+  summary: string;
+  drafts: string[];
+  reasons: string[];
+  rank: number;
+  feePercent: number;
+  negotiatedBy: string;
+  now: string;
+}) {
+  const { campaign, row, price, outcome } = input;
+  const transcript: TranscriptEntry[] = outcome.steps.map((step, stepIndex) => {
+    const drafted = input.drafts[stepIndex] ?? "";
+    // The model's message only stands if every amount in it is this step's.
+    const amounts = amountsIn(drafted);
+    const usable = drafted && amounts.length > 0 && amounts.every((amount) => amount === step.amount_cents);
+    return {
+      from: step.from,
+      text: usable ? drafted : plainMessage(step, price.ask_cents, input.names, input.summary),
+      amount_cents: step.amount_cents,
+      at: input.now,
+    };
+  });
+  const priceCents = outcome.price_cents;
+  return {
+    campaign_id: campaign.id,
+    creator_id: row.user_id,
+    rank: input.rank,
+    match_score: row.score,
+    match_reasons: input.reasons,
+    match_facts: row.facts,
+    status: outcome.status,
+    ask_cents: price.ask_cents,
+    floor_cents: price.floor_cents,
+    ceiling_cents: campaign.budget_cents,
+    price_cents: priceCents,
+    fee_cents: priceCents != null ? feeFor(priceCents, input.feePercent) : null,
+    total_cents: priceCents,
+    price_breakdown: { ...price.breakdown, fee_percent: input.feePercent, counter_cents: outcome.counter_cents },
+    transcript,
+    negotiated_by_model: input.negotiatedBy,
+  };
+}
+
+const BRIEF_STAGES = ["drafting_brief", "brief_review"];
+
+/**
+ * The brand invites a creator by name (from the directory, a profile or its team). Before the brief
+ * is approved the invite waits, and the matching agent shortlists them first; after, the agents
+ * agree a price at once and the creator goes on the shortlist, to hire or pick like any other.
+ */
+export async function inviteCreator(
+  campaign: CampaignRow,
+  creatorId: string,
+): Promise<{ queued: true; name: string } | { queued: false; name: string; status: QuoteStatus; price_cents: number | null; counter_cents: number | null }> {
+  if (creatorId === campaign.owner_id) throw new CampaignActionError("You can't invite yourself.");
+  if (productionOf(campaign) === "agent") {
+    throw new CampaignActionError("Your Remix Studio agent is making this campaign, so there's no creator to invite.");
+  }
+  const [profile, people] = await Promise.all([loadCreatorProfile(creatorId), peopleById([creatorId])]);
+  const name = people.get(creatorId)?.display_name ?? "This creator";
+  if (!profile) throw new CampaignActionError("This creator doesn't have a campaign profile.", 404);
+  if (!profile.open_to_briefs) throw new CampaignActionError(`${name} isn't taking briefs right now.`);
+
+  if (BRIEF_STAGES.includes(campaign.status)) {
+    const waiting = campaign.invited_creator_ids ?? [];
+    if (waiting.includes(creatorId)) return { queued: true, name };
+    if (waiting.length >= INVITES_MAX) throw new CampaignActionError(`You can invite up to ${INVITES_MAX} creators before the brief is approved.`);
+    await updateCampaign(campaign.id, { invited_creator_ids: [...waiting, creatorId] });
+    await logEvent(campaign.id, {
+      actor: "brand",
+      kind: "creator_invited",
+      message: `Invited ${name}. Their agent prices the campaign as soon as you approve the brief, and they go on the shortlist first.`,
+      visibleTo: "brand",
+    });
+    return { queued: true, name };
+  }
+  if (campaign.status === "awaiting_creator" || campaign.status === "awaiting_payment") {
+    throw new CampaignActionError("You've picked a creator for this campaign. Cancel that request first, or invite them to another campaign.");
+  }
+  if (campaign.status !== "matching" && campaign.status !== "choosing") {
+    throw new CampaignActionError("This campaign already has its creator. Invite them to another campaign.");
+  }
+
+  const existing = await listQuotes(campaign.id);
+  const prior = existing.find((quote) => quote.creator_id === creatorId);
+  if (prior) {
+    throw new CampaignActionError(
+      OPEN_QUOTE_STATUSES.has(prior.status)
+        ? `${name} is already on this campaign's shortlist.`
+        : prior.status === "declined"
+          ? `${name} declined this campaign.`
+          : `${name} was already asked for this campaign.`,
+    );
+  }
+
+  const today = new Date();
+  const [trust, feePercent, brand] = await Promise.all([
+    loadTrust(campaign.owner_id),
+    getPlatformFeePercent(),
+    loadBrand(campaign.owner_id, campaign.brand_id),
+  ]);
+  const { picks, skipped } = pickShortlist(matchCampaignOf(campaign, today), [candidateFrom(profile)], {
+    trust: { ...trustFor(campaign, trust), invited: [creatorId] },
+    limit: 0,
+  });
+  if (skipped.length > 0 || picks.length === 0) throw new CampaignActionError(inviteProblem(name, skipped[0] ?? { reason: "" }));
+  const row = picks[0];
+  const price = creatorPrice(profile, campaign.deliverable_plan, campaign.rights, { dueDate: campaign.due_date, today })!;
+  const outcome = negotiate({
+    ask_cents: price.ask_cents,
+    floor_cents: price.floor_cents,
+    ceiling_cents: campaign.budget_cents,
+    agent_can_accept: profile.agent_can_accept,
+  });
+  const pieces = expandPlan(campaign.deliverable_plan);
+  const quote = quoteRowFor({
+    campaign,
+    row,
+    price,
+    outcome,
+    names: { brand: brand?.name ?? "the brand", creator: name },
+    summary: `${pieces.length} piece${pieces.length === 1 ? "" : "s"} (${pieces.map((piece) => piece.title).join(", ")})`,
+    drafts: [],
+    reasons: factReasons(row.facts, LABELS),
+    rank: existing.reduce((max, item) => Math.max(max, item.rank), 0) + 1,
+    feePercent,
+    negotiatedBy: "default",
+    now: today.toISOString(),
+  });
+  const { error } = await supabaseAdmin.from("campaign_quotes").insert(quote);
+  if (error) {
+    if (error.code === "23505") throw new CampaignActionError(`${name} is already on this campaign's shortlist.`, 409);
+    throw new Error(`Could not add the creator: ${error.message}`);
+  }
+  // Nobody fit before: the brand has someone to pick now.
+  if (campaign.status === "matching" && (campaign.status_detail === "no_candidates" || campaign.status_detail === "match_failed")) {
+    await transitionCampaign(campaign.id, "matching", { status: "choosing", status_detail: null });
+  }
+  await logEvent(campaign.id, {
+    actor: "brand",
+    kind: "creator_invited",
+    message:
+      outcome.status === "over_budget"
+        ? `Invited ${name}. Their lowest price is ${formatUsd(price.floor_cents)}, above the budget — meet it to go ahead.`
+        : `Invited ${name}. Their agent agreed ${formatUsd(outcome.price_cents)}.`,
+    visibleTo: "brand",
+  });
+  return {
+    queued: false,
+    name,
+    status: outcome.status,
+    price_cents: outcome.price_cents,
+    counter_cents: outcome.status === "over_budget" ? outcome.counter_cents ?? price.floor_cents : null,
+  };
 }

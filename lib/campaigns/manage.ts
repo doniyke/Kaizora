@@ -19,8 +19,10 @@ import {
   type CampaignRow,
 } from "@/lib/campaigns/data";
 import { logEvent } from "@/lib/campaigns/events";
+import { inviteIdsFrom } from "@/lib/campaigns/directoryRules";
 import { CampaignActionError, createDeliverables } from "@/lib/campaigns/hiring";
-import { text } from "@/lib/campaigns/http";
+import { text, validId } from "@/lib/campaigns/http";
+import { isCreatorPool, normalizePool } from "@/lib/campaigns/matching";
 import { normalizePosting } from "@/lib/campaigns/posting";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { planRemixProblem } from "@/lib/campaigns/remixRules";
@@ -96,6 +98,10 @@ export async function createCampaign(ownerId: string, body: Record<string, unkno
   const budget = budgetFrom(body.budget_cents);
   if (!budget) throw new CampaignActionError("Set a budget.");
   const brand = await resolveBrand(ownerId, body);
+  // Who the matching agent shortlists from, and creators the brand asked for by name. Only sent when
+  // set, so a campaign can still be made before 20261125 is run.
+  const pool = normalizePool(body.creator_pool);
+  const invited = inviteIdsFrom(body.invite_creator_ids, ownerId, (id) => typeof id === "string" && validId(id));
 
   const { data, error } = await supabaseAdmin
     .from("campaigns")
@@ -116,6 +122,8 @@ export async function createCampaign(ownerId: string, body: Record<string, unkno
       autopilot: body.autopilot === true,
       posting: normalizePosting(body.posting),
       status: "drafting_brief",
+      ...(pool !== "everyone" ? { creator_pool: pool } : {}),
+      ...(invited.length > 0 ? { invited_creator_ids: invited } : {}),
     })
     .select("*")
     .single();
@@ -125,7 +133,11 @@ export async function createCampaign(ownerId: string, body: Record<string, unkno
   await logEvent(campaign.id, {
     actor: "brand",
     kind: "created",
-    message: campaign.autopilot ? "Created the campaign on autopilot." : "Created the campaign.",
+    message: `${campaign.autopilot ? "Created the campaign on autopilot." : "Created the campaign."}${
+      invited.length > 0
+        ? ` Invited ${invited.length === 1 ? "a creator" : `${invited.length} creators`}: their agents price it when you approve the brief.`
+        : ""
+    }`,
     visibleTo: "brand",
   });
   await queueCampaignJob({ kind: "campaign_brief", ownerId, campaignId: campaign.id, dedupeKey: campaign.id });
@@ -140,6 +152,11 @@ export async function editCampaign(campaign: CampaignRow, body: Record<string, u
 
   if (body.autopilot !== undefined) patch.autopilot = body.autopilot === true;
   if (body.posting !== undefined) patch.posting = normalizePosting(body.posting);
+  if (body.creator_pool !== undefined) {
+    if (!isCreatorPool(body.creator_pool)) throw new CampaignActionError("Choose who the campaign is shortlisted from.");
+    if (!beforeHire) throw new CampaignActionError("Who the campaign is shortlisted from can only change before a creator is hired.");
+    patch.creator_pool = body.creator_pool;
+  }
 
   if (beforeHire) {
     if (body.name !== undefined) {
