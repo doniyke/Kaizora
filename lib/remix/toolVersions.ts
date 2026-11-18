@@ -18,6 +18,37 @@ const EXT: Record<"image" | "video" | "audio", { ext: string; type: string }> = 
 };
 
 /**
+ * A tool's output from one of the project's own files (a lip-synced copy of an uploaded clip) becomes
+ * the project's first-level version, so it opens on the canvas like a generation. Null (and logged)
+ * when it can't: the tool's own file is still there.
+ */
+export async function addProjectToolVersion(input: { ownerId: string; projectId: string; url: string; mediaType: "image" | "video" | "audio"; label: string }): Promise<string | null> {
+  try {
+    const { data: project } = await supabaseAdmin.from("remix_projects").select("id, owner_id").eq("id", input.projectId).maybeSingle();
+    if (!project || project.owner_id !== input.ownerId) return null;
+    const { buffer } = await fetchWithLimit(input.url, MAX_BYTES);
+    const { ext, type } = EXT[input.mediaType];
+    const path = `${input.ownerId}/tool-versions/${randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, buffer, { contentType: type, upsert: false });
+    if (uploadError) throw new Error(uploadError.message);
+    const { data, error } = await supabaseAdmin
+      .from("remix_versions")
+      .insert({ project_id: input.projectId, owner_id: input.ownerId, media_type: input.mediaType, output_path: path, validation: {}, label: input.label.slice(0, 80) })
+      .select("id")
+      .single();
+    if (error || !data) {
+      await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).remove([path]).catch(() => undefined);
+      throw new Error(error?.message ?? "No version");
+    }
+    await supabaseAdmin.from("remix_projects").update({ updated_at: new Date().toISOString() }).eq("id", input.projectId);
+    return data.id as string;
+  } catch (error) {
+    console.error("[remix/tool-versions] could not add the project version", { project: input.projectId, label: input.label, message: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
+/**
  * Adds the tool's output as a new version under the result it was made from. Null (and logged) when
  * it can't: the tool's output is still there, so the tool itself never fails because of this.
  */

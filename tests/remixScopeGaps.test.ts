@@ -75,7 +75,7 @@ test("G5: remixing from the Library opens the Remix Studio directly, for image, 
     assert.match(read(page), /router\.push\(`\/remix\/studio\/new\?asset=\$\{asset\.id\}`\)/);
     assert.doesNotMatch(read(page), /select-mode/);
   }
-  assert.match(read("../app/components/Navbar.tsx"), /label: "Remix Studio", href: "\/remix\/studio\/new"/, "the navbar opens the studio itself");
+  assert.match(read("../app/components/Navbar.tsx"), /label: "Remix Studio", href: "\/remix\/studio\/new\?resume=1"/, "the navbar opens the studio itself, back on the project being worked on");
   // The vault (originals, remixes, purchased) is inside the studio; rights are checked by the server when adding.
   const vault = read("../app/remix/studio/[projectId]/VaultPicker.tsx");
   assert.match(vault, /purchased_assets/);

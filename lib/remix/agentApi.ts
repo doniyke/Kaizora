@@ -19,6 +19,7 @@ import { upscaleFileName, type UpscaleOptions } from "@/lib/remix/upscaleRules";
 import { addSubjectAngles, addSubjectToProject, createSubject, deleteSubject, listSubjects } from "@/lib/remix/savedSubjects";
 import { createCaptions, listCaptions } from "@/lib/remix/captions";
 import { createVoiceClean, getVoiceClean } from "@/lib/remix/voiceCleanup";
+import { createLipSync, getLipSync } from "@/lib/remix/lipSync";
 import { createSfx, getSfx } from "@/lib/remix/sfx";
 import { createDub, listDubs } from "@/lib/remix/dubbing";
 import { createNarration, narrationInfo } from "@/lib/remix/narration";
@@ -37,6 +38,7 @@ import {
   narrationInput,
   sfxInput,
   voiceCleanInput,
+  lipSyncInput,
   addReferenceInput,
   agentUploadPath,
   analyzeReferenceInput,
@@ -356,6 +358,17 @@ export async function agentVoiceClean(ownerId: string, raw: unknown) {
   const estimate = priceFirst("clean_remix_voice", credits, input, note);
   if (estimate) return estimate;
   return createVoiceClean(ownerId, target);
+}
+
+/** Lip sync of a video result or an uploaded clip: the mouths follow its own sound. Made once; asking again is free. */
+export async function agentLipSync(ownerId: string, raw: unknown) {
+  const input = parse(lipSyncInput, raw);
+  const target = targetOf(input);
+  const { url, credits, note } = await getLipSync(ownerId, target);
+  if (url) return { already_made: true, charged: 0, url };
+  const estimate = priceFirst("lip_sync_remix_video", credits, input, note);
+  if (estimate) return estimate;
+  return createLipSync(ownerId, target, credits);
 }
 
 /** Separates a named sound from an audio result or reference. A new separation replaces the last. */

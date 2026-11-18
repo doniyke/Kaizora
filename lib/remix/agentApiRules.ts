@@ -245,6 +245,13 @@ export const voiceCleanInput = z
   .refine(oneTarget, { message: ONE_TARGET })
   .refine(confirmPair, { message: PAIR_MESSAGE });
 
+/** Lip sync of a video result or an uploaded clip (lipSyncRules.ts). */
+export const lipSyncInput = z
+  .object({ project_id: UUID, version_id: UUID.optional(), reference_id: UUID.optional(), ...paidConfirm })
+  .strict()
+  .refine(oneTarget, { message: ONE_TARGET })
+  .refine(confirmPair, { message: PAIR_MESSAGE });
+
 export const sfxInput = z
   .object({ project_id: UUID, version_id: UUID.optional(), reference_id: UUID.optional(), sound: z.string().min(2).max(80), ...paidConfirm })
   .strict()

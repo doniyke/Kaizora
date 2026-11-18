@@ -42,7 +42,9 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
   { label: "Pricing", href: "/pricing" },
   { label: "Enterprise", href: "/enterprise" },
   { label: "Dashboard", href: "/creator", gated: true },
-  { label: "Remix Studio", href: "/remix/studio/new", gated: true },
+  // Back to the project being worked on, not a blank one (Charles 2026-11-18: "if I'm remixing and I go
+  // to a different page the remix page resets when I return"). The studio's own "New" starts fresh.
+  { label: "Remix Studio", href: "/remix/studio/new?resume=1", gated: true },
   { label: "Campaigns", href: "/campaigns", gated: true },
 ];
 

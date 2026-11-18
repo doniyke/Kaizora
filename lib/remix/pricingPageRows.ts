@@ -102,6 +102,7 @@ const TOOL_ROWS: ReadonlyArray<readonly [action: string, note: string, unit: str
   ["remix_project_voice_cleanup", "Voice cleanup", "per file, up to 6 min", "Music"],
   ["remix_project_sfx_separation", "Sound separation", "per file, up to 6 min", "Music"],
   ["remix_project_dubbing", "Dubbing", "per started minute", "Music"],
+  ["remix_project_lipsync", "Lip sync fix", "per second of video", "Video"],
   ["remix_project_narration", "Narration", "per script, up to 5,000 characters", "Music"],
   ["remix_project_upscale_video_standard", "Upscale video, Standard", "per 5 s of video", "Video"],
   ["remix_project_upscale_video_premium", "Upscale video, Premium", "per 5 s of video", "Video"],

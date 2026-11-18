@@ -10,8 +10,11 @@ import { campaignVersionLabel } from "@/lib/remix/campaignRules";
 import { DEFAULT_PROJECT_TITLE, autoProjectTitle, autoVersionLabel } from "@/lib/remix/versionLabel";
 import { hostname } from "node:os";
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { refundCreditReservation, settleCreditReservationPartial } from "@/lib/credits";
-import { creditsToKeep, type RemixEstimate } from "@/lib/remix/billingRules";
+import { getActionCost, refundCreditReservation, settleCreditReservationPartial } from "@/lib/credits";
+import { creditsToKeep, fallbackCreditsToKeep, type RemixEstimate } from "@/lib/remix/billingRules";
+import { KLING_LIKENESS_FALLBACK, KLING_REFERENCE_ENDPOINT } from "@/lib/remix/klingRules";
+import { remixOutputActionKey } from "@/lib/remix/pricing";
+import { referenceVideoActionKey } from "@/lib/remix/referenceVideoPricing";
 import type { Blueprint } from "@/lib/remix/blueprintRules";
 import { getGenerator } from "@/lib/remix/generation";
 import { storeRemixOutput } from "@/lib/remix/outputStorage";
@@ -53,6 +56,28 @@ type RemixJobRow = {
   credit_reservation_id: string | null;
 };
 
+
+/**
+ * What the same video costs at Standard (its length, resolution and reference-video seconds), or
+ * null when Standard has no price for it: a Premium video Kling made instead of Seedance is charged
+ * this (billingRules.fallbackCreditsToKeep).
+ */
+async function standardPriceOf(blueprint: Blueprint, estimate: RemixEstimate): Promise<number | null> {
+  const out = blueprint.output;
+  if (out.type !== "video" || out.quality === "budget" || out.quality === "standard") return null;
+  let key: string;
+  try {
+    key = remixOutputActionKey({ ...out, quality: "standard" });
+  } catch {
+    return null;
+  }
+  const base = await getActionCost(key);
+  if (!(base > 0)) return null;
+  const snapshot = estimate as RemixEstimate & { candidates?: number; referenceVideoSeconds?: number };
+  const secs = snapshot.referenceVideoSeconds ?? 0;
+  const refCredits = secs > 0 ? Math.ceil(secs * (await getActionCost(referenceVideoActionKey("standard")))) : 0;
+  return (base + refCredits) * (snapshot.candidates ?? 1);
+}
 
 async function updateJob(id: string, patch: Record<string, unknown>) {
   const { error } = await supabaseAdmin.from("remix_jobs").update(patch).eq("id", id);
@@ -225,6 +250,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
     let versionId: string | null = null;
     let lastValidation: Record<string, unknown> | null = null;
     let lastModel: string | null = null;
+    // Tries made, and those Kling made because Seedance refused the face (charged at Standard).
+    let generated = 0;
+    let madeOnKling = 0;
     // Each try's backup models, kept with its stored file so every version shows only its own (§8).
     const fallbacksByUrl = new Map<string, string[]>();
     // What made each try (model, pictures given, a note), kept with its stored file like the backups above.
@@ -265,6 +293,9 @@ async function processJob(job: RemixJobRow): Promise<void> {
                 deadline,
               };
               const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy, fal });
+              generated += 1;
+              // Only a whole video Kling made (not a Premium clip edit joined to a Kling continuation).
+              if (r.model === KLING_REFERENCE_ENDPOINT && r.fallbackFrom?.includes(KLING_LIKENESS_FALLBACK)) madeOnKling += 1;
               if (r.fallbackFrom?.length) fallbacksByUrl.set(r.outputUrl, r.fallbackFrom);
               if (r.made) madeByUrl.set(r.outputUrl, r.made);
               lastModel = r.model ?? null;
@@ -348,13 +379,19 @@ async function processJob(job: RemixJobRow): Promise<void> {
       { maxRetries: estimate.maxRetries ?? 0, candidates: (estimate as { candidates?: number }).candidates ?? 1, timeBudgetMs: JOB_TIME_BUDGET_MS },
     );
 
-    const keep = creditsToKeep(estimate, result.retriesUsed);
+    const premiumKeep = creditsToKeep(estimate, result.retriesUsed);
+    // Every try was made by Kling because Seedance refused the face: the Standard price, not Premium.
+    const atStandard = generated > 0 && madeOnKling === generated;
+    const keep = atStandard
+      ? fallbackCreditsToKeep(premiumKeep, await standardPriceOf(blueprint, estimate).catch(() => null))
+      : premiumKeep;
     // Stopped at the very end: stopJob already refunded, so nothing is charged.
     if (await stopped()) throw new JobStoppedError("Stopped by the creator.");
     await settleCreditReservationPartial(job.credit_reservation_id, keep);
+    const ready = result.passed ? "Ready" : "Ready — some checks came back weak (see the ratings)";
     await updateJob(job.id, {
       status: "done",
-      status_detail: result.passed ? "Ready" : "Ready — some checks came back weak (see the ratings)",
+      status_detail: keep < premiumKeep ? `${ready}. Made at Standard quality (Premium couldn't use this face), so you paid the Standard price` : ready,
       auto_retries_used: result.retriesUsed,
       charged_credits: keep,
       finished_at: new Date().toISOString(),

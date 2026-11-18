@@ -96,8 +96,11 @@ export async function makeStudioVoice(o: { userId: string; lines: string | null;
 
     const upload = async (path: string) => fal.storage.upload(new Blob([new Uint8Array(await readFile(path))], { type: "audio/mpeg" }));
     const [url, mixUrl] = await Promise.all([upload(dryPath), upload(mixPath)]);
-    void logFalUsage(STUDIO_VOICE_MODEL, { user_id: o.userId, feature: "remix_studio_voice", units: cast.performance.length });
-    return { url, mixUrl, voice: cast.voice, lines: cast.lines, costUsd: studioVoiceCostUsd(cast.performance.length) };
+    // The price is per 1,000 characters: logging the character count as the units made each voice
+    // 1,000 times too dear on AI Costs (41 voices showed $610.50 instead of about $0.61, 2026-11-18).
+    const costUsd = studioVoiceCostUsd(cast.performance.length);
+    void logFalUsage(STUDIO_VOICE_MODEL, { user_id: o.userId, feature: "remix_studio_voice", cost_usd: costUsd });
+    return { url, mixUrl, voice: cast.voice, lines: cast.lines, costUsd };
   } catch (error) {
     console.warn("[remix/voice] the video model speaks instead:", error instanceof Error ? error.message : error);
     return null;

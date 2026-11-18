@@ -19,6 +19,7 @@ import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
   KLING_AVATAR_ENDPOINT,
   KLING_AVATAR_USD_PER_SECOND,
+  KLING_LIKENESS_FALLBACK,
   KLING_REFERENCE_ENDPOINT,
   LIKENESS_REFUSAL,
   buildAvatarInput,
@@ -352,7 +353,7 @@ async function makeWithKlingReference(request: GenerationRequest, references: Ge
   const videoSeconds = videos.reduce((sum, r) => sum + sentVideoSeconds(r.durationSeconds, output.duration), 0);
   void logFalUsage(KLING_REFERENCE_ENDPOINT, { user_id: request.userId, feature: "remix_project_video", duration_seconds: input.duration });
   const outputUrl = audios[0] ? await layTrack(request.userId, url, audios[0].url, input.duration) : url;
-  return { outputUrl, provider: "fal", model: KLING_REFERENCE_ENDPOINT, costUsd: klingReferenceCostUsd(input.duration, input.resolution, videoSeconds), fallbackFrom: ["seedance (likeness refused)"] };
+  return { outputUrl, provider: "fal", model: KLING_REFERENCE_ENDPOINT, costUsd: klingReferenceCostUsd(input.duration, input.resolution, videoSeconds), fallbackFrom: [KLING_LIKENESS_FALLBACK] };
 }
 
 /**

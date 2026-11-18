@@ -36,6 +36,12 @@ const THINKING_STEPS = [
 ];
 const STEP_MS = 8000;
 
+/** The conversation, kept per project in this browser. */
+const CHAT_KEY_PREFIX = "kaizora_remix_chat_";
+const MAX_SAVED_MESSAGES = 40;
+const LEFT_MID_ANSWER = "You left the page while I was answering, so that answer was lost. Anything I started is on the canvas; if nothing is, send it again.";
+type SavedChat = { messages: Message[]; cards?: Record<string, CardState>; started?: string[]; reported?: string[] };
+
 
 /** Asks the agent from anywhere on the page (the studio's main box sends here). */
 export const AGENT_ASK_EVENT = "kaizora-agent-ask";
@@ -99,6 +105,40 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
   // Jobs the agent started (itself or from a card), and those already reported back on.
   const started = useRef(new Set<string>());
   const reported = useRef(new Set<string>());
+
+  // The conversation stays with the project (Charles 2026-11-18: "if I'm remixing and I go to a different
+  // page the remix page resets when I return"): restored when the studio opens it again.
+  const chatKey = `${CHAT_KEY_PREFIX}${projectId}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    restored.current = false;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(chatKey) ?? "null") as SavedChat | null;
+      if (saved && Array.isArray(saved.messages) && saved.messages.length) {
+        const msgs = saved.messages;
+        // Left while the agent was answering: the answer was lost with the page, so say so.
+        const unanswered = msgs[msgs.length - 1]?.role === "user";
+        setMessages(unanswered ? [...msgs, { role: "assistant", content: LEFT_MID_ANSWER }] : msgs);
+        setCards(saved.cards ?? {});
+        for (const id of saved.started ?? []) started.current.add(id);
+        for (const id of saved.reported ?? []) reported.current.add(id);
+      }
+    } catch {}
+    restored.current = true;
+  }, [chatKey]);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (!messages.length) return;
+      const saved: SavedChat = {
+        messages: messages.slice(-MAX_SAVED_MESSAGES),
+        cards: Object.fromEntries(Object.entries(cards).filter(([, c]) => !c.busy)),
+        started: [...started.current].slice(-20),
+        reported: [...reported.current].slice(-20),
+      };
+      window.localStorage.setItem(chatKey, JSON.stringify(saved));
+    } catch {}
+  }, [messages, cards, chatKey]);
   function follow(j: Job) {
     started.current.add(j.id);
     onJobStarted(j);

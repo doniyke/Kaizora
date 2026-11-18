@@ -42,7 +42,7 @@ test("what was losing money before is fixed", () => {
   assert.equal(price("remix_project_video_480p_10s_standard"), 70, "Standard 480p clip edits run at 720p (was 19%)");
   assert.equal(price("remix_project_video_480p_10s_budget"), 30, "Budget 2 → 3 a second (was 35%; whole credits)");
   assert.equal(price("remix_project_video_480p_10s"), 70, "Premium edits run at 1080p whatever the size asked");
-  for (const a of ["remix_project_captions", "remix_project_voice_cleanup", "remix_project_sfx_separation", "remix_project_dubbing", "remix_project_narration", "remix_project_upscale_video_standard", "remix_project_upscale_video_premium", "remix_project_upscale_image", "remix_project_agent_chat"]) {
+  for (const a of ["remix_project_captions", "remix_project_voice_cleanup", "remix_project_sfx_separation", "remix_project_dubbing", "remix_project_lipsync", "remix_project_narration", "remix_project_upscale_video_standard", "remix_project_upscale_video_premium", "remix_project_upscale_image", "remix_project_agent_chat"]) {
     assert.ok(price(a) > 0, `${a} was free`);
   }
 });
@@ -56,7 +56,10 @@ test("the built-in prices are the list, so a missing row is never free; long vid
 
 test("the migration sets every row of the list, on staging and on a database that never had them", () => {
   const sql = read("supabase/migrations/20261122_remix_margin_prices.sql");
-  for (const r of LIST) assert.match(sql, new RegExp(`\\('${r.action}', '${r.action}', ${r.credits}, '`), r.action);
+  // Tools added later bring their own price migration (lip sync: 20261127).
+  const later = read("supabase/migrations/20261127_remix_lipsync_price.sql");
+  for (const r of LIST) assert.match(r.action === "remix_project_lipsync" ? later : sql, new RegExp(`\\('${r.action}', '${r.action}', ${r.credits}, '`), r.action);
+  assert.match(later, /on conflict \(id\) do update set credits = excluded\.credits/);
   assert.match(sql, /on conflict \(id\) do update set credits = excluded\.credits, note = excluded\.note, updated_at = now\(\);/);
   const rollback = read("supabase/rollbacks/20261122_remix_margin_prices_rollback.sql");
   assert.match(rollback, /update public\.credit_action_costs set credits = 80, updated_at = now\(\) where id = 'remix_project_video_720p_10s';/, "staging's price that day");
@@ -87,5 +90,7 @@ test("the pricing page lists every tool that costs credits", () => {
   assert.equal(find("remix-tool-remix_project_dubbing").action, "per started minute");
   assert.equal(find("remix-tool-remix_project_dubbing").credits, "13");
   assert.equal(find("remix-tool-remix_project_agent_chat").note, "Remix Studio — Agent message");
-  assert.equal(rows.filter((r: { id: string }) => r.id.startsWith("remix-tool-")).length, 10);
+  assert.equal(find("remix-tool-remix_project_lipsync").action, "per second of video");
+  assert.equal(find("remix-tool-remix_project_lipsync").credits, "2");
+  assert.equal(rows.filter((r: { id: string }) => r.id.startsWith("remix-tool-")).length, 11);
 });

@@ -97,6 +97,7 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "fal-ai/elevenlabs/dubbing": { provider: "fal", unit: "second", amount_usd: 0.6 / 60, label: "ElevenLabs dubbing (Remix)" },
   // "$0.10 per 1,000 characters".
   "fal-ai/elevenlabs/tts/eleven-v3": { provider: "fal", unit: "kilo_character", amount_usd: 0.1, label: "ElevenLabs v3 narration (Remix)" },
+  "fal-ai/sync-lipsync/v2/pro": { provider: "fal", unit: "second", amount_usd: 0.0834, label: "Sync Lipsync 2.0 Pro (Remix lip sync fix)" },
 };
 
 interface UsageMeta {

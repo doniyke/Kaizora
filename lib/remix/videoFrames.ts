@@ -197,6 +197,27 @@ export async function videoSoundtrack(video: Buffer): Promise<Buffer | null> {
   });
 }
 
+/**
+ * A small copy of a video WITH its sound for an AI check that watches and listens (short side 480 px so
+ * mouths stay readable, 12 fps, at most 30 s): a megabyte or two, sent inline. Null when it has no sound.
+ */
+export async function soundCheckCopy(video: Buffer): Promise<Buffer | null> {
+  return withTempFile(video, "input.mp4", async (path, dir) => {
+    const out = join(dir, "check.mp4");
+    try {
+      await run(resolveFfmpegPath(), [
+        "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-t", "30",
+        "-map", "0:v:0", "-map", "0:a:0",
+        "-vf", "scale='if(gt(iw,ih),-2,480)':'if(gt(iw,ih),480,-2)',fps=12", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-movflags", "+faststart", out,
+      ]);
+      return await readFile(out);
+    } catch {
+      return null;
+    }
+  });
+}
+
 /** The very last frame of a video, as a PNG. */
 export async function lastVideoFrame(video: Buffer): Promise<Buffer> {
   return withTempFile(video, "input.mp4", async (path, dir) => {

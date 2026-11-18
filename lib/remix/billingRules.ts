@@ -110,6 +110,17 @@ export function estimateRemixCredits(baseCredits: number, settings: RetryBilling
   };
 }
 
+/**
+ * A Premium video that Kling made because Seedance refused the face (falVideoGenerator.ts) is the
+ * Standard model's work, so it is charged the Standard price for the same length, resolution and
+ * reference video (Charles 2026-11-18: "So the system will correct for the fall back"). Never more
+ * than was reserved; an unpriced Standard row (0 or none) leaves the Premium price as it was.
+ */
+export function fallbackCreditsToKeep(keep: number, standardCredits: number | null | undefined): number {
+  if (standardCredits == null || !Number.isFinite(standardCredits) || standardCredits <= 0) return keep;
+  return Math.min(keep, Math.ceil(standardCredits));
+}
+
 /** Credits actually kept for a job that used `retriesUsed` automatic retries. */
 export function creditsToKeep(estimate: RemixEstimate, retriesUsed: number): number {
   const used = Math.min(Math.max(0, Math.floor(retriesUsed)), estimate.maxRetries);

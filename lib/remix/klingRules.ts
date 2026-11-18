@@ -23,6 +23,8 @@ const KLING_ASPECTS = new Set(["16:9", "9:16", "1:1", "21:9"]);
 
 /** A refusal of a person's likeness (Seedance's wording). */
 export const LIKENESS_REFUSAL = /likeness|real people|private information/i;
+/** Recorded on a video Kling made because Seedance refused the face; it is billed at the Standard price. */
+export const KLING_LIKENESS_FALLBACK = "seedance (likeness refused)";
 
 type Ref = { role: string; media: string; position: number; url: string };
 

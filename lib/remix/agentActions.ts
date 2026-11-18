@@ -9,7 +9,7 @@ import { createJob } from "@/lib/remix/jobs";
 import { ProjectError } from "@/lib/remix/projects";
 import { runRemixWorker } from "@/lib/remix/worker";
 import { checkConfirmation } from "@/lib/remix/agentApiRules";
-import { agentCaptions, agentNarration, agentSfx, agentStems, agentUpscale, agentVoiceClean } from "@/lib/remix/agentApi";
+import { agentCaptions, agentLipSync, agentNarration, agentSfx, agentStems, agentUpscale, agentVoiceClean } from "@/lib/remix/agentApi";
 import type { PaidTool } from "@/lib/remix/studioAgentRules";
 
 /** The paid tools, priced (no confirm) or run (confirm + the exact price). */
@@ -20,6 +20,7 @@ export const PRICERS: Record<PaidTool, (userId: string, input: Record<string, un
   voice_clean: agentVoiceClean,
   sfx: agentSfx,
   narration: agentNarration,
+  lip_sync: agentLipSync,
 };
 
 /** Starts the generation of a priced plan at exactly that price. One job per plan: never charged twice. */
