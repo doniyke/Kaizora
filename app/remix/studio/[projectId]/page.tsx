@@ -755,7 +755,11 @@ function RemixCanvasPage() {
               // The shown version was deleted: show the newest one left (or the empty stage).
               if (id === selectedVersion) {
                 const all = (function flat(n: VersionNode[]): VersionNode[] { return n.flatMap((v) => [v, ...flat(v.children)]); })(left);
-                setSelectedVersion(all.sort((a, b) => b.number - a.number)[0]?.id ?? null);
+                const next = all.sort((a, b) => b.number - a.number)[0]?.id ?? null;
+                setSelectedVersion(next);
+                // The last one went: its video leaves the canvas too, so the start screen isn't laid over it
+                // (Charles 2026-11-19: "The video stays but the create page lays over it").
+                if (!next) setDetail(null);
               }
             }}
           />

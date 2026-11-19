@@ -76,9 +76,9 @@ test("an edited video is checked against the original clip, frame by frame", asy
   assert.match(p, /The only change requested was: "Replace the woman in blue/);
   assert.match(p, /- "background": is .* the same in each original\/edited pair\?/);
   const c = read("../lib/remix/consistency.ts");
-  assert.match(c, /const editScene = editRef \? elements\.filter\(\(e\) => !SUBJECT_ELEMENTS\.includes\(e\)\) : \[\];/, "the scene is checked against the original, not the photos");
+  assert.match(c, /const editScene = editRef \? elements\.filter\(\(e\) => !SUBJECT_ELEMENTS\.includes\(e\) \|\| refs\[sourceIndex\.get\(e\)!\]\?\.media === "video"\) : \[\];/, "the scene (and people no photo gives) is checked against the original, not the photos");
   assert.match(c, /const checkable = elements\.filter\(\(e\) => !videoSourced\.includes\(e\) && !editScene\.includes\(e\)\);/);
-  assert.match(c, /checkEditedScene\(editScene, editRef, outputVideo, generatedImages/);
+  assert.match(c, /checkEditedScene\(editScene, clipExtra, editRef, outputVideo, generatedImages/);
 });
 
 test("an edit uses the creator's own track when one was given, else the original sound", () => {

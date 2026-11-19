@@ -125,6 +125,37 @@ export const SUBJECT_ELEMENTS: readonly string[] = ["character_identity", "face"
 /** Changes that put the subject into a different scene or light. */
 const SCENE_CHANGES: readonly string[] = ["location", "background", "lighting", "weather", "time_of_day"];
 
+/** What a person in a clip is made of (rated together: a person put in from a photo replaces all of it). */
+const PERSON_ELEMENTS: readonly KeepElement[] = ["character_identity", "face", "clothing"];
+const PRODUCT_ELEMENTS: readonly KeepElement[] = ["product", "logo"];
+/** Changes that make a clip element different on purpose (it isn't rated against the original then). */
+const CHANGED_BY: Partial<Record<KeepElement, readonly string[]>> = {
+  clothing: ["clothing"],
+  background: ["location", "background", "weather", "time_of_day"],
+  lighting: ["lighting", "weather", "time_of_day"],
+};
+
+/**
+ * What an edited clip is rated on against the ORIGINAL clip, frame for frame, beyond what the plan kept:
+ * the person, the product and logo, the place and the light the clip shows (from its analysis). A clip
+ * handed over on its own (a Decision Layer hand-off: role "motion") had nothing kept, so its edit was
+ * rated on motion and lip sync only (Charles 2026-11-19: "Some of my fidelity scores are missing").
+ * Left out: what the plan already keeps, what it changes, and the person / product when one is put in
+ * from a photo (`fromPhotos`, checked against that photo instead).
+ */
+export function clipKeeps(clipDna: unknown, kept: readonly string[], changed: readonly string[], fromPhotos: readonly string[]): KeepElement[] {
+  const dna = (clipDna && typeof clipDna === "object" ? clipDna : {}) as { characters?: unknown; text_and_logos?: unknown; objects?: unknown };
+  const has = (v: unknown) => Array.isArray(v) && v.some((x) => typeof x === "string" && x.trim());
+  const out: KeepElement[] = [];
+  if (has(dna.characters) && !fromPhotos.some((e) => (PERSON_ELEMENTS as readonly string[]).includes(e))) out.push(...PERSON_ELEMENTS);
+  if (!fromPhotos.some((e) => (PRODUCT_ELEMENTS as readonly string[]).includes(e))) {
+    if (has(dna.objects)) out.push("product");
+    if (has(dna.text_and_logos)) out.push("logo");
+  }
+  out.push("background", "lighting");
+  return out.filter((e) => !kept.includes(e) && !(CHANGED_BY[e] ?? []).some((c) => changed.includes(c)));
+}
+
 /** True when the result must also be rated on how naturally the kept subject fits the new scene. */
 export function needsSceneCheck(outputType: string, kept: readonly string[], changed: readonly string[]): boolean {
   return (
@@ -224,12 +255,15 @@ export function buildVisualCheckPrompt(
  * with the same moment of the edit, and the scene must stay identical except for
  * the requested change.
  */
+/** How much of the request the edit check reads: a full brief (the Decision Layer's) names its change past the first lines. */
+export const EDIT_REQUEST_CHARS = 1500;
+
 export function buildEditCheckPrompt(elements: readonly string[], original: number[], edited: number[], request: string): string {
   const pairs = original.map((n, i) => `${n} and ${edited[i]}`).join("; ");
   const lines = elements.map((e) => `- "${e}": is ${ELEMENT_DESCRIPTIONS[e as KeepElement] ?? e.replace(/_/g, " ")} the same in each original/edited pair?`);
   return [
     `You are a careful, fair quality reviewer. Images ${original.join(", ")} are frames from the ORIGINAL video; images ${edited.join(", ")} are the same moments of an EDITED copy (pairs: ${pairs}).`,
-    `The only change requested was: "${request.slice(0, 400)}". Everything else must stay identical to the original.`,
+    `The only change requested was: "${request.slice(0, EDIT_REQUEST_CHARS)}". Everything else must stay identical to the original.`,
     `For each element, name how much it differs across the pairs, ignoring only the requested change. ${LEVELS}`,
     ...lines,
     "",

@@ -132,7 +132,7 @@ test("Charles 2026-11-10: a Decision Layer hand-off is fixed automatically when 
   assert.equal(rules.handOffRequest("  ", null), rules.HAND_OFF_AUTO_FIX);
   const long = rules.handOffRequest("word ".repeat(3000), null);
   assert.ok(long.length <= INSTRUCTION_MAX && long.endsWith("…"), "a long plan is cut at a word, within the instruction limit");
-  assert.match(read("../lib/remix/projects.ts"), /initialInstruction = handOffRequest\(initialPlan, cleanText\(dl\.firstPrompt, 2000\), cleanText\(dl\.remakeBrief, INSTRUCTION_MAX\)\)/);
+  assert.match(read("../lib/remix/projects.ts"), /initialInstruction = handOffRequest\(initialPlan, cleanText\(dl\.firstPrompt, 2000\), cleanText\(dl\.remakeBrief, INSTRUCTION_MAX\), lipSyncFinding\(dl\.evaluation\)\)/);
   // A clip's thumbnail names its own sheet.
   assert.match(read("../app/remix/studio/[projectId]/AgentPrompt.tsx"), /open its \$\{sheetTitle\(r\.role\)\.toLowerCase\(\)\}/);
 });

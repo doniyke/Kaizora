@@ -11,7 +11,7 @@ import { analyzeWithRetry } from "@/lib/remix/autoAnalysis";
 import { NARRATION_LANGUAGES, NARRATION_VOICES } from "@/lib/remix/narrationRules";
 import { adFormatLabel, detectAdFormats, isAdFormat } from "@/lib/remix/adFormatRules";
 import { CAMPAIGN_MAX_VARIANTS } from "@/lib/remix/blueprintRules";
-import { AUTO_SPEND_DEFAULT, MAX_MESSAGE_CHARS, PLAN_INSTRUCTION_MAX } from "@/lib/remix/agentChatRules";
+import { AUTO_SPEND_DEFAULT, MAX_MESSAGE_CHARS, PLAN_INSTRUCTION_MAX, isHandOffMessage, isLipSyncHandOff } from "@/lib/remix/agentChatRules";
 import { randomUUID } from "node:crypto";
 import { createBlueprint } from "@/lib/remix/blueprints";
 import { getVersion } from "@/lib/remix/versions";
@@ -107,6 +107,8 @@ class AgentTools {
   startedJob: Record<string, unknown> | null = null;
   /** Credits the agent has committed for this message, against the creator's limit. */
   private spent = 0;
+  /** This message makes one video at most (a Decision Layer hand-off): never one per ad type. */
+  oneVideo = false;
   constructor(
     private userId: string,
     private projectId: string,
@@ -186,11 +188,18 @@ class AgentTools {
     return this.versionId;
   }
 
-  /** One plan per ad type asked for (from the same files); otherwise one plan. */
+  /**
+   * One plan per ad type asked for (from the same files); otherwise one plan. A full brief (Enhance, the
+   * Decision Layer's studio brief) and a Decision Layer hand-off are ONE video: the ad types they name
+   * describe that video (Charles 2026-11-19: "the remix studio made two videos" from one hand-off whose
+   * brief said "UGC" and "testimonial").
+   */
   private async plan(args: Record<string, unknown>) {
     const asked = Array.isArray(args.ad_formats) ? args.ad_formats.filter(isAdFormat) : [];
+    const words = String(args.instruction ?? "");
+    const most = this.oneVideo || isFullBrief(words) ? 1 : CAMPAIGN_MAX_VARIANTS;
     // A fallback when the model didn't pass them: the types named in the creator's own words.
-    const formats = [...new Set(asked.length ? asked : args.revise_selected === true ? [] : detectAdFormats(String(args.instruction ?? "")))].slice(0, CAMPAIGN_MAX_VARIANTS);
+    const formats = [...new Set(asked.length ? asked : args.revise_selected === true ? [] : detectAdFormats(words))].slice(0, most);
     if (formats.length <= 1) return this.planOne({ ...args, ad_format: formats[0] });
     const results = [];
     for (const [i, f] of formats.entries()) {
@@ -434,7 +443,9 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
 
     // A full brief (Enhance) is planned without the model, so nothing is prepared for it.
     const lastUser = [...parsed.data.messages].reverse().find((m) => m.role === "user")?.content ?? "";
-    const direct = isFullBrief(lastUser);
+    // A Decision Layer clip whose lips were off: the lip sync tool runs on it at once, nothing is remade.
+    const syncFirst = isHandOffMessage(project.source, project.initial_instruction, lastUser) && isLipSyncHandOff(lastUser);
+    const direct = syncFirst || isFullBrief(lastUser);
     // References: the first image references are attached; others are described by their analysis.
     const parts: Part[] = [];
     const contextRefs: ContextReference[] = [];
@@ -529,6 +540,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         ...mergeTurns(history).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       ];
       const tools = new AgentTools(userId, project.id, parsed.data.versionId ?? null, references, parsed.data.autoSpendLimit ?? AUTO_SPEND_DEFAULT, parsed.data.quality, parsed.data.prefs, parsed.data.messages.at(-1)?.content ?? null, [...leftOut]);
+      tools.oneVideo = isHandOffMessage(project.source, project.initial_instruction, lastUser);
       reply = "";
       // A slow model must not hang the request until the host cuts it ("Request failed (502)", Charles 2026-11-11):
       // each step has a time limit, and once the whole reply runs long it ends with what is ready.
@@ -577,7 +589,17 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         }
         contents.push({ role: "user", parts: responses });
       }
-      if (direct || asWritten) {
+      if (syncFirst) {
+        const out = await tools.run("price_tool", { tool: "lip_sync" });
+        reply =
+          out.ok === false
+            ? `I couldn't fix the lip sync: ${String(out.error ?? "try again")}`
+            : out.done_automatically
+              ? "The Decision Layer found the lips out of sync, so I fixed the lip sync first: the mouths now follow your video's own sound. It's a new version on the canvas. Want me to carry out the rest of the Decision Layer plan too?"
+              : out.already_done
+                ? "This clip's lip sync was already fixed: it's on the canvas."
+                : "The Decision Layer found the lips out of sync. Press the card to fix the lip sync: the mouths will follow your video's own sound.";
+      } else if (direct || asWritten) {
         const out = await tools.run("plan_remix", direct ? briefPlanArgs(lastUser) : { instruction: lastUser.slice(0, PLAN_INSTRUCTION_MAX) });
         reply = tools.startedJob
           ? "Started your video from your prompt. It appears on the canvas when ready."

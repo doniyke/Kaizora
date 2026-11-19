@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { INSTRUCTION_MAX } from "@/lib/remix/blueprintRules";
 import { handOffRequest } from "@/lib/remix/agentChatRules";
+import { lipSyncFinding } from "@/lib/decisionLayerLipSyncRules";
 import { DEFAULT_PROJECT_TITLE } from "@/lib/remix/versionLabel";
 import { lookupRemixRights } from "@/lib/remix/rights";
 import {
@@ -289,7 +290,7 @@ export async function createProject(userId: string, input: CreateProjectInput) {
     );
     initialPlan = cleanText(dl.remixPlan, 8000);
     // The detailed repair, loaded: the agent is sent this when the project opens (handOffRequest).
-    initialInstruction = handOffRequest(initialPlan, cleanText(dl.firstPrompt, 2000), cleanText(dl.remakeBrief, INSTRUCTION_MAX));
+    initialInstruction = handOffRequest(initialPlan, cleanText(dl.firstPrompt, 2000), cleanText(dl.remakeBrief, INSTRUCTION_MAX), lipSyncFinding(dl.evaluation));
     dlPricing = cleanDecisionLayerPricing(dl.suggestedPrice, dl.evaluation);
     title = title || "Decision Layer remix";
   }

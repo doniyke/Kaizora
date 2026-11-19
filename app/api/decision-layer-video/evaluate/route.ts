@@ -24,6 +24,8 @@ import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { maskSecret } from "@/lib/replicateDebug";
 import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { rateLipSync } from "@/lib/remix/consistency";
+import { withLipSync } from "@/lib/decisionLayerLipSyncRules";
 import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
@@ -130,6 +132,9 @@ export async function POST(request: NextRequest) {
     // STEP 2: Run 3-call pipeline (description → scoring → coaching)
     // ═══════════════════════════════════════════════════════
     console.log("\n🎨 Running 3-call analysis pipeline...");
+    // Lips against the sound, watched with the sound at the same time (the Remix Studio's own check):
+    // the analysis below sees frames and hears the track apart, so it can't tell (Charles 2026-11-19).
+    const lipSyncWork = audioData.hasAudio ? rateLipSync(videoBuffer).catch(() => null) : Promise.resolve(null);
     const videoAnalysis = await analyzeVideo(
       frames,
       durationSeconds,
@@ -152,7 +157,9 @@ export async function POST(request: NextRequest) {
   : videoAnalysis.alignmentVerdict === "monetize-with-fixes" ? "not-yet"
   : videoAnalysis.alignmentVerdict === "portfolio-only" ? "not-yet"
   : "no";
-    const evaluation = {
+    const lipSync = await lipSyncWork;
+    if (lipSync) console.log(`  Lip sync: ${lipSync.score}${lipSync.weak ? " (weak)" : ""}`);
+    const evaluation = withLipSync({
       decision,
     title:
   videoAnalysis.alignmentVerdict === "monetize-now" ? "Ready to List — Strong Market Fit"
@@ -337,7 +344,7 @@ demandLevel:
             transcript: videoAnalysis.audioAnalysis?.transcript || "",
           }
         : undefined,
-    };
+    }, lipSync);
     console.log("\n✅ Video Phase 2 Analysis Complete!");
     console.log(`   Decision: ${evaluation.decision}`);
     console.log(`   Readiness: ${videoAnalysis.overallReadiness}%`);
