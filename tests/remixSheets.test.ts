@@ -142,7 +142,7 @@ test("an enhanced prompt sent to the agent is planned as is, and never ends in '
   assert.deepEqual(e.briefPlanArgs(brief), { instruction: brief, output_type: "video", aspect_ratio: "9:16", duration_seconds: 15, spoken_lines: "This changed my routine. Try it." });
   assert.equal(e.briefPlanArgs("FORMAT: 4:5 product photo, studio still.\nSHOTS: x\nLOOK: y").output_type, "image");
   const chat = read("../lib/remix/agentChat.ts");
-  assert.match(chat, /const direct = isFullBrief\(lastUser\);/);
+  assert.match(chat, /const direct = syncFirst \|\| isFullBrief\(lastUser\);/);
   assert.match(chat, /for \(let round = 0; !direct && round <= MAX_TOOL_ROUNDS; round\+\+\)/, "no model call for a full brief");
   assert.match(chat, /await tools\.run\("plan_remix", direct \? briefPlanArgs\(lastUser\)/);
 });

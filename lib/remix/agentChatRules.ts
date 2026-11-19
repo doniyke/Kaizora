@@ -123,7 +123,16 @@ export const HAND_OFF_AUTO_FIX = "Fix this following the Decision Layer plan.";
  * prompt/plan already loaded. The agent should be able to auto fix as well."). Before, only the
  * plan's first quoted prompt was sent (often one picture's prompt for another app).
  */
-export function handOffRequest(plan: string | null | undefined, firstPrompt: string | null | undefined, brief?: string | null): string {
+export function handOffRequest(
+  plan: string | null | undefined,
+  firstPrompt: string | null | undefined,
+  brief?: string | null,
+  /** The Decision Layer's lip sync rating of the clip (decisionLayerLipSyncRules.ts), when it rated one. */
+  lipSync?: { score: number; weak: boolean; reason: string } | null,
+): string {
+  // Lips that don't follow the sound are repaired first, with the lip sync tool on the clip itself: a
+  // remake has new timing and doesn't fix them (Charles 2026-11-19: "it didn't get repaired").
+  if (lipSync?.weak) return lipSyncHandOff(lipSync);
   // The Decision Layer's studio brief, when it wrote one: a full brief is planned word for word
   // (Charles 2026-11-17: "a more detailed remix remake prompt ... The more detailed the better").
   const studioBrief = (brief ?? "").trim();
@@ -142,6 +151,26 @@ export function handOffRequest(plan: string | null | undefined, firstPrompt: str
 }
 /** How much of the hand-off plan the agent reads. */
 export const HAND_OFF_PLAN_CHARS = 3000;
+
+/** How a lip sync repair hand-off starts (the studio runs the lip sync tool on the clip for it, no remake). */
+export const LIP_SYNC_HAND_OFF = "Fix the lip sync of my video:";
+
+export function lipSyncHandOff(f: { score: number; reason: string }): string {
+  const why = f.reason ? ` ${f.reason.replace(/\s+/g, " ").trim().replace(/([^.!?])$/, "$1.")}` : "";
+  return `${LIP_SYNC_HAND_OFF} the Decision Layer found the voice and the lips out of sync (lip sync ${Math.round(f.score)}/100).${why} Redraw the mouths to follow the video's own sound and keep everything else.`;
+}
+
+export function isLipSyncHandOff(message: string): boolean {
+  return message.trim().startsWith(LIP_SYNC_HAND_OFF);
+}
+
+/** True for the message a Decision Layer project arrives with (sent by the studio on arrival): one fix, one video. */
+export function isHandOffMessage(source: unknown, initialInstruction: unknown, message: string): boolean {
+  if (source !== "decision_layer") return false;
+  const said = message.trim();
+  if (!said) return false;
+  return said === HAND_OFF_AUTO_FIX || (typeof initialInstruction === "string" && said === initialInstruction.trim());
+}
 
 const clip = (value: unknown, max: number) => {
   const s = typeof value === "string" ? value : JSON.stringify(value ?? null);

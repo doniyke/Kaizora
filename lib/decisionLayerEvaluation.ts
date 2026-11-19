@@ -106,6 +106,8 @@ export interface Evaluation {
   };
   // Frame/region-anchored issues — what coaching mode quotes positions from.
   frameNotes?: FrameNote[];
+  /** Video with sound: do the lips follow the words (the Remix Studio's check)? decisionLayerLipSyncRules.ts */
+  lipSync?: { score: number; weak: boolean; reason: string };
   myRecommendation?: {
     verdict: "Ready" | "Refine" | "Explore" | "Flag";
     reasoning: string;

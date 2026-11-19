@@ -19,6 +19,7 @@ import {
   buildListeningCheckPrompt,
   buildVisualCheckPrompt,
   buildEditCheckPrompt,
+  clipKeeps,
   SUBJECT_ELEMENTS,
   faceMatchVerdict,
   notEvaluated,
@@ -126,6 +127,17 @@ async function checkLipSync(video: Buffer, threshold: number): Promise<Record<st
 }
 
 /**
+ * The lip sync of a creator's own clip, with the studio's check (the Decision Layer, Charles 2026-11-19:
+ * "I sent the same video with the bad lip sync … I think the decision layer didn't catch it"). Null when
+ * nobody speaks on screen, there is no sound, or the check couldn't run. Never throws.
+ */
+export async function rateLipSync(video: Buffer, threshold = DEFAULT_CONSISTENCY_THRESHOLD): Promise<{ score: number; weak: boolean; reason: string } | null> {
+  const rated = (await checkLipSync(video, threshold))[SYNC_ELEMENT];
+  if (!rated || rated.verdict === "not_evaluated" || typeof rated.score !== "number") return null;
+  return { score: rated.score, weak: rated.verdict === "weak", reason: "reason" in rated ? rated.reason : "" };
+}
+
+/**
  * Checks a generated image against the references for every kept element in
  * the blueprint. Failures of the checker itself never fail the job: affected
  * elements are reported "not_evaluated" (and do not trigger paid retries).
@@ -153,10 +165,14 @@ export async function validateRemixOutput(input: {
   // An edited video (videoEditRules.ts): its scene is checked against the ORIGINAL clip,
   // frame for frame; only people and products are checked against their photos.
   const editRef = isVideo ? (refs.find((r) => r.media === "video") ?? null) : null;
-  const editScene = editRef ? elements.filter((e) => !SUBJECT_ELEMENTS.includes(e)) : [];
+  // People and products no photo gives (they come from the clip itself) are checked against the clip too.
+  const editScene = editRef ? elements.filter((e) => !SUBJECT_ELEMENTS.includes(e) || refs[sourceIndex.get(e)!]?.media === "video") : [];
   // Elements whose source is a video reference cannot be compared yet (outside an edit).
   const videoSourced = elements.filter((e) => !editScene.includes(e) && refs[sourceIndex.get(e)!]?.media === "video");
   const checkable = elements.filter((e) => !videoSourced.includes(e) && !editScene.includes(e));
+  // What the clip shows and the plan didn't name (a clip handed over on its own keeps nothing): rated
+  // against the original as well, and shown only where the checker could see it.
+  const clipExtra = editRef ? clipKeeps(editRef.dna, elements, Object.keys(input.blueprint.modify || {}), checkable) : [];
   const preResults = notEvaluated(videoSourced, "Comparing against a video reference is not supported yet.");
   if (checkable.length === 0 && !isVideo) return toValidationOutcome(preResults);
 
@@ -189,8 +205,8 @@ export async function validateRemixOutput(input: {
 
   // The scene of an edit (original vs edit) is checked at the same time as the rest: faster, same result.
   const editCheck =
-    editRef && editScene.length && outputVideo
-      ? checkEditedScene(editScene, editRef, outputVideo, generatedImages, input.blueprint.instruction ?? "", threshold)
+    editRef && (editScene.length || clipExtra.length) && outputVideo
+      ? checkEditedScene(editScene, clipExtra, editRef, outputVideo, generatedImages, input.blueprint.instruction ?? "", threshold)
       : null;
 
   // ── AI visual check (Gemini) for every kept element ──
@@ -284,15 +300,20 @@ async function faceCloseUps(reference: { data: Buffer } | undefined, results: Ar
   return { reference: ref, generated: generated.filter((g): g is Buffer => !!g) };
 }
 
-/** The scene of an edited video, original frame vs the same moment of the edit. Never throws. */
+/**
+ * The scene of an edited video, original frame vs the same moment of the edit. Never throws. `extra`
+ * (not kept, rated anyway: clipKeeps) is shown only where the checker could see it.
+ */
 async function checkEditedScene(
-  elements: KeepElement[],
+  kept: KeepElement[],
+  extra: KeepElement[],
   source: CheckReference,
   outputVideo: Buffer,
   editedFrames: Array<{ data: Buffer; mime: string }>,
   request: string,
   threshold: number,
 ): Promise<Record<string, ElementCheck>> {
+  const elements = [...kept, ...extra];
   try {
     const original = await download(source.storage_bucket, source.storage_path, MAX_VIDEO_BYTES);
     const [outSeconds, srcSeconds] = await Promise.all([probeDurationSeconds(outputVideo), probeDurationSeconds(original.data)]);
@@ -312,10 +333,11 @@ async function checkEditedScene(
       generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
-    return parseVisualAnswer(result.response.text(), elements, "ai_visual_check", threshold);
+    const rated = parseVisualAnswer(result.response.text(), elements, "ai_visual_check", threshold);
+    return Object.fromEntries(Object.entries(rated).filter(([e, r]) => r.verdict !== "not_evaluated" || !extra.includes(e as KeepElement)));
   } catch (error) {
     console.error("[remix/consistency] edit check failed", { message: (error as Error).message });
-    return notEvaluated(elements, "The original/edit comparison was unavailable for this result.");
+    return notEvaluated(kept, "The original/edit comparison was unavailable for this result.");
   }
 }
 

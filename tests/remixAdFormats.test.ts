@@ -84,7 +84,8 @@ test("the agent makes one version per ad type, from the same files", () => {
   assert.match(decl, /"ad_formats":\{"type":"ARRAY"/);
   assert.match(sa.buildStudioAgentSystemPrompt(), /pass them all in ONE plan_remix call/);
   const c = read("../lib/remix/agentChat.ts");
-  assert.match(c, /const formats = \[\.\.\.new Set\(asked\.length \? asked : args\.revise_selected === true \? \[\] : detectAdFormats\(String\(args\.instruction \?\? ""\)\)\)\]\.slice\(0, CAMPAIGN_MAX_VARIANTS\);/);
+  assert.match(c, /const most = this\.oneVideo \|\| isFullBrief\(words\) \? 1 : CAMPAIGN_MAX_VARIANTS;/);
+  assert.match(c, /const formats = \[\.\.\.new Set\(asked\.length \? asked : args\.revise_selected === true \? \[\] : detectAdFormats\(words\)\)\]\.slice\(0, most\);/);
   assert.match(c, /const campaign = \{ name: "Ad types", index: i \+ 1, total: formats\.length, vary: "ad_format", value: adFormatLabel\(f\) \};/);
 });
 

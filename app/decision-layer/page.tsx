@@ -25,13 +25,9 @@ import CreditGate from "@/app/components/CreditGate";
 import { useCreditBalance, useActionCost } from "@/app/hooks/useCreditStatus";
 import { validateImageFile } from "@/lib/imageValidation";
 import { fileMime } from "@/lib/remix/projectRules";
-import {
-  CoachingRoadmapDisplay,
-  PricingTiersDisplay,
-  ReadinessRadar,
-} from "@/app/components/decision-layer/EvaluationVisuals";
 import type { Evaluation } from "@/lib/decisionLayerEvaluation";
 import QuickStart, { type QuickStartInput } from "./QuickStart";
+import DecisionResults, { DecisionFailed, DecisionProgress } from "./DecisionResults";
 import { briefMessage, mediaTypeFor } from "@/lib/decisionLayerIntakeRules";
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 const DECISION_LAYER_INPUT_DEBUG =
@@ -244,6 +240,8 @@ function DecisionLayerFlowContent() {
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
+  // The last analysis ended in an error (shown on its own card, with Try again).
+  const [runFailed, setRunFailed] = useState<boolean>(false);
   const [toast, setToast] = useState<{
     type: "success" | "error";
     message: string;
@@ -2624,6 +2622,7 @@ function DecisionLayerFlowContent() {
     setIsAnalyzing(true);
     setStepProgress(15);
     setError("");
+    setRunFailed(false);
     setAnalysisApiInfo(null);
     scheduleAnalysisStatusLog(fileMode);
     startAnalysisTimer();
@@ -2747,6 +2746,7 @@ function DecisionLayerFlowContent() {
             );
             stopAnalysisTimer();
             setError(message);
+            setRunFailed(true);
             setIsAnalyzing(false);
             clearAnalysisStatusTimers();
             showToast("error", message);
@@ -2788,6 +2788,7 @@ function DecisionLayerFlowContent() {
             err.message || "Failed to evaluate content. Please try again.";
           stopAnalysisTimer();
           setError(message);
+          setRunFailed(true);
           clearAnalysisStatusTimers();
           showToast("error", message);
           setAgentMessages((prev) => [
@@ -2906,6 +2907,7 @@ function DecisionLayerFlowContent() {
     setCustomPrompt("");
     setEvaluation(null);
     setError("");
+    setRunFailed(false);
     setToast(null);
     setUserIntent("");
     setConversationPhase("greeting");
@@ -3651,6 +3653,25 @@ function DecisionLayerFlowContent() {
     window.addEventListener("mousemove", handleDragMove);
     window.addEventListener("mouseup", handleDragEnd);
   };
+  function toggleMute() {
+    setIsMuted((prev) => {
+      if (!prev) {
+        // Muting — abort fetch + stop audio immediately
+        currentTTSAbortRef.current?.abort();
+        currentTTSAbortRef.current = null;
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current = null;
+        }
+        isSpeakingRef.current = false;
+        if (typeof window !== "undefined" && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      }
+      return !prev;
+    });
+  }
+
   // The start screen until the creator starts (or opens the chat); a conversation already under way,
   // an evaluation, files handed over from the Library or a running analysis keep the full view.
   const chatStarted = agentMessages.some((m) => m.role === "user");
@@ -3659,6 +3680,71 @@ function DecisionLayerFlowContent() {
       <>
         <CreditGate />
         <QuickStart onStart={startFromQuickStart} onTalk={() => setQuickStartOpen(false)} />
+      </>
+    );
+  }
+
+  // Analyzing and the results, in the start screen's look (Charles 2026-11-19: "after evaluation I see
+  // the same old rendering. I was hoping we could update this as well"). The step-by-step chat before
+  // the analysis keeps its own screen.
+  const newLookToast = toast && (
+    <div
+      role={toast.type === "error" ? "alert" : "status"}
+      className={`fixed top-20 right-4 z-50 max-w-md rounded-lg border px-4 py-3 text-xs leading-relaxed backdrop-blur-md ${
+        toast.type === "success" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+      }`}
+    >
+      {toast.message}
+    </div>
+  );
+  if (isAnalyzing && !evaluation) {
+    return (
+      <>
+        <CreditGate />
+        {newLookToast}
+        <DecisionProgress files={uploadedFiles} elapsedMs={analysisElapsedMs} status={analysisStatusLog[analysisStatusLog.length - 1] ?? null} />
+      </>
+    );
+  }
+  if (evaluation) {
+    return (
+      <>
+        <CreditGate />
+        {newLookToast}
+        <DecisionResults
+          evaluation={evaluation}
+          files={uploadedFiles}
+          thread={evaluationMessageIndex >= 0 ? agentMessages.slice(evaluationMessageIndex) : []}
+          buttons={buttons}
+          showButtons={showButtons}
+          typing={isAgentTyping}
+          preparingStudio={isPreparingRemixStudio}
+          elapsedMs={analysisElapsedMs}
+          muted={isMuted}
+          newProgress={startOverActive ? startOverProgress : null}
+          onToggleMute={toggleMute}
+          onButton={(id) => void handleButtonClick(id)}
+          onSend={(text) => void sendToAgent(text)}
+          onNew={triggerStartOver}
+          renderText={formatMessageWithLinks}
+        />
+      </>
+    );
+  }
+  if (runFailed && !isAnalyzing && uploadedFiles.length > 0) {
+    return (
+      <>
+        <CreditGate />
+        {newLookToast}
+        <DecisionFailed
+          message={error}
+          onRetry={() => {
+            setShowButtons(false);
+            setButtons([]);
+            void runEvaluation();
+          }}
+          onNew={reset}
+        />
       </>
     );
   }
@@ -3824,9 +3910,7 @@ function DecisionLayerFlowContent() {
                 className="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 panel-scroll"
               >
                 {agentMessages.map((msg, i) => {
-                  // ═══ Render evaluation results inline after the summary message ═══
-                  const showEvalAfterThis =
-                    evaluation && i === evaluationMessageIndex;
+                  // Results are on their own screen (DecisionResults.tsx), not in this chat.
 
                   if (
                     msg.content === "__GREETING_1__" ||
@@ -4123,819 +4207,6 @@ function DecisionLayerFlowContent() {
                         )}
                         {formatMessageWithLinks(msg.content)}
                       </div>
-                      {showEvalAfterThis && (
-                        <div className="space-y-4 mt-4">
-                          {/* Verdict Banner */}
-                          <div
-                            className={`border-l-4 p-5 ${
-                              evaluation.decision === "yes"
-                                ? "border-green-500 bg-green-950/10"
-                                : evaluation.decision === "not-yet"
-                                  ? "border-yellow-500 bg-yellow-950/10"
-                                  : "border-red-500 bg-red-950/10"
-                            }`}
-                          >
-                            <p
-                              className={`text-sm font-medium mb-2 ${
-                                evaluation.decision === "yes"
-                                  ? "text-green-400"
-                                  : evaluation.decision === "not-yet"
-                                    ? "text-yellow-400"
-                                    : "text-red-400"
-                              }`}
-                            >
-                              {evaluation.title}
-                            </p>
-                            <p className="text-zinc-400 text-xs leading-relaxed">
-                              {evaluation.honestAssessment}
-                            </p>
-                            {evaluation.evidenceUsed && (
-                              <p className="text-zinc-600 text-[10px] mt-2 italic">
-                                {Array.isArray(evaluation.evidenceUsed)
-                                  ? evaluation.evidenceUsed.join(" · ")
-                                  : evaluation.evidenceUsed}
-                              </p>
-                            )}
-                            {analysisApiInfo && (
-                              <div className="mt-3 flex flex-wrap gap-2">
-                                <>
-                                  <span className="text-[10px] uppercase tracking-wider text-zinc-400 border border-zinc-700 px-2 py-1">
-                                    API {analysisApiInfo.provider}
-                                  </span>
-                                  {analysisApiInfo.models.length > 0 && (
-                                    <span className="text-[10px] text-zinc-500 border border-zinc-800 px-2 py-1">
-                                      {analysisApiInfo.models.join(" + ")}
-                                    </span>
-                                  )}
-                                  {analysisApiInfo.keys.map((key) => (
-                                    <span
-                                      key={key.label}
-                                      className="text-[10px] text-zinc-500 border border-zinc-800 px-2 py-1"
-                                    >
-                                      {key.label}: {key.masked}
-                                    </span>
-                                  ))}
-                                </>
-                                {analysisElapsedMs > 0 && (
-                                  <span className="text-[10px] text-zinc-400 border border-zinc-700 px-2 py-1">
-                                    Eval time{" "}
-                                    {formatAnalysisDuration(analysisElapsedMs)}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                          {/* What I Heard (Audio) */}
-                          {evaluation.whatIHeard && (
-                            <div className="border border-zinc-800 p-5">
-                              <div className="flex items-center gap-2 mb-3">
-                                <span className="text-sm">🔊</span>
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider">
-                                  What I Heard
-                                </p>
-                              </div>
-                              <div className="space-y-2">
-                                {evaluation.whatIHeard.instruments && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Instruments
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatIHeard.instruments}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatIHeard.rhythm && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Rhythm
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatIHeard.rhythm}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatIHeard.tonality && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Tonality
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatIHeard.tonality}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatIHeard.production && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Production
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatIHeard.production}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatIHeard.mood && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Mood
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatIHeard.mood}
-                                    </p>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                          {/* Audio Intelligence */}
-                          {evaluation.audioIntelligence && (
-                            <div className="border border-zinc-800 p-5">
-                              <div className="flex items-center gap-2 mb-3">
-                                <span className="text-sm">🎵</span>
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider">
-                                  Audio Intelligence
-                                </p>
-                              </div>
-
-                              {/* BPM + Key + Vocal */}
-                              <div className="grid grid-cols-3 gap-3 mb-4">
-                                {evaluation.audioIntelligence.bpm > 0 && (
-                                  <div className="bg-zinc-900/50 p-2 text-center">
-                                    <p className="text-zinc-600 text-[9px] uppercase">
-                                      BPM
-                                    </p>
-                                    <p className="text-white text-lg font-medium">
-                                      {evaluation.audioIntelligence.bpm}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.audioIntelligence.key &&
-                                  evaluation.audioIntelligence.key !==
-                                    "unknown" && (
-                                    <div className="bg-zinc-900/50 p-2 text-center">
-                                      <p className="text-zinc-600 text-[9px] uppercase">
-                                        Key
-                                      </p>
-                                      <p className="text-white text-lg font-medium">
-                                        {evaluation.audioIntelligence.key}
-                                      </p>
-                                    </div>
-                                  )}
-                                <div className="bg-zinc-900/50 p-2 text-center">
-                                  <p className="text-zinc-600 text-[9px] uppercase">
-                                    Type
-                                  </p>
-                                  <p className="text-white text-sm font-medium">
-                                    {evaluation.audioIntelligence.isVocal
-                                      ? "Vocal"
-                                      : "Instrumental"}
-                                  </p>
-                                </div>
-                              </div>
-
-                              {/* Genres */}
-                              {evaluation.audioIntelligence.genres &&
-                                evaluation.audioIntelligence.genres.length >
-                                  0 && (
-                                  <div className="mb-3">
-                                    <p className="text-zinc-500 text-[10px] uppercase mb-2">
-                                      Detected Genres
-                                    </p>
-                                    <div className="flex flex-wrap gap-2">
-                                      {evaluation.audioIntelligence.genres.map(
-                                        (g, idx) => (
-                                          <span
-                                            key={idx}
-                                            className="text-[10px] text-zinc-300 bg-zinc-800 border border-zinc-700 px-2 py-1"
-                                          >
-                                            {g.genre}{" "}
-                                            <span className="text-zinc-600">
-                                              {g.confidence}%
-                                            </span>
-                                          </span>
-                                        ),
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-
-                              {/* Moods */}
-                              {evaluation.audioIntelligence.moods &&
-                                evaluation.audioIntelligence.moods.length >
-                                  0 && (
-                                  <div className="mb-3">
-                                    <p className="text-zinc-500 text-[10px] uppercase mb-2">
-                                      Detected Moods
-                                    </p>
-                                    <div className="flex flex-wrap gap-2">
-                                      {evaluation.audioIntelligence.moods.map(
-                                        (m, idx) => (
-                                          <span
-                                            key={idx}
-                                            className={`text-[10px] px-2 py-1 border ${
-                                              m.confidence >= 50
-                                                ? "text-green-400 bg-green-950/20 border-green-500/20"
-                                                : m.confidence >= 25
-                                                  ? "text-yellow-400 bg-yellow-950/20 border-yellow-500/20"
-                                                  : "text-zinc-400 bg-zinc-900 border-zinc-700"
-                                            }`}
-                                          >
-                                            {m.mood}{" "}
-                                            <span className="opacity-60">
-                                              {m.confidence}%
-                                            </span>
-                                          </span>
-                                        ),
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-
-                              {/* Instruments */}
-                              {evaluation.audioIntelligence.instruments &&
-                                evaluation.audioIntelligence.instruments
-                                  .length > 0 && (
-                                  <div className="mb-3">
-                                    <p className="text-zinc-500 text-[10px] uppercase mb-2">
-                                      Instruments Detected
-                                    </p>
-                                    <p className="text-zinc-300 text-xs">
-                                      {evaluation.audioIntelligence.instruments.join(
-                                        ", ",
-                                      )}
-                                    </p>
-                                  </div>
-                                )}
-
-                              {/* Danceability / Engagement / Approachability bars */}
-                              <div className="space-y-2 mb-3">
-                                {[
-                                  {
-                                    label: "Danceability",
-                                    value:
-                                      evaluation.audioIntelligence.danceability,
-                                  },
-                                  {
-                                    label: "Engagement",
-                                    value:
-                                      evaluation.audioIntelligence.engagement,
-                                  },
-                                  {
-                                    label: "Approachability",
-                                    value:
-                                      evaluation.audioIntelligence
-                                        .approachability,
-                                  },
-                                ].map(
-                                  (item, idx) =>
-                                    item.value > 0 && (
-                                      <div
-                                        key={idx}
-                                        className="flex items-center gap-2"
-                                      >
-                                        <p className="text-zinc-500 text-[10px] w-24">
-                                          {item.label}
-                                        </p>
-                                        <div className="flex-1 h-1.5 bg-zinc-900 rounded-full">
-                                          <div
-                                            className={`h-full rounded-full ${item.value >= 0.7 ? "bg-green-500" : item.value >= 0.4 ? "bg-yellow-500" : "bg-red-500"}`}
-                                            style={{
-                                              width: `${item.value * 100}%`,
-                                            }}
-                                          />
-                                        </div>
-                                        <p className="text-zinc-400 text-[10px] w-8 text-right">
-                                          {Math.round(item.value * 100)}%
-                                        </p>
-                                      </div>
-                                    ),
-                                )}
-                              </div>
-
-                              {/* Structure sections */}
-                              {evaluation.audioIntelligence.structure &&
-                                evaluation.audioIntelligence.structure.length >
-                                  0 && (
-                                  <div className="mb-3">
-                                    <p className="text-zinc-500 text-[10px] uppercase mb-2">
-                                      Song Structure
-                                    </p>
-                                    <div className="flex flex-wrap gap-1">
-                                      {evaluation.audioIntelligence.structure.map(
-                                        (s, idx) => (
-                                          <span
-                                            key={idx}
-                                            className="text-[9px] text-zinc-400 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5"
-                                          >
-                                            {s.section} (
-                                            {s.startTime.toFixed(0)}s-
-                                            {s.endTime.toFixed(0)}s)
-                                          </span>
-                                        ),
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-
-                              {/* Transcript */}
-                              {evaluation.audioIntelligence.hasSpeech &&
-                                evaluation.audioIntelligence.transcript && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase mb-2">
-                                      Speech Transcript
-                                    </p>
-                                    <p className="text-zinc-400 text-xs leading-relaxed italic">
-                                      "
-                                      {evaluation.audioIntelligence.transcript.slice(
-                                        0,
-                                        300,
-                                      )}
-                                      {evaluation.audioIntelligence.transcript
-                                        .length > 300
-                                        ? "..."
-                                        : ""}
-                                      "
-                                    </p>
-                                  </div>
-                                )}
-                            </div>
-                          )}
-                          {/* What I Actually See */}
-                          {evaluation.whatISaw && (
-                            <div className="border border-zinc-800 p-5">
-                              <div className="flex items-center gap-2 mb-3">
-                                <span className="text-sm">👁️</span>
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider">
-                                  What I Actually See
-                                </p>
-                              </div>
-                              <div className="space-y-2">
-                                {evaluation.whatISaw.subjects && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Subjects
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatISaw.subjects}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatISaw.lighting && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Lighting
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatISaw.lighting}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatISaw.color && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Color
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatISaw.color}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatISaw.composition && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Composition
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatISaw.composition}
-                                    </p>
-                                  </div>
-                                )}
-                                {evaluation.whatISaw.mood && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase">
-                                      Mood
-                                    </p>
-                                    <p className="text-zinc-300 text-xs leading-relaxed">
-                                      {evaluation.whatISaw.mood}
-                                    </p>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* What You Told Me */}
-                          {evaluation.whatYouToldMe && (
-                            <div className="border border-zinc-800/50 bg-zinc-900/20 p-4">
-                              <p className="text-xs text-zinc-600 uppercase tracking-wider mb-2">
-                                What You Told Me
-                              </p>
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <p className="text-zinc-600 text-[10px]">
-                                    Goal
-                                  </p>
-                                  <p className="text-zinc-400 text-xs">
-                                    {evaluation.whatYouToldMe.goal}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-zinc-600 text-[10px]">
-                                    Pain
-                                  </p>
-                                  <p className="text-zinc-400 text-xs">
-                                    {evaluation.whatYouToldMe.pain}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-zinc-600 text-[10px]">
-                                    Constraints
-                                  </p>
-                                  <p className="text-zinc-400 text-xs">
-                                    {evaluation.whatYouToldMe.constraints}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-zinc-600 text-[10px]">
-                                    Buyer Type
-                                  </p>
-                                  <p className="text-zinc-400 text-xs">
-                                    {evaluation.whatYouToldMe.buyerType}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Real Alignment */}
-                          {evaluation.realAlignment && (
-                            <div className="border border-zinc-800 p-5">
-                              <div className="mb-3">
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider">
-                                  Real Alignment
-                                </p>
-                              </div>
-                              <p className="text-zinc-400 text-xs leading-relaxed mb-3">
-                                {evaluation.realAlignment.gapSummary}
-                              </p>
-                              {evaluation.realAlignment.blindSpots &&
-                                evaluation.realAlignment.blindSpots.length >
-                                  0 && (
-                                  <div>
-                                    <p className="text-zinc-500 text-[10px] uppercase mb-2">
-                                      Blind Spots
-                                    </p>
-                                    <div className="flex flex-wrap gap-2">
-                                      {evaluation.realAlignment.blindSpots.map(
-                                        (spot, idx) => (
-                                          <span
-                                            key={idx}
-                                            className="text-[10px] text-yellow-400/80 bg-yellow-950/20 border border-yellow-500/20 px-2 py-1"
-                                          >
-                                            {spot}
-                                          </span>
-                                        ),
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-                            </div>
-                          )}
-
-                          {/* My Recommendation */}
-                          {evaluation.myRecommendation && (
-                            <div
-                              className={`border-l-4 p-5 ${
-                                evaluation.myRecommendation.verdict === "Ready"
-                                  ? "border-green-500 bg-green-950/10"
-                                  : evaluation.myRecommendation.verdict ===
-                                      "Refine"
-                                    ? "border-yellow-500 bg-yellow-950/10"
-                                    : evaluation.myRecommendation.verdict ===
-                                        "Explore"
-                                      ? "border-blue-500 bg-blue-950/10"
-                                      : "border-red-500 bg-red-950/10"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 mb-2">
-                                <span
-                                  className={`text-xs font-medium px-2 py-0.5 uppercase tracking-wider ${
-                                    evaluation.myRecommendation.verdict ===
-                                    "Ready"
-                                      ? "text-green-400 bg-green-950/30"
-                                      : evaluation.myRecommendation.verdict ===
-                                          "Refine"
-                                        ? "text-yellow-400 bg-yellow-950/30"
-                                        : evaluation.myRecommendation
-                                              .verdict === "Explore"
-                                          ? "text-blue-400 bg-blue-950/30"
-                                          : "text-red-400 bg-red-950/30"
-                                  }`}
-                                >
-                                  {evaluation.myRecommendation.verdict}
-                                </span>
-                              </div>
-                              <p className="text-zinc-400 text-xs leading-relaxed">
-                                {evaluation.myRecommendation.reasoning}
-                              </p>
-                            </div>
-                          )}
-                          {/* Pain Point */}
-                          {evaluation.topPainPoint && (
-                            <div className="border border-red-500/20 bg-red-950/10 p-4">
-                              <p className="text-red-400 text-xs font-medium mb-1">
-                                🎯 Your #1 Blocker
-                              </p>
-                              <p className="text-zinc-400 text-xs leading-relaxed">
-                                {evaluation.topPainPoint}
-                              </p>
-                            </div>
-                          )}
-
-                          {/* 6-Axis Radar */}
-                          {evaluation.readinessScores &&
-                            evaluation.readinessScores.length > 0 && (
-                              <div className="border border-zinc-800 p-5">
-                                <div className="flex items-center justify-between mb-3">
-                                  <p className="text-xs text-zinc-600 uppercase tracking-wider">
-                                    Readiness Radar
-                                  </p>
-                                  <span
-                                    className={`text-xs font-medium px-2 py-0.5 ${
-                                      evaluation.overallReadiness >= 80
-                                        ? "text-green-400 bg-green-950/30"
-                                        : evaluation.overallReadiness >= 60
-                                          ? "text-yellow-400 bg-yellow-950/30"
-                                          : "text-red-400 bg-red-950/30"
-                                    }`}
-                                  >
-                                    {evaluation.overallReadiness}%
-                                  </span>
-                                </div>
-                                <ReadinessRadar
-                                  scores={evaluation.readinessScores}
-                                />
-                                <div className="mt-4 space-y-2">
-                                  {evaluation.readinessScores.map((s, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="flex items-center gap-3"
-                                    >
-                                      <div className="w-28">
-                                        <p className="text-zinc-500 text-xs truncate">
-                                          {s.axis}
-                                        </p>
-                                        {s.note && (
-                                          <p
-                                            className="text-zinc-700 text-[10px] truncate"
-                                            title={s.note}
-                                          >
-                                            {s.note}
-                                          </p>
-                                        )}
-                                      </div>
-                                      <div className="flex-1 h-1 bg-zinc-900">
-                                        <div
-                                          className={`h-full ${s.score >= 80 ? "bg-green-500" : s.score >= 60 ? "bg-yellow-500" : "bg-red-500"}`}
-                                          style={{
-                                            width: `${s.score}%`,
-                                          }}
-                                        />
-                                      </div>
-                                      <p className="text-white text-xs w-6 text-right">
-                                        {s.score}%
-                                      </p>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                          {/* Content Critique */}
-                          {evaluation.contentCritique && (
-                            <div className="border border-zinc-800 p-5">
-                              <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                Analysis
-                              </p>
-                              <div className="space-y-3">
-                                <div>
-                                  <p className="text-green-500 text-xs mb-2">
-                                    Strengths
-                                  </p>
-                                  {evaluation.contentCritique.strengths?.map(
-                                    (s, idx) => (
-                                      <p
-                                        key={idx}
-                                        className="text-zinc-400 text-xs mb-1"
-                                      >
-                                        + {s}
-                                      </p>
-                                    ),
-                                  )}
-                                </div>
-                                <div>
-                                  <p className="text-red-500 text-xs mb-2">
-                                    Weaknesses
-                                  </p>
-                                  {evaluation.contentCritique.weaknesses?.map(
-                                    (w, idx) => (
-                                      <p
-                                        key={idx}
-                                        className="text-zinc-600 text-xs mb-1"
-                                      >
-                                        - {w}
-                                      </p>
-                                    ),
-                                  )}
-                                </div>
-                                <div>
-                                  <p className="text-yellow-500 text-xs mb-2">
-                                    Improve
-                                  </p>
-                                  {evaluation.contentCritique.improvements?.map(
-                                    (imp, idx) => (
-                                      <p
-                                        key={idx}
-                                        className="text-zinc-400 text-xs mb-1"
-                                      >
-                                        → {imp}
-                                      </p>
-                                    ),
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                          {/* Exact Edits */}
-                          {evaluation.exactEdits &&
-                            evaluation.exactEdits.length > 0 && (
-                              <div className="border border-zinc-800 p-5">
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                  ✏️ Exact Edits
-                                </p>
-                                <div className="space-y-3">
-                                  {evaluation.exactEdits.map((edit, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="flex items-start gap-3"
-                                    >
-                                      <span className="text-red-500 text-xs font-medium mt-0.5">
-                                        {idx + 1}
-                                      </span>
-                                      <div className="flex-1">
-                                        <div className="flex items-center gap-2 mb-1">
-                                          <p className="text-white text-xs font-medium">
-                                            {edit.edit}
-                                          </p>
-                                          <span
-                                            className={`text-[9px] px-1.5 py-0.5 uppercase tracking-wider ${
-                                              edit.effort === "Quick"
-                                                ? "text-green-400 bg-green-950/30 border border-green-500/20"
-                                                : edit.effort === "Medium"
-                                                  ? "text-yellow-400 bg-yellow-950/30 border border-yellow-500/20"
-                                                  : "text-red-400 bg-red-950/30 border border-red-500/20"
-                                            }`}
-                                          >
-                                            {edit.effort}
-                                          </span>
-                                        </div>
-                                        <p className="text-zinc-500 text-[11px] leading-relaxed">
-                                          {edit.why}
-                                        </p>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          {/* Coaching Roadmap */}
-                          {evaluation.coachingRoadmap &&
-                            evaluation.coachingRoadmap.length > 0 && (
-                              <div className="border border-zinc-800 p-5">
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                  🧩 Your Creative Roadmap
-                                </p>
-                                <CoachingRoadmapDisplay
-                                  roadmap={evaluation.coachingRoadmap}
-                                />
-                              </div>
-                            )}
-
-                          {/* Tiered Pricing */}
-                          {evaluation.pricingGuidance?.tiers &&
-                            evaluation.pricingGuidance.tiers.length > 0 && (
-                              <div className="border border-zinc-800 p-5">
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                  💰 Pricing Tiers
-                                </p>
-                                <PricingTiersDisplay
-                                  tiers={evaluation.pricingGuidance.tiers}
-                                />
-                                {evaluation.pricingGuidance.rationale && (
-                                  <p className="text-zinc-500 text-xs leading-relaxed mt-3">
-                                    {evaluation.pricingGuidance.rationale}
-                                  </p>
-                                )}
-                              </div>
-                            )}
-                          {/* Honest Pricing */}
-                          {evaluation.honestPricing && (
-                            <div className="border border-zinc-800 p-5">
-                              <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                💰 Honest Pricing
-                              </p>
-                              <div className="flex items-baseline gap-2 mb-3">
-                                <span className="text-white text-lg font-medium">
-                                  {evaluation.honestPricing.currency === "USD"
-                                    ? "$"
-                                    : evaluation.honestPricing.currency}
-                                  {evaluation.honestPricing.low}
-                                </span>
-                                <span className="text-zinc-600 text-sm">—</span>
-                                <span className="text-white text-lg font-medium">
-                                  {evaluation.honestPricing.currency === "USD"
-                                    ? "$"
-                                    : evaluation.honestPricing.currency}
-                                  {evaluation.honestPricing.high}
-                                </span>
-                              </div>
-                              <p className="text-zinc-400 text-xs leading-relaxed mb-2">
-                                {evaluation.honestPricing.reasoning}
-                              </p>
-                              <p className="text-zinc-600 text-[10px] italic">
-                                Comparable:{" "}
-                                {evaluation.honestPricing.comparable}
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Next Steps */}
-                          {evaluation.nextSteps &&
-                            evaluation.nextSteps.length > 0 && (
-                              <div className="border border-zinc-800 p-5">
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                  Next Steps
-                                </p>
-                                {evaluation.nextSteps.map((step, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="flex items-start gap-2 mb-2"
-                                  >
-                                    <span className="text-red-500 text-xs mt-0.5">
-                                      {idx + 1}
-                                    </span>
-                                    <p className="text-zinc-400 text-xs leading-relaxed">
-                                      {step}
-                                    </p>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          {/* Fastest Path */}
-                          {evaluation.fastestPath &&
-                            evaluation.fastestPath.length > 0 && (
-                              <div className="border border-zinc-800 p-5">
-                                <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                                  ⚡ Fastest Path
-                                </p>
-                                <div className="space-y-3">
-                                  {evaluation.fastestPath.map((item, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="flex items-start gap-3"
-                                    >
-                                      <div className="w-5 h-5 rounded-full bg-zinc-800 flex items-center justify-center shrink-0 mt-0.5">
-                                        <span className="text-red-500 text-[10px] font-medium">
-                                          {idx + 1}
-                                        </span>
-                                      </div>
-                                      <div className="flex-1">
-                                        <p className="text-zinc-300 text-xs leading-relaxed">
-                                          {item.step}
-                                        </p>
-                                      </div>
-                                      <span className="text-zinc-600 text-[10px] whitespace-nowrap bg-zinc-900 px-2 py-0.5">
-                                        {item.timeEstimate}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          {/* Real Talk */}
-                          {evaluation.realTalk && (
-                            <div className="border-l-4 border-zinc-700 p-5 bg-zinc-900/10">
-                              <p className="text-zinc-500 text-xs uppercase tracking-wider mb-2">
-                                Real Talk
-                              </p>
-                              <p className="text-zinc-400 text-xs leading-relaxed">
-                                {evaluation.realTalk}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -5294,27 +4565,7 @@ function DecisionLayerFlowContent() {
                   </span>
                 )}
                 <button
-                  onClick={() => {
-                    setIsMuted((prev) => {
-                      if (!prev) {
-                        // Muting — abort fetch + stop audio immediately
-                        currentTTSAbortRef.current?.abort();
-                        currentTTSAbortRef.current = null;
-                        if (audioRef.current) {
-                          audioRef.current.pause();
-                          audioRef.current = null;
-                        }
-                        isSpeakingRef.current = false;
-                        if (
-                          typeof window !== "undefined" &&
-                          window.speechSynthesis
-                        ) {
-                          window.speechSynthesis.cancel();
-                        }
-                      }
-                      return !prev;
-                    });
-                  }}
+                  onClick={toggleMute}
                   className="text-zinc-500 hover:text-white transition-all text-sm ml-1"
                   title={isMuted ? "Unmute" : "Mute"}
                 >
@@ -5911,219 +5162,6 @@ function DecisionLayerFlowContent() {
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
-              {evaluation && (
-                <div className="space-y-3">
-                  <div
-                    className={`border-l-4 p-4 ${
-                      evaluation.decision === "yes"
-                        ? "border-green-500 bg-green-950/10"
-                        : evaluation.decision === "not-yet"
-                          ? "border-yellow-500 bg-yellow-950/10"
-                          : "border-red-500 bg-red-950/10"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <p
-                        className={`text-sm font-medium ${
-                          evaluation.decision === "yes"
-                            ? "text-green-400"
-                            : evaluation.decision === "not-yet"
-                              ? "text-yellow-400"
-                              : "text-red-400"
-                        }`}
-                      >
-                        {evaluation.decision === "yes"
-                          ? "Ready to List"
-                          : evaluation.decision === "not-yet"
-                            ? "Almost There"
-                            : "Not Yet"}
-                      </p>
-                      <span
-                        className={`text-lg font-medium ${
-                          evaluation.overallReadiness >= 80
-                            ? "text-green-400"
-                            : evaluation.overallReadiness >= 60
-                              ? "text-yellow-400"
-                              : "text-red-400"
-                        }`}
-                      >
-                        {evaluation.overallReadiness}%
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Mini Radar */}
-                  {evaluation.readinessScores &&
-                    evaluation.readinessScores.length > 0 && (
-                      <div className="border border-zinc-800 p-4">
-                        <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                          Readiness Snapshot
-                        </p>
-                        <div className="space-y-2">
-                          {evaluation.readinessScores.map((s, i) => (
-                            <div key={i} className="mb-3">
-                              <div className="flex items-center gap-2">
-                                <p className="text-zinc-500 text-[11px] w-24">
-                                  {s.axis}
-                                </p>
-                                <div className="flex-1 h-1.5 bg-zinc-900 rounded-full">
-                                  <div
-                                    className={`h-full rounded-full ${s.score >= 80 ? "bg-green-500" : s.score >= 60 ? "bg-yellow-500" : "bg-red-500"}`}
-                                    style={{ width: `${s.score}%` }}
-                                  />
-                                </div>
-                                <p
-                                  className={`text-[11px] font-medium w-5 text-right ${s.score >= 80 ? "text-green-400" : s.score >= 60 ? "text-yellow-400" : "text-red-400"}`}
-                                >
-                                  {s.score}%
-                                </p>
-                              </div>
-                              {s.note && (
-                                <p className="text-zinc-400 text-[10px] leading-relaxed mt-1">
-                                  {s.note}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                  {/* Quick Pricing */}
-                  {evaluation.pricingGuidance && (
-                    <div className="border border-zinc-800 p-4">
-                      <p className="text-xs text-zinc-600 uppercase tracking-wider mb-2">
-                        Pricing
-                      </p>
-                      <p className="text-white text-sm font-medium">
-                        {evaluation.pricingGuidance.currentRange ||
-                          evaluation.pricingGuidance.range}
-                      </p>
-                      {evaluation.pricingGuidance.potentialRange && (
-                        <p className="text-zinc-500 text-[11px] mt-1">
-                          Potential:{" "}
-                          <span className="text-green-400">
-                            {evaluation.pricingGuidance.potentialRange}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Key Strengths & Weaknesses */}
-                  {evaluation.contentCritique && (
-                    <div className="border border-zinc-800 p-4">
-                      <p className="text-xs text-zinc-600 uppercase tracking-wider mb-2">
-                        Quick Summary
-                      </p>
-                      <div className="space-y-1">
-                        {evaluation.contentCritique.strengths
-                          ?.slice(0, 2)
-                          .map((s, i) => (
-                            <p
-                              key={i}
-                              className="text-green-400/80 text-[11px]"
-                            >
-                              + {s}
-                            </p>
-                          ))}
-                        {evaluation.contentCritique.weaknesses
-                          ?.slice(0, 2)
-                          .map((w, i) => (
-                            <p key={i} className="text-red-400/60 text-[11px]">
-                              - {w}
-                            </p>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Pain Point */}
-                  {evaluation.topPainPoint && (
-                    <div className="border border-red-500/20 bg-red-950/10 p-3">
-                      <p className="text-red-400 text-[11px] font-medium">
-                        🎯 {evaluation.topPainPoint}
-                      </p>
-                    </div>
-                  )}
-                  {/* Action Plan Checklist */}
-                  {(evaluation.exactEdits || evaluation.fastestPath) && (
-                    <div className="border border-zinc-800 p-4">
-                      <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
-                        ✅ Action Plan
-                      </p>
-                      <div className="space-y-2">
-                        {evaluation.exactEdits?.map((edit, i) => (
-                          <label
-                            key={`edit-${i}`}
-                            className="flex items-start gap-2 cursor-pointer group"
-                          >
-                            <input
-                              type="checkbox"
-                              className="mt-0.5 accent-red-500"
-                              onChange={(e) => {
-                                const target = e.target
-                                  .nextElementSibling as HTMLElement;
-                                if (target) {
-                                  target.style.textDecoration = e.target.checked
-                                    ? "line-through"
-                                    : "none";
-                                  target.style.opacity = e.target.checked
-                                    ? "0.4"
-                                    : "1";
-                                }
-                              }}
-                            />
-                            <span className="text-zinc-400 text-[11px] leading-relaxed transition-all">
-                              {edit.edit}
-                              <span
-                                className={`ml-1 text-[9px] ${
-                                  edit.effort === "Quick"
-                                    ? "text-green-500"
-                                    : edit.effort === "Medium"
-                                      ? "text-yellow-500"
-                                      : "text-red-500"
-                                }`}
-                              >
-                                [{edit.effort}]
-                              </span>
-                            </span>
-                          </label>
-                        ))}
-                        {evaluation.fastestPath?.map((item, i) => (
-                          <label
-                            key={`path-${i}`}
-                            className="flex items-start gap-2 cursor-pointer group"
-                          >
-                            <input
-                              type="checkbox"
-                              className="mt-0.5 accent-red-500"
-                              onChange={(e) => {
-                                const target = e.target
-                                  .nextElementSibling as HTMLElement;
-                                if (target) {
-                                  target.style.textDecoration = e.target.checked
-                                    ? "line-through"
-                                    : "none";
-                                  target.style.opacity = e.target.checked
-                                    ? "0.4"
-                                    : "1";
-                                }
-                              }}
-                            />
-                            <span className="text-zinc-400 text-[11px] leading-relaxed transition-all">
-                              {item.step}
-                              <span className="ml-1 text-[9px] text-zinc-600">
-                                [{item.timeEstimate}]
-                              </span>
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
             </div>
