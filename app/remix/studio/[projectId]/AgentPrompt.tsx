@@ -19,6 +19,7 @@ import { suggestOutputType } from "@/lib/remix/workflowRules";
 import { QUALITY_INFO, QUALITY_TIERS, type QualityTier } from "@/lib/remix/qualityRules";
 import AdShowcase, { AdChips } from "./AdShowcase";
 import { adShortcutText } from "@/lib/remix/adFormatRules";
+import { landingIdeaFor } from "@/lib/landingIdeas";
 import { AgentBadge, AgentPipeline } from "./AgentShowcase";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { ENHANCE_CLIENT_LIMIT_MS } from "@/lib/remix/promptEnhanceRules";
@@ -60,6 +61,8 @@ export type FrontDoor = {
   subtitle?: ReactNode;
   /** Beside Generate: the credits it runs on. */
   credits?: ReactNode;
+  /** In the elements row, after the Elements button: the photos a visitor added (lib/visitorPhotos.ts). */
+  extras?: ReactNode;
   /** Under the start screen's own sections: more examples, the marketplace, the rest of Kaizora. */
   after?: ReactNode;
 };
@@ -105,13 +108,32 @@ function useTypedIdea(references: Reference[], hasResult: boolean, active: boole
 
 type Prices = Record<QualityTier, { video10s: number; image: number }>;
 
-/** Credits per quality, read once (shown before anything runs). Visitors on the landing page read the public list. */
-function useQualityPrices(visitor: boolean): Prices | null {
+const priceLists = new Map<string, Promise<Prices | null>>();
+
+/**
+ * Credits per quality, read once per page (shown before anything runs; the landing page's estimate reads
+ * the same list). Visitors on the landing page read the public list.
+ */
+export function useQualityPrices(visitor: boolean): Prices | null {
   const [prices, setPrices] = useState<Prices | null>(null);
   useEffect(() => {
-    remixFetch<{ prices: Prices }>(visitor ? "/api/credits/quality-prices" : "/api/remix/quality-prices")
-      .then((r) => setPrices(r.prices))
-      .catch(() => setPrices(null));
+    const url = visitor ? "/api/credits/quality-prices" : "/api/remix/quality-prices";
+    if (!priceLists.has(url)) {
+      priceLists.set(
+        url,
+        remixFetch<{ prices: Prices }>(url)
+          .then((r) => r.prices)
+          .catch(() => {
+            priceLists.delete(url);
+            return null;
+          }),
+      );
+    }
+    let live = true;
+    void priceLists.get(url)!.then((p) => live && setPrices(p));
+    return () => {
+      live = false;
+    };
   }, [visitor]);
   return prices;
 }
@@ -328,7 +350,19 @@ export default function AgentPrompt({
   }, []);
   // An ad type keeps what is already typed and turns it into that ad.
   // With a result open and nothing typed, it turns that result into the ad type.
-  const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut, hasResult));
+  const pickAd = (shortcut: string) => {
+    // On the landing page an ad type fills a complete example to change, at its own length and shape
+    // (lib/landingIdeas.ts): a visitor has no characters or products yet.
+    const idea = frontDoor ? landingIdeaFor(shortcut) : null;
+    if (idea) {
+      setText(idea.prompt);
+      onPrefs({ ...prefs, type: "video", duration: idea.duration, aspectRatio: idea.aspectRatio });
+      box.current?.focus();
+      box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setText((current) => adShortcutText(current, shortcut, hasResult));
+  };
   const idea = useTypedIdea(references, hasResult, !text);
   // A message the agent could not take comes back here, so nothing typed is lost.
   useEffect(() => {
@@ -589,6 +623,7 @@ export default function AgentPrompt({
                 </span>
               )}
             </button>
+            {frontDoor?.extras}
             {shown.map((chip) => {
               const r = chip.cover;
               const ids = chip.refs.map((x) => x.id);

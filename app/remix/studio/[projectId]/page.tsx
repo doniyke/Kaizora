@@ -21,6 +21,10 @@ import ElementsLibrary from "./ElementsLibrary";
 import VaultPicker, { OPEN_VAULT_EVENT } from "./VaultPicker";
 import type { QualityTier } from "@/lib/remix/qualityRules";
 import { clearPending, readPending, type LandingPending } from "@/lib/landingPending";
+import { forgetVisitorPhotos, loadVisitorPhotos } from "@/lib/visitorPhotos";
+
+/** How long the studio waits for a visitor's photos to be added before leaving the prompt in the box. */
+const PHOTO_WAIT_MS = 3 * 60 * 1000;
 import { readPrefs, readQuality, savePrefs, saveQuality } from "./studioChoices";
 import NarrationBar from "./NarrationBar";
 import AgentChat, { AGENT_ASK_EVENT, AGENT_HIDE_EVENT, AGENT_RESTORE_EVENT } from "./AgentChat";
@@ -163,6 +167,9 @@ function RemixCanvasPage() {
   // in the first empty project the studio opens for them.
   const [landingStart, setLandingStart] = useState<LandingPending | null>(null);
   const landingDone = useRef(false);
+  // A visitor's photos being added before their prompt is sent: how many elements there are, and the wait.
+  const referenceCount = useRef(0);
+  const photoWait = useRef<{ want: number; carryOut: (sendNow: boolean) => void } | null>(null);
   const [dropping, setDropping] = useState(false);
   const creating = useRef(false);
   // The shown version lags the selected one while its detail loads.
@@ -411,13 +418,42 @@ function RemixCanvasPage() {
   useEffect(() => {
     if (!landingStart || !project || landingDone.current) return;
     landingDone.current = true;
-    const { text, send, enhance, library } = landingStart;
-    if (text) {
-      const event = send ? AGENT_ASK_EVENT : enhance ? AGENT_ENHANCE_EVENT : AGENT_RESTORE_EVENT;
-      window.dispatchEvent(new CustomEvent(event, { detail: text }));
-    }
-    if (library) window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
+    const { text, send, enhance, library, photos } = landingStart;
+    const carryOut = (sendNow: boolean) => {
+      if (text) {
+        const event = sendNow && send ? AGENT_ASK_EVENT : sendNow && enhance ? AGENT_ENHANCE_EVENT : AGENT_RESTORE_EVENT;
+        window.dispatchEvent(new CustomEvent(event, { detail: text }));
+      }
+      if (library) window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
+    };
+    if (!photos) return carryOut(true);
+    // The photos the visitor added before signing up (lib/visitorPhotos.ts) become the project's elements
+    // first (the rights question comes with them, as for any upload); the prompt goes once they're in.
+    void loadVisitorPhotos().then((files) => {
+      if (!files.length) return carryOut(true);
+      void forgetVisitorPhotos();
+      const wait = { want: referenceCount.current + files.length, carryOut };
+      photoWait.current = wait;
+      window.dispatchEvent(new CustomEvent(ADD_ELEMENTS_EVENT, { detail: files }));
+      // Not all in after three minutes (the rights question unanswered, a photo refused): nothing is
+      // sent unseen; the prompt waits in the box for Generate.
+      window.setTimeout(() => {
+        if (photoWait.current !== wait) return;
+        photoWait.current = null;
+        carryOut(false);
+      }, PHOTO_WAIT_MS);
+    });
   }, [landingStart, project]);
+
+  // The visitor's photos are in: the prompt goes now.
+  useEffect(() => {
+    referenceCount.current = references.length;
+    const wait = photoWait.current;
+    if (wait && references.length >= wait.want) {
+      photoWait.current = null;
+      wait.carryOut(true);
+    }
+  }, [references]);
 
   // ── Selected version detail ──────────────────────────────
   useEffect(() => {
