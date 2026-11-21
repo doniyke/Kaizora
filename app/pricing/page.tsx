@@ -213,13 +213,13 @@ function PlanCard({
     <div
       className={`relative flex flex-col rounded-2xl border p-5 md:p-6 shadow-[0_14px_36px_rgba(0,0,0,0.4)] transition-colors duration-300 ${
         plan.popular
-          ? "border-rose-500/50 bg-[radial-gradient(circle_at_30%_0%,rgba(244,63,94,0.16),transparent_60%),#121214]"
-          : "border-white/[0.1] bg-[#121214] hover:border-rose-500/40"
+          ? "border-white/25 bg-[#121214]"
+          : "border-white/[0.06] bg-[#121214] hover:border-white/20"
       }`}
     >
       {plan.popular && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap">
-          <span className="rounded-full text-[11px] px-3 py-1 bg-[#121214] text-rose-300 uppercase tracking-wider font-medium border border-rose-500/40">
+          <span className="rounded-full text-[11px] px-3 py-1 bg-[#121214] text-gray-200 uppercase tracking-wider font-medium border border-white/25">
             Most creators choose this
           </span>
         </div>
@@ -261,7 +261,7 @@ function PlanCard({
       </div>
 
       <div className="mb-2 flex items-center gap-2 flex-wrap">
-        <span className="rounded-full text-sm font-semibold text-rose-200 bg-rose-500/15 px-2.5 py-0.5">
+        <span className="rounded-full text-sm font-semibold text-gray-100 bg-white/[0.08] px-2.5 py-0.5">
           {plan.credits.toLocaleString()} credits
         </span>
       </div>
@@ -281,7 +281,7 @@ function PlanCard({
             key={idx}
             className="flex items-start gap-2 text-[13px] md:text-sm text-gray-300"
           >
-            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
             <span>{feature}</span>
           </li>
         ))}
@@ -806,7 +806,7 @@ function PricingPageInner() {
                 if (!p) return null;
                 const perSecond = p.video10s / 10;
                 return (
-                  <div key={tier} data-tier={tier} className="rounded-2xl border border-white/[0.1] bg-[#121214] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.4)]">
+                  <div key={tier} data-tier={tier} className="rounded-2xl border border-white/[0.06] bg-[#121214] p-5">
                     <p className="text-[15px] font-semibold text-white">{QUALITY_INFO[tier].label}</p>
                     <p className="mt-2 flex items-baseline gap-1.5">
                       <span className="text-3xl font-bold text-white tabular-nums">{Number.isInteger(perSecond) ? perSecond : perSecond.toFixed(1)}</span>
@@ -822,7 +822,7 @@ function PricingPageInner() {
             </div>
           )}
 
-          <div className="mt-4 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214]">
+          <div className="mt-4 overflow-hidden rounded-2xl border border-white/[0.06] bg-[#121214]">
             {pricingPageRows(actionCosts).map((item, idx) => {
               const Icon = ICON_MAP[item.icon] || Zap;
               return (
@@ -831,8 +831,8 @@ function PricingPageInner() {
                   className="flex items-center justify-between gap-3 px-4 md:px-6 py-3.5 border-b border-white/[0.06]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-500/25 bg-rose-500/10">
-                      <Icon className="h-4 w-4 text-rose-300" />
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.06]">
+                      <Icon className="h-4 w-4 text-gray-300" />
                     </span>
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium text-white">{item.note}</p>
@@ -847,8 +847,8 @@ function PricingPageInner() {
             })}
             <div className="flex items-center justify-between gap-3 px-4 md:px-6 py-3.5">
               <div className="flex items-center gap-3">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-500/25 bg-rose-500/10">
-                  <BookOpen className="h-4 w-4 text-rose-300" />
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.06]">
+                  <BookOpen className="h-4 w-4 text-gray-300" />
                 </span>
                 <div>
                   <p className="text-[14px] font-medium text-white">Upload &amp; save assets</p>
@@ -861,7 +861,7 @@ function PricingPageInner() {
         </section>
 
         <div className="mt-6 md:mt-8 grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-white/[0.1] bg-[#121214] p-5 md:p-6">
+          <div className="rounded-2xl border border-white/[0.06] bg-[#121214] p-5 md:p-6">
             <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-gray-300">
               Recycle. Remix. <span className="text-rose-400">Resell.</span>
             </p>
@@ -869,9 +869,9 @@ function PricingPageInner() {
             <p className="mt-1.5 text-[14px] text-gray-400 leading-relaxed">
               Platform takes a percentage of completed sales. No publishing fees. No upfront selling costs.
             </p>
-            <p className="mt-3 text-[14px] font-medium text-rose-300">KAIZORA only makes money when creators do.</p>
+            <p className="mt-3 text-[14px] font-medium text-gray-200">KAIZORA only makes money when creators do.</p>
           </div>
-          <div className="rounded-2xl border border-rose-500/30 bg-[radial-gradient(circle_at_20%_0%,rgba(244,63,94,0.16),transparent_60%),#121214] p-5 md:p-6">
+          <div className="rounded-2xl border border-white/[0.06] bg-[#121214] p-5 md:p-6">
             <h2 className="text-lg md:text-xl font-semibold">Enterprise &amp; Agency</h2>
             <p className="mt-1.5 text-[14px] text-gray-300 leading-relaxed">
               Bulk-import your whole content library, score it with the Decision Layer, check usage rights, keep it healthy with a 24/7 audit agent, and connect your own AI model and agents over MCP.
@@ -889,7 +889,7 @@ function PricingPageInner() {
           <h2 id="faq-title" className="text-xl md:text-2xl font-semibold tracking-tight text-center md:text-left mb-4">
             Frequently asked questions
           </h2>
-          <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214]">
+          <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#121214]">
             {faqs.map((faq, idx) => (
               <FaqItem
                 key={faq.id}

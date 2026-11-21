@@ -22,7 +22,7 @@ const bar = (label: string, value: number) => (
   <div key={label} className="flex items-center gap-2 text-[11px]">
     <span className="w-14 text-gray-400">{label}</span>
     <span className="h-1.5 flex-1 rounded-full bg-white/[0.08] overflow-hidden">
-      <span className="block h-full rounded-full bg-gradient-to-r from-rose-600 to-rose-400" style={{ width: `${value}%` }} />
+      <span className="block h-full rounded-full bg-white/45" style={{ width: `${value}%` }} />
     </span>
   </div>
 );
@@ -40,7 +40,7 @@ const CARDS: Card[] = [
     visual: (
       <div className="w-full max-w-[220px] space-y-2.5">
         <div className="flex items-center gap-3">
-          <span className="grid place-items-center w-12 h-12 rounded-full border-[3px] border-rose-500/80 text-[13px] font-semibold text-white">84</span>
+          <span className="grid place-items-center w-12 h-12 rounded-full border-[3px] border-white/25 text-[13px] font-semibold text-white">84</span>
           <span>
             <span className="block text-[12px] font-medium text-white">Almost there</span>
             <span className="block text-[11px] text-gray-400">One fix to ready</span>
@@ -67,7 +67,7 @@ const CARDS: Card[] = [
         <div className="flex items-center gap-1.5 pt-1">
           <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-gray-300">Creators</span>
           <span className="text-[10px] text-gray-400">or</span>
-          <span className="flex items-center gap-1 rounded-md bg-rose-600/20 px-1.5 py-0.5 text-[10px] text-rose-200">
+          <span className="flex items-center gap-1 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-gray-200">
             <Sparkles className="w-2.5 h-2.5" aria-hidden /> Agent
           </span>
         </div>
@@ -115,10 +115,10 @@ export const BRIEF_STEPS = [
 function BriefsForCreators({ signedIn }: { signedIn: boolean }) {
   const href = "/creator/briefs/profile";
   return (
-    <section aria-labelledby="briefs-title" className="mt-4 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214] shadow-[0_14px_36px_rgba(0,0,0,0.4)]">
-      <div className="flex flex-col gap-4 border-b border-white/[0.06] bg-[radial-gradient(circle_at_15%_0%,rgba(244,63,94,0.16),transparent_55%)] p-5 sm:p-6 md:flex-row md:items-end md:justify-between">
+    <section aria-labelledby="briefs-title" className="mt-4 overflow-hidden rounded-2xl border border-white/[0.06] bg-[#121214]">
+      <div className="flex flex-col gap-4 border-b border-white/[0.06] p-5 sm:p-6 md:flex-row md:items-end md:justify-between">
         <div className="max-w-2xl">
-          <p className="text-[11px] uppercase tracking-wider text-rose-300">For creators</p>
+          <p className="text-[11px] uppercase tracking-wider text-gray-400">For creators</p>
           <h3 id="briefs-title" className="mt-1 text-lg sm:text-xl font-semibold tracking-tight text-white">Briefs: brands pay you to make their ads</h3>
           <p className="mt-1.5 text-[13px] leading-relaxed text-gray-400">
             Brands post campaigns on Kaizora. Open your profile to briefs and their matching agents find you. You only ever work on what you said yes to, and the money is held before you start.
@@ -132,7 +132,7 @@ function BriefsForCreators({ signedIn }: { signedIn: boolean }) {
             savePending(window.localStorage, { next: href });
             openAuth({ title: "Sign up free to get briefs", reason: "Set up your campaign profile once, and brands' agents start shortlisting you." });
           }}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-500 md:self-auto"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-white/15 px-4 text-[13px] font-medium text-gray-100 hover:border-white/30 hover:text-white transition-colors md:self-auto"
         >
           Open my profile to briefs <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
@@ -142,7 +142,7 @@ function BriefsForCreators({ signedIn }: { signedIn: boolean }) {
           const Icon = step.icon;
           return (
             <li key={step.title} className="flex gap-3 bg-[#121214] p-4 lg:flex-col lg:gap-2.5 lg:p-5">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-gray-300">
                 <Icon className="h-4 w-4" aria-hidden />
               </span>
               <span>
@@ -191,18 +191,18 @@ export default function MoreFromKaizora({ signedIn }: { signedIn: boolean }) {
                   } catch {}
                 }
               }}
-              className="group scroll-mt-20 flex flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214] shadow-[0_14px_36px_rgba(0,0,0,0.4)] hover:border-rose-500/50 transition-colors duration-300"
+              className="group scroll-mt-20 flex flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-[#121214] hover:border-white/20 transition-colors duration-300"
             >
-              <div className="relative grid h-44 place-items-center overflow-hidden border-b border-white/[0.06] bg-[radial-gradient(circle_at_30%_20%,rgba(244,63,94,0.16),transparent_60%)] px-6">
+              <div className="relative grid h-44 place-items-center overflow-hidden border-b border-white/[0.06] bg-white/[0.015] px-6">
                 {c.visual}
                 <span className="absolute right-3 top-3 text-[10px] uppercase tracking-wider text-gray-400">Example</span>
               </div>
               <div className="flex flex-1 flex-col p-4">
                 <p className="flex items-center gap-2 text-[15px] font-semibold text-white">
-                  <Icon className="w-4 h-4 text-rose-400" aria-hidden /> {c.title}
+                  <Icon className="w-4 h-4 text-gray-300" aria-hidden /> {c.title}
                 </p>
                 <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-gray-400">{c.text}</p>
-                <span className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-rose-300 group-hover:text-rose-200">
+                <span className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-gray-200 group-hover:text-white">
                   {c.cta} <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </span>
               </div>
