@@ -114,7 +114,7 @@ test("lip sync is rated from what the checker saw, never better than its own lev
   assert.match(prompt, /"talking_without_sound"/);
   const c = read("../lib/remix/consistency.ts");
   // 2026-11-21: the timing probe's finding is passed in too (charlesRound1121.test.ts).
-  assert.match(c, /return lipSyncFromAnswer\(result\.response\.text\(\), threshold, await probe\);/);
+  assert.match(c, /const rated = lipSyncFromAnswer\(answer, threshold, await probe\);/);
 });
 
 test("the creator can ask for the lip sync repair on a clip the check passed", () => {

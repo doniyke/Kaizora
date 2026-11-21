@@ -106,12 +106,12 @@ test("the worker gives every request the job's deadline and never re-runs a job 
   assert.match(branch, /charged_credits: 0/);
 });
 
-test("no Stop in production, on screen or through the API; staging keeps it for testing", () => {
+// 2026-11-21: staging's Stop is gone too (Davis: "remember to remove the stop button in the remix studio").
+test("no Stop anywhere, on screen or through the API", () => {
   assert.equal(cap.stopAllowed("production"), false);
-  assert.equal(cap.stopAllowed("staging"), true);
+  assert.equal(cap.stopAllowed("staging"), false);
   const card = read("app/remix/studio/[projectId]/GeneratingCard.tsx");
-  assert.match(card, /const CAN_STOP = stopAllowed\(appEnv\);/);
-  assert.match(card, /\{CAN_STOP && <div className="flex justify-center">/);
+  assert.doesNotMatch(card, /CAN_STOP|Square|method: "DELETE"|>Stop</, "no button, no call");
   assert.match(card, /\{TIME_CAP_NOTE\}/, "the creator knows how long it may take");
   const route = read("app/api/remix/jobs/[jobId]/route.ts");
   const del = route.slice(route.indexOf("export async function DELETE"));

@@ -134,7 +134,11 @@ async function checkLipSync(video: Buffer, threshold: number): Promise<Record<st
       return ask(false);
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
-    return lipSyncFromAnswer(result.response.text(), threshold, await probe);
+    const answer = result.response.text();
+    const rated = lipSyncFromAnswer(answer, threshold, await probe);
+    // The whole-clip answer and the rating, in the server log too, for the same reason as the probe's.
+    console.log("[remix/consistency] lip sync", JSON.stringify({ rated: rated[SYNC_ELEMENT] ?? null, answer: answer.slice(0, 1500) }));
+    return rated;
   } catch (error) {
     console.error("[remix/consistency] sync check failed", { message: (error as Error).message });
     return notEvaluated([SYNC_ELEMENT], "The lip sync check was unavailable for this result.", "ai_listening_check");
@@ -165,8 +169,18 @@ async function probeLipTiming(video: Buffer): Promise<ProbeFinding | null> {
       generationConfig: { temperature: 0, maxOutputTokens: 3000, responseMimeType: "application/json" },
     } as never);
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
-    const finding = probeFinding(plan, parseMouthAnswer(result.response.text(), frames.length));
-    if (finding && (finding.gaps.length || finding.lateLips.length)) console.log("[remix/consistency] lip timing probe", JSON.stringify(finding));
+    const mouths = parseMouthAnswer(result.response.text(), frames.length);
+    const finding = probeFinding(plan, mouths);
+    // Always written to the server log: what the checker saw at each moment, and what it came to. A miss on
+    // staging can then be read back (there are no model keys on a laptop to try it there).
+    console.log(
+      "[remix/consistency] lip timing probe",
+      JSON.stringify({
+        stops: plan.stops,
+        mouths: plan.frames.map((f, i) => `${f.t.toFixed(1)}${f.voice ? "v" : ""}=${mouths[i]}`).join(" "),
+        finding,
+      }),
+    );
     return finding;
   } catch (error) {
     console.warn("[remix/consistency] lip timing probe skipped:", (error as Error).message);
