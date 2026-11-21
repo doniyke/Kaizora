@@ -6,21 +6,29 @@
 // (the sound, the music, the lip sync, the coaching, the edits) is left out when it runs over; one it
 // can't (the frames, the scores) stops the run and nothing is charged. Pure, so it is tested directly.
 
-/** Each step's limit. Worst case: 100 + 80 + 70 s of model time, about 4.5 minutes with the upload. */
+// Charles 2026-11-21: "Bump the decision layer analysis time up to 8 minutes … The current time limit is
+// not near enough time": steps were being cut (the listening now runs on Pro, the lip sync adds its timing
+// probe). Each limit is about doubled, so a whole video analysis can take up to 8 minutes; the answer keeps
+// the connection alive meanwhile (lib/heartbeatResponse.ts), as Railway closes a silent request at 5.
+
+/** The whole analysis, at most (the page waits a little longer than this). */
+export const VIDEO_ANALYSIS_LIMIT_MS = 8 * 60_000;
+
+/** Each step's limit. Worst case: 180 + 150 + 120 s of model time, about 8 minutes with the upload. */
 export const VIDEO_STAGE_LIMITS_MS = {
   /** Reading the frames (needed). */
-  describe: 100_000,
+  describe: 180_000,
   /** Transcript and sound quality (left out past this). */
-  audio: 60_000,
+  audio: 150_000,
   /** The Replicate music classifiers (left out past this; a cold start takes minutes). */
-  music: 40_000,
+  music: 90_000,
   /** Lips against the sound, from the start of the run (left out past this). */
-  lipSync: 150_000,
+  lipSync: 300_000,
   /** The six-axis scores (needed). */
-  score: 80_000,
+  score: 150_000,
   /** The roadmap and pricing; the edits and alignment (each left out past this). */
-  coaching: 70_000,
-  alignment: 70_000,
+  coaching: 120_000,
+  alignment: 120_000,
 } as const;
 
 export type VideoStage = keyof typeof VIDEO_STAGE_LIMITS_MS;

@@ -172,11 +172,13 @@ export function AdChips({ onPick, compact = false }: { onPick: (text: string) =>
   const pointer = useRef<{ x: number; y: number } | null>(null);
   return (
     <div className={`${compact ? "mt-2" : "mt-4"} flex flex-col items-center gap-2.5`}>
-      <div role="group" aria-label="Ad shortcuts" className="flex flex-wrap justify-center gap-2">
+      {/* On the start screen they are larger and as wide as the prompt box together (Charles 2026-11-21: "UGC,
+          DTC, etc. should be larger and match the width of the text box"); under a result, one small row. */}
+      <div role="group" aria-label="Ad shortcuts" className={compact ? "flex flex-wrap justify-center gap-2" : "grid w-full grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6"}>
         {AD_FORMATS.map((format) => (
           <div
             key={format}
-            className="relative"
+            className={compact ? "relative" : "relative min-w-0"}
             onPointerMove={(e) => {
               const was = pointer.current;
               pointer.current = { x: e.clientX, y: e.clientY };
@@ -194,12 +196,17 @@ export function AdChips({ onPick, compact = false }: { onPick: (text: string) =>
             <button
               type="button"
               onClick={() => onPick(`A 10-second ${adFormatLabel(format)} ad with my characters and products`)}
-              className="group flex items-center gap-2 h-8 pl-1 pr-3 rounded-lg bg-[#18181b] border border-white/[0.06] text-[12px] text-gray-300 hover:text-white hover:border-rose-500/50 hover:bg-[#1c1c20] transition-colors duration-200"
+              className={
+                compact
+                  ? "group flex items-center gap-2 h-8 pl-1 pr-3 rounded-lg bg-[#18181b] border border-white/[0.06] text-[12px] text-gray-300 hover:text-white hover:border-rose-500/50 hover:bg-[#1c1c20] transition-colors duration-200"
+                  : "group flex w-full items-center gap-2.5 h-12 sm:h-14 pl-1.5 pr-2.5 rounded-xl bg-[#18181b] border border-white/[0.08] text-[13px] sm:text-[14px] font-medium text-gray-200 hover:text-white hover:border-rose-500/50 hover:bg-[#1c1c20] transition-colors duration-200"
+              }
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={AD_EXAMPLES[format].poster} alt="" className="w-9 h-6 rounded object-cover object-[50%_30%]" />
-              <span className="text-gray-400">/</span>
-              {adFormatLabel(format)}
+              <img src={AD_EXAMPLES[format].poster} alt="" className={compact ? "w-9 h-6 rounded object-cover object-[50%_30%]" : "h-9 w-12 sm:h-11 sm:w-14 shrink-0 rounded-lg object-cover object-[50%_30%]"} />
+              {compact && <span className="text-gray-400">/</span>}
+              {/* The whole name, on two lines if it needs them ("Problem → Solution"), never cut off. */}
+              <span className={compact ? "" : "min-w-0 text-left leading-tight line-clamp-2"}>{adFormatLabel(format)}</span>
             </button>
             {peek === format && (
               <div

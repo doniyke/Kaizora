@@ -31,6 +31,8 @@ import DecisionResults, { DecisionFailed, DecisionProgress } from "./DecisionRes
 import { briefMessage, mediaTypeFor } from "@/lib/decisionLayerIntakeRules";
 import { withCreatorLipSyncFix } from "@/lib/decisionLayerLipSyncRules";
 import { forgetKeptFiles, keepFiles, loadKeptFiles } from "./keptFiles";
+import { failedAnswer } from "@/lib/heartbeatResponse";
+import { VIDEO_ANALYSIS_LIMIT_MS } from "@/lib/decisionLayerTiming";
 
 /** The clock, for timing a run's tries (read in the analyze handler, never during render). */
 const clockNow = () => Date.now();
@@ -2734,8 +2736,9 @@ function DecisionLayerFlowContent() {
     // run again on its own (Charles 2026-11-19: "The analysis took 13 minutes"; three full tries could).
     const maxRetries = fileMode === "video" ? 2 : 1;
     const QUICK_FAILURE_MS = 30_000;
-    // The server stops a run at its own limit; this only catches a connection that never answers.
-    const CLIENT_LIMIT_MS = 6 * 60_000;
+    // The server stops a run at its own limit (8 minutes, Charles 2026-11-21); this only catches a
+    // connection that never answers.
+    const CLIENT_LIMIT_MS = VIDEO_ANALYSIS_LIMIT_MS + 60_000;
 
     const buildFormData = async () => {
       const formData = new FormData();
@@ -2808,7 +2811,8 @@ function DecisionLayerFlowContent() {
         notifyCreditsChanged();
         const data = await response.json();
 
-        if (!response.ok) {
+        // The answer comes through a heartbeat: its real status is inside it (lib/heartbeatResponse.ts).
+        if (failedAnswer(response, data)) {
           const apiInfo = extractAnalysisApiInfo(data, apiUrl);
           setAnalysisApiInfo(apiInfo);
           if (apiInfo.statusLog && apiInfo.statusLog.length > 0) {

@@ -17,10 +17,13 @@ const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.met
 
 // ── Speed ──────────────────────────────────────────────────────────────
 
-test("every step of a video analysis has a limit, and the worst case stays near four minutes", async () => {
+// 2026-11-21: Charles asked for up to 8 minutes ("The current time limit is not near enough time").
+test("every step of a video analysis has a limit, and the worst case stays within eight minutes", async () => {
   const l = timing.VIDEO_STAGE_LIMITS_MS;
-  assert.ok(l.describe + l.score + Math.max(l.coaching, l.alignment) <= 260_000, "the needed steps, one after another");
-  assert.ok(l.music <= 45_000, "a Replicate cold start never holds the decision");
+  assert.ok(l.describe + l.score + Math.max(l.coaching, l.alignment) <= timing.VIDEO_ANALYSIS_LIMIT_MS - 30_000, "the needed steps, one after another, with room for the upload");
+  assert.equal(timing.VIDEO_ANALYSIS_LIMIT_MS, 8 * 60_000);
+  assert.ok(l.lipSync <= timing.VIDEO_ANALYSIS_LIMIT_MS);
+  assert.ok(l.music <= 90_000, "a Replicate cold start never holds the decision");
   assert.equal(timing.framesFor("fast"), 24);
   assert.equal(timing.framesFor("full"), 40);
   assert.equal(timing.framesFor(null), 24, "Fast is the default");
