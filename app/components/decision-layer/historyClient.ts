@@ -58,10 +58,11 @@ export const MEDIA_FILTERS = [
   { value: "text", label: "Text" },
 ] as const;
 
+/** The verdict's name, the same on the results, the history and the start screen. */
 export const DECISION_LABELS: Record<string, string> = {
   yes: "Ready",
-  "not-yet": "Not yet",
-  no: "Hold",
+  "not-yet": "Almost there",
+  no: "Not yet",
 };
 
 /** Whatever was thrown, said in a sentence a creator can act on. */

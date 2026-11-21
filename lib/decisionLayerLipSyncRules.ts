@@ -3,19 +3,32 @@
 // WITH its sound (the Remix Studio's own lip sync check), shows the rating, and a clip whose lips are
 // off is handed to the studio as a lip sync repair, not a remake. Pure.
 
-export type LipSyncFinding = { score: number; weak: boolean; reason: string };
+/** `byCreator`: the creator saw the lips off and asked for the repair (the check had passed them). */
+export type LipSyncFinding = { score: number; weak: boolean; reason: string; byCreator?: boolean };
 
 /** The finding an evaluation carries (`evaluation.lipSync`), or null: nobody speaks, no sound, not checked. */
 export function lipSyncFinding(evaluation: unknown): LipSyncFinding | null {
   const raw = evaluation && typeof evaluation === "object" ? (evaluation as { lipSync?: unknown }).lipSync : null;
   if (!raw || typeof raw !== "object") return null;
-  const { score, weak, reason } = raw as { score?: unknown; weak?: unknown; reason?: unknown };
+  const { score, weak, reason, byCreator } = raw as { score?: unknown; weak?: unknown; reason?: unknown; byCreator?: unknown };
   if (typeof score !== "number" || !Number.isFinite(score)) return null;
   return {
     score: Math.max(0, Math.min(100, Math.round(score))),
     weak: weak === true,
     reason: typeof reason === "string" ? reason.trim().slice(0, 300) : "",
+    ...(byCreator === true ? { byCreator: true } : {}),
   };
+}
+
+/**
+ * The evaluation handed to the studio when the creator presses "Fix the lip sync" on a clip the check
+ * passed (Charles 2026-11-19: "The decision layer did not point out bad lip sync"): the lips are repaired
+ * on the clip itself, as for a weak rating. Unchanged when nobody was rated speaking on screen.
+ */
+export function withCreatorLipSyncFix<E>(evaluation: E): E {
+  const found = lipSyncFinding(evaluation);
+  if (!found || !evaluation || typeof evaluation !== "object") return evaluation;
+  return { ...evaluation, lipSync: { ...found, weak: true, byCreator: true } };
 }
 
 /** The first edit of a clip whose lips are off: it is fixed before anything else. */

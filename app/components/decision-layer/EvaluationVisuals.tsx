@@ -15,11 +15,11 @@ import type {
 // the same chart both times.
 
 // ─── 6-Axis Radar Component ─────────────────────────────────────────────
-export const ReadinessRadar = ({ scores }: { scores: ReadinessAxis[] }) => {
+/** `legend` lists each axis's score under the chart (off where the scores are listed beside it). */
+export const ReadinessRadar = ({ scores, size = 240, legend = true }: { scores: ReadinessAxis[]; size?: number; legend?: boolean }) => {
   if (!scores || scores.length === 0) return null;
-  const size = 240;
   const center = size / 2;
-  const maxRadius = 80;
+  const maxRadius = size / 3;
   const levels = 5;
   const angleStep = (2 * Math.PI) / scores.length;
   const getPoint = (index: number, value: number) => {
@@ -103,14 +103,14 @@ export const ReadinessRadar = ({ scores }: { scores: ReadinessAxis[] }) => {
             textAnchor="middle"
             dominantBaseline="middle"
             fill="#71717a"
-            fontSize="8"
+            fontSize={Math.round(size / 30)}
           >
             {l.axis.length > 12 ? l.axis.slice(0, 11) + "…" : l.axis}
           </text>
         ))}
       </svg>
       {/* Labels below radar */}
-      <div className="grid grid-cols-3 gap-2 mt-3 w-full">
+      {legend && <div className="grid grid-cols-3 gap-2 mt-3 w-full">
         {scores.map((s, i) => (
           <div key={i} className="text-center">
             <p className="text-zinc-500 text-[10px] leading-tight">{s.axis}</p>
@@ -119,7 +119,7 @@ export const ReadinessRadar = ({ scores }: { scores: ReadinessAxis[] }) => {
             </p>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 };

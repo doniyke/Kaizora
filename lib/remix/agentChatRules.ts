@@ -128,7 +128,7 @@ export function handOffRequest(
   firstPrompt: string | null | undefined,
   brief?: string | null,
   /** The Decision Layer's lip sync rating of the clip (decisionLayerLipSyncRules.ts), when it rated one. */
-  lipSync?: { score: number; weak: boolean; reason: string } | null,
+  lipSync?: { score: number; weak: boolean; reason: string; byCreator?: boolean } | null,
 ): string {
   // Lips that don't follow the sound are repaired first, with the lip sync tool on the clip itself: a
   // remake has new timing and doesn't fix them (Charles 2026-11-19: "it didn't get repaired").
@@ -155,7 +155,10 @@ export const HAND_OFF_PLAN_CHARS = 3000;
 /** How a lip sync repair hand-off starts (the studio runs the lip sync tool on the clip for it, no remake). */
 export const LIP_SYNC_HAND_OFF = "Fix the lip sync of my video:";
 
-export function lipSyncHandOff(f: { score: number; reason: string }): string {
+export function lipSyncHandOff(f: { score: number; reason: string; byCreator?: boolean }): string {
+  if (f.byCreator) {
+    return `${LIP_SYNC_HAND_OFF} the lips don't follow the voice (I can see it, though the Decision Layer's check rated it ${Math.round(f.score)}/100). Redraw the mouths to follow the video's own sound and keep everything else.`;
+  }
   const why = f.reason ? ` ${f.reason.replace(/\s+/g, " ").trim().replace(/([^.!?])$/, "$1.")}` : "";
   return `${LIP_SYNC_HAND_OFF} the Decision Layer found the voice and the lips out of sync (lip sync ${Math.round(f.score)}/100).${why} Redraw the mouths to follow the video's own sound and keep everything else.`;
 }

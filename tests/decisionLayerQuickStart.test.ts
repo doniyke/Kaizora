@@ -50,9 +50,10 @@ test("a goal is all the analysis needs; the brief tells the agent everything at 
   assert.equal(brief, "Here's my brief.\nFiles: ad.mp4\nYour goal: Monetize\nWhat's in your way: Pricing\nQuality bar: Selling\nIn my words: UGC ad for a helmet brand");
 });
 
-test("wiring: one screen first, the same analysis after, the chat one click away", () => {
+test("wiring: one screen first, the same analysis after, talking it through is the studio's mic", () => {
   const page = read("../app/decision-layer/page.tsx");
-  assert.match(page, /<QuickStart onStart=\{startFromQuickStart\} onTalk=\{\(\) => setQuickStartOpen\(false\)\} \/>/);
+  // Charles 2026-11-19: the "talk it through" link back to the old chat page is gone.
+  assert.match(page, /<QuickStart onStart=\{startFromQuickStart\} \/>/);
   assert.match(page, /if \(quickStartOpen && !chatStarted && !evaluation && !isAnalyzing && uploadedFiles\.length === 0 && !incomingAsset\) \{/, "a conversation, a result or a hand-off keeps the full view");
   assert.match(page, /void runEvaluation\(files\);/, "the same analysis as the chat");
   assert.match(page, /setCreatorContext\(context\);/);

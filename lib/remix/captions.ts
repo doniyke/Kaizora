@@ -16,10 +16,13 @@ import { addToolVersion } from "@/lib/remix/toolVersions";
 import {
   CAPTIONS_ACTION_KEY,
   CAPTIONS_MODEL,
+  CAPTIONS_FILES_ONLY_NOTE,
   CAPTIONS_NOTE,
   CAPTION_FILES,
+  CAPTION_FONTS,
   MAX_CAPTION_VIDEO_SECONDS,
   buildWhisperInput,
+  canBurnCaptions,
   captionFolder,
   captionOptionsSchema,
   groupIntoCues,
@@ -32,8 +35,8 @@ import {
 
 const MAX_SOURCE_BYTES = 200 * 1024 * 1024;
 const FFMPEG_TIMEOUT_MS = 240_000;
-/** Bundled font (SIL Open Font License 1.1, see lib/remix/fonts/LICENSE_LIBERATION.txt). */
-const FONT_FILE = join(process.cwd(), "lib", "remix", "fonts", "LiberationSans-Bold.ttf");
+/** Bundled fonts (free licenses: lib/remix/fonts/LICENSE_LIBERATION.txt, LICENSE_DEJAVU.txt). */
+const FONTS_DIR = join(process.cwd(), "lib", "remix", "fonts");
 
 export type CaptionDownload = { file: CaptionFile; url: string };
 
@@ -122,6 +125,7 @@ async function makeCaptions(
   const reservation = await reserveCredits(userId, CAPTIONS_ACTION_KEY, cost, "Remix captions");
   if (!reservation.success) throw new ProjectError(402, reservation.error);
 
+  let burned = false;
   try {
     const sourceUrl = await storageFileUrl(REMIX_OUTPUTS_BUCKET, v.output_path);
     if (!sourceUrl) throw new Error("Source link failed.");
@@ -134,7 +138,10 @@ async function makeCaptions(
       ["captions.srt", Buffer.from(toSrt(cues), "utf8"), "text/plain"],
       ["captions.vtt", Buffer.from(toVtt(cues), "utf8"), "text/vtt"],
     ];
-    if (options.burn) files.push(["captioned.mp4", await burnCaptions(video, toAss(cues, await probeVideoSize(video))), "video/mp4"]);
+    // Words no bundled font can draw (Hindi, Japanese, Korean, Chinese) would come out as empty boxes:
+    // the files are made, the drawn copy is not (and the creator is told).
+    burned = options.burn && canBurnCaptions(cues);
+    if (burned) files.push(["captioned.mp4", await burnCaptions(video, toAss(cues, await probeVideoSize(video))), "video/mp4"]);
     for (const [file, bytes, contentType] of files) {
       const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(`${folder}/${file}`, bytes, { contentType, upsert: true });
       if (error) throw new Error(`Caption upload failed: ${error.message}`);
@@ -150,13 +157,15 @@ async function makeCaptions(
   void logFalUsage(CAPTIONS_MODEL, { user_id: userId, feature: CAPTIONS_ACTION_KEY, duration_seconds: seconds });
   const stored = await storedCaptions(v.owner_id, v.id);
   // The burned-in copy becomes a version under this one (toolVersions.ts).
-  const burned = options.burn ? stored.find((f) => f.file === "captioned.mp4") : undefined;
-  const version_id = burned ? await addToolVersion({ ownerId: v.owner_id, sourceVersionId: v.id, url: burned.url, mediaType: "video", label: "With captions" }) : null;
-  return { files: stored, version_id, charged: reservation.reservationId ? cost : 0, note: CAPTIONS_NOTE };
+  // A drawn copy from an earlier run is not this run's: only a copy made now becomes a version.
+  const drawn = burned ? stored.find((f) => f.file === "captioned.mp4") : undefined;
+  const version_id = drawn ? await addToolVersion({ ownerId: v.owner_id, sourceVersionId: v.id, url: drawn.url, mediaType: "video", label: "With captions" }) : null;
+  const files = burned || !options.burn ? stored : stored.filter((f) => f.file !== "captioned.mp4");
+  return { files, version_id, charged: reservation.reservationId ? cost : 0, note: options.burn && !burned ? CAPTIONS_FILES_ONLY_NOTE : CAPTIONS_NOTE };
 }
 
 /**
- * Draws the captions onto a copy of the video (libass, bundled font). Runs in a
+ * Draws the captions onto a copy of the video (libass, bundled fonts). Runs in a
  * private temp folder with relative paths, so no drive letters or user text
  * ever reach the filter string; the audio is copied unchanged.
  */
@@ -166,7 +175,7 @@ async function burnCaptions(video: Buffer, ass: string): Promise<Buffer> {
     await writeFile(join(dir, "input.mp4"), video);
     await writeFile(join(dir, "captions.ass"), ass, "utf8");
     await mkdir(join(dir, "fonts"));
-    await copyFile(FONT_FILE, join(dir, "fonts", "LiberationSans-Bold.ttf"));
+    for (const font of CAPTION_FONTS) await copyFile(join(FONTS_DIR, font.file), join(dir, "fonts", font.file));
     await new Promise<void>((resolve, reject) => {
       execFile(
         resolveFfmpegPath(),

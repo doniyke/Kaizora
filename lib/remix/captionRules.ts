@@ -22,6 +22,39 @@ export const captionOptionsSchema = z
   .strict();
 export type CaptionOptions = z.infer<typeof captionOptionsSchema>;
 
+/** Said when the words can't be drawn on the video (no bundled font has that script): the files still come. */
+export const CAPTIONS_FILES_ONLY_NOTE =
+  "Captions transcribed by AI: the SRT and VTT files are ready (add them in your editor or when you post). Drawing them onto the video isn't available for this language yet.";
+
+/**
+ * Fonts bundled for burned-in captions (lib/remix/fonts, both free licenses). Liberation Sans draws
+ * Latin, Greek and Cyrillic; DejaVu Sans also draws Arabic and Hebrew (Charles 2026-11-20: "Add captions
+ * didn't work … Maybe because the video is in Arabic": Liberation has no Arabic letters, so every one
+ * was drawn as an empty box). No bundled font draws Hindi, Japanese, Korean or Chinese.
+ */
+export const CAPTION_FONTS = [
+  { style: "Caption", name: "Liberation Sans", file: "LiberationSans-Bold.ttf" },
+  { style: "CaptionWide", name: "DejaVu Sans", file: "DejaVuSans-Bold.ttf" },
+] as const;
+export type CaptionStyle = (typeof CAPTION_FONTS)[number]["style"];
+
+// Latin, Greek, Cyrillic, general punctuation, currency and letterlike symbols (Liberation Sans).
+const LATIN_TEXT = /^[\s -ɏ̀-ͯͰ-ԯḀ-ỿ -⁯₠-⃏℀-⅏]*$/u;
+// The same plus Hebrew and Arabic (DejaVu Sans).
+const WIDE_TEXT = /^[\s -ɏ̀-ͯͰ-ԯ֐-׿؀-ۿݐ-ݿḀ-ỿ -⁯₠-⃏℀-⅏יִ-ﭏﭐ-﷿ﹰ-﻿]*$/u;
+
+/** The caption style (font) that draws this line, or null when no bundled font has its letters. */
+export function captionStyleFor(text: string): CaptionStyle | null {
+  if (LATIN_TEXT.test(text)) return "Caption";
+  if (WIDE_TEXT.test(text)) return "CaptionWide";
+  return null;
+}
+
+/** True when every line can be drawn on the video with the bundled fonts. */
+export function canBurnCaptions(cues: Cue[]): boolean {
+  return cues.every((c) => captionStyleFor(c.text) !== null);
+}
+
 export const CAPTION_FILES = ["captions.srt", "captions.vtt", "captioned.mp4"] as const;
 export type CaptionFile = (typeof CAPTION_FILES)[number];
 
@@ -68,7 +101,8 @@ export function groupIntoCues(words: Word[]): Cue[] {
     const text = [...current.map((w) => w.text), word.text].join(" ");
     if (current.length && (text.length > MAX_LINE_CHARS || word.end - current[0].start > MAX_CUE_SECONDS)) flush();
     current.push(word);
-    if (/[.!?…]$/.test(word.text)) flush();
+    // Sentence ends, the Arabic and Urdu marks included.
+    if (/[.!?…؟۔]$/.test(word.text)) flush();
   }
   flush();
   // A cue never overlaps the next one.
@@ -100,7 +134,8 @@ const assText = (t: string) => t.replace(/\\/g, "\\\\").replace(/[{}]/g, "").rep
 
 /**
  * Burned-in style: bold white with a black outline, centred near the bottom,
- * sized to the frame (social-video readable on a phone).
+ * sized to the frame (social-video readable on a phone). Each line is drawn
+ * with the bundled font that has its letters (captionStyleFor).
  */
 export function toAss(cues: Cue[], size: { width: number; height: number }): string {
   const short = Math.min(size.width, size.height);
@@ -108,6 +143,8 @@ export function toAss(cues: Cue[], size: { width: number; height: number }): str
   const outline = Math.max(2, Math.round(short * 0.005));
   const marginV = Math.round(size.height * 0.08);
   const margin = Math.round(size.width * 0.06);
+  const style = (font: string, name: string) =>
+    `Style: ${name},${font},${fontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${outline},0,2,${margin},${margin},${marginV},1`;
   return [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -117,11 +154,11 @@ export function toAss(cues: Cue[], size: { width: number; height: number }): str
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: Caption,Liberation Sans,${fontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${outline},0,2,${margin},${margin},${marginV},1`,
+    ...CAPTION_FONTS.map((f) => style(f.name, f.style)),
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-    ...cues.map((c) => `Dialogue: 0,${assTime(c.start)},${assTime(c.end)},Caption,,0,0,0,,${assText(c.text)}`),
+    ...cues.map((c) => `Dialogue: 0,${assTime(c.start)},${assTime(c.end)},${captionStyleFor(c.text) ?? "Caption"},,0,0,0,,${assText(c.text)}`),
     "",
   ].join("\n");
 }

@@ -34,6 +34,28 @@ export function upscaleActionKey(options: UpscaleOptions): string {
 /** Longest result that is upscaled (a run must finish inside the route's time limit). */
 export const MAX_UPSCALE_VIDEO_SECONDS = 15;
 
+/**
+ * A "15 s" video file reads a hair longer than its length (Wan makes 241 frames at 16 fps = 15.06 s; the
+ * sound can run a few hundredths past the picture). Charles 2026-11-19: "Not sure why upscale didn't work"
+ * on a 15 s video ("Videos up to 15 seconds can be upscaled", priced 16 credits for 4 blocks of 5 s).
+ * Up to this much over a whole length counts as that length, for the limit and the price. Kept small so
+ * Premium (Topaz 4K, $0.26/s) stays ≥40% margin at the cheapest credit even on a 5.15 s clip.
+ */
+export const UPSCALE_LENGTH_SLACK_SECONDS = 0.15;
+
+/** The length an upscale is judged and priced by: the file's length less the slack (never below 0). */
+export function upscaleSeconds(seconds: number): number {
+  return Math.max(0, seconds - UPSCALE_LENGTH_SLACK_SECONDS);
+}
+
+/** Video is priced per started 5 seconds (the provider charges per second). */
+export const UPSCALE_VIDEO_PRICE_SECONDS = 5;
+
+/** How many 5 s blocks a video upscale is charged (one when the length is unknown). */
+export function upscaleVideoBlocks(seconds: number | null): number {
+  return Math.max(1, Math.ceil(upscaleSeconds(seconds ?? UPSCALE_VIDEO_PRICE_SECONDS) / UPSCALE_VIDEO_PRICE_SECONDS));
+}
+
 const TARGET_HEIGHT = { "1080p": 1080, "4k": 2160 } as const;
 
 /** File name of one upscale beside its version, e.g. "video-premium-4k.mp4", "image-4x.png". */
@@ -59,7 +81,8 @@ export function upscaleProblem(options: UpscaleOptions, source: { width: number;
     const megapixels = (source.width * options.factor * source.height * options.factor) / 1_000_000;
     return megapixels > 72 ? "That would be larger than 72 megapixels. Choose 2× instead." : null;
   }
-  if (!source.seconds || source.seconds > MAX_UPSCALE_VIDEO_SECONDS) return `Videos up to ${MAX_UPSCALE_VIDEO_SECONDS} seconds can be upscaled.`;
+  if (!source.seconds) return "This video's length couldn't be read, so it can't be upscaled. Try again in a moment.";
+  if (upscaleSeconds(source.seconds) > MAX_UPSCALE_VIDEO_SECONDS) return `Videos up to ${MAX_UPSCALE_VIDEO_SECONDS} seconds can be upscaled.`;
   if (Math.min(source.width, source.height) >= TARGET_HEIGHT[options.target]) return `This video is already ${options.target} or larger.`;
   return null;
 }

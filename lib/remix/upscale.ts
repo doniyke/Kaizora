@@ -21,13 +21,12 @@ import {
   upscaleFolder,
   upscaleOptionsSchema,
   upscaleProblem,
+  upscaleVideoBlocks,
   type UpscaleOptions,
 } from "@/lib/remix/upscaleRules";
 
 const MAX_SOURCE_BYTES = 200 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 500 * 1024 * 1024;
-/** Video is priced per started 5 seconds (the provider charges per second). */
-const VIDEO_PRICE_SECONDS = 5;
 
 export type Upscale = { options: UpscaleOptions; file: string; url: string; method: "ai_upscale"; note: string };
 
@@ -69,7 +68,7 @@ async function storedUpscales(ownerId: string, versionId: string): Promise<Upsca
 /** Credits for an upscale: a flat image price, or the video price per started 5 seconds. */
 async function creditsFor(options: UpscaleOptions, seconds: number | null): Promise<number> {
   const unit = await getActionCost(upscaleActionKey(options));
-  return options.kind === "image" ? unit : unit * Math.max(1, Math.ceil((seconds ?? VIDEO_PRICE_SECONDS) / VIDEO_PRICE_SECONDS));
+  return options.kind === "image" ? unit : unit * upscaleVideoBlocks(seconds);
 }
 
 /** Upscales already made for a version, and the price of each option for it. */
