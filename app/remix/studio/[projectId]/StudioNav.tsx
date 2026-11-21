@@ -32,7 +32,8 @@ export default function StudioNav({
 
   const createItems: PanelItem[] = [
     { key: "create", label: "Create", icon: Home, active: homeActive, onClick: onHome },
-    { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix" },
+    // The studio is under /remix, but it is the Create page here: Projects stays unmarked.
+    { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix", active: false },
     { key: "vault", label: "My Vault", icon: ImageIcon, onClick: onVault },
     ...makeItems(),
   ];

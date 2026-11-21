@@ -10,7 +10,7 @@ import BanGuard from "./components/BanGuard";
 import CreditsExhaustedModal from "./components/CreditsExhaustedModal";
 import EnvironmentBadge from "./components/EnvironmentBadge";
 import GlobalToast from "./components/GlobalToast";
-import PageFrame from "./components/PageFrame";
+import SiteFrame from "./components/SiteFrame";
 import AuthModalHost from "./components/kaizora/AuthModal";
 import { appEnv } from "@/lib/appEnv";
 
@@ -40,7 +40,7 @@ export default function RootLayout({
         <SmoothScroll>
           <Navbar />
 
-          <PageFrame>{children}</PageFrame>
+          <SiteFrame>{children}</SiteFrame>
 
           <Footer />
         </SmoothScroll>
