@@ -176,7 +176,7 @@ export default function LicensesAdminPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-extralight tracking-tight">
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold">
             License Types
           </h1>
           <p className="text-xs text-gray-600 mt-1">

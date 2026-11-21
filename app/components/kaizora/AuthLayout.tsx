@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import Image from "next/image";
+import StudioBackdrop, { STAGE_BG } from "@/app/remix/studio/[projectId]/StudioBackdrop";
 import logoSrc from "@/public/logo.png";
 
 const CINEMATIC_VIDEO =
@@ -32,18 +33,9 @@ export default function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen flex bg-[#16161c] text-white overflow-hidden">
-      {/* Ambient background */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div
-          className="absolute top-0 left-1/4 w-[50vw] h-[50vw] rounded-full opacity-[0.10]"
-          style={{ background: "radial-gradient(circle, #ff3344, transparent 70%)" }}
-        />
-        <div
-          className="absolute bottom-0 right-1/4 w-[50vw] h-[50vw] rounded-full opacity-[0.07]"
-          style={{ background: "radial-gradient(circle, #ff5577, transparent 70%)" }}
-        />
-      </div>
+    // The landing page's stage: near black with its dots (Davis 2026-11-21: every page in the landing page's look).
+    <div className="relative min-h-screen flex text-white overflow-hidden" style={{ background: STAGE_BG }}>
+      <StudioBackdrop fixed />
 
       {/* Left cinematic panel */}
       <div className="hidden lg:flex relative w-1/2 items-center justify-center overflow-hidden border-r border-white/5">
@@ -58,7 +50,7 @@ export default function AuthLayout({
         <div
           className="absolute inset-0"
           style={{
-            background: "linear-gradient(135deg, rgba(22,22,28,0.65), rgba(22,22,28,0.92))",
+            background: "linear-gradient(135deg, rgba(8,8,10,0.6), rgba(8,8,10,0.92))",
           }}
         />
         <div className="relative z-10 px-16 max-w-md">
@@ -66,7 +58,7 @@ export default function AuthLayout({
           <h2 className="mt-12 font-display font-bold text-4xl leading-[1.05] tracking-tight">
             Recycle. Remix.
             <br />
-            <span className="text-gradient-cyan">Resell.</span>
+            <span className="text-rose-400">Resell.</span>
           </h2>
           <p className="mt-5 text-zinc-400 text-base leading-relaxed">
             The world&apos;s premier agentic marketplace for AI-generated content — built by AI
@@ -93,15 +85,15 @@ export default function AuthLayout({
 
           <div className="text-center mb-8">
             {Icon && (
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#ff3344]/15 border border-[#ff3344]/30 mb-4">
-                <Icon className="w-5 h-5 text-[#ff3344]" />
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-white/[0.06] mb-4">
+                <Icon className="w-5 h-5 text-gray-200" />
               </div>
             )}
-            <h1 className="text-2xl font-bold tracking-tight text-white">{title}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-white">{title}</h1>
             {subtitle && <p className="text-zinc-400 mt-2 text-sm">{subtitle}</p>}
           </div>
 
-          <div className="glass-strong rounded-2xl p-6 sm:p-8">{children}</div>
+          <div className="rounded-2xl border border-white/[0.06] bg-[#121214] p-6 sm:p-8 shadow-[0_14px_36px_rgba(0,0,0,0.4)]">{children}</div>
 
           {footer && <p className="text-center text-sm text-zinc-400 mt-6">{footer}</p>}
         </motion.div>

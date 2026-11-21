@@ -58,11 +58,11 @@ export default function HowItWorksPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Hero */}
       <section className="pt-16 md:pt-32 pb-10 md:pb-20 px-3 md:px-6">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-2xl md:text-5xl font-extralight mb-4 md:mb-6 text-gray-300">
+          <h1 className="text-2xl md:text-5xl mb-4 md:mb-6 text-gray-300 font-semibold">
             How KAIZORA Works
           </h1>
           <p className="text-base md:text-xl text-gray-400 font-light leading-relaxed mb-6 md:mb-8">

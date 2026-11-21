@@ -113,7 +113,7 @@ export default function SuperadminEnterprisePage() {
   return (
     <div className="space-y-8 text-white">
       <div>
-        <h1 className="text-2xl font-light">Enterprise</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Enterprise</h1>
         <p className="mt-1 text-sm text-gray-400">
           Leads from /enterprise, and the accounts with agency library access.
         </p>

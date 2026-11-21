@@ -54,13 +54,13 @@ export default function FeaturesPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Hero */}
       <section className="pt-16 md:pt-32 pb-10 md:pb-20 px-3 md:px-6">
         <div className="max-w-6xl mx-auto text-center">
-          <h1 className="text-3xl md:text-6xl font-extralight mb-6 tracking-tight">
+          <h1 className="text-3xl md:text-6xl mb-6 tracking-tight font-semibold">
             <span className="text-gray-300">Platform</span>{" "}
-            <span className="bg-gradient-to-r from-red-400 to-red-600 bg-clip-text text-transparent">
+            <span className="text-white">
               Features
             </span>
           </h1>
@@ -77,9 +77,9 @@ export default function FeaturesPage() {
         <div className="max-w-7xl mx-auto">
           <div className="grid md:grid-cols-2 gap-6">
             {/* AI-Guided Content Creation */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
               <div className="relative z-10">
                 <h3 className="text-lg md:text-2xl font-light mb-4 text-white group-hover:text-red-400 transition-colors duration-300">
@@ -98,9 +98,9 @@ export default function FeaturesPage() {
             </div>
 
             {/* Autonomous Publishing System */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
               <div className="relative z-10">
                 <h3 className="text-lg md:text-2xl font-light mb-4 text-white group-hover:text-red-400 transition-colors duration-300">
@@ -119,9 +119,9 @@ export default function FeaturesPage() {
             </div>
 
             {/* Intelligent Discovery Engine */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
               <div className="relative z-10">
                 <h3 className="text-lg md:text-2xl font-light mb-4 text-white group-hover:text-red-400 transition-colors duration-300">
@@ -140,9 +140,9 @@ export default function FeaturesPage() {
             </div>
 
             {/* Smart Transaction Processing */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
               <div className="relative z-10">
                 <h3 className="text-lg md:text-2xl font-light mb-4 text-white group-hover:text-red-400 transition-colors duration-300">
@@ -166,13 +166,13 @@ export default function FeaturesPage() {
       {/* Stripe Payment - Featured */}
       <section className="py-8 md:py-16 px-3 md:px-6">
         <div className="max-w-6xl mx-auto">
-          <div className="relative bg-black group p-5 md:p-12 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden">
-            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-            <div className="absolute inset-0 bg-gradient-to-br from-red-900/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
+          <div className="relative bg-black group p-5 md:p-12 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
 
             <div className="relative z-10">
               <div className="flex items-center gap-3 mb-6">
-                <div className="h-px w-12 bg-gradient-to-r from-red-500 to-transparent" />
+                <div className="h-px w-12 bg-gradient-to-r from-white/[0.04] to-transparent" />
                 <span className="text-sm text-red-400 uppercase tracking-wider">
                   Payment Integration
                 </span>
@@ -222,7 +222,7 @@ export default function FeaturesPage() {
             </div>
 
             {/* Decorative corners */}
-            <div className="absolute bottom-0 right-0 w-8 h-8 border-b border-r border-red-500/30 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="absolute bottom-0 right-0 w-8 h-8 border-b border-r border-white/[0.08] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
           </div>
         </div>
       </section>
@@ -238,11 +238,11 @@ export default function FeaturesPage() {
               </span>
             </h2>
             <div className="flex items-center justify-center gap-4 mt-6">
-              <div className="h-px w-12 bg-gradient-to-r from-transparent to-red-500/50" />
+              <div className="h-px w-12 bg-gradient-to-r from-transparent to-transparent" />
               <p className="text-sm text-gray-500 uppercase tracking-wider">
                 Powered by AI Agents
               </p>
-              <div className="h-px w-12 bg-gradient-to-l from-transparent to-red-500/50" />
+              <div className="h-px w-12 bg-gradient-to-l from-transparent to-transparent" />
             </div>
           </div>
 
@@ -281,7 +281,7 @@ export default function FeaturesPage() {
             ].map((capability, index) => (
               <div
                 key={index}
-                className="bg-black p-4 md:p-6 group hover:bg-white/5 transition-colors duration-300 border border-white/5"
+                className="bg-black p-4 md:p-6 group hover:bg-white/5 transition-colors duration-300 border border-white/5 rounded-2xl"
               >
                 <h3 className="text-lg font-light mb-3 text-white group-hover:text-red-400 transition-colors duration-300">
                   {capability.title}
@@ -300,8 +300,8 @@ export default function FeaturesPage() {
         <div className="max-w-7xl mx-auto">
           <div className="grid md:grid-cols-2 gap-6">
             {/* For Creators */}
-            <div className="relative bg-black group p-4 md:p-10 hover:bg-white/5 transition-colors duration-300 border border-white/5">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
+            <div className="relative bg-black group p-4 md:p-10 hover:bg-white/5 transition-colors duration-300 border border-white/5 rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
 
               <h3 className="text-2xl md:text-3xl font-extralight tracking-tight mb-6">
                 For{" "}
@@ -329,8 +329,8 @@ export default function FeaturesPage() {
             </div>
 
             {/* For Buyers */}
-            <div className="relative bg-black group p-4 md:p-10 hover:bg-white/5 transition-colors duration-300 border border-white/5">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
+            <div className="relative bg-black group p-4 md:p-10 hover:bg-white/5 transition-colors duration-300 border border-white/5 rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
 
               <h3 className="text-2xl md:text-3xl font-extralight tracking-tight mb-6">
                 For{" "}
@@ -363,8 +363,8 @@ export default function FeaturesPage() {
       {/* The AI Difference - CTA */}
       <section className="py-10 md:py-20 px-3 md:px-6">
         <div className="max-w-5xl mx-auto">
-          <div className="relative border border-white/10 p-6 md:p-16 text-center overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-br from-red-900/20 to-red-900/10 opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
+          <div className="relative border border-white/10 p-6 md:p-16 text-center overflow-hidden group rounded-2xl">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
 
             <div className="relative z-10">
               <h2 className="text-2xl md:text-4xl font-extralight mb-6 tracking-tight">
@@ -384,10 +384,10 @@ export default function FeaturesPage() {
             </div>
 
             {/* Decorative corners */}
-            <div className="absolute top-0 left-0 w-12 h-12 border-t border-l border-red-500/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <div className="absolute top-0 right-0 w-12 h-12 border-t border-r border-red-500/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <div className="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-red-500/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <div className="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-red-500/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="absolute top-0 left-0 w-12 h-12 border-t border-l border-white/[0.08] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="absolute top-0 right-0 w-12 h-12 border-t border-r border-white/[0.08] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-white/[0.08] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-white/[0.08] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
           </div>
         </div>
       </section>

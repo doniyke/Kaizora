@@ -73,7 +73,7 @@ export default function DMCAPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Hero */}
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
@@ -82,7 +82,7 @@ export default function DMCAPage() {
             <span className="w-8 h-px bg-white/10" />
             <span className="text-xs text-gray-600">17 U.S.C. § 512</span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-extralight mb-4 tracking-tight">DMCA Policy</h1>
+          <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">DMCA Policy</h1>
           <p className="text-sm text-gray-500 font-light leading-relaxed max-w-xl">
             Digital Millennium Copyright Act compliance, takedown, and counter-notice procedure.
           </p>

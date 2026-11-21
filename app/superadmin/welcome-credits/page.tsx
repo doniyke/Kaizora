@@ -124,8 +124,8 @@ export default function WelcomeCreditsPage() {
     <div className="max-w-4xl space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-light flex items-center gap-2">
-          <Gift className="w-5 h-5 text-red-500" />
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-center gap-2">
+          <Gift className="w-5 h-5 text-white" />
           Welcome Credits
         </h1>
         <p className="text-xs text-gray-500 mt-1">
@@ -136,7 +136,7 @@ export default function WelcomeCreditsPage() {
 
       {/* DB error banner */}
       {dbError && (
-        <div className="p-4 border border-yellow-500/20 bg-yellow-500/5 flex items-start gap-3">
+        <div className="p-4 border border-yellow-500/20 bg-yellow-500/5 flex items-start gap-3 rounded-2xl">
           <AlertTriangle className="w-4 h-4 text-yellow-400 mt-0.5 flex-shrink-0" />
           <div className="text-xs space-y-2">
             <p className="text-yellow-300">
@@ -159,13 +159,13 @@ export default function WelcomeCreditsPage() {
 
       {/* Current amount */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="border border-white/10 bg-white/[0.02] p-6 sm:col-span-1">
+        <div className="border border-white/10 bg-white/[0.02] p-6 sm:col-span-1 rounded-2xl">
           <div className="flex items-baseline gap-2 mb-1">
             <span className="text-5xl font-light text-white tabular-nums">
               {currentCredits}
             </span>
             {isDefault && (
-              <span className="text-[10px] px-2 py-0.5 border border-yellow-500/30 text-yellow-400 uppercase tracking-wider">
+              <span className="text-[11px] px-2 py-0.5 border border-yellow-500/30 text-yellow-400 uppercase tracking-wider">
                 default
               </span>
             )}
@@ -174,16 +174,16 @@ export default function WelcomeCreditsPage() {
             Credits per new signup · expire after {currentDays} days
           </p>
           {updatedAt && (
-            <p className="text-[10px] text-gray-600 mt-2">
+            <p className="text-[11px] text-gray-600 mt-2">
               Last updated: {new Date(updatedAt).toLocaleString()}
             </p>
           )}
         </div>
 
-        <div className="border border-white/10 bg-white/[0.02] p-6">
+        <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
           <div className="flex items-center gap-2 mb-2">
             <Users className="w-4 h-4 text-emerald-400" />
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider">
+            <p className="text-[11px] text-gray-500 uppercase tracking-wider">
               Accounts granted
             </p>
           </div>
@@ -192,10 +192,10 @@ export default function WelcomeCreditsPage() {
           </p>
         </div>
 
-        <div className="border border-white/10 bg-white/[0.02] p-6">
+        <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
           <div className="flex items-center gap-2 mb-2">
             <Gift className="w-4 h-4 text-emerald-400" />
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider">
+            <p className="text-[11px] text-gray-500 uppercase tracking-wider">
               Credits given away
             </p>
           </div>
@@ -206,7 +206,7 @@ export default function WelcomeCreditsPage() {
       </div>
 
       {/* Edit */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 space-y-4">
+      <div className="border border-white/10 bg-white/[0.02] p-6 space-y-4 rounded-2xl">
         <div>
           <label className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
             Adjust Welcome Credits
@@ -218,7 +218,7 @@ export default function WelcomeCreditsPage() {
               step="10"
               value={inputCredits}
               onChange={(e) => setInputCredits(e.target.value)}
-              className="w-full max-w-xs bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-red-500/50"
+              className="w-full max-w-xs bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
             />
             <button
               onClick={handleSave}
@@ -227,7 +227,7 @@ export default function WelcomeCreditsPage() {
                 (Math.floor(Number(inputCredits)) === currentCredits &&
                   Math.floor(Number(inputDays)) === currentDays)
               }
-              className="flex items-center gap-2 px-5 py-3 bg-red-500 hover:bg-red-600 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors"
+              className="flex items-center gap-2 px-5 py-3 bg-rose-600 hover:bg-rose-500 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors rounded-xl"
             >
               {saving ? (
                 <>
@@ -263,7 +263,7 @@ export default function WelcomeCreditsPage() {
                 step="1"
                 value={inputDays}
                 onChange={(e) => setInputDays(e.target.value)}
-                className="w-full bg-black border border-white/15 px-4 py-3 pr-16 text-2xl font-light tabular-nums focus:outline-none focus:border-red-500/50"
+                className="w-full bg-black border border-white/15 px-4 py-3 pr-16 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
               />
               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-gray-500 uppercase tracking-wider">
                 days
@@ -278,7 +278,7 @@ export default function WelcomeCreditsPage() {
 
         {/* Presets */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] text-gray-600 uppercase tracking-wider">
+          <span className="text-[11px] text-gray-600 uppercase tracking-wider">
             Presets:
           </span>
           {[0, 25, 50, 100, 200].map((p) => (
@@ -306,7 +306,7 @@ export default function WelcomeCreditsPage() {
       </div>
 
       {/* What it buys */}
-      <div className="border border-white/10 bg-white/[0.02] p-6">
+      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
         <p className="text-xs text-gray-400 uppercase tracking-wider mb-4">
           What {pending.toLocaleString()} credits buys a new user
         </p>
@@ -319,14 +319,14 @@ export default function WelcomeCreditsPage() {
               <p className="text-[11px] text-gray-500 leading-snug mt-1">
                 {e.label}
               </p>
-              <p className="text-[10px] text-gray-600">{e.cost} credits each</p>
+              <p className="text-[11px] text-gray-600">{e.cost} credits each</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* How it works */}
-      <div className="border border-white/10 bg-white/[0.02] p-6">
+      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
         <div className="flex items-center gap-2 mb-3">
           <Info className="w-4 h-4 text-sky-400" />
           <p className="text-xs text-gray-400 uppercase tracking-wider">

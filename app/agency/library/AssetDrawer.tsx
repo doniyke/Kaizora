@@ -351,7 +351,7 @@ export function AssetDrawer({
                       key={tag}
                       type="button"
                       onClick={() => onFilterTag(tag)}
-                      className="rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-gray-300 hover:border-red-500/60 hover:text-white"
+                      className="rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-gray-300 hover:border-white/20 hover:text-white"
                     >
                       {tag}
                     </button>

@@ -17,7 +17,7 @@ interface ChatAssistantProps {
 }
 
 const CardSkeleton = () => (
-  <div className="flex items-center gap-3 p-3 bg-white/5 border border-white/10 animate-pulse">
+  <div className="flex items-center gap-3 p-3 bg-white/5 border border-white/10 animate-pulse rounded-2xl">
     <div className="w-12 h-12 bg-white/10 flex-shrink-0" />
     <div className="flex-1 space-y-2">
       <div className="h-3 bg-white/10 w-3/4" />
@@ -28,7 +28,7 @@ const CardSkeleton = () => (
 
 const TypingIndicator = () => (
   <div className="flex justify-start">
-    <div className="bg-white/5 border border-white/10 px-4 py-3 flex items-center gap-1.5">
+    <div className="bg-white/5 border border-white/10 px-4 py-3 flex items-center gap-1.5 rounded-2xl">
       <div
         className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
         style={{ animationDelay: "0ms" }}
@@ -209,7 +209,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
   return (
     <>
       {showPopup && !isOpen && (
-        <div className="fixed bottom-20 right-6 bg-red-600 rounded-xl text-white px-4 py-3 shadow-xl z-50 max-w-xs">
+        <div className="fixed bottom-20 right-6 bg-rose-600 rounded-xl text-white px-4 py-3 shadow-xl z-50 max-w-xs">
           <p className="text-sm font-light">Need help finding an asset?</p>
         </div>
       )}
@@ -217,7 +217,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 bg-red-600 rounded-full text-white p-3 shadow-lg hover:bg-red-500 transition-all z-50"
+          className="fixed bottom-6 right-6 bg-red-600 rounded-full text-white p-3 shadow-lg hover:bg-rose-500 transition-all z-50"
         >
           <MessageCircle className="w-5 h-5" />
         </button>
@@ -281,7 +281,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                           <div
                             key={id}
                             onClick={() => handleListingClick(id)}
-                            className="flex items-center gap-3 p-2.5 bg-white/[0.03] border border-white/10 hover:border-red-500/40 cursor-pointer transition-all group/card"
+                            className="flex items-center gap-3 p-2.5 bg-white/[0.03] border border-white/10 hover:border-white/20 cursor-pointer transition-all group/card"
                             style={{
                               animation: `fadeIn 0.25s ease-out ${cardIndex * 0.1}s both`,
                             }}
@@ -295,7 +295,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <div className="w-full h-full flex items-center justify-center text-gray-700 text-[8px]">
+                                <div className="w-full h-full flex items-center justify-center text-gray-700 text-[11px]">
                                   —
                                 </div>
                               )}
@@ -306,13 +306,13 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                                 {listing.title}
                               </p>
                               <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className="text-gray-600 text-[10px]">
+                                <span className="text-gray-600 text-[11px]">
                                   {listing.category || "—"}
                                 </span>
-                                <span className="text-gray-800 text-[10px]">
+                                <span className="text-gray-800 text-[11px]">
                                   ·
                                 </span>
-                                <span className="text-red-400/60 text-[10px]">
+                                <span className="text-red-400/60 text-[11px]">
                                   {listing.profiles?.display_name || "Unknown"}
                                 </span>
                               </div>
@@ -341,12 +341,12 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                 onKeyDown={handleKeyPress}
                 placeholder="Ask me anything..."
                 disabled={isLoading || isTypingEffect}
-                className="flex-1 px-3 py-2 bg-white/5 border border-white/10 text-sm text-white placeholder-gray-600 focus:border-red-500/50 focus:outline-none disabled:opacity-40 transition-colors"
+                className="flex-1 px-3 py-2 bg-white/5 border border-white/10 text-sm text-white placeholder-gray-600 focus:border-white/20 focus:outline-none disabled:opacity-40 transition-colors"
               />
               <button
                 onClick={handleSend}
                 disabled={isLoading || isTypingEffect || !input.trim()}
-                className="px-3 py-2 bg-red-600 text-white hover:bg-red-500 transition-colors disabled:opacity-20 disabled:cursor-not-allowed"
+                className="px-3 py-2 bg-rose-600 text-white hover:bg-rose-500 transition-colors disabled:opacity-20 disabled:cursor-not-allowed rounded-xl"
               >
                 <Send className="w-4 h-4" />
               </button>

@@ -38,9 +38,9 @@ export default function CampaignsLayout({ children }: { children: ReactNode }) {
   const onCampaignPage = pathname !== "/campaigns" && pathname?.startsWith("/campaigns/") && !TABS.some((tab) => tab.href === pathname) && pathname !== "/campaigns/new";
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#070b13] text-white">
+    <div className="relative min-h-screen overflow-x-hidden text-white">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-red-500/8 blur-[140px]" />
+        <div className="absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[#121214] blur-[140px]" />
       </div>
       <div className="relative mx-auto max-w-7xl px-3 py-4 md:px-6 md:py-8">
         {!ready ? (
@@ -53,7 +53,7 @@ export default function CampaignsLayout({ children }: { children: ReactNode }) {
             {!onCampaignPage && (
               <header className="mb-4 md:mb-6">
                 <p className="text-xs uppercase tracking-[0.2em] text-red-400">KAIZORA Campaigns</p>
-                <h1 className="mt-1 text-2xl font-light md:text-3xl">From brief to posted content</h1>
+                <h1 className="mt-1 text-2xl md:text-3xl font-semibold">From brief to posted content</h1>
                 <nav className="mt-4 flex gap-2 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-1.5" aria-label="Campaign sections">
                   {TABS.map((tab) => {
                     const active = tab.href === "/campaigns" ? pathname === "/campaigns" || pathname === "/campaigns/new" : pathname?.startsWith(tab.href);

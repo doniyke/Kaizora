@@ -74,7 +74,7 @@ export default function CampaignDisputesPage() {
   return (
     <div className="max-w-4xl space-y-8 p-6 text-white">
       <div>
-        <h1 className="text-2xl font-semibold">Campaign disputes</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold">Campaign disputes</h1>
         <p className="mt-1 text-sm text-gray-400">
           Cancellations one side disputed. The payment stays held until you decide: set what the creator gets, and the refund and payout go out at once.
         </p>

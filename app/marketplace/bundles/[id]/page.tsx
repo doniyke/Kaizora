@@ -66,7 +66,7 @@ function AssetCard({ asset }: { asset: any }) {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
         <div className="absolute bottom-2 left-0 right-0 flex justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <span className="text-[10px] text-white/80 bg-black/60 px-2 py-0.5 rounded-full">View asset →</span>
+          <span className="text-[11px] text-white/80 bg-black/60 px-2 py-0.5 rounded-full">View asset →</span>
         </div>
       </div>
       <div className="p-3">
@@ -111,7 +111,7 @@ function PaymentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="bg-white/5 border border-white/10 p-4">
+      <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
         <PaymentElement />
       </div>
       {error && (
@@ -120,7 +120,7 @@ function PaymentForm({
       <button
         type="submit"
         disabled={processing || !stripe}
-        className="w-full py-4 bg-white text-black hover:bg-gray-100 disabled:bg-gray-700 disabled:text-gray-500 text-sm font-light flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+        className="w-full py-4 bg-white text-black hover:bg-gray-100 disabled:bg-gray-700 disabled:text-gray-500 text-sm font-light flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed rounded-xl"
       >
         {processing ? (
           <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
@@ -232,7 +232,7 @@ export default function BundlePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white p-6 max-w-5xl mx-auto">
+      <div className="min-h-screen text-white p-6 max-w-5xl mx-auto">
         <Skeleton className="h-4 w-20 mb-8 bg-white/10" />
         <Skeleton className="h-8 w-64 mb-2 bg-white/10" />
         <Skeleton className="h-4 w-96 mb-8 bg-white/10" />
@@ -245,24 +245,24 @@ export default function BundlePage() {
 
   if (!bundle) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <p className="text-gray-500">Bundle not found.</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Success overlay */}
       {success && (
         <div className="fixed inset-0 bg-black/95 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-black border border-white/10 max-w-md w-full text-center p-8">
+          <div className="bg-black border border-white/10 max-w-md w-full text-center p-8 rounded-2xl">
             <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
             <h2 className="text-2xl font-light mb-2">Bundle Purchased!</h2>
             <p className="text-gray-400 text-sm font-light mb-4">
               All {unpurchasedAssets.length} assets are now in your library.
             </p>
-            <div className="bg-white/5 border border-white/10 p-4 mb-6 text-left space-y-2">
+            <div className="bg-white/5 border border-white/10 p-4 mb-6 text-left space-y-2 rounded-2xl">
               {unpurchasedAssets.map(a => (
                 <div key={a.id} className="flex justify-between text-sm font-light">
                   <span className="text-gray-400 truncate mr-2">{a.title}</span>
@@ -287,7 +287,7 @@ export default function BundlePage() {
       {/* Payment modal */}
       {showPayment && clientSecret && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-[#0a0a0a] border border-white/10 max-w-md w-full p-6">
+          <div className="bg-[#0a0a0a] border border-white/10 max-w-md w-full p-6 rounded-2xl">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-sm font-light">Complete Purchase</h3>
               <button onClick={() => setShowPayment(false)} className="text-gray-500 hover:text-white text-lg">×</button>
@@ -326,7 +326,7 @@ export default function BundlePage() {
                   <span className="text-xs text-emerald-500">{ownedAssetIds.size} already owned</span>
                 )}
               </div>
-              <h1 className="text-2xl font-light text-white mb-2">{bundle.name}</h1>
+              <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-white mb-2">{bundle.name}</h1>
               {bundle.description && (
                 <p className="text-sm text-gray-400 font-light">{bundle.description}</p>
               )}
@@ -344,7 +344,7 @@ export default function BundlePage() {
                 {alreadyOwned ? "Bundle Assets" : unpurchasedAssets.length < allAssets.length ? `${unpurchasedAssets.length} assets to unlock` : "Included Assets"}
               </p>
               {unpurchasedAssets.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 border border-white/10 bg-white/[0.02] text-center">
+                <div className="flex flex-col items-center justify-center py-12 border border-white/10 bg-white/[0.02] text-center rounded-2xl">
                   <CheckCircle2 className="w-10 h-10 text-emerald-500 mb-3" />
                   <p className="text-sm text-white font-light mb-1">You already own all assets in this bundle</p>
                   <p className="text-xs text-gray-500">Check your library to access them</p>
@@ -389,7 +389,7 @@ export default function BundlePage() {
 
           {/* Right: purchase panel */}
           <div className="lg:col-span-1">
-            <div className="border border-white/10 bg-white/[0.02] p-5 sticky top-6 space-y-4">
+            <div className="border border-white/10 bg-white/[0.02] p-5 sticky top-6 space-y-4 rounded-2xl">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-red-400" />
                 <p className="text-xs text-gray-400 uppercase tracking-wider">
@@ -424,7 +424,7 @@ export default function BundlePage() {
 
               {alreadyOwned || unpurchasedAssets.length === 0 ? (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-center gap-2 py-3 border border-green-500/30 bg-green-500/5 text-green-400 text-sm">
+                  <div className="flex items-center justify-center gap-2 py-3 border border-green-500/30 bg-green-500/5 text-green-400 text-sm rounded-2xl">
                     <CheckCircle2 className="w-4 h-4" /> Already Owned
                   </div>
                   <button
@@ -438,7 +438,7 @@ export default function BundlePage() {
                 <button
                   onClick={handleBuy}
                   disabled={paymentLoading}
-                  className="w-full py-3 bg-white text-black hover:bg-gray-100 disabled:bg-gray-700 disabled:text-gray-500 text-sm font-light flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full py-3 bg-white text-black hover:bg-gray-100 disabled:bg-gray-700 disabled:text-gray-500 text-sm font-light flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed rounded-xl"
                 >
                   {paymentLoading ? (
                     <><Loader2 className="w-4 h-4 animate-spin" /> Loading...</>

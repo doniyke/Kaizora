@@ -293,7 +293,7 @@ export default function CampaignPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-red-400">{view.brand?.name ?? "Campaign"}</p>
-            <h1 className="mt-1 text-2xl font-light md:text-3xl">{campaign.name}</h1>
+            <h1 className="mt-1 text-2xl md:text-3xl font-semibold">{campaign.name}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {campaign.autopilot && <Pill tone="info">Autopilot</Pill>}

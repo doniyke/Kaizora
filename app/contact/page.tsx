@@ -62,14 +62,14 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Navigation Spacer */}
       <div className="h-6 md:h-12"></div>
 
       {/* Hero Section */}
       <section className="px-3 md:px-6">
         <div className="max-w-3xl mx-auto">
-          <h1 className="text-xl md:text-5xl font-light mb-2 md:mb-4 text-red-500">
+          <h1 className="text-xl md:text-5xl mb-2 md:mb-4 text-white font-semibold">
             Contact KAIZORA
           </h1>
           <p className="text-xs md:text-lg text-gray-400 font-light pb-3 md:pb-6">
@@ -161,7 +161,7 @@ export default function ContactPage() {
                 onChange={handleChange}
                 placeholder="Your name"
                 required
-                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-red-500 text-xs md:text-base text-white placeholder-gray-600 transition-colors"
+                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-white/20 text-xs md:text-base text-white placeholder-gray-600 transition-colors"
               />
             </div>
 
@@ -181,7 +181,7 @@ export default function ContactPage() {
                 onChange={handleChange}
                 placeholder="your@email.com"
                 required
-                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-red-500 text-xs md:text-base text-white placeholder-gray-600 transition-colors"
+                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-white/20 text-xs md:text-base text-white placeholder-gray-600 transition-colors"
               />
             </div>
 
@@ -201,7 +201,7 @@ export default function ContactPage() {
                 onChange={handleChange}
                 placeholder="What is this about?"
                 required
-                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-red-500 text-xs md:text-base text-white placeholder-gray-600 transition-colors"
+                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-white/20 text-xs md:text-base text-white placeholder-gray-600 transition-colors"
               />
             </div>
 
@@ -221,7 +221,7 @@ export default function ContactPage() {
                 placeholder="What's on your mind?"
                 required
                 rows={5}
-                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-red-500 text-xs md:text-base text-white placeholder-gray-600 transition-colors resize-none md:rows-8"
+                className="w-full px-3 md:px-4 py-2 md:py-3 bg-transparent border border-gray-800 rounded focus:outline-none focus:border-white/20 text-xs md:text-base text-white placeholder-gray-600 transition-colors resize-none md:rows-8"
               />
             </div>
 
@@ -229,7 +229,7 @@ export default function ContactPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="bg-red-500 hover:bg-red-600 text-white text-xs md:text-base px-5 md:px-8 py-2 md:py-3 rounded font-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-rose-600 hover:bg-rose-500 text-white text-xs md:text-base px-5 md:px-8 py-2 md:py-3 rounded font-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? "Sending..." : "Send message"}
             </button>

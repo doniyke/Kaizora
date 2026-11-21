@@ -268,7 +268,7 @@ export default function SignupPage() {
               Date of Birth
             </label>
             {dobAge !== null && (
-              <span className="text-[10px] text-zinc-500">
+              <span className="text-[11px] text-zinc-500">
                 Age: <span className="text-white">{dobAge}</span>
               </span>
             )}
@@ -282,7 +282,7 @@ export default function SignupPage() {
             className={`${authInputClass} [color-scheme:dark]`}
             disabled={isLoading}
           />
-          <p className="mt-1.5 text-[10px] text-zinc-600">
+          <p className="mt-1.5 text-[11px] text-zinc-600">
             Must be 18 or older · Cannot be changed after signup
           </p>
         </div>
@@ -291,7 +291,7 @@ export default function SignupPage() {
         <button
           type="button"
           onClick={() => setShowOptional((v) => !v)}
-          className="w-full flex items-center justify-between py-2 text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors duration-200 border-t border-white/5 pt-3"
+          className="w-full flex items-center justify-between py-2 text-[11px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors duration-200 border-t border-white/5 pt-3"
         >
           <span>Optional — bio &amp; social links</span>
           <ChevronDown
@@ -372,7 +372,7 @@ export default function SignupPage() {
             disabled={isLoading}
             className={`mt-0.5 w-4 h-4 shrink-0 rounded border transition-colors duration-200 flex items-center justify-center cursor-pointer ${
               agreedToTerms
-                ? "bg-[#ff3344] border-[#ff3344]"
+                ? "bg-[#121214] border-white/[0.08]"
                 : "bg-transparent border-white/20 hover:border-white/40"
             }`}
           >

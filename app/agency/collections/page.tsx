@@ -98,7 +98,7 @@ export default function AgencyCollectionsPage() {
             <Link
               key={collection.id}
               href={`/agency/collections/${collection.id}`}
-              className="group overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.03] transition-colors hover:border-red-500/50"
+              className="group overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.03] transition-colors hover:border-white/20"
             >
               <div
                 className="grid aspect-[2/1] gap-0.5 bg-black/50"

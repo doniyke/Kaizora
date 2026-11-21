@@ -723,7 +723,7 @@ export default function RegenerateStudio() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white">
+      <div className="min-h-screen text-white">
         <Skeleton className="h-10 w-full bg-white/10" />
         <div className="max-w-3xl mx-auto px-3 py-3">
           <Skeleton className="h-96 w-full bg-white/5" />
@@ -734,7 +734,7 @@ export default function RegenerateStudio() {
 
   if (!asset) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <p className="text-xs font-light text-gray-400">Asset not found</p>
       </div>
     );
@@ -1115,13 +1115,13 @@ export default function RegenerateStudio() {
               data-lenis-prevent
             >
               {/* Header *\/}
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-500">
                 Controls
               </p>
 
               {/* 1. Mode *\/}
               <div className="space-y-1.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                   Mode
                 </p>
                 <select
@@ -1131,7 +1131,7 @@ export default function RegenerateStudio() {
                     setSelectedModel("default");
                   }}
                   disabled={limitReached}
-                  className="w-full px-2.5 py-2 bg-black border border-white/15 text-white text-xs rounded-none cursor-pointer focus:outline-none focus:border-red-600 disabled:opacity-50"
+                  className="w-full px-2.5 py-2 bg-black border border-white/15 text-white text-xs rounded-none cursor-pointer focus:outline-none focus:border-white/20 disabled:opacity-50"
                 >
                   {MODES.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -1143,13 +1143,13 @@ export default function RegenerateStudio() {
               {/* Vid2Vid Edit Style *\/}
               {aiMode === "vid2vid" && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     Edit Style
                   </p>
                   <select
                     value={vidMode}
                     onChange={(e) => setVidMode(e.target.value)}
-                    className="w-full px-2.5 py-2 bg-black border border-white/15 text-white text-xs rounded-none focus:outline-none focus:border-red-600"
+                    className="w-full px-2.5 py-2 bg-black border border-white/15 text-white text-xs rounded-none focus:outline-none focus:border-white/20"
                   >
                     <option value="adhere_1">Adhere 1 — stays close</option>
                     <option value="adhere_2">Adhere 2</option>
@@ -1166,7 +1166,7 @@ export default function RegenerateStudio() {
               {/* 2. Model *\/}
               {MODEL_OPTIONS[aiMode]?.length > 1 && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     Model
                   </p>
                   <div className="space-y-1.5">
@@ -1183,7 +1183,7 @@ export default function RegenerateStudio() {
                       >
                         <p className="text-xs font-medium">{m.label}</p>
                         {m.description && (
-                          <p className="text-[10px] text-gray-500 mt-0.5 leading-relaxed">
+                          <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
                             {m.description}
                           </p>
                         )}
@@ -1195,13 +1195,13 @@ export default function RegenerateStudio() {
               {/* 3. Composition Upload *\/}
               {showComposition && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     Composition
                   </p>
 
                   {/* Preloaded asset *\/}
                   {asset && !clearedAsset && (
-                    <div className="relative border border-red-600/60 rounded-none overflow-hidden bg-white/5">
+                    <div className="relative border border-white/[0.08] rounded-none overflow-hidden bg-white/5">
                       <div className="aspect-video relative">
                         {asset.content_type === "image" && imageUrl ? (
                           <img
@@ -1230,7 +1230,7 @@ export default function RegenerateStudio() {
                         ) : (
                           <div className="w-full h-full bg-white/5" />
                         )}
-                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[9px] uppercase tracking-wider text-red-500 border border-red-600/40 rounded-none">
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[11px] uppercase tracking-wider text-red-500 border border-red-600/40 rounded-none">
                           {asset.content_type}
                         </span>
                         <button
@@ -1240,7 +1240,7 @@ export default function RegenerateStudio() {
                           <X className="w-3 h-3" />
                         </button>
                       </div>
-                      <p className="px-2 py-1.5 text-[10px] text-gray-400 truncate">
+                      <p className="px-2 py-1.5 text-[11px] text-gray-400 truncate">
                         {asset.title || "Untitled"}
                       </p>
                     </div>
@@ -1269,7 +1269,7 @@ export default function RegenerateStudio() {
                       >
                         <Lock className="w-3.5 h-3.5" />
                         Lock Character
-                        <span className="ml-auto text-[9px] font-normal opacity-60">
+                        <span className="ml-auto text-[11px] font-normal opacity-60">
                           Pin as visual reference
                         </span>
                       </button>
@@ -1280,13 +1280,13 @@ export default function RegenerateStudio() {
                     <>
                       <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full border-2 border-dashed border-white/20 hover:border-red-600/60 rounded-none p-6 flex flex-col items-center gap-2 transition-colors group"
+                        className="w-full border-2 border-dashed border-white/20 hover:border-white/20 rounded-none p-6 flex flex-col items-center gap-2 transition-colors group"
                       >
                         <Upload className="w-5 h-5 text-gray-500 group-hover:text-red-500 transition-colors" />
-                        <p className="text-[10px] text-gray-500 group-hover:text-gray-300 transition-colors text-center">
+                        <p className="text-[11px] text-gray-500 group-hover:text-gray-300 transition-colors text-center">
                           Click to upload or drag & drop
                         </p>
-                        <p className="text-[9px] text-gray-600">
+                        <p className="text-[11px] text-gray-600">
                           image/*, video/* · max 50MB
                         </p>
                       </button>
@@ -1330,7 +1330,7 @@ export default function RegenerateStudio() {
                                   muted
                                   className="media-preview-video"
                                 />
-                                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[9px] uppercase tracking-wider text-red-500 border border-red-600/40">
+                                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[11px] uppercase tracking-wider text-red-500 border border-red-600/40">
                                   video
                                 </span>
                               </div>
@@ -1338,7 +1338,7 @@ export default function RegenerateStudio() {
                               <div className="p-3 flex flex-col gap-2">
                                 <div className="flex items-center gap-2">
                                   <span className="text-lg">🎵</span>
-                                  <p className="flex-1 text-[10px] text-gray-400 truncate">
+                                  <p className="flex-1 text-[11px] text-gray-400 truncate">
                                     {file.name}
                                   </p>
                                 </div>
@@ -1358,7 +1358,7 @@ export default function RegenerateStudio() {
                                   alt=""
                                   className="w-full h-full object-cover"
                                 />
-                                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[9px] uppercase tracking-wider text-red-500 border border-red-600/40">
+                                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-black/70 text-[11px] uppercase tracking-wider text-red-500 border border-red-600/40">
                                   image
                                 </span>
                               </div>
@@ -1382,7 +1382,7 @@ export default function RegenerateStudio() {
                                       "fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                                   }}
                                 >
-                                  <p className="text-[10px] text-red-400 whitespace-nowrap">
+                                  <p className="text-[11px] text-red-400 whitespace-nowrap">
                                     Remove this file?
                                   </p>
                                   <div className="flex items-center gap-1.5 ml-auto">
@@ -1395,13 +1395,13 @@ export default function RegenerateStudio() {
                                           setRemovingIdx(null);
                                         }, 300);
                                       }}
-                                      className="px-2.5 py-1 text-[9px] bg-red-600 hover:bg-red-500 text-white transition-all duration-200 hover:scale-105"
+                                      className="px-2.5 py-1 text-[11px] bg-rose-600 hover:bg-rose-500 text-white transition-all duration-200 hover:scale-105"
                                     >
                                       Yes, remove
                                     </button>
                                     <button
                                       onClick={() => setPendingDeleteIdx(null)}
-                                      className="px-2.5 py-1 text-[9px] bg-white/10 hover:bg-white/20 text-gray-300 transition-all duration-200 hover:scale-105"
+                                      className="px-2.5 py-1 text-[11px] bg-white/10 hover:bg-white/20 text-gray-300 transition-all duration-200 hover:scale-105"
                                     >
                                       Keep
                                     </button>
@@ -1416,7 +1416,7 @@ export default function RegenerateStudio() {
                                       : undefined
                                   }
                                 >
-                                  <p className="text-[10px] text-gray-400 truncate flex-1">
+                                  <p className="text-[11px] text-gray-400 truncate flex-1">
                                     {file.name}
                                   </p>
                                   <button
@@ -1438,7 +1438,7 @@ export default function RegenerateStudio() {
 
               {/* 4. Prompt *\/}
               <div className="space-y-1.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                   Prompt
                 </p>
                 <textarea
@@ -1464,17 +1464,17 @@ export default function RegenerateStudio() {
                   maxLength={2000}
                   disabled={limitReached}
                   rows={4}
-                  className="w-full px-2.5 py-2 bg-black border border-white/15 text-white text-xs rounded-none cursor-pointer focus:outline-none focus:border-red-600 resize-none disabled:opacity-50 min-h-[100px]"
+                  className="w-full px-2.5 py-2 bg-black border border-white/15 text-white text-xs rounded-none cursor-pointer focus:outline-none focus:border-white/20 resize-none disabled:opacity-50 min-h-[100px]"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleAIReverse}
                     disabled={limitReached || !imageUrl}
-                    className="flex items-center gap-1 px-2 py-1 text-[10px] bg-white/5 cursor-pointer hover:bg-white/10 border border-white/10 hover:border-red-600/50 rounded-none text-gray-400 hover:text-white transition-colors disabled:opacity-40"
+                    className="flex items-center gap-1 px-2 py-1 text-[11px] bg-white/5 cursor-pointer hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-none text-gray-400 hover:text-white transition-colors disabled:opacity-40"
                   >
                     <RotateCcw className="w-3 h-3" /> AI Reverse
                   </button>
-                  <span className="ml-auto text-[9px] text-gray-600">
+                  <span className="ml-auto text-[11px] text-gray-600">
                     {customPrompt.length}/2000
                   </span>
                 </div>
@@ -1483,7 +1483,7 @@ export default function RegenerateStudio() {
               {/* 5. Aspect Ratio *\/}
               {!["video", "vid2vid", "audio", "aud2aud"].includes(aiMode) && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     Aspect Ratio
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1508,7 +1508,7 @@ export default function RegenerateStudio() {
               {/* 6. Duration *\/}
               {showDuration && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     Duration
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1537,7 +1537,7 @@ export default function RegenerateStudio() {
                 <div className="mb-2 space-y-1">
                   <div className="h-1 bg-white/10 rounded-none overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-red-600 to-orange-500 transition-all duration-500"
+                      className="h-full bg-gradient-to-r from-white/[0.04] to-orange-500 transition-all duration-500"
                       style={{
                         width:
                           generationStage === "analyzing"
@@ -1552,7 +1552,7 @@ export default function RegenerateStudio() {
                       }}
                     />
                   </div>
-                  <p className="text-[9px] text-gray-500 text-center">
+                  <p className="text-[11px] text-gray-500 text-center">
                     {generationStage === "analyzing" && "🔍 Analyzing..."}
                     {generationStage === "generating_scene" &&
                       "🎨 Creating scene (1/2)..."}
@@ -1571,7 +1571,7 @@ export default function RegenerateStudio() {
               <button
                 onClick={handleGenerate}
                 disabled={generating || limitReached || creditsInsufficient}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-600 cursor-pointer hover:bg-red-700 text-white text-sm font-semibold rounded-none transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-rose-600 cursor-pointer hover:bg-rose-500 text-white text-sm font-semibold rounded-none transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {generating ? (
                   <>
@@ -1770,7 +1770,7 @@ export default function RegenerateStudio() {
             {/* Messages *\/}
             <div
               ref={chatContainerRef}
-              className="flex-1 overflow-y-auto  space-y-3 min-h-0"
+              className="flex-1 overflow-y-auto space-y-3 min-h-0"
               data-lenis-prevent
             >
               {agentMessages.map((msg) => (
@@ -1787,8 +1787,8 @@ export default function RegenerateStudio() {
                     <div
                       className={`px-3 py-2 rounded-none text-[11px] leading-relaxed ${
                         msg.role === "user"
-                          ? "bg-red-600 text-white "
-                          : "bg-white/5 border border-white/10 text-gray-300 "
+                          ? "bg-red-600 text-white"
+                          : "bg-white/5 border border-white/10 text-gray-300"
                       }`}
                     >
                       {msg.role === "agent"
@@ -1802,7 +1802,7 @@ export default function RegenerateStudio() {
                           <button
                             key={i}
                             onClick={action.onClick}
-                            className="flex items-center gap-1 px-2 py-1 text-[10px] border border-white/15 hover:border-red-600/50 bg-white/5 cursor-pointer hover:bg-red-600/10 text-gray-400 hover:text-white rounded transition-colors"
+                            className="flex items-center gap-1 px-2 py-1 text-[11px] border border-white/15 hover:border-white/20 bg-white/5 cursor-pointer hover:bg-red-600/10 text-gray-400 hover:text-white rounded transition-colors"
                           >
                             {action.icon === "refresh" ? (
                               <RefreshCw className="w-3 h-3" />
@@ -1824,7 +1824,7 @@ export default function RegenerateStudio() {
                   <div className="w-6 h-6 rounded-none bg-red-600/20 flex items-center justify-center flex-shrink-0">
                     <Sparkles className="w-3 h-3 text-red-500" />
                   </div>
-                  <div className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-none  flex items-center gap-1">
+                  <div className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-none flex items-center gap-1">
                     {[0, 150, 300].map((delay) => (
                       <span
                         key={delay}
@@ -1853,7 +1853,7 @@ export default function RegenerateStudio() {
                   }}
                   placeholder="Ask me anything about your remix…"
                   disabled={isAILoading}
-                  className="min-h-9 max-h-[140px] flex-1 resize-none overflow-y-auto px-3 py-2 bg-white/5 border border-white/10 text-white text-xs rounded-none placeholder-gray-600 focus:outline-none focus:border-red-600/50 disabled:opacity-50"
+                  className="min-h-9 max-h-[140px] flex-1 resize-none overflow-y-auto px-3 py-2 bg-white/5 border border-white/10 text-white text-xs rounded-none placeholder-gray-600 focus:outline-none focus:border-white/20 disabled:opacity-50"
                 />
                 <button
                   onClick={handleAgentSubmit}

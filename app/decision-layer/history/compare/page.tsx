@@ -49,7 +49,7 @@ const DeltaRow = ({ score }: { score: ScoreDelta }) => (
         {score.after === null ? "—" : `${score.after}%`}
       </span>
       <span
-        className={`text-[10px] uppercase tracking-wider w-20 text-right ${deltaTone(
+        className={`text-[11px] uppercase tracking-wider w-20 text-right ${deltaTone(
           score.delta,
         )}`}
       >
@@ -66,8 +66,8 @@ const EntryColumn = ({
   entry: DecisionLayerHistoryDetail;
   role: string;
 }) => (
-  <div className="border border-zinc-800 p-4">
-    <p className="text-zinc-600 text-[10px] uppercase tracking-wider mb-1">
+  <div className="border border-zinc-800 p-4 rounded-2xl">
+    <p className="text-zinc-600 text-[11px] uppercase tracking-wider mb-1">
       {role}
     </p>
     <Link
@@ -76,7 +76,7 @@ const EntryColumn = ({
     >
       {entry.content_name}
     </Link>
-    <p className="text-zinc-600 text-[10px] mt-1">
+    <p className="text-zinc-600 text-[11px] mt-1">
       {formatEntryDate(entry.created_at)} · {entry.media_type}
       {entry.decision && ` · ${DECISION_LABELS[entry.decision] ?? entry.decision}`}
     </p>
@@ -157,7 +157,7 @@ function CompareContent() {
     : (ready?.error ?? "");
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-8">
         <Link
           href="/decision-layer/history"
@@ -166,12 +166,12 @@ function CompareContent() {
           <ArrowLeft className="w-3 h-3" /> All evaluations
         </Link>
 
-        <h1 className="text-xl font-extralight tracking-tight mb-6">
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6 font-semibold">
           Comparing two evaluations
         </h1>
 
         {error && (
-          <div className="border border-red-500/50 bg-red-950/10 text-red-300 text-xs p-4">
+          <div className="border border-red-500/50 bg-red-950/10 text-red-300 text-xs p-4 rounded-2xl">
             {error}
           </div>
         )}
@@ -196,7 +196,7 @@ function CompareContent() {
             </p>
 
             {/* Headline movement */}
-            <div className="border border-zinc-800 p-5">
+            <div className="border border-zinc-800 p-5 rounded-2xl">
               <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
                 Movement
               </p>
@@ -206,7 +206,7 @@ function CompareContent() {
             </div>
 
             {(comparison.decisionChange || comparison.pricing) && (
-              <div className="border border-zinc-800 p-5 space-y-2">
+              <div className="border border-zinc-800 p-5 space-y-2 rounded-2xl">
                 <p className="text-xs text-zinc-600 uppercase tracking-wider mb-1">
                   What changed
                 </p>
@@ -236,7 +236,7 @@ function CompareContent() {
             )}
 
             {comparison.axes.length > 0 && (
-              <div className="border border-zinc-800 p-5">
+              <div className="border border-zinc-800 p-5 rounded-2xl">
                 <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
                   Axis by axis
                 </p>
@@ -246,7 +246,7 @@ function CompareContent() {
               </div>
             )}
 
-            <div className="border border-zinc-800 p-5 space-y-4">
+            <div className="border border-zinc-800 p-5 space-y-4 rounded-2xl">
               <p className="text-xs text-zinc-600 uppercase tracking-wider">
                 Recommendations
               </p>
@@ -268,7 +268,7 @@ function CompareContent() {
                 items={comparison.recommendations.added}
                 emptyNote="Nothing new came up."
               />
-              <p className="text-zinc-700 text-[10px] leading-relaxed">
+              <p className="text-zinc-700 text-[11px] leading-relaxed">
                 Matched on wording, so a recommendation rewritten from scratch
                 can show up as one dropping off and a new one appearing.
               </p>
@@ -276,7 +276,7 @@ function CompareContent() {
 
             <button
               onClick={() => setShowFull((previous) => !previous)}
-              className="w-full border border-zinc-800 text-zinc-400 hover:text-white text-[10px] uppercase tracking-wider py-3"
+              className="w-full border border-zinc-800 text-zinc-400 hover:text-white text-[11px] uppercase tracking-wider py-3"
             >
               {showFull ? "Hide full evaluations" : "Show both full evaluations"}
             </button>
@@ -284,13 +284,13 @@ function CompareContent() {
             {showFull && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-zinc-600 text-[10px] uppercase tracking-wider mb-2">
+                  <p className="text-zinc-600 text-[11px] uppercase tracking-wider mb-2">
                     {formatEntryDate(comparison.earlier.created_at)}
                   </p>
                   <SavedEvaluationView evaluation={comparison.earlier.evaluation} />
                 </div>
                 <div>
-                  <p className="text-zinc-600 text-[10px] uppercase tracking-wider mb-2">
+                  <p className="text-zinc-600 text-[11px] uppercase tracking-wider mb-2">
                     {formatEntryDate(comparison.later.created_at)}
                   </p>
                   <SavedEvaluationView evaluation={comparison.later.evaluation} />
@@ -308,7 +308,7 @@ export default function DecisionLayerComparePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-black">
+        <div className="min-h-screen">
           <div className="max-w-4xl mx-auto px-4 md:px-6 py-8">
             <div className="border border-zinc-900 h-64 animate-pulse bg-zinc-950" />
           </div>

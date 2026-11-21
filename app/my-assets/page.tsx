@@ -452,7 +452,7 @@ export default function MyAssetsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#070707] text-white">
+      <div className="min-h-screen text-white">
         <section className="border-b border-white/[0.05]">
           <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
             <Skeleton className="mb-4 h-7 w-36 rounded-full bg-white/[0.05]" />
@@ -490,11 +490,11 @@ export default function MyAssetsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070707] text-white">
+    <div className="min-h-screen text-white">
       <section className="relative overflow-hidden border-b border-white/[0.05]">
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-24 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-red-600/[0.055] blur-[130px]" />
-          <div className="absolute right-[10%] top-14 h-[220px] w-[220px] rounded-full bg-rose-700/[0.04] blur-[90px]" />
+          <div className="absolute -top-24 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-[#121214] blur-[130px]" />
+          <div className="absolute right-[10%] top-14 h-[220px] w-[220px] rounded-full bg-[#121214] blur-[90px]" />
           <div
             className="absolute inset-0 opacity-[0.018]"
             style={{
@@ -522,7 +522,7 @@ export default function MyAssetsPage() {
             </div>
             <button
               onClick={() => router.push("/marketplace")}
-              className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
+              className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
             >
               Browse Marketplace
               <ArrowRight className="h-4 w-4" />
@@ -579,7 +579,7 @@ export default function MyAssetsPage() {
 
         {filteredPurchases.length === 0 ? (
           <div className="rounded-[28px] border border-white/[0.06] bg-[#0f0f0f] px-6 py-14 text-center">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-red-500/20 bg-red-500/10">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-white/[0.08] bg-[#121214]">
               <Package className="h-7 w-7 text-red-400" />
             </div>
             <h2 className="mb-2 text-xl font-semibold text-white">
@@ -594,7 +594,7 @@ export default function MyAssetsPage() {
             </p>
             <button
               onClick={() => router.push("/marketplace")}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
             >
               <FolderDown className="h-4 w-4" />
               Browse Marketplace
@@ -646,7 +646,7 @@ export default function MyAssetsPage() {
                         </p>
                       </div>
                       <div className="rounded-2xl border border-white/[0.12] bg-black/55 px-3 py-2 text-right backdrop-blur-sm">
-                        <p className="text-[10px] uppercase tracking-[0.16em] text-gray-500">
+                        <p className="text-[11px] uppercase tracking-[0.16em] text-gray-500">
                           Price
                         </p>
                         <p className="text-sm font-semibold text-white">
@@ -677,7 +677,7 @@ export default function MyAssetsPage() {
                     <div className="mb-4 flex gap-2">
                       <button
                         onClick={() => handleDownload(purchase)}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
                       >
                         <Download className="h-4 w-4" />
                         Download
@@ -861,7 +861,7 @@ export default function MyAssetsPage() {
                 </p>
                 <button
                   onClick={() => setResellTarget(null)}
-                  className="px-5 py-2 text-sm font-light bg-red-600 hover:bg-red-500 rounded-lg transition-colors text-white"
+                  className="px-5 py-2 text-sm font-light bg-rose-600 hover:bg-rose-500 rounded-lg transition-colors text-white"
                 >
                   Done
                 </button>
@@ -883,7 +883,7 @@ export default function MyAssetsPage() {
                     step="0.01"
                     value={resellPrice}
                     onChange={(e) => setResellPrice(e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2 text-sm font-light text-white outline-none focus:border-red-500/40"
+                    className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2 text-sm font-light text-white outline-none focus:border-white/20"
                     placeholder="0.00"
                   />
                 </div>
@@ -902,7 +902,7 @@ export default function MyAssetsPage() {
                     <select
                       value={resellLicense}
                       onChange={(e) => setResellLicense(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2 text-sm font-light text-white outline-none focus:border-red-500/40"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2 text-sm font-light text-white outline-none focus:border-white/20"
                     >
                       {ACTIVE_LICENSE_SLUGS.map((s) => (
                         <option key={s} value={s} className="bg-[#111]">
@@ -933,7 +933,7 @@ export default function MyAssetsPage() {
                   <button
                     onClick={submitResell}
                     disabled={resellSubmitting}
-                    className="flex items-center gap-2 px-4 py-2 text-sm font-light bg-red-600 hover:bg-red-500 rounded-lg transition-colors text-white disabled:opacity-50"
+                    className="flex items-center gap-2 px-4 py-2 text-sm font-light bg-rose-600 hover:bg-rose-500 rounded-lg transition-colors text-white disabled:opacity-50"
                   >
                     {resellSubmitting && (
                       <Loader2 className="w-4 h-4 animate-spin" />

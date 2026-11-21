@@ -135,7 +135,7 @@ export default function CommerceIntelligencePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <Loader2 className="w-6 h-6 animate-spin text-gray-500" />
       </div>
     );
@@ -144,12 +144,12 @@ export default function CommerceIntelligencePage() {
   const activeAgent = AGENTS.find((a) => a.key === activeTab);
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       <div className="max-w-6xl mx-auto py-8 px-4 space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-light flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-red-500" />
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-white" />
             Commerce Intelligence
           </h1>
           <p className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
@@ -158,7 +158,7 @@ export default function CommerceIntelligencePage() {
         </div>
 
         {/* Status banner */}
-        <div className="border border-emerald-500/20 bg-emerald-500/5 p-4 flex items-center gap-3">
+        <div className="border border-emerald-500/20 bg-emerald-500/5 p-4 flex items-center gap-3 rounded-2xl">
           <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
           <div className="flex-1 text-xs min-w-0">
             <p className="text-emerald-300">
@@ -196,7 +196,7 @@ export default function CommerceIntelligencePage() {
         {activeAgent && (
           <div className="space-y-4">
             {/* Agent header card */}
-            <div className="border border-white/10 bg-white/[0.02] p-5">
+            <div className="border border-white/10 bg-white/[0.02] p-5 rounded-2xl">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1.5">
@@ -278,7 +278,7 @@ function TabBtn({
       {icon}
       {label}
       {dotClass && <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />}
-      <span className="text-[10px] opacity-60 tabular-nums">{count}</span>
+      <span className="text-[11px] opacity-60 tabular-nums">{count}</span>
     </button>
   );
 }
@@ -286,7 +286,7 @@ function TabBtn({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="text-[10px] uppercase tracking-[0.15em] text-gray-500 mb-3 flex items-center gap-2">
+      <h2 className="text-[11px] uppercase tracking-[0.15em] text-gray-500 mb-3 flex items-center gap-2">
         <span className="w-4 h-px bg-gray-700" />
         {title}
       </h2>
@@ -297,7 +297,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Empty({ msg }: { msg: string }) {
   return (
-    <div className="p-8 border border-white/10 bg-white/[0.02] text-center text-xs text-gray-500">
+    <div className="p-8 border border-white/10 bg-white/[0.02] text-center text-xs text-gray-500 rounded-2xl">
       {msg}
     </div>
   );
@@ -344,7 +344,7 @@ function DecisionList({
         <div className="p-3 border-t border-white/5 flex justify-center">
           <button
             onClick={onLoadMore}
-            className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-red-500/40 hover:bg-white/5 transition-all"
+            className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
           >
             Load more
           </button>
@@ -393,18 +393,18 @@ function DecisionRow({ d }: { d: any }) {
       <Icon className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${tone}`} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wider text-gray-500">{label}</span>
+          <span className="text-[11px] uppercase tracking-wider text-gray-500">{label}</span>
           <span className="text-sm text-gray-200 truncate">{d.assets?.title || "Asset"}</span>
           {detail && <span className="text-xs text-gray-500">· {detail}</span>}
           {d.review_action === "auto_applied" && (
-            <span className="text-[9px] uppercase tracking-wider text-emerald-400/70 flex items-center gap-0.5">
+            <span className="text-[11px] uppercase tracking-wider text-emerald-400/70 flex items-center gap-0.5">
               <CheckCircle2 className="w-2.5 h-2.5" /> applied
             </span>
           )}
         </div>
         {d.explanation && <p className="text-xs text-gray-600 mt-0.5">{d.explanation}</p>}
       </div>
-      <span className="text-[10px] text-gray-600 flex-shrink-0">{timeAgo(d.created_at)}</span>
+      <span className="text-[11px] text-gray-600 flex-shrink-0">{timeAgo(d.created_at)}</span>
     </div>
   );
 }

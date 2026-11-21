@@ -133,7 +133,7 @@ export default function DecisionLayerHistoryPage() {
             </Link>
           </div>
 
-          <h1 className="mt-6 text-2xl font-semibold tracking-tight sm:text-[30px]">Past decisions</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mt-6 font-semibold sm:text-[30px]">Past decisions</h1>
           <p className="mt-1.5 text-[13px] text-gray-400">Every decision you&apos;ve run, back to your first one. Open one to see it in full and talk it through with the agent.</p>
 
           {/* Filters */}
@@ -149,7 +149,7 @@ export default function DecisionLayerHistoryPage() {
                     aria-checked={on}
                     onClick={() => setMedia(filter.value)}
                     className={`h-8 rounded-full border px-3 text-[12px] transition-colors ${
-                      on ? "border-rose-500/70 bg-rose-500/15 text-white" : "border-white/10 bg-[#151517] text-gray-300 hover:border-white/25 hover:text-white"
+                      on ? "border-white/[0.08] bg-rose-500/15 text-white" : "border-white/10 bg-[#151517] text-gray-300 hover:border-white/25 hover:text-white"
                     }`}
                   >
                     {filter.label}
@@ -196,7 +196,7 @@ export default function DecisionLayerHistoryPage() {
                     <article
                       key={entry.id}
                       className={`rounded-2xl border p-4 transition-colors sm:p-5 ${
-                        isSelected ? "border-rose-500/60 bg-rose-500/[0.05]" : "border-white/8 bg-[#111113]/85 hover:border-white/20"
+                        isSelected ? "border-white/[0.08] bg-[#121214]" : "border-white/8 bg-[#111113]/85 hover:border-white/20"
                       }`}
                     >
                       <div className="flex items-start gap-4">
@@ -215,7 +215,7 @@ export default function DecisionLayerHistoryPage() {
                           {entry.headline && <p className="mt-0.5 line-clamp-2 text-[12px] text-gray-400">{entry.headline}</p>}
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="text-[10px] uppercase tracking-wider text-gray-500">Readiness</p>
+                          <p className="text-[11px] uppercase tracking-wider text-gray-500">Readiness</p>
                           <p className={`text-2xl font-semibold tabular-nums ${score === null ? "text-gray-500" : tone(score)}`}>
                             {score === null ? "—" : score}
                             {score !== null && <span className="text-sm text-gray-500">/100</span>}
@@ -232,7 +232,7 @@ export default function DecisionLayerHistoryPage() {
                         <ol className="mt-4 space-y-1.5 border-t border-white/6 pt-3">
                           {entry.key_recommendations.map((recommendation, index) => (
                             <li key={index} className="flex gap-2.5 text-[12px] leading-relaxed text-gray-300">
-                              <span className="mt-0.5 grid h-4.5 w-4.5 shrink-0 place-items-center rounded-full bg-rose-500/15 text-[10px] font-semibold tabular-nums text-rose-200">{index + 1}</span>
+                              <span className="mt-0.5 grid h-4.5 w-4.5 shrink-0 place-items-center rounded-full bg-rose-500/15 text-[11px] font-semibold tabular-nums text-rose-200">{index + 1}</span>
                               <span className="min-w-0">{recommendation}</span>
                             </li>
                           ))}
@@ -251,7 +251,7 @@ export default function DecisionLayerHistoryPage() {
                           onClick={() => toggleSelected(entry.id)}
                           aria-pressed={isSelected}
                           className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12px] transition-colors ${
-                            isSelected ? "border-rose-500/60 bg-rose-500/15 text-white" : "border-white/10 bg-[#151517] text-gray-300 hover:border-white/25 hover:text-white"
+                            isSelected ? "border-white/[0.08] bg-rose-500/15 text-white" : "border-white/10 bg-[#151517] text-gray-300 hover:border-white/25 hover:text-white"
                           }`}
                         >
                           <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />

@@ -209,7 +209,7 @@ export default function ProfilePage() {
 
   if (loading)
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center text-white">
+      <div className="min-h-screen flex items-center justify-center text-white">
         <Loader2 className="animate-spin w-6 h-6 text-red-400" />
       </div>
     );
@@ -217,7 +217,7 @@ export default function ProfilePage() {
   const currentAge = calcAge(profile.date_of_birth);
 
   return (
-    <div className="min-h-screen bg-black text-white px-3 md:px-6 py-8 md:py-16">
+    <div className="min-h-screen text-white px-3 md:px-6 py-8 md:py-16">
       {/* Toast */}
       {toast && (
         <div
@@ -239,7 +239,7 @@ export default function ProfilePage() {
       {/* Avatar Modal */}
       {avatarModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-950 border border-white/10 w-full max-w-md p-5 space-y-5">
+          <div className="bg-zinc-950 border border-white/10 w-full max-w-md p-5 space-y-5 rounded-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-light">Change Avatar</h3>
               <button
@@ -286,7 +286,7 @@ export default function ProfilePage() {
                   <button
                     key={seed}
                     onClick={() => selectDiceBearAvatar(seed)}
-                    className="aspect-square border border-white/10 hover:border-red-400/50 overflow-hidden transition-colors duration-200 bg-zinc-900"
+                    className="aspect-square border border-white/10 hover:border-white/20 overflow-hidden transition-colors duration-200 bg-zinc-900"
                   >
                     <img src={getDiceBearUrl(seed)} alt={seed} className="w-full h-full" />
                   </button>
@@ -299,13 +299,13 @@ export default function ProfilePage() {
 
       <div className="max-w-2xl mx-auto">
         <div className="mb-4 md:mb-8">
-          <h1 className="text-xl md:text-4xl font-extralight tracking-tight mb-1 md:mb-2">
+          <h1 className="text-xl md:text-4xl tracking-tight mb-1 md:mb-2 font-semibold">
             Your Profile
           </h1>
-          <div className="w-16 h-px bg-gradient-to-r from-red-500 to-red-600" />
+          <div className="w-16 h-px bg-gradient-to-r from-white/[0.04] to-transparent" />
         </div>
 
-        <div className="border border-white/10 p-3 md:p-6 bg-black hover:bg-white/5 transition-colors duration-300">
+        <div className="border border-white/10 p-3 md:p-6 bg-black hover:bg-white/5 transition-colors duration-300 rounded-2xl">
           {/* Avatar */}
           <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-6 pb-3 md:pb-6 border-b border-white/5">
             <div className="relative cursor-pointer" onClick={() => setAvatarModalOpen(true)}>
@@ -322,7 +322,7 @@ export default function ProfilePage() {
               <h2 className="text-xs md:text-base font-light">
                 {profile.display_name || user.email}
               </h2>
-              <p className="text-[10px] md:text-xs text-gray-500 mt-0.5 md:mt-1">
+              <p className="text-[11px] md:text-xs text-gray-500 mt-0.5 md:mt-1">
                 Update your avatar
               </p>
             </div>
@@ -332,15 +332,15 @@ export default function ProfilePage() {
           <div className="grid grid-cols-1 gap-2.5 md:gap-4">
             {/* Email — read only */}
             <div className="group">
-              <label className="text-[10px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
+              <label className="text-[11px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
                 Email
               </label>
               <input
                 value={user?.email || ""}
                 readOnly
-                className="w-full mt-1 md:mt-1.5 bg-white/[0.03] border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light text-gray-400 cursor-not-allowed select-none focus:outline-none"
+                className="w-full mt-1 md:mt-1.5 bg-white/[0.03] border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light text-gray-400 cursor-not-allowed select-none focus:outline-none rounded-lg"
               />
-              <p className="text-[10px] text-gray-600 mt-1 font-light">
+              <p className="text-[11px] text-gray-600 mt-1 font-light">
                 Email cannot be changed here
               </p>
             </div>
@@ -360,11 +360,11 @@ export default function ProfilePage() {
             {/* Date of Birth */}
             <div className="group">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
+                <label className="text-[11px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
                   Date of Birth
                 </label>
                 {dobIsLocked && currentAge !== null && (
-                  <span className="text-[10px] text-gray-500 font-light">
+                  <span className="text-[11px] text-gray-500 font-light">
                     Age: <span className="text-white">{currentAge}</span>
                   </span>
                 )}
@@ -380,15 +380,15 @@ export default function ProfilePage() {
                 className={`w-full mt-1 md:mt-1.5 border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none transition-all duration-300 [color-scheme:dark] ${
                   dobIsLocked
                     ? "bg-white/[0.03] text-gray-400 cursor-not-allowed"
-                    : "bg-transparent focus:border-red-500/50 group-hover:border-white/20"
+                    : "bg-transparent focus:border-white/20 group-hover:border-white/20"
                 }`}
               />
               {dobIsLocked ? (
-                <p className="text-[10px] text-gray-600 mt-1 font-light">
+                <p className="text-[11px] text-gray-600 mt-1 font-light">
                   Date of birth cannot be changed once set · Age updates automatically each year
                 </p>
               ) : (
-                <p className="text-[10px] text-gray-600 mt-1 font-light">
+                <p className="text-[11px] text-gray-600 mt-1 font-light">
                   Cannot be changed after saving
                 </p>
               )}
@@ -419,7 +419,7 @@ export default function ProfilePage() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-4 md:px-5 py-2 md:py-2.5 bg-gradient-to-r from-red-600 to-red-700 text-[10px] md:text-xs font-light hover:shadow-lg hover:shadow-red-500/50 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 md:px-5 py-2 md:py-2.5 bg-gradient-to-r from-white/[0.04] to-transparent text-[11px] md:text-xs font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl"
             >
               <Save className="w-3.5 h-3.5" />
               {saving ? "Saving..." : "Save Changes"}
@@ -428,7 +428,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Danger Zone */}
-        <div className="mt-6 border border-red-500/20 bg-red-500/[0.03] p-3 md:p-6">
+        <div className="mt-6 border border-white/[0.08] bg-[#121214] p-3 md:p-6 rounded-2xl">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 shrink-0">
               <AlertTriangle className="w-4 h-4 md:w-5 md:h-5 text-red-400" />
@@ -437,7 +437,7 @@ export default function ProfilePage() {
               <h3 className="text-xs md:text-sm font-light text-red-400">
                 Delete Account
               </h3>
-              <p className="text-[10px] md:text-xs text-gray-500 mt-1 font-light leading-relaxed">
+              <p className="text-[11px] md:text-xs text-gray-500 mt-1 font-light leading-relaxed">
                 Permanently delete your account, cancel any active subscription,
                 and remove your credits, profile and settings. This cannot be
                 undone.
@@ -447,7 +447,7 @@ export default function ProfilePage() {
                   setDeleteConfirm("");
                   setDeleteModalOpen(true);
                 }}
-                className="mt-3 px-4 py-2 border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[10px] md:text-xs font-light transition-colors duration-300 flex items-center gap-2 cursor-pointer"
+                className="mt-3 px-4 py-2 border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[11px] md:text-xs font-light transition-colors duration-300 flex items-center gap-2 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete my account
@@ -460,7 +460,7 @@ export default function ProfilePage() {
       {/* Delete confirmation modal */}
       {deleteModalOpen && (
         <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-950 border border-red-500/30 w-full max-w-md p-5 space-y-4">
+          <div className="bg-zinc-950 border border-white/[0.08] w-full max-w-md p-5 space-y-4 rounded-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-light text-red-400 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" />
@@ -480,21 +480,21 @@ export default function ProfilePage() {
               action <span className="text-red-400">cannot be undone</span>.
             </p>
             <div>
-              <label className="text-[10px] text-gray-500 uppercase tracking-wider">
+              <label className="text-[11px] text-gray-500 uppercase tracking-wider">
                 Type <span className="text-white font-normal">DELETE</span> to confirm
               </label>
               <input
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder="DELETE"
-                className="w-full mt-1.5 bg-transparent border border-white/10 px-3 py-2 text-sm font-light focus:outline-none focus:border-red-500/50 transition-colors"
+                className="w-full mt-1.5 bg-transparent border border-white/10 px-3 py-2 text-sm font-light focus:outline-none focus:border-white/20 transition-colors"
               />
             </div>
             <div className="flex items-center gap-2 pt-1">
               <button
                 onClick={handleDeleteAccount}
                 disabled={deleteConfirm !== "DELETE" || deleting}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-light transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-light transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer rounded-xl"
               >
                 {deleting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -527,13 +527,13 @@ type InputFieldProps = {
 function InputField({ label, value, onChange }: InputFieldProps) {
   return (
     <div className="group">
-      <label className="text-[10px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
+      <label className="text-[11px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
         {label}
       </label>
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-red-500/50 group-hover:border-white/20 transition-all duration-300"
+        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-white/20 group-hover:border-white/20 transition-all duration-300"
       />
     </div>
   );
@@ -548,14 +548,14 @@ type TextAreaFieldProps = {
 function TextAreaField({ label, value, onChange }: TextAreaFieldProps) {
   return (
     <div className="group">
-      <label className="text-[10px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
+      <label className="text-[11px] md:text-xs text-gray-500 font-light uppercase tracking-wider">
         {label}
       </label>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={3}
-        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-red-500/50 group-hover:border-white/20 transition-all duration-300 resize-none"
+        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-white/20 group-hover:border-white/20 transition-all duration-300 resize-none"
       />
     </div>
   );

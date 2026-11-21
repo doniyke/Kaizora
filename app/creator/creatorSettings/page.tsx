@@ -478,8 +478,8 @@ export default function CreatorSettingsPage() {
         <Skeleton className="h-4 w-96 bg-white/10 mb-8" />
 
         <div className="space-y-4">
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 transition-all duration-500 overflow-hidden">
-            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600" />
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 transition-all duration-500 overflow-hidden rounded-2xl">
+            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent" />
             <Skeleton className="h-6 w-48 bg-white/10 mb-2" />
             <Skeleton className="h-4 w-80 bg-white/10 mb-4" />
             <Skeleton className="w-11 h-6 rounded-full bg-white/10" />
@@ -490,15 +490,15 @@ export default function CreatorSettingsPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-2 md:px-4 relative">
+    <div className="max-w-6xl mx-auto px-2 md:px-4 pt-6 md:pt-8 relative">
       {/* Background gradient orbs */}
-      <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-red-500/10 rounded-full blur-3xl pointer-events-none animate-pulse -z-10" />
+      <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-[#121214] rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-[#121214] rounded-full blur-3xl pointer-events-none animate-pulse -z-10" />
 
       {/* Header */}
       <div className="mb-6 md:mb-12">
-        <h1 className="text-xl md:text-5xl font-extralight mb-3 tracking-tight">
-          <span className="bg-gradient-to-r from-red-400 via-red-500 to-red-600 bg-clip-text text-transparent">
+        <h1 className="text-xl md:text-5xl mb-3 tracking-tight font-semibold">
+          <span className="text-white">
             Creator Control Center
           </span>
         </h1>
@@ -556,10 +556,10 @@ export default function CreatorSettingsPage() {
           onClick={cancelConfirmation}
         >
           <div
-            className="relative bg-gradient-to-br from-zinc-900/95 to-black/95 backdrop-blur-xl border border-red-500/30 p-5 md:p-8 max-w-md mx-4 overflow-hidden"
+            className="relative bg-gradient-to-br from-zinc-900/95 to-black/95 backdrop-blur-xl border border-white/[0.08] p-5 md:p-8 max-w-md mx-4 overflow-hidden rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-red-500 to-red-600" />
+            <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-white/[0.04] to-transparent" />
 
             <h3 className="text-lg md:text-xl font-light mb-3 bg-gradient-to-r from-red-400 to-red-600 bg-clip-text text-transparent">
               Disable AI Agents?
@@ -572,13 +572,13 @@ export default function CreatorSettingsPage() {
             <div className="flex gap-3 justify-end">
               <button
                 onClick={cancelConfirmation}
-                className="px-5 py-2.5 text-xs md:text-sm border border-white/20 text-gray-400 hover:bg-white/5 hover:border-white/30 transition-all duration-300 font-light"
+                className="px-5 py-2.5 text-xs md:text-sm border border-white/20 text-gray-400 hover:bg-white/5 hover:border-white/30 transition-all duration-300 font-light rounded-xl"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmAIToggle}
-                className="px-5 py-2.5 text-xs md:text-sm bg-gradient-to-r from-red-600 to-red-700 text-white hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300 font-light"
+                className="px-5 py-2.5 text-xs md:text-sm bg-gradient-to-r from-white/[0.04] to-transparent text-white hover:shadow-lg hover:shadow-black/40 transition-all duration-300 font-light rounded-xl"
               >
                 Disable AI
               </button>
@@ -590,9 +590,9 @@ export default function CreatorSettingsPage() {
       <div className="space-y-3 md:space-y-4">
         {/* Automation Tab */}
         {activeTab === "automation" && (
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden group">
-            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-            <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
             <div className="relative z-10">
               <div className="flex items-center justify-between mb-5">
@@ -608,7 +608,7 @@ export default function CreatorSettingsPage() {
                   <span
                     className={`w-2 h-2 rounded-full ${
                       automationEnabled
-                        ? "bg-red-500 shadow-lg shadow-red-500/50"
+                        ? "bg-red-500 shadow-lg shadow-black/40"
                         : "bg-gray-600"
                     }`}
                   />
@@ -634,7 +634,7 @@ export default function CreatorSettingsPage() {
                     disabled={automationUpdating}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-red-600 peer-checked:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg peer-checked:shadow-red-500/30" />
+                  <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-red-600 peer-checked:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg peer-checked:shadow-black/40" />
                   {automationUpdating && (
                     <Loader2 className="w-4 h-4 animate-spin ml-3 text-red-400" />
                   )}
@@ -648,7 +648,7 @@ export default function CreatorSettingsPage() {
                 </span>
               </div>
 
-              <div className="p-4 bg-black/40 backdrop-blur-sm border border-red-500/20">
+              <div className="p-4 bg-black/40 backdrop-blur-sm border border-white/[0.08] rounded-2xl">
                 <p className="text-xs text-gray-400 font-light leading-relaxed">
                   {automationEnabled ? (
                     <>
@@ -670,9 +670,9 @@ export default function CreatorSettingsPage() {
         {activeTab === "ai-agents" && (
           <>
             {/* AI Global Control Card */}
-            <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden group">
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-5">
@@ -688,7 +688,7 @@ export default function CreatorSettingsPage() {
                     <span
                       className={`w-2 h-2 rounded-full ${
                         aiEnabled
-                          ? "bg-red-500 shadow-lg shadow-red-500/50"
+                          ? "bg-red-500 shadow-lg shadow-black/40"
                           : "bg-gray-600"
                       }`}
                     />
@@ -714,7 +714,7 @@ export default function CreatorSettingsPage() {
                       disabled={aiUpdating}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-red-600 peer-checked:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg peer-checked:shadow-red-500/30" />
+                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-red-600 peer-checked:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg peer-checked:shadow-black/40" />
                     {aiUpdating && (
                       <Loader2 className="w-4 h-4 animate-spin ml-3 text-red-400" />
                     )}
@@ -728,7 +728,7 @@ export default function CreatorSettingsPage() {
                   </span>
                 </div>
 
-                <div className="p-4 bg-black/40 backdrop-blur-sm border border-red-500/20">
+                <div className="p-4 bg-black/40 backdrop-blur-sm border border-white/[0.08] rounded-2xl">
                   <p className="text-xs text-gray-400 font-light leading-relaxed">
                     {aiEnabled
                       ? "✓ AI agents are running and analyzing your content automatically."
@@ -740,12 +740,12 @@ export default function CreatorSettingsPage() {
 
             {/* Pricing Mode Card */}
             <div
-              className={`relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden group ${
+              className={`relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group ${
                 !aiEnabled ? "opacity-50" : ""
               }`}
             >
-              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+              <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
               <div className="relative z-10">
                 <div className="mb-5">
@@ -775,7 +775,7 @@ export default function CreatorSettingsPage() {
                       disabled={!aiEnabled || updating}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-red-600 peer-checked:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg peer-checked:shadow-red-500/30" />
+                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-red-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-red-600 peer-checked:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg peer-checked:shadow-black/40" />
                     {updating && (
                       <Loader2 className="w-4 h-4 animate-spin ml-3 text-red-400" />
                     )}
@@ -789,7 +789,7 @@ export default function CreatorSettingsPage() {
                   </span>
                 </div>
 
-                <div className="p-4 bg-black/40 backdrop-blur-sm border border-red-500/20">
+                <div className="p-4 bg-black/40 backdrop-blur-sm border border-white/[0.08] rounded-2xl">
                   <p className="text-xs text-gray-400 font-light leading-relaxed">
                     {mode === "AUTO" ? (
                       <>
@@ -810,7 +810,7 @@ export default function CreatorSettingsPage() {
                 </div>
 
                 {!aiEnabled && (
-                  <div className="mt-4 p-3 bg-red-500/10 border border-red-500/30 backdrop-blur-sm">
+                  <div className="mt-4 p-3 bg-[#121214] border border-white/[0.08] backdrop-blur-sm rounded-2xl">
                     <p className="text-xs text-red-400 font-light">
                       ⚠ Enable AI agents above to change this setting
                     </p>
@@ -822,8 +822,8 @@ export default function CreatorSettingsPage() {
         )}
         {/* Licenses Tab */}
         {activeTab === "licenses" && (
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden group">
-            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+            <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
 
             <div className="relative z-10">
               <div className="mb-5">
@@ -840,7 +840,7 @@ export default function CreatorSettingsPage() {
                 {licenseTypes.map((license) => (
                   <label
                     key={license.id}
-                    className="flex items-center gap-3 p-4 bg-black/40 border border-white/10 hover:border-red-500/30 transition-all cursor-pointer"
+                    className="flex items-center gap-3 p-4 bg-black/40 border border-white/10 hover:border-white/20 transition-all cursor-pointer rounded-xl"
                   >
                     <input
                       type="checkbox"
@@ -878,7 +878,7 @@ export default function CreatorSettingsPage() {
               </div>
 
               {!automationEnabled && (
-                <div className="mt-4 p-3 bg-yellow-500/10 border border-yellow-500/30">
+                <div className="mt-4 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl">
                   <p className="text-xs text-yellow-400 font-light">
                     ⚠ Creator Automation must be enabled for these preferences
                     to take effect
@@ -889,7 +889,7 @@ export default function CreatorSettingsPage() {
           </div>
         )}
         {activeTab === "payouts" && (
-          <div className="bg-gradient-to-br from-zinc-900/80 to-black/80 p-6 border border-white/10">
+          <div className="bg-gradient-to-br from-zinc-900/80 to-black/80 p-6 border border-white/10 rounded-2xl">
             <h2 className="text-lg font-light mb-2 text-white">
               Stripe Payout Setup
             </h2>
@@ -901,7 +901,7 @@ export default function CreatorSettingsPage() {
             ) : null}
 
             {stripeStatusLoading ? (
-              <div className="p-4 bg-white/5 border border-white/10">
+              <div className="p-4 bg-white/5 border border-white/10 rounded-2xl">
                 <div className="flex items-center gap-3">
                   <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
                   <div>
@@ -916,7 +916,7 @@ export default function CreatorSettingsPage() {
               </div>
             ) : stripeConnected ? (
               // FULLY CONNECTED
-              <div className="p-4 bg-green-500/10 border border-green-500/30">
+              <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-2xl">
                 <p className="text-sm text-green-400 font-light">
                   ✅ Stripe is connected. You will receive payouts when your
                   assets are sold.
@@ -928,7 +928,7 @@ export default function CreatorSettingsPage() {
                 <div className="mb-6">
 	                  {stripeConnected === false ? (
 	                    // INCOMPLETE - Show what's missing
-	                    <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 mb-4">
+	                    <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 mb-4 rounded-2xl">
 	                      <p className="text-sm text-yellow-400 font-light mb-2">
 	                        ⚠️ {stripeDiagnostics?.issue?.title || "Your Stripe setup is incomplete"}
 	                      </p>
@@ -978,7 +978,7 @@ export default function CreatorSettingsPage() {
 	                </div>
 
                 <button
-                  className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white text-sm font-light hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300"
+                  className="px-6 py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-white text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300 rounded-xl"
                   onClick={async () => {
                     try {
                       const { data } = await supabase.auth.getSession();

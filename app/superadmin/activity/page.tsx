@@ -317,7 +317,7 @@ export default function ActivityPage() {
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold mb-1">Activity</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-1">Activity</h1>
           <p className="text-xs text-gray-500">
             Monitor events, credit transactions, and webhook logs
           </p>
@@ -325,7 +325,7 @@ export default function ActivityPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={loadData}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer rounded-xl"
           >
             <ArrowsClockwise size={12} />
             Refresh
@@ -363,7 +363,7 @@ export default function ActivityPage() {
                 />
                 <div className="absolute top-full left-0 mt-1 w-full border border-white/10 bg-black z-50 overflow-hidden max-h-[400px] overflow-y-auto">
                   {/* Webhooks group */}
-                  <div className="px-3 py-1.5 text-[9px] uppercase tracking-wider text-gray-600 font-medium bg-white/[0.02] border-b border-white/5">
+                  <div className="px-3 py-1.5 text-[11px] uppercase tracking-wider text-gray-600 font-medium bg-white/[0.02] border-b border-white/5">
                     Webhook Events
                   </div>
                   {PRESETS.filter((p) => p.source === "webhooks").map((v) => {
@@ -378,7 +378,7 @@ export default function ActivityPage() {
                         }}
                         className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-left text-xs transition-colors cursor-pointer ${
                           activePreset === v.id
-                            ? "bg-red-500/10 text-white"
+                            ? "bg-[#121214] text-white"
                             : "text-gray-400 hover:bg-white/[0.04] hover:text-white"
                         }`}
                       >
@@ -396,7 +396,7 @@ export default function ActivityPage() {
                   })}
 
                   {/* Credits group */}
-                  <div className="px-3 py-1.5 text-[9px] uppercase tracking-wider text-gray-600 font-medium bg-white/[0.02] border-b border-white/5 border-t border-white/5">
+                  <div className="px-3 py-1.5 text-[11px] uppercase tracking-wider text-gray-600 font-medium bg-white/[0.02] border-b border-white/5 border-t border-white/5">
                     Credit Transactions
                   </div>
                   {PRESETS.filter((p) => p.source === "credits").map((v) => {
@@ -411,7 +411,7 @@ export default function ActivityPage() {
                         }}
                         className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-left text-xs transition-colors cursor-pointer ${
                           activePreset === v.id
-                            ? "bg-red-500/10 text-white"
+                            ? "bg-[#121214] text-white"
                             : "text-gray-400 hover:bg-white/[0.04] hover:text-white"
                         }`}
                       >
@@ -442,7 +442,7 @@ export default function ActivityPage() {
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(0); }}
               placeholder="Search events, IDs, descriptions..."
-              className="w-full bg-white/[0.02] border border-white/10 text-white text-xs px-3 py-2 pl-8 placeholder:text-gray-600 focus:outline-none focus:border-red-500/40 transition-colors"
+              className="w-full bg-white/[0.02] border border-white/10 text-white text-xs px-3 py-2 pl-8 placeholder:text-gray-600 focus:outline-none focus:border-white/20 transition-colors"
             />
             {search && (
               <button
@@ -466,7 +466,7 @@ export default function ActivityPage() {
             <FunnelSimple size={14} />
             Filters
             {activeFilterCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 bg-red-500/20 text-red-400 text-[9px] font-semibold">
+              <span className="ml-1 px-1.5 py-0.5 bg-red-500/20 text-red-400 text-[11px] font-semibold">
                 {activeFilterCount}
               </span>
             )}
@@ -486,17 +486,17 @@ export default function ActivityPage() {
           </button>
 
           {/* Results count */}
-          <span className="text-[10px] text-gray-600 px-2 py-1.5 bg-white/[0.03] border border-white/5 shrink-0">
+          <span className="text-[11px] text-gray-600 px-2 py-1.5 bg-white/[0.03] border border-white/5 shrink-0">
             {resultCount} results
           </span>
         </div>
 
         {/* Row 2: Expanded Filters */}
         {showFilters && (
-          <div className="flex items-end gap-3 p-3 border border-white/10 bg-white/[0.01]">
+          <div className="flex items-end gap-3 p-3 border border-white/10 bg-white/[0.01] rounded-2xl">
             {/* Date From */}
             <div className="flex-1">
-              <label className="text-[9px] text-gray-500 uppercase tracking-wider mb-1 block">
+              <label className="text-[11px] text-gray-500 uppercase tracking-wider mb-1 block">
                 From
               </label>
               <div className="relative">
@@ -508,14 +508,14 @@ export default function ActivityPage() {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 pl-7 focus:outline-none focus:border-red-500/40 transition-colors [color-scheme:dark]"
+                  className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 pl-7 focus:outline-none focus:border-white/20 transition-colors [color-scheme:dark]"
                 />
               </div>
             </div>
 
             {/* Date To */}
             <div className="flex-1">
-              <label className="text-[9px] text-gray-500 uppercase tracking-wider mb-1 block">
+              <label className="text-[11px] text-gray-500 uppercase tracking-wider mb-1 block">
                 To
               </label>
               <div className="relative">
@@ -527,7 +527,7 @@ export default function ActivityPage() {
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 pl-7 focus:outline-none focus:border-red-500/40 transition-colors [color-scheme:dark]"
+                  className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 pl-7 focus:outline-none focus:border-white/20 transition-colors [color-scheme:dark]"
                 />
               </div>
             </div>
@@ -535,7 +535,7 @@ export default function ActivityPage() {
             {/* User ID */}
             {source === "credits" && (
               <div className="flex-1">
-                <label className="text-[9px] text-gray-500 uppercase tracking-wider mb-1 block">
+                <label className="text-[11px] text-gray-500 uppercase tracking-wider mb-1 block">
                   User ID
                 </label>
                 <div className="relative">
@@ -547,7 +547,7 @@ export default function ActivityPage() {
                     value={userIdFilter}
                     onChange={(e) => setUserIdFilter(e.target.value)}
                     placeholder="Partial or full ID"
-                    className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 pl-7 placeholder:text-gray-600 focus:outline-none focus:border-red-500/40 transition-colors"
+                    className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 pl-7 placeholder:text-gray-600 focus:outline-none focus:border-white/20 transition-colors"
                   />
                 </div>
               </div>
@@ -556,13 +556,13 @@ export default function ActivityPage() {
             {/* Action (credits only) */}
             {source === "credits" && (
               <div className="flex-1">
-                <label className="text-[9px] text-gray-500 uppercase tracking-wider mb-1 block">
+                <label className="text-[11px] text-gray-500 uppercase tracking-wider mb-1 block">
                   Action
                 </label>
                 <select
                   value={actionFilter}
                   onChange={(e) => setActionFilter(e.target.value)}
-                  className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 focus:outline-none focus:border-red-500/40 transition-colors"
+                  className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 focus:outline-none focus:border-white/20 transition-colors"
                 >
                   <option value="">All actions</option>
                   {CREDIT_ACTIONS.map((a) => (
@@ -576,13 +576,13 @@ export default function ActivityPage() {
 
             {/* Limit */}
             <div className="w-20">
-              <label className="text-[9px] text-gray-500 uppercase tracking-wider mb-1 block">
+              <label className="text-[11px] text-gray-500 uppercase tracking-wider mb-1 block">
                 Limit
               </label>
               <select
                 value={limit}
                 onChange={(e) => setLimit(parseInt(e.target.value))}
-                className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 focus:outline-none focus:border-red-500/40 transition-colors"
+                className="w-full bg-white/[0.03] border border-white/10 text-white text-xs px-3 py-1.5 focus:outline-none focus:border-white/20 transition-colors"
               >
                 <option value={50}>50</option>
                 <option value={100}>100</option>
@@ -595,7 +595,7 @@ export default function ActivityPage() {
             {activeFilterCount > 0 && (
               <button
                 onClick={clearFilters}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs text-red-400 border border-red-500/30 hover:bg-red-500/10 transition-colors cursor-pointer"
+                className="flex items-center gap-1 px-3 py-1.5 text-xs text-red-400 border border-red-500/30 hover:bg-red-500/10 transition-colors cursor-pointer rounded-xl"
               >
                 <X size={10} />
                 Clear
@@ -608,24 +608,24 @@ export default function ActivityPage() {
       {/* ─── Stats ─── */}
       {source === "credits" && creditTxns.length > 0 && (
         <div className="grid grid-cols-4 gap-3 mb-5">
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Transactions</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Transactions</p>
             <p className="text-lg font-bold">{creditTxns.length}</p>
           </div>
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Purchased</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Purchased</p>
             <p className="text-lg font-bold text-green-400">
               +{totalPurchased.toLocaleString()}
             </p>
           </div>
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Spent</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Spent</p>
             <p className="text-lg font-bold text-red-400">
               -{totalDeducted.toLocaleString()}
             </p>
           </div>
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Net</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Net</p>
             <p
               className={`text-lg font-bold ${
                 totalPurchased - totalDeducted >= 0
@@ -642,18 +642,18 @@ export default function ActivityPage() {
 
       {source === "webhooks" && webhookLogs.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-5">
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Total Events</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Total Events</p>
             <p className="text-lg font-bold">{webhookLogs.length}</p>
           </div>
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Successful</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Successful</p>
             <p className="text-lg font-bold text-green-400">
               {successWebhooks}
             </p>
           </div>
-          <div className="border border-white/10 p-3">
-            <p className="text-[10px] text-gray-500 mb-0.5">Failed</p>
+          <div className="border border-white/10 p-3 rounded-2xl">
+            <p className="text-[11px] text-gray-500 mb-0.5">Failed</p>
             <p className="text-lg font-bold text-red-400">{failedWebhooks}</p>
           </div>
         </div>
@@ -668,7 +668,7 @@ export default function ActivityPage() {
         </div>
       ) : source === "credits" ? (
         <div className="border border-white/10 overflow-hidden">
-          <div className="grid grid-cols-[36px_1fr_70px_70px_1fr_130px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500 font-medium">
+          <div className="grid grid-cols-[36px_1fr_70px_70px_1fr_130px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-500 font-medium">
             <span></span>
             <span>User</span>
             <span>Type</span>
@@ -708,11 +708,11 @@ export default function ActivityPage() {
                     />
                   )}
                 </div>
-                <code className="text-[10px] text-gray-500 font-mono truncate">
+                <code className="text-[11px] text-gray-500 font-mono truncate">
                   {txn.user_id.slice(0, 16)}...
                 </code>
                 <span
-                  className={`text-[9px] uppercase tracking-wider font-medium ${
+                  className={`text-[11px] uppercase tracking-wider font-medium ${
                     txn.type === "purchase"
                       ? "text-green-400"
                       : txn.type === "deduction"
@@ -730,10 +730,10 @@ export default function ActivityPage() {
                   {txn.amount > 0 ? "+" : ""}
                   {txn.amount}
                 </span>
-                <span className="text-[10px] text-gray-500 truncate">
+                <span className="text-[11px] text-gray-500 truncate">
                   {txn.description || txn.action?.replace(/_/g, " ") || "—"}
                 </span>
-                <span className="text-[10px] text-gray-600">
+                <span className="text-[11px] text-gray-600">
                   {new Date(txn.created_at).toLocaleString()}
                 </span>
               </div>
@@ -742,7 +742,7 @@ export default function ActivityPage() {
         </div>
       ) : (
         <div className="border border-white/10 overflow-hidden">
-          <div className="grid grid-cols-[36px_1fr_1fr_1fr_130px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500 font-medium">
+          <div className="grid grid-cols-[36px_1fr_1fr_1fr_130px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-500 font-medium">
             <span></span>
             <span>Event Type</span>
             <span>Event ID</span>
@@ -791,10 +791,10 @@ export default function ActivityPage() {
                     {log.event_type}
                   </span>
                 </div>
-                <code className="text-[10px] text-gray-500 font-mono truncate">
+                <code className="text-[11px] text-gray-500 font-mono truncate">
                   {log.event_id.slice(0, 20)}...
                 </code>
-                <div className="text-[10px] truncate">
+                <div className="text-[11px] truncate">
                   {log.error_message ? (
                     <span className="text-red-400">{log.error_message}</span>
                   ) : log.payload ? (
@@ -820,7 +820,7 @@ export default function ActivityPage() {
                     <span className="text-gray-600">—</span>
                   )}
                 </div>
-                <span className="text-[10px] text-gray-600">
+                <span className="text-[11px] text-gray-600">
                   {new Date(log.created_at).toLocaleString()}
                 </span>
               </div>
@@ -832,7 +832,7 @@ export default function ActivityPage() {
       {/* ─── Pagination ─── */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between mt-4 px-1">
-          <p className="text-[10px] text-gray-600">
+          <p className="text-[11px] text-gray-600">
             Showing {page * PAGE_SIZE + 1}–
             {Math.min((page + 1) * PAGE_SIZE, resultCount)} of {resultCount}
           </p>
@@ -840,7 +840,7 @@ export default function ActivityPage() {
             <button
               onClick={() => setPage(0)}
               disabled={page === 0}
-              className="px-2 py-1 text-[10px] border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+              className="px-2 py-1 text-[11px] border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
             >
               First
             </button>
@@ -870,7 +870,7 @@ export default function ActivityPage() {
                 item === "dots" ? (
                   <span
                     key={`dots-${idx}`}
-                    className="px-1 text-[10px] text-gray-600"
+                    className="px-1 text-[11px] text-gray-600"
                   >
                     ...
                   </span>
@@ -878,9 +878,9 @@ export default function ActivityPage() {
                   <button
                     key={item}
                     onClick={() => setPage(item as number)}
-                    className={`w-7 h-7 text-[10px] border transition-colors cursor-pointer ${
+                    className={`w-7 h-7 text-[11px] border transition-colors cursor-pointer ${
                       page === item
-                        ? "border-red-500/50 bg-red-500/10 text-white"
+                        ? "border-white/[0.08] bg-[#121214] text-white"
                         : "border-white/10 text-gray-500 hover:text-white hover:border-white/20"
                     }`}
                   >
@@ -899,7 +899,7 @@ export default function ActivityPage() {
             <button
               onClick={() => setPage(totalPages - 1)}
               disabled={page >= totalPages - 1}
-              className="px-2 py-1 text-[10px] border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+              className="px-2 py-1 text-[11px] border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
             >
               Last
             </button>

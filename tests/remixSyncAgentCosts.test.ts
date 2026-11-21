@@ -100,7 +100,9 @@ test("leaving the studio and coming back keeps the project and the conversation"
 });
 
 test("the admin side panel scrolls by itself, so every link below Activity can be reached", () => {
-  const layout = read("../app/superadmin/layout.tsx");
-  assert.match(layout, /<aside\s+data-lenis-prevent\s+className="fixed left-0 top-14 h-\[calc\(100vh-3\.5rem\)\][^"]*overflow-y-auto overscroll-contain"/);
-  for (const href of ["/superadmin/activity", "/superadmin/moderation", "/superadmin/dmca", "/superadmin/community"]) assert.ok(layout.includes(`href="${href}"`), href);
+  // 2026-11-21: the admin links are the site side panel's Admin group (adminNav.ts), whose list scrolls on its own.
+  const panel = read("../app/components/kaizora/SidePanel.tsx");
+  assert.match(panel, /className="flex-1 overflow-y-auto px-2 pb-3 space-y-3" data-lenis-prevent/);
+  const nav = read("../app/components/adminNav.ts");
+  for (const href of ["/superadmin/activity", "/superadmin/moderation", "/superadmin/dmca", "/superadmin/community"]) assert.ok(nav.includes(`href: "${href}"`), href);
 });

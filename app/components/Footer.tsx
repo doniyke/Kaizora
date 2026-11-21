@@ -18,7 +18,7 @@ export default function Footer({ inPanel = false }: { inPanel?: boolean }) {
   if (!inPanel && !outsideFrame(pathname)) return null;
 
   return (
-    <footer id="footer" className=" bg-black mt-24 backdrop-blur-sm">
+    <footer id="footer" className="bg-black mt-24 backdrop-blur-sm">
       <div className="container mx-auto px-4 py-12">
         {/* Subtle crimson line */}
         <div className="h-px w-full kaizora-gradient mb-12 opacity-30"></div>
@@ -163,7 +163,7 @@ export default function Footer({ inPanel = false }: { inPanel?: boolean }) {
             </div>
           </div>
         </div>
-        <div className=" mt-8 pt-8 flex flex-col items-center gap-4">
+        <div className="mt-8 pt-8 flex flex-col items-center gap-4">
           <Image src={logoSrc} alt="Kaizora" width={28} height={28} />
           <p className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} KAIZORA. Rise from the ashes.

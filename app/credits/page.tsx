@@ -568,13 +568,13 @@ function CreditsPageInner() {
 
   return (
     <div className="bg-black text-white">
-      <div className="w-full px-3 md:px-6 pb-4 md:pb-6">
+      <div className="w-full px-3 md:px-6 pt-6 md:pt-10 pb-4 md:pb-6">
         <LegacyCreditsNotice />
 
         {/* Header */}
         <div className="mb-4 md:mb-5">
-          <h1 className="text-lg md:text-xl font-bold">Credits</h1>
-          <p className="text-gray-500 text-[10px] md:text-xs mt-0.5">
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Credits</h1>
+          <p className="text-gray-500 text-[11px] md:text-xs mt-0.5">
             Top up, manage auto-recharge, and set balance alerts
           </p>
         </div>
@@ -591,14 +591,14 @@ function CreditsPageInner() {
 
         {/* Balance Summary — always visible */}
         {subscriptionLoading ? (
-          <div className="mb-4 md:mb-5 border border-white/10 p-3 md:p-4 flex items-center gap-2 text-gray-500">
+          <div className="mb-4 md:mb-5 border border-white/10 p-3 md:p-4 flex items-center gap-2 text-gray-500 rounded-2xl">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span className="text-[10px] md:text-xs">
+            <span className="text-[11px] md:text-xs">
               Loading subscription…
             </span>
           </div>
         ) : subscription ? (
-          <div className="mb-4 md:mb-5 border border-white/10 p-3 md:p-4">
+          <div className="mb-4 md:mb-5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -606,7 +606,7 @@ function CreditsPageInner() {
                     {subscription.plan_name}
                   </h2>
                   <span
-                    className={`text-[8px] md:text-[10px] px-1.5 py-0.5 uppercase tracking-wider font-medium ${
+                    className={`text-[11px] md:text-[11px] px-1.5 py-0.5 uppercase tracking-wider font-medium ${
                       subscription.status === "active"
                         ? "bg-emerald-500/15 text-emerald-400"
                         : subscription.status === "past_due"
@@ -620,12 +620,12 @@ function CreditsPageInner() {
                   </span>
                   {subscription.billing_interval === "year" &&
                     subscription.discount_percent > 0 && (
-                      <span className="text-[8px] md:text-[10px] px-1.5 py-0.5 bg-red-500/15 text-red-400 uppercase tracking-wider font-medium">
+                      <span className="text-[11px] md:text-[11px] px-1.5 py-0.5 bg-red-500/15 text-red-400 uppercase tracking-wider font-medium">
                         Save {subscription.discount_percent}%
                       </span>
                     )}
                 </div>
-                <p className="text-[10px] md:text-xs text-gray-500 mt-1">
+                <p className="text-[11px] md:text-xs text-gray-500 mt-1">
                   {subscription.price !== null
                     ? `$${subscription.price}/${subscription.billing_interval === "year" ? "year" : "month"}`
                     : `Billed ${subscription.billing_interval === "year" ? "yearly" : "monthly"}`}
@@ -633,7 +633,7 @@ function CreditsPageInner() {
                   {subscription.credits.toLocaleString()} credits per month
                 </p>
                 {subscription.current_period_end && (
-                  <p className="text-[10px] md:text-xs text-gray-400 mt-1">
+                  <p className="text-[11px] md:text-xs text-gray-400 mt-1">
                     {subscription.cancel_at_period_end ? "Access ends" : "Renews"}{" "}
                     on{" "}
                     {new Date(
@@ -646,7 +646,7 @@ function CreditsPageInner() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => user && fetchSubscription(user.id)}
-                  className="px-3 py-1.5 text-[10px] md:text-xs border border-white/10 text-gray-400 hover:border-white/20 hover:text-white transition-all cursor-pointer"
+                  className="px-3 py-1.5 text-[11px] md:text-xs border border-white/10 text-gray-400 hover:border-white/20 hover:text-white transition-all cursor-pointer"
                 >
                   Refresh
                 </button>
@@ -655,7 +655,7 @@ function CreditsPageInner() {
                   disabled={
                     subscriptionCanceling || subscription.cancel_at_period_end
                   }
-                  className="px-3 py-1.5 text-[10px] md:text-xs border border-red-500/20 text-red-400/80 hover:border-red-500/40 hover:text-red-400 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 text-[11px] md:text-xs border border-red-500/20 text-red-400/80 hover:border-white/20 hover:text-red-400 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {subscriptionCanceling ? (
                     <span className="inline-flex items-center gap-1.5">
@@ -671,7 +671,7 @@ function CreditsPageInner() {
                 <button
                   onClick={() => handleCancelSubscription(true)}
                   disabled={subscriptionCanceling}
-                  className="px-3 py-1.5 text-[10px] md:text-xs bg-red-600/90 hover:bg-red-600 text-white transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 text-[11px] md:text-xs bg-red-600/90 hover:bg-rose-500 text-white transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel Now
                 </button>
@@ -681,7 +681,7 @@ function CreditsPageInner() {
         ) : null}
 
         {bonusBalance > 0 && bonusExpiresAt && (
-          <div className="border border-emerald-400/25 bg-emerald-400/5 p-3 md:p-4 mb-4 md:mb-5 flex items-start gap-2.5">
+          <div className="border border-emerald-400/25 bg-emerald-400/5 p-3 md:p-4 mb-4 md:mb-5 flex items-start gap-2.5 rounded-2xl">
             <Gift className="h-4 w-4 text-emerald-400 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-xs md:text-sm text-emerald-200">
@@ -696,7 +696,7 @@ function CreditsPageInner() {
                   return `expire in ${days} days`;
                 })()}
               </p>
-              <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">
+              <p className="text-[11px] md:text-xs text-gray-500 mt-0.5">
                 These are spent first, before your subscription and purchased
                 credits. Anything left on{" "}
                 {new Date(bonusExpiresAt).toLocaleDateString()} is forfeited.
@@ -706,46 +706,46 @@ function CreditsPageInner() {
         )}
 
         <div className="grid grid-cols-3 gap-2 md:gap-3 mb-4 md:mb-5">
-          <div className="border border-white/10 p-3 md:p-4">
-            <p className="text-[9px] md:text-[11px] text-gray-500 mb-0.5">
+          <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
+            <p className="text-[11px] md:text-[11px] text-gray-500 mb-0.5">
               Current balance
             </p>
             <p className="text-lg md:text-2xl font-bold">
               {balance?.toLocaleString() ?? "—"}
             </p>
-            <p className="text-[8px] md:text-[10px] text-gray-600">credits</p>
-            <p className="text-[8px] md:text-[10px] text-gray-500 mt-0.5">
+            <p className="text-[11px] md:text-[11px] text-gray-600">credits</p>
+            <p className="text-[11px] md:text-[11px] text-gray-500 mt-0.5">
               Sub {subscriptionBalance.toLocaleString()} · Top-up{" "}
               {purchasedBalance.toLocaleString()}
               {bonusBalance > 0 && ` · Free ${bonusBalance.toLocaleString()}`}
             </p>
           </div>
-          <div className="border border-white/10 p-3 md:p-4">
+          <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-center gap-1 mb-0.5">
               <TrendingUp className="h-2.5 w-2.5 text-gray-500" />
-              <p className="text-[9px] md:text-[11px] text-gray-500">
+              <p className="text-[11px] md:text-[11px] text-gray-500">
                 Purchased Balance
               </p>
             </div>
             <p className="text-lg md:text-2xl font-bold">
               {purchasedBalance.toLocaleString()}
             </p>
-            <p className="text-[8px] md:text-[10px] text-gray-600">credits</p>
-            <p className="text-[8px] md:text-[10px] text-gray-500 mt-0.5">
+            <p className="text-[11px] md:text-[11px] text-gray-600">credits</p>
+            <p className="text-[11px] md:text-[11px] text-gray-500 mt-0.5">
               Lifetime bought: {totalPurchased.toLocaleString()}
             </p>
           </div>
-          <div className="border border-white/10 p-3 md:p-4">
+          <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-center gap-1 mb-0.5">
               <Calendar className="h-2.5 w-2.5 text-gray-500" />
-              <p className="text-[9px] md:text-[11px] text-gray-500">
+              <p className="text-[11px] md:text-[11px] text-gray-500">
                 Spent
               </p>
             </div>
             <p className="text-lg md:text-2xl font-bold">
               {totalSpent.toLocaleString()}
             </p>
-            <p className="text-[8px] md:text-[10px] text-gray-600">credits</p>
+            <p className="text-[11px] md:text-[11px] text-gray-600">credits</p>
           </div>
         </div>
 
@@ -758,7 +758,7 @@ function CreditsPageInner() {
                 setActiveTab(tab.id);
                 router.replace(`/credits?tab=${tab.id}`, { scroll: false });
               }}
-              className={`flex items-center gap-1.5 px-3 md:px-4 py-2 text-[10px] md:text-xs font-medium transition-all duration-300 cursor-pointer border-b-2 -mb-[1px] ${
+              className={`flex items-center gap-1.5 px-3 md:px-4 py-2 text-[11px] md:text-xs font-medium transition-all duration-300 cursor-pointer border-b-2 -mb-[1px] ${
                 activeTab === tab.id
                   ? "border-red-500 text-white"
                   : "border-transparent text-gray-500 hover:text-gray-300"
@@ -774,8 +774,8 @@ function CreditsPageInner() {
 
         {/* ==================== TOP UP TAB ==================== */}
         {activeTab === "topup" && !hasActiveSub && (
-          <div className="border border-white/10 p-6 md:p-8 text-center">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-500/10">
+          <div className="border border-white/10 p-6 md:p-8 text-center rounded-2xl">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#121214]">
               <Zap className="h-5 w-5 text-red-400" />
             </div>
             <h2 className="text-sm md:text-base font-semibold">
@@ -788,7 +788,7 @@ function CreditsPageInner() {
             </p>
             <button
               onClick={() => router.push("/pricing")}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-[10px] md:text-xs font-medium transition-colors cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-[11px] md:text-xs font-medium transition-colors cursor-pointer"
             >
               <Zap className="h-3 w-3" /> View plans
             </button>
@@ -796,17 +796,17 @@ function CreditsPageInner() {
         )}
 
         {activeTab === "topup" && hasActiveSub && (
-          <div className="border border-white/10 p-3 md:p-4">
+          <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
             <h2 className="text-xs md:text-sm font-semibold mb-1">
               Select a Credit Pack
             </h2>
-            <p className="text-[10px] text-gray-500 mb-3">
+            <p className="text-[11px] text-gray-500 mb-3">
               {subTier === "year"
                 ? "Monthly packs give 30-day credits; annual packs give 365-day credits."
                 : "Credits from these packs are valid for 30 days."}
             </p>
             {visiblePacks.length === 0 ? (
-              <div className="p-4 bg-white/[0.02] border border-white/5 text-[11px] text-gray-400">
+              <div className="p-4 bg-white/[0.02] border border-white/5 text-[11px] text-gray-400 rounded-2xl">
                 No top-up packs are available for your plan yet. Please check back
                 soon.
               </div>
@@ -819,7 +819,7 @@ function CreditsPageInner() {
                   onClick={() => setSelectedPack(pack.id)}
                   className={`flex items-center justify-between p-2.5 md:p-3 border cursor-pointer transition-all duration-300 ${
                     selectedPack === pack.id
-                      ? "border-red-500/60 bg-red-500/5"
+                      ? "border-white/[0.08] bg-[#121214]"
                       : "border-white/10 hover:border-white/20"
                   }`}
                 >
@@ -839,11 +839,11 @@ function CreditsPageInner() {
                       <span className="font-semibold text-xs md:text-sm">
                         ${pack.price}
                       </span>
-                      <span className="text-gray-400 ml-1.5 text-[10px] md:text-xs">
+                      <span className="text-gray-400 ml-1.5 text-[11px] md:text-xs">
                         {pack.credits} credits
                       </span>
                       <span
-                        className={`ml-1.5 text-[8px] md:text-[9px] px-1 py-0.5 uppercase tracking-wider font-medium ${
+                        className={`ml-1.5 text-[11px] md:text-[11px] px-1 py-0.5 uppercase tracking-wider font-medium ${
                           (pack.tier || "month") === "year"
                             ? "bg-amber-500/20 text-amber-400"
                             : "bg-blue-500/20 text-blue-300"
@@ -855,11 +855,11 @@ function CreditsPageInner() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     {pack.popular && (
-                      <span className="text-[7px] md:text-[9px] px-1 py-0.5 bg-red-500/20 text-red-400 uppercase tracking-wider font-medium">
+                      <span className="text-[11px] md:text-[11px] px-1 py-0.5 bg-red-500/20 text-red-400 uppercase tracking-wider font-medium">
                         Popular
                       </span>
                     )}
-                    <span className="text-[8px] md:text-[10px] text-gray-600 hidden sm:inline">
+                    <span className="text-[11px] md:text-[11px] text-gray-600 hidden sm:inline">
                       {pack.description}
                     </span>
                   </div>
@@ -870,7 +870,7 @@ function CreditsPageInner() {
             <button
               onClick={handleBuy}
               disabled={isLoading}
-              className="mt-3 flex items-center gap-1.5 px-4 py-1.5 md:py-2 bg-red-600 hover:bg-red-500 text-white text-[10px] md:text-xs font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="mt-3 flex items-center gap-1.5 px-4 py-1.5 md:py-2 bg-rose-600 hover:bg-rose-500 text-white text-[11px] md:text-xs font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer rounded-xl"
             >
               {isLoading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -881,9 +881,9 @@ function CreditsPageInner() {
             </button>
 
             {/* Info */}
-            <div className="flex items-start gap-1.5 p-2 bg-white/[0.02] border border-white/5 mt-3">
+            <div className="flex items-start gap-1.5 p-2 bg-white/[0.02] border border-white/5 mt-3 rounded-2xl">
               <Info className="h-3 w-3 text-gray-500 mt-0.5 shrink-0" />
-              <p className="text-[9px] md:text-[10px] text-gray-500 leading-relaxed">
+              <p className="text-[11px] md:text-[11px] text-gray-500 leading-relaxed">
                 Credits are valid for 30 days, or until your subscription expiry
                 if that&apos;s later — a top-up never shortens your existing expiry.
                 Payments are securely processed via Stripe, and your card is saved
@@ -899,12 +899,12 @@ function CreditsPageInner() {
         {activeTab === "auto" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             {/* Left (2/3): Auto Top-up Settings */}
-            <div className="lg:col-span-2 border border-white/10 p-3 md:p-4">
+            <div className="lg:col-span-2 border border-white/10 p-3 md:p-4 rounded-2xl">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-xs md:text-sm font-semibold">Auto Top-up</h2>
                   <span
-                    className={`text-[7px] md:text-[9px] px-1 py-0.5 uppercase tracking-wider font-medium ${
+                    className={`text-[11px] md:text-[11px] px-1 py-0.5 uppercase tracking-wider font-medium ${
                       autoTopup.is_enabled
                         ? "bg-red-500/20 text-red-400"
                         : "bg-white/5 text-gray-500"
@@ -935,7 +935,7 @@ function CreditsPageInner() {
 
               {/* Threshold */}
               <div className="space-y-1 mb-3">
-                <label className="text-[9px] md:text-[10px] text-gray-400 font-medium">
+                <label className="text-[11px] md:text-[11px] text-gray-400 font-medium">
                   When credits balance falls below
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -953,9 +953,9 @@ function CreditsPageInner() {
                         ),
                       }))
                     }
-                    className="w-full bg-white/[0.03] border border-white/10 text-white text-[10px] md:text-xs px-2.5 py-1.5 focus:outline-none focus:border-red-500/50 transition-colors"
+                    className="w-full bg-white/[0.03] border border-white/10 text-white text-[11px] md:text-xs px-2.5 py-1.5 focus:outline-none focus:border-white/20 transition-colors"
                   />
-                  <span className="text-[9px] md:text-[10px] text-gray-500">
+                  <span className="text-[11px] md:text-[11px] text-gray-500">
                     credits
                   </span>
                 </div>
@@ -963,7 +963,7 @@ function CreditsPageInner() {
 
               {/* Recharge Pack Selector */}
               <div className="space-y-1 mb-3">
-                <label className="text-[9px] md:text-[10px] text-gray-400 font-medium">
+                <label className="text-[11px] md:text-[11px] text-gray-400 font-medium">
                   Recharge with
                 </label>
                 <select
@@ -974,7 +974,7 @@ function CreditsPageInner() {
                       pack_id: e.target.value,
                     }))
                   }
-                  className="w-full bg-white/[0.03] border border-white/10 text-white text-[10px] md:text-xs px-2.5 py-1.5 focus:outline-none focus:border-red-500/50 transition-colors appearance-none cursor-pointer"
+                  className="w-full bg-white/[0.03] border border-white/10 text-white text-[11px] md:text-xs px-2.5 py-1.5 focus:outline-none focus:border-white/20 transition-colors appearance-none cursor-pointer"
                 >
                   <option value="" className="bg-black text-gray-500">
                     Select a credit pack
@@ -988,8 +988,8 @@ function CreditsPageInner() {
               </div>
 
               {/* Summary */}
-              <div className="p-2 bg-white/[0.02] border border-white/5 mb-3">
-                <p className="text-[9px] md:text-[10px] text-gray-400">
+              <div className="p-2 bg-white/[0.02] border border-white/5 mb-3 rounded-2xl">
+                <p className="text-[11px] md:text-[11px] text-gray-400">
                   Triggers when balance reaches{" "}
                   <span className="font-semibold text-white">
                     {autoTopup.threshold} credits
@@ -1009,7 +1009,7 @@ function CreditsPageInner() {
               <button
                 onClick={handleSaveAutoTopupSettings}
                 disabled={autoTopupSaving}
-                className="w-full py-1.5 md:py-2 text-[10px] md:text-xs font-medium transition-all duration-300 cursor-pointer disabled:opacity-50 border border-white/10 text-gray-400 hover:border-white/20 hover:text-white"
+                className="w-full py-1.5 md:py-2 text-[11px] md:text-xs font-medium transition-all duration-300 cursor-pointer disabled:opacity-50 border border-white/10 text-gray-400 hover:border-white/20 hover:text-white rounded-xl"
               >
                 {autoTopupSaving ? (
                   <Loader2 className="h-3 w-3 animate-spin inline mr-1.5" />
@@ -1030,23 +1030,23 @@ function CreditsPageInner() {
             {/* Right (1/3): Payment Method + How it works */}
             <div className="space-y-3">
               {/* Payment Method */}
-              <div className="border border-white/10 p-3 md:p-4">
+              <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
                 <h2 className="text-xs md:text-sm font-semibold mb-2.5">Payment Method</h2>
                 {cardLoading ? (
                   <div className="flex items-center gap-2 text-gray-500">
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    <span className="text-[10px]">Checking saved card...</span>
+                    <span className="text-[11px]">Checking saved card...</span>
                   </div>
                 ) : hasCard && cardInfo ? (
                   <div>
                     <div className="flex items-center gap-2 mb-2.5">
                       <ShieldCheck className="h-3.5 w-3.5 text-green-400" />
                       <div>
-                        <p className="text-[10px] md:text-xs font-medium">
+                        <p className="text-[11px] md:text-xs font-medium">
                           {cardInfo.brand.charAt(0).toUpperCase() + cardInfo.brand.slice(1)} •••• {cardInfo.last4}
                         </p>
                         {cardInfo.exp_month && cardInfo.exp_year && (
-                          <p className="text-[8px] md:text-[9px] text-gray-500">
+                          <p className="text-[11px] md:text-[11px] text-gray-500">
                             Expires {String(cardInfo.exp_month).padStart(2, "0")}/{cardInfo.exp_year}
                           </p>
                         )}
@@ -1056,14 +1056,14 @@ function CreditsPageInner() {
                       <button
                         onClick={handleSaveCard}
                         disabled={savingCard}
-                        className="px-2 py-1 text-[9px] md:text-[10px] border border-white/10 text-gray-400 hover:border-white/20 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+                        className="px-2 py-1 text-[11px] md:text-[11px] border border-white/10 text-gray-400 hover:border-white/20 hover:text-white transition-all cursor-pointer disabled:opacity-50 rounded-xl"
                       >
                         {savingCard ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : "Change Card"}
                       </button>
                       <button
                         onClick={handleRemoveCard}
                         disabled={removingCard}
-                        className="px-2 py-1 text-[9px] md:text-[10px] border border-red-500/20 text-red-400/70 hover:border-red-500/40 hover:text-red-400 transition-all cursor-pointer disabled:opacity-50"
+                        className="px-2 py-1 text-[11px] md:text-[11px] border border-red-500/20 text-red-400/70 hover:border-white/20 hover:text-red-400 transition-all cursor-pointer disabled:opacity-50 rounded-xl"
                       >
                         {removingCard ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : "Remove Card"}
                       </button>
@@ -1071,13 +1071,13 @@ function CreditsPageInner() {
                   </div>
                 ) : (
                   <div>
-                    <p className="text-[9px] md:text-[10px] text-gray-500 mb-2">
+                    <p className="text-[11px] md:text-[11px] text-gray-500 mb-2">
                       No payment method saved. Add a card to enable auto top-up.
                     </p>
                     <button
                       onClick={handleSaveCard}
                       disabled={savingCard}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white text-[10px] md:text-xs font-medium transition-all duration-300 cursor-pointer disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-[11px] md:text-xs font-medium transition-all duration-300 cursor-pointer disabled:opacity-50 rounded-xl"
                     >
                       {savingCard ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -1091,7 +1091,7 @@ function CreditsPageInner() {
               </div>
 
               {/* How it works */}
-              <div className="border border-white/10 p-3 md:p-4">
+              <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
                 <h2 className="text-xs md:text-sm font-semibold mb-2.5">How Auto Top-up Works</h2>
                 <div className="space-y-2">
                   {[
@@ -1101,10 +1101,10 @@ function CreditsPageInner() {
                     { step: "4", text: "When your balance drops below the threshold, we auto-charge your saved card and add credits instantly" },
                   ].map((item) => (
                     <div key={item.step} className="flex items-start gap-2">
-                      <span className="w-4 h-4 shrink-0 flex items-center justify-center bg-red-500/10 text-red-400 text-[9px] font-bold rounded-full">
+                      <span className="w-4 h-4 shrink-0 flex items-center justify-center bg-red-500/10 text-red-400 text-[11px] font-bold rounded-full">
                         {item.step}
                       </span>
-                      <p className="text-[9px] md:text-[10px] text-gray-400 leading-relaxed">
+                      <p className="text-[11px] md:text-[11px] text-gray-400 leading-relaxed">
                         {item.text}
                       </p>
                     </div>
@@ -1113,9 +1113,9 @@ function CreditsPageInner() {
 
                 {/* Warning if no card */}
                 {!hasCard && !cardLoading && (
-                  <div className="flex items-start gap-1.5 p-2 bg-yellow-500/5 border border-yellow-500/20 mt-3">
+                  <div className="flex items-start gap-1.5 p-2 bg-yellow-500/5 border border-yellow-500/20 mt-3 rounded-2xl">
                     <Info className="h-3 w-3 text-yellow-500 mt-0.5 shrink-0" />
-                    <p className="text-[9px] md:text-[10px] text-yellow-500/80 leading-relaxed">
+                    <p className="text-[11px] md:text-[11px] text-yellow-500/80 leading-relaxed">
                       Auto top-up requires a saved payment method. Add a card or buy credits once to save your card automatically.
                     </p>
                   </div>
@@ -1127,16 +1127,16 @@ function CreditsPageInner() {
 
         {/* ==================== NOTIFICATIONS TAB ==================== */}
         {activeTab === "notifications" && (
-          <div className="border border-white/10 p-3 md:p-4">
+          <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-start gap-2">
               <Lightbulb className="h-3.5 w-3.5 text-gray-500 mt-0.5 shrink-0" />
               <div className="flex-1">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-semibold text-[10px] md:text-xs">
+                    <p className="font-semibold text-[11px] md:text-xs">
                       Low credits balance notification
                     </p>
-                    <p className="text-[9px] md:text-[10px] text-gray-500 mt-0.5">
+                    <p className="text-[11px] md:text-[11px] text-gray-500 mt-0.5">
                       Auto email alert when credits fall below your set limit.
                     </p>
                   </div>
@@ -1178,7 +1178,7 @@ function CreditsPageInner() {
                 {notificationEnabled && (
                   <div className="mt-2.5">
                     <div className="flex items-center gap-1.5">
-                      <label className="text-[9px] md:text-[10px] text-gray-400 font-medium">
+                      <label className="text-[11px] md:text-[11px] text-gray-400 font-medium">
                         Alert when below
                       </label>
                       <input
@@ -1191,15 +1191,15 @@ function CreditsPageInner() {
                             Math.max(0, parseInt(e.target.value) || 0),
                           )
                         }
-                        className="w-16 bg-white/[0.03] border border-white/10 text-white text-[10px] px-2 py-1 focus:outline-none focus:border-red-500/50 transition-colors"
+                        className="w-16 bg-white/[0.03] border border-white/10 text-white text-[11px] px-2 py-1 focus:outline-none focus:border-white/20 transition-colors"
                       />
-                      <span className="text-[9px] md:text-[10px] text-gray-500">
+                      <span className="text-[11px] md:text-[11px] text-gray-500">
                         credits
                       </span>
                       <button
                         disabled={notificationSaving || notificationThreshold <= 0}
                         onClick={handleSaveNotification}
-                        className="px-2 py-1 text-[9px] md:text-[10px] border border-white/10 text-gray-400 hover:border-white/20 hover:text-white transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                        className="px-2 py-1 text-[11px] md:text-[11px] border border-white/10 text-gray-400 hover:border-white/20 hover:text-white transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1"
                       >
                         {notificationSaving ? (
                           <Loader2 className="h-2.5 w-2.5 animate-spin" />
@@ -1214,7 +1214,7 @@ function CreditsPageInner() {
                       </button>
                     </div>
                     {notificationSaved && (
-                      <p className="text-[8px] md:text-[9px] text-green-400/70 mt-1">
+                      <p className="text-[11px] md:text-[11px] text-green-400/70 mt-1">
                         You'll receive an email when your balance drops below {notificationThreshold} credits.
                       </p>
                     )}
@@ -1222,9 +1222,9 @@ function CreditsPageInner() {
                 )}
 
                 {/* Info */}
-                <div className="flex items-start gap-1.5 p-2 bg-white/[0.02] border border-white/5 mt-3">
+                <div className="flex items-start gap-1.5 p-2 bg-white/[0.02] border border-white/5 mt-3 rounded-2xl">
                   <Info className="h-3 w-3 text-gray-500 mt-0.5 shrink-0" />
-                  <p className="text-[9px] md:text-[10px] text-gray-500 leading-relaxed">
+                  <p className="text-[11px] md:text-[11px] text-gray-500 leading-relaxed">
                     You'll get one email per 24 hours when your balance is below the threshold. We won't spam you.
                   </p>
                 </div>

@@ -66,7 +66,7 @@ export function AuditChart({ data }: { data: DayCounts[] }) {
 
       <div className="relative flex gap-2">
         {/* Y axis: clean ticks, muted ink. */}
-        <div className="flex flex-col justify-between text-right text-[10px] tabular-nums text-gray-500" style={{ height: PLOT_HEIGHT }}>
+        <div className="flex flex-col justify-between text-right text-[11px] tabular-nums text-gray-500" style={{ height: PLOT_HEIGHT }}>
           <span>{max.toLocaleString()}</span>
           <span>{(max / 2).toLocaleString()}</span>
           <span>0</span>
@@ -143,7 +143,7 @@ export function AuditChart({ data }: { data: DayCounts[] }) {
           )}
 
           {/* X axis: first, middle, last day. */}
-          <div className="mt-2 flex justify-between text-[10px] text-gray-500">
+          <div className="mt-2 flex justify-between text-[11px] text-gray-500">
             <span>{data[0] && shortDate(data[0].day)}</span>
             <span>{data[Math.floor(data.length / 2)] && shortDate(data[Math.floor(data.length / 2)].day)}</span>
             <span>{data[data.length - 1] && shortDate(data[data.length - 1].day)}</span>

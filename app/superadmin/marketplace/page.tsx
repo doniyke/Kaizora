@@ -475,7 +475,7 @@ export default function MarketplacePage() {
   if (loading) {
   return (
     <div>
-      <h1 className="text-2xl font-light mb-6">Marketplace</h1>
+      <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Marketplace</h1>
 
       <div className="border border-white/10 rounded-lg overflow-hidden">
         {[1, 2, 3, 4, 5].map((i) => (
@@ -492,7 +492,7 @@ export default function MarketplacePage() {
     <div>
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-light mb-1">Marketplace</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-1">Marketplace</h1>
         <p className="text-sm text-gray-400">
           {assets.length} assets · {metadata.length} metadata records
         </p>

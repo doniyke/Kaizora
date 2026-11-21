@@ -48,7 +48,7 @@ export default function SubscriptionSuccessPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <div className="w-12 h-12 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
       </div>
     );
@@ -57,7 +57,7 @@ export default function SubscriptionSuccessPage() {
   const plan = subscription?.subscription_plans;
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Success Section */}
       <div className="max-w-4xl mx-auto px-6 py-16 md:py-24">
         {/* Success Icon */}
@@ -66,7 +66,7 @@ export default function SubscriptionSuccessPage() {
             <CheckCircle size={40} className="text-green-400" weight="fill" />
           </div>
 
-          <h1 className="text-3xl md:text-4xl font-light mb-3">
+          <h1 className="text-3xl md:text-4xl mb-3 font-semibold">
             Subscription Activated!
           </h1>
 
@@ -77,7 +77,7 @@ export default function SubscriptionSuccessPage() {
 
         {/* Plan Details Card */}
         {subscription && (
-          <div className="border border-white/10 bg-white/5 p-8 mb-8">
+          <div className="border border-white/10 bg-white/5 p-8 mb-8 rounded-2xl">
             <div className="grid md:grid-cols-3 gap-6 text-center md:text-left">
               {/* Plan Name */}
               <div>
@@ -97,7 +97,7 @@ export default function SubscriptionSuccessPage() {
               {/* Status */}
               <div>
                 <div className="text-sm text-gray-500 mb-1">Status</div>
-                <div className="inline-block px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 text-sm">
+                <div className="inline-block px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 text-sm rounded-2xl">
                   Active
                 </div>
               </div>
@@ -120,7 +120,7 @@ export default function SubscriptionSuccessPage() {
         )}
 
         {/* What's Next */}
-        <div className="border border-white/10 bg-white/5 p-8 mb-8">
+        <div className="border border-white/10 bg-white/5 p-8 mb-8 rounded-2xl">
           <h2 className="text-xl font-light mb-4">What's Next?</h2>
 
           <div className="space-y-4">
@@ -168,7 +168,7 @@ export default function SubscriptionSuccessPage() {
         <div className="flex flex-col sm:flex-row gap-4">
           <button
             onClick={() => router.push("/dashboard")}
-            className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white hover:shadow-lg hover:shadow-red-500/50 transition-all duration-300"
+            className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-white hover:shadow-lg hover:shadow-black/40 transition-all duration-300"
           >
             <span>Go to Dashboard</span>
             <ArrowRight size={20} weight="bold" />
@@ -176,7 +176,7 @@ export default function SubscriptionSuccessPage() {
 
           <button
             onClick={() => router.push("/marketplace")}
-            className="flex-1 px-6 py-3 border-2 border-white/20 hover:border-red-500/50 bg-white/5 hover:bg-red-500/10 transition-all duration-300"
+            className="flex-1 px-6 py-3 border-2 border-white/20 hover:border-white/20 bg-white/5 hover:bg-red-500/10 transition-all duration-300"
           >
             Explore Marketplace
           </button>

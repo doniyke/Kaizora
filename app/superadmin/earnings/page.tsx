@@ -190,14 +190,14 @@ export default function EarningsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-light mb-1">Earnings</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-1">Earnings</h1>
           <p className="text-sm text-gray-400">Platform fee revenue · click any row to see full breakdown</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={load} className="flex items-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-sm cursor-pointer transition-all">
+          <button onClick={load} className="flex items-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-sm cursor-pointer transition-all rounded-xl">
             <ArrowsClockwise size={16} weight="bold" />
           </button>
-          <button onClick={exportCSV} className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-sm cursor-pointer transition-all">
+          <button onClick={exportCSV} className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-sm cursor-pointer transition-all rounded-xl">
             <Download size={16} weight="duotone" />
             Export CSV
           </button>
@@ -206,25 +206,25 @@ export default function EarningsPage() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-        <div className="border border-yellow-500/20 bg-yellow-500/5 p-4">
-          <p className="text-[10px] text-gray-500 mb-1 uppercase tracking-wider">Earned (Paid)</p>
+        <div className="border border-yellow-500/20 bg-yellow-500/5 p-4 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Earned (Paid)</p>
           <p className="text-2xl font-light text-yellow-400">${earnedFees.toFixed(2)}</p>
-          <p className="text-[10px] text-gray-600 mt-1">{paidTx.length} confirmed sales</p>
+          <p className="text-[11px] text-gray-600 mt-1">{paidTx.length} confirmed sales</p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-4">
-          <p className="text-[10px] text-gray-500 mb-1 uppercase tracking-wider">Pending Fees</p>
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Pending Fees</p>
           <p className="text-2xl font-light text-gray-400">${pendingFees.toFixed(2)}</p>
-          <p className="text-[10px] text-gray-600 mt-1">{pendingTx.length} unconfirmed</p>
+          <p className="text-[11px] text-gray-600 mt-1">{pendingTx.length} unconfirmed</p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-4">
-          <p className="text-[10px] text-gray-500 mb-1 uppercase tracking-wider">Gross Revenue</p>
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Gross Revenue</p>
           <p className="text-2xl font-light text-white">${grossRevenue.toFixed(2)}</p>
-          <p className="text-[10px] text-gray-600 mt-1">total buyer payments</p>
+          <p className="text-[11px] text-gray-600 mt-1">total buyer payments</p>
         </div>
-        <div className="border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <p className="text-[10px] text-gray-500 mb-1 uppercase tracking-wider">Seller Payouts</p>
+        <div className="border border-emerald-500/20 bg-emerald-500/5 p-4 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Seller Payouts</p>
           <p className="text-2xl font-light text-emerald-400">${sellerPayouts.toFixed(2)}</p>
-          <p className="text-[10px] text-gray-600 mt-1">gross − platform fees</p>
+          <p className="text-[11px] text-gray-600 mt-1">gross − platform fees</p>
         </div>
       </div>
 
@@ -310,7 +310,7 @@ export default function EarningsPage() {
                     <img src={previewUrl} alt="" className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" />
                   ) : (
                     <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                      <span className="text-[10px] text-gray-600 capitalize">{a.content_type?.slice(0, 3)}</span>
+                      <span className="text-[11px] text-gray-600 capitalize">{a.content_type?.slice(0, 3)}</span>
                     </div>
                   );
                 })()}
@@ -364,7 +364,7 @@ export default function EarningsPage() {
                   {/* Participants */}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="bg-white/[0.03] border border-white/[0.07] rounded-xl p-3">
-                      <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Buyer</p>
+                      <p className="text-[11px] text-gray-600 uppercase tracking-wider mb-1.5">Buyer</p>
                       <div className="flex items-center gap-2">
                         {usersMap[tx.buyer_id]?.avatar_url
                           ? <img src={usersMap[tx.buyer_id].avatar_url!} alt="" className="w-7 h-7 rounded-full object-cover" />
@@ -373,7 +373,7 @@ export default function EarningsPage() {
                       </div>
                     </div>
                     <div className="bg-white/[0.03] border border-white/[0.07] rounded-xl p-3">
-                      <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Seller</p>
+                      <p className="text-[11px] text-gray-600 uppercase tracking-wider mb-1.5">Seller</p>
                       <div className="flex items-center gap-2">
                         {usersMap[tx.creator_id]?.avatar_url
                           ? <img src={usersMap[tx.creator_id].avatar_url!} alt="" className="w-7 h-7 rounded-full object-cover" />
@@ -386,7 +386,7 @@ export default function EarningsPage() {
                   {/* License */}
                   {licenseType && (
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-gray-600 uppercase tracking-wider">License</span>
+                      <span className="text-[11px] text-gray-600 uppercase tracking-wider">License</span>
                       <span className="px-2 py-0.5 text-xs bg-white/5 border border-white/10 text-gray-300 rounded">
                         {licenseType.name}
                       </span>
@@ -396,7 +396,7 @@ export default function EarningsPage() {
                   {/* Money flow */}
                   <div className="bg-white/[0.02] border border-white/[0.07] rounded-xl overflow-hidden">
                     <div className="px-4 py-2 border-b border-white/[0.06]">
-                      <p className="text-[10px] text-gray-600 uppercase tracking-wider">Money Flow</p>
+                      <p className="text-[11px] text-gray-600 uppercase tracking-wider">Money Flow</p>
                     </div>
 
                     {/* Buyer paid */}
@@ -426,7 +426,7 @@ export default function EarningsPage() {
                             Royalty to <span className="text-purple-400">{detail.originalCreators[r.original_creator_id] || "original creator"}</span>
                             {royaltyPercent && <span className="text-gray-600"> ({royaltyPercent}%)</span>}
                           </span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded ${r.status === "paid" ? "bg-emerald-500/10 text-emerald-400" : "bg-gray-500/10 text-gray-500"}`}>
+                          <span className={`text-[11px] px-1.5 py-0.5 rounded ${r.status === "paid" ? "bg-emerald-500/10 text-emerald-400" : "bg-gray-500/10 text-gray-500"}`}>
                             {r.status}
                           </span>
                         </div>

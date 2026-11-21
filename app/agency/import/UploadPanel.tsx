@@ -406,7 +406,7 @@ export function UploadPanel({ onImportChanged }: { onImportChanged: () => void }
           filesFromDrop(event).then(addFiles).catch((err) => setError((err as Error).message));
         }}
         className={`rounded-2xl border-2 border-dashed px-4 py-10 text-center transition-colors ${
-          dragging ? "border-red-500 bg-red-500/5" : "border-white/15"
+          dragging ? "border-red-500 bg-[#121214]" : "border-white/15"
         }`}
       >
         <p className="text-sm text-gray-200">Drag folders, files or zip archives here</p>

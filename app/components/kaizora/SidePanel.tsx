@@ -126,6 +126,7 @@ export default function SidePanel({
   createItems,
   extraGroups = [],
   children,
+  adminItems,
 }: {
   account: SiteAccount;
   createItems: PanelItem[];
@@ -133,6 +134,8 @@ export default function SidePanel({
   extraGroups?: PanelGroup[];
   /** Mounted with the panel (the studio's "What the agent knows" dialog). */
   children?: ReactNode;
+  /** On the admin pages: every admin page, in the Admin group (else one link to the admin dashboard). */
+  adminItems?: PanelItem[];
 }) {
   const pathname = usePathname();
   const welcome = useWelcomeCredits();
@@ -168,7 +171,7 @@ export default function SidePanel({
   };
 
   const groups: Array<{ title: string; items: PanelItem[] }> = [
-    ...(isAdmin ? [{ title: "Admin", items: [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
+    ...(isAdmin ? [{ title: "Admin", items: adminItems ?? [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
     { title: "Create", items: createItems },
     ...extraGroups.map((g) => (Array.isArray(g) ? { title: "", items: g } : g)),
     ...siteGroups(account),

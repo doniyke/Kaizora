@@ -55,7 +55,7 @@ function Stage({ step, name, detail, state }: { step: number; name: string; deta
   return (
     <li className="flex min-w-0 items-start gap-2">
       <span
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${ring}`}
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${ring}`}
         aria-hidden
       >
         {state === "done" ? "✓" : state === "error" ? "!" : step}
@@ -104,7 +104,7 @@ export function ImportProgressRow({ row }: { row: ImportRow }) {
             {SOURCE_LABELS[row.source]} · {relativeTime(row.created_at)}
           </span>
           {row.keep_private && (
-            <span className="ml-2 rounded-full border border-sky-400/40 px-2 py-0.5 text-[10px] text-sky-200">
+            <span className="ml-2 rounded-full border border-sky-400/40 px-2 py-0.5 text-[11px] text-sky-200">
               <span aria-hidden>🔒 </span>Private
             </span>
           )}

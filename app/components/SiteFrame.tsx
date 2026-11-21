@@ -13,7 +13,8 @@ import StudioBackdrop from "@/app/remix/studio/[projectId]/StudioBackdrop";
 import Footer from "./Footer";
 import { useSiteAccount } from "./useSiteAccount";
 import { supabase } from "@/lib/supabaseClient";
-import { backTarget, inSiteFrame, keepsOldNavbar } from "@/lib/siteFrameRules";
+import { backTarget, inAdmin, inSiteFrame } from "@/lib/siteFrameRules";
+import { ADMIN_NAV } from "./adminNav";
 
 /** Pages seen in this visit (the frame is always mounted): Back goes back only after a page of this site. */
 let pagesSeen = 0;
@@ -24,8 +25,8 @@ export default function SiteFrame({ children }: { children: ReactNode }) {
     pagesSeen += 1;
   }, [pathname]);
   if (!inSiteFrame(pathname)) {
-    // The landing page and the studio frame themselves; the admin pages keep the old navbar above them.
-    return <div className={keepsOldNavbar(pathname) ? "pt-17" : undefined}>{children}</div>;
+    // The landing page and the studio frame themselves; the sign-in pages are full screen.
+    return <>{children}</>;
   }
   return <Framed pathname={pathname}>{children}</Framed>;
 }
@@ -38,7 +39,7 @@ function Framed({ pathname, children }: { pathname: string; children: ReactNode 
   return (
     <div data-site-frame className="relative min-h-screen text-white lg:flex">
       <StudioBackdrop fixed />
-      <SidePanel account={account} createItems={landingCreateItems()} extraGroups={groups} />
+      <SidePanel account={account} createItems={landingCreateItems()} extraGroups={groups} adminItems={inAdmin(pathname) ? ADMIN_NAV : undefined} />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pt-14 lg:pt-0">
         <BackButton pathname={pathname} />
         <div className="min-w-0 flex-1">{children}</div>

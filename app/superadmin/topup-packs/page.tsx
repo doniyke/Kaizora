@@ -7,8 +7,8 @@ export default function TopUpPacksAdminPage() {
   return (
     <div className="max-w-4xl">
       <div className="mb-4">
-        <h1 className="text-xl font-bold flex items-center gap-2">
-          <Lightning size={24} weight="duotone" className="text-red-400" />
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-center gap-2">
+          <Lightning size={24} weight="duotone" className="text-white" />
           Top-Up Packs
         </h1>
         <p className="text-sm text-gray-500 mt-1">

@@ -31,7 +31,7 @@ export default function InsufficientCreditsBadge({
     <button
       type="button"
       onClick={() => router.push("/credits")}
-      className={`flex items-center gap-1.5 px-2.5 py-1 text-[10px] md:text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/30 hover:bg-red-500/15 transition-colors cursor-pointer ${className}`}
+      className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] md:text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/30 hover:bg-red-500/15 transition-colors cursor-pointer ${className}`}
     >
       <AlertTriangle className="h-3 w-3 shrink-0" />
       Insufficient credits ({balance}/{cost}) — Top up

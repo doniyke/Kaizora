@@ -89,10 +89,10 @@ export default function AboutPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#04080f] text-white">
+    <main className="min-h-screen text-white">
       <div className="mx-auto max-w-6xl px-6 pb-20 pt-16 md:px-8 md:pb-28 md:pt-20">
         <section className="max-w-4xl">
-          <h1 className="text-4xl font-bold tracking-tight text-[#ff2f5d] md:text-6xl">
+          <h1 className="text-4xl font-bold tracking-tight md:text-6xl text-white">
             About KAIZORA
           </h1>
           <p className="mt-5 max-w-3xl text-lg leading-8 text-white/55 md:text-[1.7rem] md:leading-[1.55]">
@@ -125,7 +125,7 @@ export default function AboutPage() {
           {featureCards.map(({ icon: Icon, title, body }) => (
             <article
               key={title}
-              className="rounded-2xl border border-[#7b1630] bg-[radial-gradient(circle_at_top_left,_rgba(255,52,98,0.16),_transparent_38%),linear-gradient(135deg,_rgba(41,7,20,0.96),_rgba(9,8,23,0.96))] px-6 py-7 shadow-[0_0_0_1px_rgba(255,44,92,0.02),0_18px_50px_rgba(0,0,0,0.35)]"
+              className="rounded-2xl border border-white/[0.08] bg-[#121214] px-6 py-7 shadow-[0_14px_36px_rgba(0,0,0,0.4)]"
             >
               <Icon className="h-9 w-9 text-[#ff244f]" strokeWidth={2.1} />
               <h3 className="mt-8 text-2xl font-semibold tracking-tight text-white">
@@ -243,11 +243,11 @@ export default function AboutPage() {
 //   }, []);
 
 //   return (
-//     <div className="min-h-screen bg-black text-white">
+//     <div className="min-h-screen text-white">
 //       {/* Hero */}
 //       <section className="pt-20 md:pt-32 pb-8 md:pb-20 px-3 md:px-6">
 //         <div className="max-w-4xl mx-auto">
-//           <h1 className="text-xl md:text-5xl font-extralight mb-3 md:mb-6 text-gray-300">
+//           <h1 className="text-xl md:text-5xl mb-3 md:mb-6 text-gray-300 font-semibold">
 //             About KAIZORA
 //           </h1>
 

@@ -1,9 +1,9 @@
 // The site's frame, on every page (Charles 2026-11-21: "You have the blueprint for the remainder of the site
 // in the landing page. Apply it site wide"; "a lot of the pages don't have a back button and what is your
 // plan for the old navbar?"; "I like the new side panel look but it doesn't seem to work for dashboard").
-// The landing page's side panel, dots and footer frame every page; the old top navbar stays only where an
-// older layout is built around it (the admin pages); and a page that isn't one of the panel's own places
-// gets a Back button. Pure (no React, no server imports).
+// The landing page's side panel, dots and footer frame every page (the old top navbar is gone, the admin
+// pages included); and a page that isn't one of the panel's own places gets a Back button. Pure (no React,
+// no server imports).
 
 import { isStudioCanvas } from "./remix/studioPaths.ts";
 
@@ -16,9 +16,9 @@ export function ownsPanel(path: string): boolean {
   return path === "/" || isStudioCanvas(path);
 }
 
-/** Outside the frame: the sign-in pages (full screen of their own) and the admin pages (their own sidebar under the old navbar). */
+/** Outside the frame: the sign-in pages (full screen of their own). The admin pages are in it, their links an "Admin" group. */
 export function outsideFrame(path: string): boolean {
-  return AUTH_PAGES.some((p) => under(path, p)) || under(path, "/superadmin");
+  return AUTH_PAGES.some((p) => under(path, p));
 }
 
 /** The pages the site frame draws the side panel around. */
@@ -26,8 +26,8 @@ export function inSiteFrame(path: string): boolean {
   return !ownsPanel(path) && !outsideFrame(path);
 }
 
-/** The old top navbar: only the admin pages, whose sidebar sits under it. */
-export function keepsOldNavbar(path: string): boolean {
+/** The admin pages: their links are the panel's "Admin" group (app/components/adminNav.ts). */
+export function inAdmin(path: string): boolean {
   return under(path, "/superadmin");
 }
 
@@ -56,6 +56,12 @@ const PANEL_PLACES = new Set<string>([
   "/enterprise",
   "/pricing",
   ...CREATOR_PLACES,
+  "/superadmin",
+  // Opened from the panel itself: Pulse's feed, the credits card (Top up, Usage) and the avatar menu (Profile).
+  "/community/feed",
+  "/credits",
+  "/usage",
+  "/profile",
 ]);
 
 /** Pages that already have their own back link at the top. */
@@ -83,6 +89,8 @@ const PARENT: Record<string, string> = {
 export function backTarget(path: string): string | null {
   const clean = path.replace(/[?#].*$/, "").replace(/\/+$/, "") || "/";
   if (!inSiteFrame(clean) || PANEL_PLACES.has(clean) || OWN_BACK.some((p) => under(clean, p))) return null;
+  // Every admin page is a link in the panel's Admin group; only what is under one (a user's page) gets Back.
+  if (inAdmin(clean) && clean.split("/").filter(Boolean).length <= 2) return null;
   const parts = clean.split("/").filter(Boolean);
   if (parts.length < 2) return "/";
   const up = `/${parts.slice(0, -1).join("/")}`;

@@ -166,16 +166,16 @@ export function SharedCollection({ token }: { token: string }) {
   };
 
   return (
-    <main className="relative min-h-screen bg-[#070b13] text-white">
+    <main className="relative min-h-screen text-white">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-0 h-[360px] w-[640px] -translate-x-1/2 rounded-full bg-red-500/8 blur-[140px]" />
+        <div className="absolute left-1/2 top-0 h-[360px] w-[640px] -translate-x-1/2 rounded-full bg-[#121214] blur-[140px]" />
       </div>
       <div className="relative mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-12">
         {state.kind === "loading" && <p className="text-sm text-gray-400">Opening…</p>}
 
         {state.kind === "closed" && (
           <div className="mx-auto max-w-md rounded-[24px] border border-white/10 bg-white/[0.03] p-8 text-center">
-            <h1 className="text-xl font-light">{CLOSED_COPY[state.reason].title}</h1>
+            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">{CLOSED_COPY[state.reason].title}</h1>
             <p className="mt-2 text-sm text-gray-400">{CLOSED_COPY[state.reason].text}</p>
           </div>
         )}
@@ -183,7 +183,7 @@ export function SharedCollection({ token }: { token: string }) {
         {state.kind === "password" && (
           <form onSubmit={unlock} className="mx-auto max-w-sm rounded-[24px] border border-white/10 bg-white/[0.03] p-6 md:p-8">
             <p className="text-xs uppercase tracking-[0.2em] text-red-400">Private collection</p>
-            <h1 className="mt-2 text-xl font-light">Enter the password</h1>
+            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mt-2">Enter the password</h1>
             <p className="mt-1 text-sm text-gray-400">Whoever shared this link will have sent you the password separately.</p>
             <label className="mt-5 block text-xs text-gray-400">
               Password
@@ -191,7 +191,7 @@ export function SharedCollection({ token }: { token: string }) {
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white focus:border-white/20 focus:outline-none"
                 autoComplete="current-password"
                 autoFocus
                 required
@@ -209,7 +209,7 @@ export function SharedCollection({ token }: { token: string }) {
             <button
               type="submit"
               disabled={checking || !password || state.limited}
-              className="mt-3 w-full rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-3 w-full rounded-full bg-rose-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {checking ? "Checking…" : "Open collection"}
             </button>
@@ -222,7 +222,7 @@ export function SharedCollection({ token }: { token: string }) {
               <p className="text-xs uppercase tracking-[0.2em] text-red-400">
                 {state.data.collection.organization ? `Shared by ${state.data.collection.organization}` : "Private collection"}
               </p>
-              <h1 className="mt-2 text-2xl font-light md:text-3xl">{state.data.collection.name}</h1>
+              <h1 className="mt-2 text-2xl md:text-3xl font-semibold">{state.data.collection.name}</h1>
               {state.data.collection.description && (
                 <p className="mt-2 max-w-2xl text-sm text-gray-400">{state.data.collection.description}</p>
               )}
@@ -268,7 +268,7 @@ export function SharedCollection({ token }: { token: string }) {
                         </span>
                       )}
                       {(item.modality === "video" || item.modality === "audio") && (
-                        <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-gray-200">
+                        <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] text-gray-200">
                           ▶ {duration(item.duration_seconds) ?? "Play"}
                         </span>
                       )}
@@ -313,7 +313,7 @@ export function SharedCollection({ token }: { token: string }) {
                     type="button"
                     onClick={() => download(open)}
                     disabled={downloading === open.id}
-                    className="rounded-full bg-red-500 px-3 py-1 text-xs text-white hover:bg-red-600 disabled:opacity-50"
+                    className="rounded-full bg-rose-600 px-3 py-1 text-xs text-white hover:bg-rose-500 disabled:opacity-50"
                   >
                     {downloading === open.id ? "Preparing…" : `Download${formatBytes(open.size_bytes) ? ` (${formatBytes(open.size_bytes)})` : ""}`}
                   </button>

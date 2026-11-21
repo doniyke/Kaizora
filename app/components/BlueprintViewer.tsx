@@ -176,7 +176,7 @@ export default function BlueprintViewer({
               {blueprint.title}
             </h3>
             {locked && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.09] text-[10px] text-gray-400">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.09] text-[11px] text-gray-400">
                 <Lock className="w-2.5 h-2.5" />
                 Locked
               </span>

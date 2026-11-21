@@ -133,7 +133,7 @@ export default function ProfileSidebar({
             <h2 className="text-xs font-light truncate capitalize">
               {profile.display_name || "Anonymous User"}
             </h2>
-            <div className="flex gap-3 text-[10px] text-gray-500 font-light mt-0.5">
+            <div className="flex gap-3 text-[11px] text-gray-500 font-light mt-0.5">
               <span>{worksCount} works</span>
               <span>{connections.length} connections</span>
             </div>
@@ -142,7 +142,7 @@ export default function ProfileSidebar({
             <button
               onClick={onConnect}
               disabled={isConnectDisabled()}
-              className={`px-2 py-1 text-[10px] font-light transition-all duration-300 rounded shrink-0 ${getConnectionButtonStyle()}`}
+              className={`px-2 py-1 text-[11px] font-light transition-all duration-300 rounded shrink-0 ${getConnectionButtonStyle()}`}
             >
               {getConnectionButtonText()}
             </button>
@@ -164,7 +164,7 @@ export default function ProfileSidebar({
               {tab.icon}
               {tab.label}
               {tab.badge !== null && (
-                <span className="w-4 h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center">
+                <span className="w-4 h-4 bg-rose-600 text-white text-[11px] rounded-full flex items-center justify-center">
                   {tab.badge}
                 </span>
               )}
@@ -175,7 +175,7 @@ export default function ProfileSidebar({
 
       {/* ── DESKTOP: vertical sidebar ── */}
       <div
-        className={`hidden md:block sticky top-16 h-screen bg-black/95 border-r border-white/10 transition-all duration-300 ease-in-out relative flex-shrink-0 ${
+        className={`hidden md:block sticky top-0 h-screen bg-black/95 border-r border-white/10 transition-all duration-300 ease-in-out relative flex-shrink-0 ${
           isCollapsed ? "w-16" : "w-64"
         }`}
       >
@@ -263,7 +263,7 @@ export default function ProfileSidebar({
                 onClick={() => onTabChange(tab.id)}
                 className={`w-full flex items-center gap-2 px-2 py-2 text-xs font-light rounded transition-all ${
                   activeTab === tab.id
-                    ? "bg-red-600/20 border border-red-500/50 text-white"
+                    ? "bg-red-600/20 border border-white/[0.08] text-white"
                     : "hover:bg-white/5 text-gray-300"
                 } ${isCollapsed ? "justify-center relative" : ""}`}
                 title={isCollapsed ? tab.label : ""}
@@ -273,7 +273,7 @@ export default function ProfileSidebar({
                   <>
                     <span className="flex-1 text-left">{tab.label}</span>
                     {tab.badge !== null && (
-                      <span className="text-[10px] text-red-400">{tab.badge}</span>
+                      <span className="text-[11px] text-red-400">{tab.badge}</span>
                     )}
                   </>
                 )}

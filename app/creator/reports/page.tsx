@@ -135,11 +135,11 @@ export default function CreatorReportsPage() {
       <div className="shrink-0 px-6 py-4 border-b border-white/[0.06] bg-black">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#121214] border border-white/[0.08] flex items-center justify-center">
               <Shield size={17} className="text-red-400" weight="fill" />
             </div>
             <div>
-              <h1 className="text-sm font-semibold text-white tracking-tight">Reports & Flags</h1>
+              <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold text-white">Reports & Flags</h1>
               <p className="text-[11px] text-gray-600 mt-0.5">Content moderation activity for your account</p>
             </div>
           </div>
@@ -147,7 +147,7 @@ export default function CreatorReportsPage() {
             {/* Live stats */}
             <div className="flex items-center gap-2">
               {pendingReceived > 0 && (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/10 border border-red-500/20 rounded-xl">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#121214] border border-white/[0.08] rounded-xl">
                   <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                   <span className="text-xs text-red-400 font-medium">{pendingReceived} under review</span>
                 </div>
@@ -174,7 +174,7 @@ export default function CreatorReportsPage() {
               <Shield size={12} />
               Flags on My Content
               {received.length > 0 && (
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${pendingReceived > 0 ? "bg-red-500 text-white" : "bg-white/10 text-gray-400"}`}>
+                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${pendingReceived > 0 ? "bg-red-500 text-white" : "bg-white/10 text-gray-400"}`}>
                   {received.length}
                 </span>
               )}
@@ -185,7 +185,7 @@ export default function CreatorReportsPage() {
               <Flag size={12} />
               My Submitted Reports
               {submitted.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-gray-400">{submitted.length}</span>
+                <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-white/10 text-gray-400">{submitted.length}</span>
               )}
             </button>
           </div>
@@ -233,12 +233,12 @@ export default function CreatorReportsPage() {
                   <div key={label} className={`py-3 px-2 rounded-xl border text-center ${
                     color === "yellow" ? "border-yellow-500/20 bg-yellow-500/[0.06]"
                     : color === "green" ? "border-emerald-500/20 bg-emerald-500/[0.06]"
-                    : "border-red-500/20 bg-red-500/[0.06]"
+                    : "border-white/[0.08] bg-[#121214]"
                   }`}>
                     <div className={`text-xl font-light ${
                       color === "yellow" ? "text-yellow-400" : color === "green" ? "text-emerald-400" : "text-red-400"
                     }`}>{count}</div>
-                    <div className="text-[10px] text-gray-600 mt-0.5">{label}</div>
+                    <div className="text-[11px] text-gray-600 mt-0.5">{label}</div>
                   </div>
                 ))}
               </div>
@@ -285,10 +285,10 @@ export default function CreatorReportsPage() {
                           }`} />
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${flag.source === "ai_scan" ? "bg-blue-500/15 text-blue-400" : "bg-orange-500/15 text-orange-400"}`}>
+                          <span className={`text-[11px] px-1.5 py-0.5 rounded-md ${flag.source === "ai_scan" ? "bg-blue-500/15 text-blue-400" : "bg-orange-500/15 text-orange-400"}`}>
                             {flag.source === "ai_scan" ? "AI" : "Report"}
                           </span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${
+                          <span className={`text-[11px] px-1.5 py-0.5 rounded-md ${
                             flag.status === "pending" ? "bg-yellow-500/15 text-yellow-400"
                             : flag.status === "removed" ? "bg-red-500/15 text-red-400"
                             : "bg-emerald-500/15 text-emerald-400"
@@ -313,7 +313,7 @@ export default function CreatorReportsPage() {
               <div className="p-4 border-t border-white/[0.04] flex justify-center">
                 <button
                   onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                  className="px-4 py-2 text-xs text-gray-300 border border-white/[0.08] rounded-xl hover:text-white hover:border-red-500/30 hover:bg-white/[0.03] transition-all cursor-pointer"
+                  className="px-4 py-2 text-xs text-gray-300 border border-white/[0.08] rounded-xl hover:text-white hover:border-white/20 hover:bg-white/[0.03] transition-all cursor-pointer"
                 >
                   Load more
                 </button>
@@ -389,7 +389,7 @@ export default function CreatorReportsPage() {
 
                 {/* Status banner */}
                 {isRemoved && activeTab === "received" && (
-                  <div className="flex items-start gap-3 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl">
+                  <div className="flex items-start gap-3 p-4 bg-[#121214] border border-white/[0.08] rounded-2xl">
                     <FileX size={18} className="text-red-400 shrink-0 mt-0.5" weight="fill" />
                     <div>
                       <div className="text-sm font-medium text-red-400">Asset Removed</div>
@@ -486,19 +486,19 @@ export default function CreatorReportsPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-3">
                           <div className="bg-white/[0.03] rounded-xl p-3">
-                            <div className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Reason</div>
+                            <div className="text-[11px] text-gray-600 uppercase tracking-wider mb-1.5">Reason</div>
                             <div className="text-sm text-white font-light">{REASONS[selected.report_reason || ""] || selected.report_reason || "—"}</div>
                           </div>
                           {activeTab === "received" && selected.reporter && (
                             <div className="bg-white/[0.03] rounded-xl p-3">
-                              <div className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Reported by</div>
+                              <div className="text-[11px] text-gray-600 uppercase tracking-wider mb-1.5">Reported by</div>
                               <div className="text-sm text-orange-300">{selected.reporter.display_name}</div>
                             </div>
                           )}
                         </div>
                         {selected.report_description && (
                           <div className="bg-white/[0.03] rounded-xl p-4">
-                            <div className="text-[10px] text-gray-600 uppercase tracking-wider mb-2">Their message</div>
+                            <div className="text-[11px] text-gray-600 uppercase tracking-wider mb-2">Their message</div>
                             <p className="text-sm text-gray-300 leading-relaxed">"{selected.report_description}"</p>
                           </div>
                         )}

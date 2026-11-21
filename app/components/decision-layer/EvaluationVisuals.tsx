@@ -113,7 +113,7 @@ export const ReadinessRadar = ({ scores, size = 240, legend = true }: { scores: 
       {legend && <div className="grid grid-cols-3 gap-2 mt-3 w-full">
         {scores.map((s, i) => (
           <div key={i} className="text-center">
-            <p className="text-zinc-500 text-[10px] leading-tight">{s.axis}</p>
+            <p className="text-zinc-500 text-[11px] leading-tight">{s.axis}</p>
             <p className={`text-xs font-medium ${scoreColor(s.score)}`}>
               {s.score}%
             </p>
@@ -142,7 +142,7 @@ export const CoachingRoadmapDisplay = ({ roadmap }: { roadmap: CoachingPhase[] }
           <div className="flex items-center gap-2 mb-2">
             <span className="text-sm">{phaseIcons[i]}</span>
             <p className="text-white text-xs font-medium">{phase.title}</p>
-            <span className="text-zinc-600 text-[10px]">
+            <span className="text-zinc-600 text-[11px]">
               {phase.timeframe || phase.timeEstimate}
             </span>
           </div>
@@ -176,15 +176,15 @@ export const PricingTiersDisplay = ({ tiers }: { tiers: PricingTier[] }) => {
           key={i}
           className={`border ${tierColors[i] || "border-zinc-700"} p-3`}
         >
-          <p className="text-zinc-500 text-[10px] uppercase tracking-wider mb-1">
+          <p className="text-zinc-500 text-[11px] uppercase tracking-wider mb-1">
             {tier.tier}
           </p>
           <p className="text-white text-sm font-medium mb-1">{tier.range}</p>
-          <p className="text-zinc-600 text-[10px] leading-relaxed">
+          <p className="text-zinc-600 text-[11px] leading-relaxed">
             {tier.justification}
           </p>
           {tier.upgradeAction && (
-            <p className="text-red-500/70 text-[10px] mt-2 leading-relaxed">
+            <p className="text-red-500/70 text-[11px] mt-2 leading-relaxed">
               ↑ {tier.upgradeAction}
             </p>
           )}

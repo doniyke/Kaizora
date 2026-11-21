@@ -135,7 +135,7 @@ export default function CreditsExhaustedModal() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="relative z-10 w-full max-w-md border border-white/10 bg-black p-6 shadow-2xl"
+            className="relative z-10 w-full max-w-md border border-white/10 bg-black p-6 shadow-2xl rounded-2xl"
           >
             <button
               onClick={dismiss}
@@ -145,7 +145,7 @@ export default function CreditsExhaustedModal() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#121214]">
               <Zap className="h-6 w-6 text-red-400" />
             </div>
             <h2 className="text-center text-lg font-bold text-white">
@@ -158,12 +158,12 @@ export default function CreditsExhaustedModal() {
             <div className="mt-5 space-y-2">
               <button
                 onClick={() => go("/credits")}
-                className="flex w-full items-center gap-3 border border-white/10 hover:border-red-500/40 p-3 text-left transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer"
               >
                 <Zap className="h-4 w-4 text-red-400 shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-white">Top up now</p>
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-[11px] text-gray-500">
                     Buy a one-time credit pack
                   </p>
                 </div>
@@ -171,14 +171,14 @@ export default function CreditsExhaustedModal() {
 
               <button
                 onClick={() => go("/credits?tab=auto")}
-                className="flex w-full items-center gap-3 border border-white/10 hover:border-red-500/40 p-3 text-left transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4 text-red-400 shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-white">
                     Enable auto top-up
                   </p>
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-[11px] text-gray-500">
                     Never run out — recharge automatically
                   </p>
                 </div>
@@ -186,14 +186,14 @@ export default function CreditsExhaustedModal() {
 
               <button
                 onClick={() => go("/pricing")}
-                className="flex w-full items-center gap-3 border border-white/10 hover:border-red-500/40 p-3 text-left transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer"
               >
                 <Sparkles className="h-4 w-4 text-red-400 shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-white">
                     Subscribe to a plan
                   </p>
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-[11px] text-gray-500">
                     Get credits every month or year
                   </p>
                 </div>

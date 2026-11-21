@@ -74,7 +74,7 @@ export default function CheckoutPage({
   }
 
   return (
-    <div className="min-h-screen bg-black text-white flex items-center justify-center">
+    <div className="min-h-screen text-white flex items-center justify-center">
       <div className="text-center">
         <div className="w-12 h-12 border-2 border-white/30 border-t-white rounded-full animate-spin mx-auto mb-4"></div>
         <p className="text-sm text-gray-400">

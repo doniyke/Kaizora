@@ -206,7 +206,7 @@ export default function SuperadminCommunityPage() {
 
       {/* Page header */}
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-white mb-1">
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-white mb-1">
           Community Management
         </h1>
         <p className="text-gray-500 text-sm">
@@ -333,7 +333,7 @@ function PostsTab({
           placeholder="Search posts or creators…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 w-72"
+          className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20 w-72"
         />
         <span className="text-gray-600 text-xs">
           {filtered.length} post{filtered.length !== 1 ? "s" : ""}
@@ -731,7 +731,7 @@ function ChallengesTab({
         </span>
         <button
           onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm rounded-lg transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-sm rounded-lg transition-colors"
         >
           <PlusCircle size={16} weight="bold" />
           New Challenge
@@ -760,7 +760,7 @@ function ChallengesTab({
                       {c.title}
                     </span>
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full border flex-shrink-0 ${
+                      className={`text-[11px] px-2 py-0.5 rounded-full border flex-shrink-0 ${
                         c.status === "active"
                           ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                           : c.status === "ended"
@@ -1133,7 +1133,7 @@ function ParticipantsModal({
                       {/* Media — click to preview full */}
                       <button onClick={() => setPreview(e.post)} className="relative block w-full group">
                         {isWinner && (
-                          <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full bg-amber-500/90 text-black text-[10px] font-bold">🏆 Winner</span>
+                          <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full bg-amber-500/90 text-black text-[11px] font-bold">🏆 Winner</span>
                         )}
                         {(type === "image" || type === "video") && thumb ? (
                           <img src={thumb} alt={e.post.title || ""} className="w-full max-h-44 object-cover" />
@@ -1235,7 +1235,7 @@ function ChallengeFormModal({
           }
           placeholder={opts?.placeholder}
           rows={3}
-          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 resize-none"
+          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20 resize-none"
         />
       ) : (
         <input
@@ -1261,7 +1261,7 @@ function ChallengeFormModal({
               } catch {}
             }
           }}
-          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 [color-scheme:dark]"
+          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20 [color-scheme:dark]"
         />
       )}
     </div>
@@ -1302,7 +1302,7 @@ function ChallengeFormModal({
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, content_type: e.target.value }))
               }
-              className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500/50 [&>option]:bg-[#0d0d0d] [&>option]:text-white"
+              className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-white/20 [&>option]:bg-[#0d0d0d] [&>option]:text-white"
             >
               {CHALLENGE_CONTENT_TYPES.map((t) => (
                 <option key={t.value} value={t.value} className="bg-[#0d0d0d] text-white">
@@ -1329,7 +1329,7 @@ function ChallengeFormModal({
                 }))
               }
               placeholder="e.g. 500"
-              className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50"
+              className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
             />
           </div>
 
@@ -1408,7 +1408,7 @@ function ChallengeFormModal({
                     }}
                     data-rule-input
                     placeholder={`Rule ${i + 1}…`}
-                    className="flex-1 bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50"
+                    className="flex-1 bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
                   />
                   <button
                     type="button"
@@ -1452,7 +1452,7 @@ function ChallengeFormModal({
           <button
             onClick={onSave}
             disabled={saving}
-            className="px-5 py-2 text-sm bg-red-600 hover:bg-red-500 text-white rounded-lg transition-colors disabled:opacity-50"
+            className="px-5 py-2 text-sm bg-rose-600 hover:bg-rose-500 text-white rounded-lg transition-colors disabled:opacity-50"
           >
             {saving ? "Saving…" : editing ? "Save Changes" : "Create Challenge"}
           </button>
@@ -1609,7 +1609,7 @@ function SignalsTab({
         </span>
         <button
           onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm rounded-lg transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-sm rounded-lg transition-colors"
         >
           <PlusCircle size={16} weight="bold" />
           New Signal
@@ -1635,7 +1635,7 @@ function SignalsTab({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <span
-                      className="text-[10px] px-2 py-0.5 rounded-full font-semibold flex-shrink-0"
+                      className="text-[11px] px-2 py-0.5 rounded-full font-semibold flex-shrink-0"
                       style={{
                         background: `${s.tag_color || "#ef4444"}22`,
                         color: s.tag_color || "#ef4444",
@@ -1736,7 +1736,7 @@ function SignalFormModal({
           }
           placeholder={opts?.placeholder}
           rows={3}
-          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 resize-none"
+          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20 resize-none"
         />
       ) : (
         <input
@@ -1762,7 +1762,7 @@ function SignalFormModal({
               } catch {}
             }
           }}
-          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50 [color-scheme:dark]"
+          className="w-full bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20 [color-scheme:dark]"
         />
       )}
     </div>
@@ -1810,7 +1810,7 @@ function SignalFormModal({
                   setForm((prev) => ({ ...prev, tag_color: e.target.value }))
                 }
                 placeholder="#ef4444"
-                className="flex-1 bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-red-500/50"
+                className="flex-1 bg-white/[0.04] border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
               />
             </div>
           </div>
@@ -1839,7 +1839,7 @@ function SignalFormModal({
           <button
             onClick={onSave}
             disabled={saving}
-            className="px-5 py-2 text-sm bg-red-600 hover:bg-red-500 text-white rounded-lg transition-colors disabled:opacity-50"
+            className="px-5 py-2 text-sm bg-rose-600 hover:bg-rose-500 text-white rounded-lg transition-colors disabled:opacity-50"
           >
             {saving ? "Saving…" : editing ? "Save Changes" : "Create Signal"}
           </button>

@@ -251,7 +251,7 @@ export default function AISuggestionsPage() {
           {[...Array(3)].map((_, i) => (
             <div
               key={i}
-              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10"
+              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl"
             >
               <Skeleton className="h-5 w-48 bg-white/10 mb-3" />
               <Skeleton className="h-3 w-full bg-white/10 mb-2" />
@@ -266,13 +266,13 @@ export default function AISuggestionsPage() {
   return (
     <div className="max-w-6xl mx-auto py-4 md:py-8 px-2 md:px-4 relative">
       {/* Background gradient orbs */}
-      <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-red-500/10 rounded-full blur-3xl pointer-events-none animate-pulse -z-10" />
+      <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-[#121214] rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-[#121214] rounded-full blur-3xl pointer-events-none animate-pulse -z-10" />
 
       {/* Header */}
       <div className="mb-6 md:mb-12">
-        <h1 className="text-xl md:text-5xl font-extralight mb-3 tracking-tight">
-          <span className="bg-gradient-to-r from-red-400 via-red-500 to-red-600 bg-clip-text text-transparent">
+        <h1 className="text-xl md:text-5xl mb-3 tracking-tight font-semibold">
+          <span className="text-white">
             AI Suggested Changes
           </span>
         </h1>
@@ -291,12 +291,12 @@ export default function AISuggestionsPage() {
       </button>
 
       {suggestions.length === 0 ? (
-        <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-8 md:p-12 border border-white/10 text-center">
-          <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-red-500 to-red-600 opacity-50" />
+        <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-8 md:p-12 border border-white/10 text-center rounded-2xl">
+          <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-white/[0.04] to-transparent opacity-50" />
           <p className="text-gray-400 text-xs md:text-base font-light">
             No pending suggestions at the moment.
           </p>
-          <p className="text-[10px] md:text-xs text-gray-500 font-light mt-2">
+          <p className="text-[11px] md:text-xs text-gray-500 font-light mt-2">
             AI agents will notify you when optimizations are available.
           </p>
         </div>
@@ -334,7 +334,7 @@ export default function AISuggestionsPage() {
               };
               return (
                 <span
-                  className={`px-1.5 md:px-2 py-0.5 text-[10px] md:text-xs border font-light ${
+                  className={`px-1.5 md:px-2 py-0.5 text-[11px] md:text-xs border font-light ${
                     colors[s.output.confidence]
                   }`}
                 >
@@ -346,13 +346,13 @@ export default function AISuggestionsPage() {
             return (
               <div
                 key={s.id}
-                className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-red-500/50 transition-all duration-500 overflow-hidden group"
+                className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl"
               >
                 {/* Top accent line */}
-                <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-red-500 to-red-600 group-hover:w-full transition-all duration-700" />
+                <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
 
                 {/* Shine effect */}
-                <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
                 <div className="relative z-10 flex gap-2 md:gap-4">
                   {/* Checkbox */}
@@ -382,12 +382,12 @@ export default function AISuggestionsPage() {
                     {/* Status Badges */}
                     <div className="flex flex-wrap gap-2 mb-3">
                       {s.assets.last_agent_action && (
-                        <span className="px-1.5 md:px-2 py-0.5 md:py-1 bg-white/5 border border-white/10 text-[10px] md:text-xs text-gray-400 font-light">
+                        <span className="px-1.5 md:px-2 py-0.5 md:py-1 bg-white/5 border border-white/10 text-[11px] md:text-xs text-gray-400 font-light">
                           Last: {s.assets.last_agent_action}
                         </span>
                       )}
                       {s.assets.manual_override_until && (
-                        <span className="px-1.5 md:px-2 py-0.5 md:py-1 bg-yellow-500/10 border border-yellow-500/30 text-[10px] md:text-xs text-yellow-400 font-light flex items-center gap-1">
+                        <span className="px-1.5 md:px-2 py-0.5 md:py-1 bg-yellow-500/10 border border-yellow-500/30 text-[11px] md:text-xs text-yellow-400 font-light flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           AI paused until{" "}
                           {new Date(
@@ -415,7 +415,7 @@ export default function AISuggestionsPage() {
                     </div>
 
                     {/* Preview Changes */}
-                    <div className="p-2 md:p-3 bg-black/40 backdrop-blur-sm border border-red-500/20 mb-3">
+                    <div className="p-2 md:p-3 bg-black/40 backdrop-blur-sm border border-white/[0.08] mb-3 rounded-2xl">
                       {s.agent_type === "pricing" && s.assets.price_cents && (
                         <p className="text-xs font-light">
                           <span className="text-gray-400">Price:</span>{" "}
@@ -452,7 +452,7 @@ export default function AISuggestionsPage() {
 
                     {/* Explanation */}
                     {s.explanation && (
-                      <p className="text-[10px] md:text-xs text-gray-400 font-light leading-relaxed">
+                      <p className="text-[11px] md:text-xs text-gray-400 font-light leading-relaxed">
                         <span className="text-gray-500">Why:</span>{" "}
                         {s.explanation}
                       </p>
@@ -464,7 +464,7 @@ export default function AISuggestionsPage() {
                     <button
                       disabled={updatingId === s.id}
                       onClick={() => approveSuggestion(s)}
-                      className="px-3 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-green-600 to-green-700 text-white text-[10px] md:text-xs font-light hover:shadow-lg hover:shadow-green-500/30 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-green-600 to-green-700 text-white text-[11px] md:text-xs font-light hover:shadow-lg hover:shadow-green-500/30 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {updatingId === s.id ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -477,7 +477,7 @@ export default function AISuggestionsPage() {
                     <button
                       disabled={updatingId === s.id}
                       onClick={() => rejectSuggestion(s.id)}
-                      className="px-3 md:px-4 py-1.5 md:py-2 border border-red-500/50 text-red-400 text-[10px] md:text-xs font-light hover:bg-red-500/10 hover:border-red-500 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 md:px-4 py-1.5 md:py-2 border border-red-500/50 text-red-400 text-[11px] md:text-xs font-light hover:bg-red-500/10 hover:border-white/20 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <X className="w-3 h-3" />
                       Reject
@@ -492,7 +492,7 @@ export default function AISuggestionsPage() {
             <div className="pt-2 flex justify-center">
               <button
                 onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-red-500/40 hover:bg-white/5 transition-all"
+                className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
               >
                 Load more
               </button>
@@ -561,7 +561,7 @@ function DecisionHistory() {
         {history.slice(0, visibleCount).map((h) => (
           <div
             key={h.id}
-            className="relative bg-gradient-to-br from-zinc-900/60 to-black/60 backdrop-blur-xl p-3 md:p-4 border border-white/5 hover:border-white/10 transition-all duration-300"
+            className="relative bg-gradient-to-br from-zinc-900/60 to-black/60 backdrop-blur-xl p-3 md:p-4 border border-white/5 hover:border-white/10 transition-all duration-300 rounded-2xl"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -601,7 +601,7 @@ function DecisionHistory() {
           <div className="pt-2 flex justify-center">
             <button
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-              className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-red-500/40 hover:bg-white/5 transition-all"
+              className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
             >
               Load more
             </button>

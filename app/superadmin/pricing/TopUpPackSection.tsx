@@ -328,12 +328,12 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium">{pack.name}</span>
                   {pack.popular && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-300">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-300">
                       Popular
                     </span>
                   )}
                   {pack.active === false && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-500/20 text-gray-400">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-gray-500/20 text-gray-400">
                       Inactive
                     </span>
                   )}
