@@ -4,11 +4,16 @@ import Link from "next/link";
 import Image from "next/image";
 import logoSrc from "@/public/logo.png";
 import { usePathname } from "next/navigation";
-import { isStudioCanvas } from "@/lib/remix/studioPaths";
+import { hasSidePanel, isStudioCanvas } from "@/lib/remix/studioPaths";
 
-export default function Footer() {
+/**
+ * The site footer. The landing page draws its own beside the side panel (`inPanel`), so the global
+ * one steps aside there; the studio canvas has none.
+ */
+export default function Footer({ inPanel = false }: { inPanel?: boolean }) {
   const pathname = usePathname();
   if (pathname?.startsWith("/superadmin") || isStudioCanvas(pathname)) return null;
+  if (hasSidePanel(pathname) && !inPanel) return null;
 
   return (
     <footer id="footer" className=" bg-black mt-24 backdrop-blur-sm">

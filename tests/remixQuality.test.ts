@@ -101,7 +101,8 @@ test("the agent uses the switch, the creator's words win, and Budget's 480p isn'
 test("studio: one prompt bar with Elements & Characters and the quality switch", () => {
   const D = "../app/remix/studio/[projectId]/";
   const prompt = read(`${D}AgentPrompt.tsx`);
-  assert.match(prompt, /Elements &amp; Characters/);
+  // Phones show "Elements" alone, so the box's bottom row fits Generate (2026-11-21).
+  assert.match(prompt, /Elements<span className="hidden sm:inline"> &amp; Characters<\/span>/);
   assert.match(prompt, /role="radiogroup" aria-label="Quality"/);
   assert.match(prompt, /\/api\/remix\/quality-prices/, "credits shown before generating");
   const page = read(`${D}page.tsx`);
@@ -115,7 +116,7 @@ test("UI pass (Charles 2026-11-07): credits per second, ad-type quick starts, sa
   const D = "../app/remix/studio/[projectId]/";
   const prompt = read(`${D}AgentPrompt.tsx`);
   assert.match(prompt, /cr\/s/, "the switch shows credits per second");
-  assert.match(prompt, /<AdShowcase active=\{!hasResult\} onPick=\{pickAd\} \/>/, "ad types as picture/video cards");
+  assert.match(prompt, /<AdShowcase active=\{!hasResult && member\} onPick=\{pickAd\} \/>/, "ad types as picture/video cards (the creator's own with an account)");
   const cards = read(`${D}AdShowcase.tsx`);
   assert.match(cards, /AD_FORMATS\.map/, "one card per ad type");
   assert.match(cards, /All 6 at once/);
@@ -145,7 +146,10 @@ test("plain solid look with a floating prompt bar (user 2026-11-07)", () => {
   assert.doesNotMatch(read("../app/remix/StudioProjects.tsx"), /bg-gradient-to|backdrop-blur/);
   // Charles 2026-11-09 (his reference): a faint dotted stage and the fire phoenix, kept in their own backdrop.
   const backdrop = read(`${D}StudioBackdrop.tsx`);
-  assert.match(backdrop, /backgroundSize: "22px 22px"/, "dotted stage");
+  // Charles 2026-11-21: "the dot are not packed close enough together and the background should appear almost black until you hover".
+  assert.match(backdrop, /const GRID = "14px 14px"/, "dotted stage, packed close");
+  assert.match(backdrop, /backgroundSize: GRID/);
+  assert.match(backdrop, /opacity-\[0\.07\]/, "almost black until the pointer comes");
   assert.match(backdrop, /pointer-events-none/, "it never blocks a click");
   // Charles 2026-11-10: "Remove the Phoenix."
   assert.doesNotMatch(backdrop, /firebird|<video/);
@@ -160,8 +164,8 @@ test("plain solid look with a floating prompt bar (user 2026-11-07)", () => {
   // Charles 2026-11-09 (his second recording): the cursor brings out the dots; the box lights on hover only;
   // chips preview their ad type; a message box follows you down the page.
   assert.match(backdrop, /data-cursor-light/, "dots light up around the cursor");
-  assert.match(backdrop, /rgba\(225,61,107/, "dots in the logo's red, lightened 20%");
-  assert.match(backdrop, /circle 300px at var\(--mx\) var\(--my\)/, "a soft light that follows the pointer");
+  assert.match(backdrop, /rgba\(232,72,116/, "dots in the logo's red, lightened");
+  assert.match(backdrop, /circle 280px at var\(--mx\) var\(--my\)/, "a soft light that follows the pointer");
   assert.doesNotMatch(backdrop, /ellipse at center/, "no round mask: the bird is cut out, not a circle");
   const prompt = read(`${D}AgentPrompt.tsx`);
   assert.match(prompt, /hover:border-rose-500\/60/, "the box lights up on hover");
@@ -247,7 +251,8 @@ test("Elements & Characters opens a real library, not the file picker (Charles 2
   const src = (f: string) => read(`../app/remix/studio/[projectId]/${f}`);
   const lib = src("ElementsLibrary.tsx");
   // Every way in opens the library.
-  assert.match(src("AgentPrompt.tsx"), /addElements = \(\) => window\.dispatchEvent\(new CustomEvent\(OPEN_LIBRARY_EVENT\)\)/);
+  // On the landing page (no project yet) it asks the visitor to sign up first (2026-11-21).
+  assert.match(src("AgentPrompt.tsx"), /addElements = \(\) => \(frontDoor \? frontDoor\.gate\("elements", text\) : window\.dispatchEvent\(new CustomEvent\(OPEN_LIBRARY_EVENT\)\)\)/);
   // Only two ways in: the text box and manual settings (Charles 2026-11-12).
   assert.doesNotMatch(src("StudioNav.tsx"), /Elements & Characters/);
   assert.doesNotMatch(src("AgentPrompt.tsx"), />Add files</);

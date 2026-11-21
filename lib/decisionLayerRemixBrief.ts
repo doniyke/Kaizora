@@ -65,3 +65,37 @@ export function splitRemixPlan(text: string): { plan: string; brief: string | nu
   if (brief.length > INSTRUCTION_MAX) brief = brief.slice(0, INSTRUCTION_MAX).replace(/\n[^\n]*$/, "").trim();
   return { plan, brief };
 }
+
+// ── Time (Charles 2026-11-21: "It says 2 hours 15 minutes for total estimated time; the Remix Studio only
+// takes 6 minutes on average") ──
+// The plan's model wrote the hours an editor would spend by hand. The studio does the work, so the plan
+// carries the studio's own time, written here, and any time the model wrote anyway is taken out.
+
+/** A remake in the Remix Studio, from the hand-off to a checked video: about this long on average. */
+export const STUDIO_REMAKE_MINUTES = 6;
+
+export const STUDIO_TIME_LINE = `⏱️ TIME IN THE REMIX STUDIO: about ${STUDIO_REMAKE_MINUTES} minutes. The agent makes the video and checks it for you.`;
+
+/** The plan with the model's own time estimates taken out and the studio's time at the end. */
+export function withStudioTime(plan: string): string {
+  const cleaned = plan
+    .split("\n")
+    .filter((line) => !/^\s*(?:[-•*]\s*)?(?:⏱️?\s*)?(?:total\s+)?(?:estimated\s+)?time(?:\s+estimate)?\s*:/i.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return `${cleaned}\n\n${STUDIO_TIME_LINE}`;
+}
+
+/**
+ * The plan's rule for lips that are off (Charles 2026-11-21: "The agent should already know to add it to
+ * the fix plan if it's bad"): the lip sync repair is the first shot, on the clip itself. "" when the
+ * lips weren't rated weak.
+ */
+export function lipSyncPlanRule(evaluation: unknown): string {
+  const lip = evaluation && typeof evaluation === "object" ? (evaluation as { lipSync?: { weak?: unknown; score?: unknown; reason?: unknown } }).lipSync : null;
+  if (!lip || lip.weak !== true) return "";
+  const score = typeof lip.score === "number" ? ` (${Math.round(lip.score)}/100)` : "";
+  const reason = typeof lip.reason === "string" && lip.reason.trim() ? `: ${lip.reason.trim().slice(0, 300).replace(/[.\s]+$/, "")}` : "";
+  return `- The lips are out of sync with the voice${score}${reason}. SHOT 1 MUST be "Fix the lip sync": the studio redraws the mouths to follow the video's own sound and keeps everything else. Name it in the studio brief's AVOID section too.`;
+}

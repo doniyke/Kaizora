@@ -341,6 +341,12 @@ class AgentTools {
         const result = await runPaidTool(this.userId, this.projectId, tool, call, card.credits);
         this.spent += card.credits;
         this.changed = true;
+        // Still running (a lip sync takes minutes): the server finishes it and the canvas shows it then.
+        if ((result as { running?: unknown } | null)?.running === true) {
+          const note = String((result as { note?: unknown }).note ?? "Running: it appears on the canvas when it's done.");
+          card.auto = { status: "started", note };
+          return { ok: true, running: true, credits: card.credits, note: `It STARTED (within the creator's limit) and is still running: ${note} Say so; there is nothing for the creator to press.` };
+        }
         card.output = toolOutputFor(tool, result);
         const where = card.output?.versionId ? " It's a new version, open on the canvas." : card.output ? " It's on the canvas." : "";
         card.auto = { status: "done", note: `${card.credits ? `Done — ${card.credits} credits, within your limit.` : "Done."}${where}` };
@@ -359,7 +365,9 @@ class AgentTools {
         return { ok: true, done_automatically: false, needs_click: true, reason: card.auto.note, note: "It could not run by itself; the card is shown for the creator to try." };
       }
     }
-    return { ok: true, done_automatically: false, needs_click: true, credits: card.credits, note: "Above the creator's limit: a card with this price is shown. Nothing has been charged." };
+    // One way to approve (Charles 2026-11-21: "I was confused about the additional confirm credits button
+    // and flow"): the card's button. A "yes" in the chat can't spend above the limit, so it isn't asked for.
+    return { ok: true, done_automatically: false, needs_click: true, credits: card.credits, note: `Above the creator's limit of ${this.limit} credits for the agent to spend on its own: a card with this price is shown, and its button starts it. Nothing has been charged. Tell the creator to press the button on the card to start it; do not ask them to reply yes, and do not call this tool again for the same thing.` };
   }
 }
 

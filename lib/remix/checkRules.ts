@@ -11,6 +11,7 @@
 import { z } from "zod";
 import type { KeepElement, ValidationMethod } from "./blueprintRules.ts";
 import type { ValidationOutcome } from "./pipeline.ts";
+import { probeLevel, probeReason, type ProbeFinding } from "./syncProbeRules.ts";
 
 export type ElementCheck =
   | {
@@ -189,9 +190,12 @@ export function syncLevelFromEvidence(ev: SyncEvidence): DifferenceLevel | null 
   // Gaps under 0.4 s are a blink of the model's timing, not a fault.
   const gapSeconds = ev.gaps.reduce((sum, g) => sum + (g.to - g.from >= 0.4 ? Math.min(30, g.to - g.from) : 0), 0);
   const drift = ev.timing === "ahead" || ev.timing === "behind";
-  if ((off >= 3 && share >= 0.5) || gapSeconds >= 2) return "major";
-  if ((off >= 2 && share >= 0.25) || gapSeconds >= 0.8 || drift) return "noticeable";
-  if (off >= 1 || gapSeconds >= 0.4) return "minor";
+  // Half a second of talking with no sound (or words with a still mouth) is seen by viewers: it was
+  // "minor" (a pass) until Charles's clip, whose mouth goes on talking for half a second after the voice
+  // (2026-11-21: "it's not being caught").
+  if ((off >= 3 && share >= 0.5) || gapSeconds >= 1.5) return "major";
+  if ((off >= 2 && share >= 0.25) || gapSeconds >= 0.4 || drift) return "noticeable";
+  if (off >= 1) return "minor";
   return checked.length >= 3 ? "none" : null;
 }
 
@@ -215,21 +219,24 @@ export function syncEvidenceReason(ev: SyncEvidence): string {
 }
 
 /**
- * The lip sync rating from a sync check answer: the worse of the model's level and the evidence's,
- * with the evidence named in the reason. Nobody speaking on screen = not rated (left out).
+ * The lip sync rating from a sync check answer: the worst of the model's level, the evidence's and the
+ * timing probe's (syncProbeRules.ts: the mouth in the frames where the voice stops), with what was seen
+ * named in the reason. Nobody speaking on screen = not rated (left out).
  */
-export function lipSyncFromAnswer(raw: unknown, threshold: number = DEFAULT_CONSISTENCY_THRESHOLD): Record<string, ElementCheck> {
+export function lipSyncFromAnswer(raw: unknown, threshold: number = DEFAULT_CONSISTENCY_THRESHOLD, probe: ProbeFinding | null = null): Record<string, ElementCheck> {
   const rated = parseVisualAnswer(raw, [SYNC_ELEMENT], "ai_listening_check", threshold)[SYNC_ELEMENT];
   const ev = parseSyncEvidence(raw);
   // Nobody speaking on screen (a voice-over, music only): nothing to rate, left out.
   if (ev.speakerOnScreen === false || saidNotVisible(raw)) return {};
   const fromEvidence = syncLevelFromEvidence(ev);
+  const fromProbe = probeLevel(probe);
   const said = rated.verdict !== "not_evaluated" && typeof rated.score === "number" ? levelOfScore(rated.score) : null;
   // No answer and no evidence: left out, as before (never a made-up rating).
-  if (!fromEvidence && !said) return rated.verdict === "not_evaluated" ? {} : { [SYNC_ELEMENT]: rated };
-  const level = [fromEvidence, said].filter((l): l is DifferenceLevel => l !== null).sort((a, b) => LEVEL_ORDER.indexOf(b) - LEVEL_ORDER.indexOf(a))[0];
+  if (!fromEvidence && !said && !fromProbe) return rated.verdict === "not_evaluated" ? {} : { [SYNC_ELEMENT]: rated };
+  const level = [fromEvidence, said, fromProbe].filter((l): l is DifferenceLevel => l !== null).sort((a, b) => LEVEL_ORDER.indexOf(b) - LEVEL_ORDER.indexOf(a))[0];
   const score = DIFFERENCE_SCORES[level];
-  const reason = [syncEvidenceReason(ev), "reason" in rated ? rated.reason : ""].filter(Boolean).join(" ").slice(0, 300);
+  // What was measured first: it is the reason a "none" from the model was overruled.
+  const reason = [probeReason(probe), syncEvidenceReason(ev), "reason" in rated ? rated.reason : ""].filter(Boolean).join(" ").slice(0, 300);
   return { [SYNC_ELEMENT]: { method: "ai_listening_check", verdict: score >= threshold ? "pass" : "weak", reason, score, threshold } };
 }
 

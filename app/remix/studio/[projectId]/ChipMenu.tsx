@@ -16,6 +16,7 @@ export default function ChipMenu<T extends string | number>({
   options,
   onChange,
   up = true,
+  named = false,
 }: {
   label: string;
   icon: ReactNode;
@@ -24,6 +25,8 @@ export default function ChipMenu<T extends string | number>({
   onChange: (v: T | null) => void;
   /** Opens above the chip (the bar at the bottom) or below it (the start screen). */
   up?: boolean;
+  /** Shows what it sets ("Length Auto"), where there is room: several chips on Auto read alike otherwise. */
+  named?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -53,6 +56,7 @@ export default function ChipMenu<T extends string | number>({
         }`}
       >
         <span className="text-gray-400" aria-hidden>{icon}</span>
+        {named && <span className="text-gray-400" aria-hidden>{label}</span>}
         <span>{current.label}</span>
         <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>

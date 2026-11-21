@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Sparkles,
   Store,
+  Upload,
   Volume2,
   VolumeX,
   Wand2,
@@ -129,6 +130,41 @@ function MainMedia({ file, videoRef }: { file: ResultFile | undefined; videoRef?
     );
   }
   return <MediaPlaceholder kind={kind} name={file.file.name} />;
+}
+
+/**
+ * The decision came back without its file (another browser, or more than a day later: keptFiles.ts).
+ * The creator adds it again here, to see it and send it to the Remix Studio.
+ */
+function AddFileAgain({ onAdd }: { onAdd: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement | null>(null);
+  return (
+    <div className="grid min-h-[220px] place-items-center gap-3 rounded-xl border border-dashed border-white/15 bg-black/40 px-4 py-8 text-center">
+      <Upload className="h-7 w-7 text-gray-400" aria-hidden />
+      <p className="max-w-[17rem] text-[12px] leading-relaxed text-gray-400">
+        The file isn&apos;t on this page any more. Add the same file again to see it here and send it to the Remix Studio.
+      </p>
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[13px] text-gray-100 hover:border-white/30 hover:text-white"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden /> Add the file
+      </button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept="video/*,image/*,audio/*,.pdf,.txt"
+        className="hidden"
+        onChange={(event) => {
+          const list = Array.from(event.target.files ?? []);
+          if (list.length) onAdd(list);
+          event.target.value = "";
+        }}
+      />
+    </div>
+  );
 }
 
 /** Where the file would be, when it isn't here (a past decision keeps its findings, not the file). */
@@ -465,8 +501,13 @@ type ResultsProps = {
   onButton: (id: string) => void;
   onSend: (text: string) => void;
   onNew: () => void;
+  /** The file added again, when the decision came back without it. */
+  onAddFiles?: (files: File[]) => void;
   renderText: (text: string) => ReactNode;
 };
+
+/** What the button and the agent say while the plan is written and sent (Charles 2026-11-21). */
+export const PREPARING_STUDIO = "Creating Remix Plan Then Sending To Remix Studio…";
 
 // Buttons on the decision card, and the old chat's "start over" (New decision is up top): not repeated
 // as chips beside the agent.
@@ -483,7 +524,8 @@ export default function DecisionResults(p: ResultsProps) {
   // One click to the studio: the plan is written and the studio opens with it (the page goes there when
   // the plan is ready). "Open the Remix Studio" only shows when the plan is written and the creator is
   // still here; writing it again is beside it.
-  const fixLabel = p.preparingStudio ? "Sending it to the Remix Studio…" : syncOff ? "Fix the lip sync in the Remix Studio" : "Fix it in the Remix Studio";
+  // While it works, in Charles's words (2026-11-21): the plan is written first, then the studio opens.
+  const fixLabel = p.preparingStudio ? PREPARING_STUDIO : syncOff ? "Fix the lip sync in the Remix Studio" : "Fix it in the Remix Studio";
   const fix = studioReady
     ? { id: "open_remix_studio", label: "Open the Remix Studio", icon: <ArrowRight className="h-4 w-4" aria-hidden /> }
     : { id: "create_remix_plan", label: fixLabel, icon: <Wand2 className="h-4 w-4" aria-hidden /> };
@@ -558,11 +600,16 @@ export default function DecisionResults(p: ResultsProps) {
 
       {/* The decision and the agent, side by side (the agent is as tall as the decision). */}
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <DecisionSummary evaluation={e} media={<MainMedia file={main} videoRef={video} />} caption={caption} actions={actions} />
+        <DecisionSummary
+          evaluation={e}
+          media={!main && p.onAddFiles ? <AddFileAgain onAdd={p.onAddFiles} /> : <MainMedia file={main} videoRef={video} />}
+          caption={caption}
+          actions={actions}
+        />
         <AgentPanel
           thread={p.thread}
           typing={p.typing}
-          busyText={p.preparingStudio ? "Writing the fix plan for the Remix Studio…" : undefined}
+          busyText={p.preparingStudio ? PREPARING_STUDIO : undefined}
           chips={p.showButtons && !p.typing ? p.buttons.filter((b) => !ON_CARD.has(b.id)) : []}
           onChip={p.onButton}
           onSend={p.onSend}

@@ -10,6 +10,8 @@ import BanGuard from "./components/BanGuard";
 import CreditsExhaustedModal from "./components/CreditsExhaustedModal";
 import EnvironmentBadge from "./components/EnvironmentBadge";
 import GlobalToast from "./components/GlobalToast";
+import PageFrame from "./components/PageFrame";
+import AuthModalHost from "./components/kaizora/AuthModal";
 import { appEnv } from "@/lib/appEnv";
 
 export const metadata: Metadata = {
@@ -34,10 +36,11 @@ export default function RootLayout({
         <CreditsExhaustedModal />
         <EnvironmentBadge />
         <GlobalToast />
+        <AuthModalHost />
         <SmoothScroll>
           <Navbar />
 
-          <div className="pt-17">{children}</div>
+          <PageFrame>{children}</PageFrame>
 
           <Footer />
         </SmoothScroll>

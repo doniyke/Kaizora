@@ -87,7 +87,7 @@ test("the creator can see what it learned, remove a line or a correction, or for
   const service = read("../lib/remix/creatorStyle.ts");
   assert.match(service, /\.from\(TABLE\)\.delete\(\)\.eq\("owner_id", ownerId\)/);
   const nav = read("../app/remix/studio/[projectId]/StudioNav.tsx");
-  assert.match(nav, /\{ label: "What the agent knows", icon: Sparkles, active: styleOpen, onClick: \(\) => setStyleOpen\(true\) \}/);
+  assert.match(nav, /\{ key: "agent-knows", label: "What the agent knows", icon: Sparkles, active: styleOpen, onClick: \(\) => setStyleOpen\(true\) \}/);
   const panel = read("../app/remix/studio/[projectId]/AgentStylePanel.tsx");
   assert.match(panel, /Forget everything it learned about you\?/, "forgetting asks first");
 });

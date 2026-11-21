@@ -30,6 +30,7 @@ import QuickStart, { type QuickStartInput } from "./QuickStart";
 import DecisionResults, { DecisionFailed, DecisionProgress } from "./DecisionResults";
 import { briefMessage, mediaTypeFor } from "@/lib/decisionLayerIntakeRules";
 import { withCreatorLipSyncFix } from "@/lib/decisionLayerLipSyncRules";
+import { forgetKeptFiles, keepFiles, loadKeptFiles } from "./keptFiles";
 
 /** The clock, for timing a run's tries (read in the analyze handler, never during render). */
 const clockNow = () => Date.now();
@@ -195,6 +196,14 @@ interface UploadedFile {
   preview: string | null;
   type: string;
   role: "primary" | "supporting";
+}
+/** The files' identity for the stale check: names, sizes and dates. */
+function fileSetHash(files: Array<{ file: File }>): string {
+  if (files.length === 0) return "";
+  return files
+    .map((f) => `${f.file.name}_${f.file.size}_${f.file.lastModified}`)
+    .sort()
+    .join("|");
 }
 interface AnalysisApiKey {
   label: string;
@@ -896,10 +905,35 @@ function DecisionLayerFlowContent() {
         setStepProgress(s.stepProgress ?? 0);
         setFileHash(s.fileHash ?? "");
         setEvaluationFileHash(s.evaluationFileHash ?? "");
-        if (s.evaluation) setEvaluation(s.evaluation);
+        if (s.evaluation) {
+          setEvaluation(s.evaluation);
+          // The file it was made on, kept in this browser (keptFiles.ts): back with the decision, so it
+          // shows and can go to the Remix Studio (Charles 2026-11-21: "When you leave the decision layer
+          // and go back the image is no longer there"). Only the same files: never another decision's.
+          const wanted: string = s.evaluationFileHash || s.fileHash || "";
+          void loadKeptFiles().then((kept) => {
+            if (!kept) return;
+            const restored: UploadedFile[] = kept.map((k) => ({
+              file: k.file,
+              type: k.type,
+              role: k.role,
+              preview: k.type === "pdf" || k.type === "text" ? null : URL.createObjectURL(k.file),
+            }));
+            if (!wanted || fileSetHash(restored) !== wanted) {
+              restored.forEach((r) => r.preview && URL.revokeObjectURL(r.preview));
+              return;
+            }
+            setUploadedFiles((current) => (current.length ? current : restored));
+          });
+        }
       }
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The files of the decision on screen are kept in this browser, to come back to (keptFiles.ts).
+  useEffect(() => {
+    if (uploadedFiles.length) void keepFiles(uploadedFiles.map((f) => ({ file: f.file, role: f.role, type: f.type })));
+  }, [uploadedFiles]);
 
   // ─── Persist session on every key state change ───────────────────────
   useEffect(() => {
@@ -1354,6 +1388,19 @@ function DecisionLayerFlowContent() {
       return;
     }
     if (buttonId === "create_remix_plan" || buttonId === "fix_lip_sync") {
+      // Without the file nothing can go to the studio: say so before a plan is written for nothing
+      // (Charles 2026-11-21: "The button only creates the plan it doesn't send it to the remix studio").
+      if (uploadedFiles.length === 0) {
+        setAgentMessages((prev) => [
+          ...prev,
+          {
+            role: "agent",
+            content:
+              "To send this to the Remix Studio I need the file itself, and it isn't on this page any more (files stay in your browser, not in Past decisions). Add the same file again where the video was, then press the button again.",
+          },
+        ]);
+        return;
+      }
       // "Fix the lip sync": the creator saw the lips off on a clip the check passed. The studio repairs
       // the clip's mouths as it arrives (no remake), so no plan is written for it.
       const lipSyncOnly = buttonId === "fix_lip_sync";
@@ -2936,6 +2983,7 @@ function DecisionLayerFlowContent() {
       if (f.preview) URL.revokeObjectURL(f.preview);
     });
     sessionStorage.removeItem("kz_dl_session");
+    void forgetKeptFiles();
     setQuickStartOpen(true);
     setUploadedFiles([]);
     setCustomPrompt("");
@@ -3015,14 +3063,23 @@ function DecisionLayerFlowContent() {
     );
     router.push("/creator/assets/create");
   };
-  // ─── File hashing for stale detection ─────────────────────────────
-  const computeFileHash = (files: UploadedFile[]): string => {
-    if (files.length === 0) return "";
-    return files
-      .map((f) => `${f.file.name}_${f.file.size}_${f.file.lastModified}`)
-      .sort()
-      .join("|");
+  // The file added again to a decision that came back without it (another browser, or a day later):
+  // shown and sent to the Remix Studio. The decision stays (it is the creator's own file).
+  const addFilesAgain = (files: File[]) => {
+    const prepared: UploadedFile[] = files.map((file, i) => {
+      const pdf = isPdfFile(file);
+      const text = !pdf && isPrimaryTypeForMode(file, "text");
+      return {
+        file,
+        preview: pdf || text ? null : URL.createObjectURL(file),
+        type: pdf ? "pdf" : text ? "text" : file.type.split("/")[0],
+        role: i === 0 ? "primary" : "supporting",
+      };
+    });
+    setUploadedFiles(prepared);
   };
+  // ─── File hashing for stale detection ─────────────────────────────
+  const computeFileHash = fileSetHash;
   const isPdfFile = (file: File) => {
     const isMimePdf = file.type === "application/pdf";
     const hasPdfExt = file.name.toLowerCase().endsWith(".pdf");
@@ -3760,6 +3817,7 @@ function DecisionLayerFlowContent() {
           onButton={(id) => void handleButtonClick(id)}
           onSend={(text) => void sendToAgent(text)}
           onNew={triggerStartOver}
+          onAddFiles={addFilesAgain}
           renderText={formatMessageWithLinks}
         />
       </>

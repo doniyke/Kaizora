@@ -1,0 +1,460 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Activity,
+  BrainCircuit,
+  Building2,
+  Clapperboard,
+  FolderOpen,
+  Gift,
+  Home,
+  Images,
+  LayoutDashboard,
+  Library,
+  LogOut,
+  Megaphone,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldCheck,
+  ShoppingCart,
+  Store,
+  Tag,
+  UserRound,
+  X,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import NotificationBell from "../NotificationBell";
+import MusicControl from "./MusicControl";
+import { openAuth } from "./AuthModal";
+import { useWelcomeCredits } from "./useWelcomeCredits";
+import type { SiteAccount } from "../useSiteAccount";
+import { DECISION_LAYER_WELCOME_TRIGGER_KEY } from "../siteNav";
+import { savePending } from "@/lib/landingPending";
+
+export type PanelItem = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  href?: string;
+  onClick?: () => void;
+  active?: boolean;
+  /** Needs an account: a visitor is asked to sign in or sign up first. */
+  gated?: boolean;
+};
+
+const COLLAPSED_KEY = "kaizora_studio_nav_collapsed";
+const COLLAPSED_EVENT = "kaizora-side-panel-collapsed";
+const readCollapsed = () => {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+const watchCollapsed = (onChange: () => void) => {
+  window.addEventListener(COLLAPSED_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(COLLAPSED_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+};
+
+/** The rest of the site, the same places the navbar lists (app/components/siteNav.ts), grouped. */
+function siteGroups(account: SiteAccount): Array<{ title: string; items: PanelItem[] }> {
+  return [
+    {
+      title: "Discover",
+      items: [
+        { key: "marketplace", label: "Marketplace", icon: Store, href: "/marketplace" },
+        { key: "pulse", label: "Pulse", icon: Activity, href: "/community", gated: true },
+        { key: "assets", label: "My Assets", icon: Images, href: "/my-assets", gated: true },
+      ],
+    },
+    {
+      title: "Business",
+      items: [
+        { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/creator", gated: true },
+        account.hasAgencyLibrary
+          ? { key: "agency", label: "Agency Library", icon: Library, href: "/agency", gated: true }
+          : { key: "enterprise", label: "Enterprise", icon: Building2, href: "/enterprise" },
+        { key: "pricing", label: "Pricing", icon: Tag, href: "/pricing" },
+      ],
+    },
+  ];
+}
+
+/** The landing page's create group; the studio passes its own (Create, Projects, My Vault…). */
+export function landingCreateItems(): PanelItem[] {
+  return [
+    { key: "create", label: "Create", icon: Home, href: "/", active: true },
+    { key: "studio", label: "Remix Studio", icon: Clapperboard, href: "/remix/studio/new?resume=1", gated: true },
+    { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix", gated: true },
+    ...makeItems(),
+  ];
+}
+
+/** Campaigns and the Decision Layer, in every create group. */
+export function makeItems(): PanelItem[] {
+  return [
+    { key: "campaigns", label: "Campaigns", icon: Megaphone, href: "/campaigns", gated: true },
+    { key: "decision-layer", label: "Decision Layer", icon: BrainCircuit, href: "/decision-layer", gated: true },
+  ];
+}
+
+/**
+ * The site's navigation as cards on the left (Charles 2026-11-21: "The current navbar will be
+ * converted to cards on the left panel. They should match the current style and feel of other
+ * elements in the left side panel"), on the landing page and in the studio. Wide screens: a column
+ * that folds to icons. Phones: a slim top bar whose menu opens the same panel as a drawer.
+ * Visitors see their free credits and the way in at the top (Davis 2026-11-21: "the sooner the user
+ * sees the generate button and realizes they have the free credits the better").
+ */
+export default function SidePanel({
+  account,
+  createItems,
+  extraGroups = [],
+  children,
+}: {
+  account: SiteAccount;
+  createItems: PanelItem[];
+  /** More cards under Create (the studio's own tools). */
+  extraGroups?: PanelItem[][];
+  /** Mounted with the panel (the studio's "What the agent knows" dialog). */
+  children?: ReactNode;
+}) {
+  const pathname = usePathname();
+  const welcome = useWelcomeCredits();
+  const collapsedSaved = useSyncExternalStore(watchCollapsed, readCollapsed, () => false);
+  // The drawer belongs to the page it was opened on: any navigation closes it.
+  const [drawerOn, setDrawerOn] = useState<string | null>(null);
+  const drawer = drawerOn !== null && drawerOn === pathname;
+  const setDrawer = (open: boolean) => setDrawerOn(open ? pathname : null);
+  const { user, mounted } = account;
+  const guest = mounted && !user;
+  const isAdmin = account.role === "superadmin";
+
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerOn(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawer]);
+
+  const toggle = () => {
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, collapsedSaved ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+    window.dispatchEvent(new Event(COLLAPSED_EVENT));
+  };
+
+  /** A visitor asked for a page that needs an account: it opens once they are in. */
+  const askToSignIn = (it: PanelItem) => {
+    if (it.href) savePending(window.localStorage, { next: it.href });
+    openAuth({ title: "Sign up free to continue", reason: `${it.label} needs a Kaizora account. Sign up free, or sign in.` });
+  };
+
+  const groups: Array<{ title: string; items: PanelItem[] }> = [
+    ...(isAdmin ? [{ title: "Admin", items: [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
+    { title: "Create", items: createItems },
+    ...extraGroups.map((items) => ({ title: "", items })),
+    ...siteGroups(account),
+  ];
+
+  /** One panel, two places: the column on wide screens, the drawer on phones. */
+  const body = (collapsed: boolean, onNavigate?: () => void) => {
+    const row = (it: PanelItem) => {
+      const Icon = it.icon;
+      const cls = `group relative flex items-center gap-2.5 h-9 rounded-lg text-[13px] transition-colors duration-200 ${
+        collapsed ? "justify-center w-9 mx-auto" : "px-2.5 w-full"
+      } ${it.active ? "bg-white/[0.08] text-white" : "text-gray-400 hover:bg-white/[0.04] hover:text-white"}`;
+      const inner = (
+        <>
+          {it.active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-rose-500" />}
+          <Icon className="w-4 h-4 flex-shrink-0" aria-hidden />
+          {!collapsed && <span className="truncate">{it.label}</span>}
+        </>
+      );
+      const title = collapsed ? it.label : undefined;
+      const onLink = (e: React.MouseEvent) => {
+        if (guest && it.gated) {
+          e.preventDefault();
+          askToSignIn(it);
+          return;
+        }
+        // Arriving from the navigation, the Decision Layer greets with its welcome voice (as from the navbar).
+        if (it.key === "decision-layer") {
+          try {
+            sessionStorage.setItem(DECISION_LAYER_WELCOME_TRIGGER_KEY, "1");
+          } catch {}
+        }
+        onNavigate?.();
+      };
+      return it.href && !it.onClick ? (
+        <Link key={it.key} href={it.href} onClick={onLink} className={cls} title={title} aria-label={title} aria-current={it.active ? "page" : undefined} data-panel-item={it.key}>
+          {inner}
+        </Link>
+      ) : (
+        <button
+          key={it.key}
+          type="button"
+          onClick={() => {
+            if (guest && it.gated) return askToSignIn(it);
+            it.onClick?.();
+            onNavigate?.();
+          }}
+          className={`${cls} text-left`}
+          aria-pressed={it.active}
+          title={title}
+          aria-label={title}
+          data-panel-item={it.key}
+        >
+          {inner}
+        </button>
+      );
+    };
+
+    return (
+      <>
+        <CreditsCard account={account} collapsed={collapsed} welcome={welcome?.credits ?? null} />
+        <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-3" data-lenis-prevent>
+          {groups.map((g, i) => (
+            <div key={`${g.title}-${i}`}>
+              {g.title && !collapsed && <p className="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-gray-400">{g.title}</p>}
+              <div className="space-y-0.5 rounded-xl bg-white/[0.02] border border-white/[0.04] p-1">{g.items.map(row)}</div>
+            </div>
+          ))}
+        </div>
+        <AccountRow account={account} collapsed={collapsed} onNavigate={onNavigate} />
+      </>
+    );
+  };
+
+  const logo = (
+    <Link href="/" className="flex items-center gap-2 min-w-0" aria-label="Kaizora home">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="" className="w-7 h-7 object-contain flex-shrink-0" />
+      <span className="text-[#ff3344] font-bold tracking-[0.2em] text-[13px]">KAIZORA</span>
+    </Link>
+  );
+
+  return (
+    <>
+      {/* Wide screens: the column. */}
+      <nav
+        aria-label="Kaizora"
+        data-side-panel
+        className={`relative z-30 hidden lg:flex flex-col flex-shrink-0 sticky top-0 h-screen self-start border-r border-white/[0.06] bg-[#0d0d0f]/95 backdrop-blur transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          collapsedSaved ? "w-[64px]" : "w-[232px]"
+        }`}
+      >
+        <div className={`flex items-center h-14 flex-shrink-0 ${collapsedSaved ? "justify-center" : "justify-between pl-4 pr-3"}`}>
+          {!collapsedSaved && logo}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapsedSaved ? "Open the side panel" : "Fold the side panel"}
+            className="grid place-items-center w-7 h-7 rounded-md text-gray-400 hover:text-white hover:bg-white/[0.06] transition-colors duration-200"
+          >
+            {collapsedSaved ? <PanelLeftOpen className="w-4 h-4" aria-hidden /> : <PanelLeftClose className="w-4 h-4" aria-hidden />}
+          </button>
+        </div>
+        {body(collapsedSaved)}
+      </nav>
+
+      {/* Phones and tablets: a slim bar, the panel as a drawer. */}
+      <div data-mobile-bar className="lg:hidden fixed inset-x-0 top-0 z-40 h-14 flex items-center gap-2 px-3 border-b border-white/[0.06] bg-[#0b0b0d]/90 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => setDrawer(true)}
+          aria-label="Open the menu"
+          aria-expanded={drawer}
+          className="grid place-items-center w-9 h-9 rounded-lg border border-white/10 text-gray-200 hover:text-white"
+        >
+          <Menu className="w-4 h-4" aria-hidden />
+        </button>
+        {logo}
+        <span className="ml-auto flex items-center gap-2">
+          {!mounted ? (
+            <span className="h-8 w-20 rounded-lg bg-white/[0.06] animate-pulse" />
+          ) : guest ? (
+            <button
+              type="button"
+              onClick={() => openAuth({ mode: "signup" })}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-[12px] font-semibold text-white"
+            >
+              <Gift className="w-3.5 h-3.5" aria-hidden />
+              {welcome ? `${welcome.credits.toLocaleString("en-US")} free credits` : "Sign up free"}
+            </button>
+          ) : (
+            <>
+              <Link href="/credits" className="flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white/10 text-[12px] text-gray-200 tabular-nums" aria-label={`${account.credits} credits. Top up`}>
+                <Zap className="w-3.5 h-3.5 text-red-400" aria-hidden />
+                {account.credits.toLocaleString("en-US")}
+              </Link>
+              {!isAdmin && <NotificationBell />}
+            </>
+          )}
+        </span>
+      </div>
+      {drawer && (
+        <div className="lg:hidden fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setDrawer(false)} />
+          <div className="kz-rise absolute inset-y-0 left-0 flex w-[86vw] max-w-[300px] flex-col border-r border-white/[0.08] bg-[#0d0d0f]">
+            <div className="flex items-center justify-between h-14 pl-4 pr-3 flex-shrink-0">
+              {logo}
+              <button type="button" onClick={() => setDrawer(false)} aria-label="Close the menu" className="grid place-items-center w-8 h-8 rounded-lg text-gray-300 hover:text-white hover:bg-white/[0.06]">
+                <X className="w-4 h-4" aria-hidden />
+              </button>
+            </div>
+            {body(false, () => setDrawer(false))}
+          </div>
+        </div>
+      )}
+      {children}
+    </>
+  );
+}
+
+/** Free credits for a visitor (with the way in), the balance for a member. */
+function CreditsCard({ account, collapsed, welcome }: { account: SiteAccount; collapsed: boolean; welcome: number | null }) {
+  if (!account.mounted) {
+    return <div className={`mx-2 mb-3 rounded-xl bg-white/[0.04] animate-pulse ${collapsed ? "h-9 w-9 mx-auto" : "h-[88px]"}`} />;
+  }
+  if (!account.user) {
+    if (collapsed) {
+      return (
+        <button
+          type="button"
+          onClick={() => openAuth({ mode: "signup" })}
+          title={welcome ? `${welcome} free credits when you sign up` : "Sign up free"}
+          aria-label={welcome ? `Sign up free: ${welcome} free credits` : "Sign up free"}
+          className="mx-auto mb-3 grid place-items-center w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 text-white"
+        >
+          <Gift className="w-4 h-4" aria-hidden />
+        </button>
+      );
+    }
+    return (
+      <div data-free-credits className="mx-2 mb-3 rounded-xl border border-rose-500/25 bg-gradient-to-b from-rose-500/[0.12] to-rose-500/[0.03] p-3">
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-white">
+          <Gift className="w-4 h-4 text-rose-300" aria-hidden />
+          {welcome ? `${welcome.toLocaleString("en-US")} free credits` : "Free credits to start"}
+        </p>
+        <p className="mt-1 text-[12px] leading-snug text-rose-100/80">Sign up free and make your first video today.</p>
+        <div className="mt-2.5 flex gap-2">
+          <button type="button" onClick={() => openAuth({ mode: "signup" })} className="flex-1 h-8 rounded-lg bg-rose-600 hover:bg-rose-500 text-[12px] font-semibold text-white transition-colors">
+            Sign up free
+          </button>
+          <button type="button" onClick={() => openAuth({ mode: "signin" })} className="h-8 px-3 rounded-lg border border-white/15 text-[12px] text-gray-200 hover:text-white hover:border-white/30 transition-colors">
+            Sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (account.role === "superadmin") return null;
+  if (collapsed) {
+    return (
+      <Link href="/credits" title={`${account.credits} credits · top up`} aria-label={`${account.credits} credits. Top up`} className="mx-auto mb-3 grid place-items-center w-9 h-9 rounded-lg border border-white/10 text-red-400 hover:border-red-500/40">
+        <Zap className="w-4 h-4" aria-hidden />
+      </Link>
+    );
+  }
+  return (
+    <div className="mx-2 mb-3 flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-2 pl-3">
+      <Zap className="w-4 h-4 text-red-400 flex-shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold tabular-nums text-white">{account.credits.toLocaleString("en-US")}</span>
+        <span className="block text-[11px] text-gray-400">credits</span>
+      </span>
+      <Link href="/usage" className="h-7 px-2 grid place-items-center rounded-md text-[11px] text-gray-300 hover:text-white hover:bg-white/[0.06]">
+        Usage
+      </Link>
+      <Link href="/credits" className="h-7 px-2.5 grid place-items-center rounded-md bg-white/[0.08] text-[11px] font-medium text-white hover:bg-white/[0.14]">
+        Top up
+      </Link>
+    </div>
+  );
+}
+
+/** Who is signed in, their notifications and cart, at the bottom. */
+function AccountRow({ account, collapsed, onNavigate }: { account: SiteAccount; collapsed: boolean; onNavigate?: () => void }) {
+  const [menu, setMenu] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [menu]);
+
+  const { user, role } = account;
+  const isAdmin = role === "superadmin";
+  const name = account.displayName || user?.email?.split("@")[0] || "Account";
+  const avatar = account.avatarUrl || (user?.user_metadata?.avatar_url as string | undefined) || (user ? `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(user.id)}` : "");
+
+  return (
+    <div className={`flex-shrink-0 border-t border-white/[0.06] p-2 ${collapsed ? "space-y-2" : ""}`}>
+      {!isAdmin && (
+        <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "gap-2 px-1 pb-2"}`}>
+          <MusicControl up />
+          {user && <NotificationBell up />}
+          {user && (
+            <Link href="/cart" onClick={onNavigate} aria-label={`Cart${account.cartCount ? `, ${account.cartCount} items` : ""}`} className="relative grid place-items-center w-8 h-8 rounded-full border border-white/15 text-gray-300 hover:text-white hover:bg-white/10">
+              <ShoppingCart className="w-4 h-4" aria-hidden />
+              {account.cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 grid place-items-center min-w-4 h-4 px-1 rounded-full bg-red-600 text-[10px] text-white">{account.cartCount}</span>
+              )}
+            </Link>
+          )}
+        </div>
+      )}
+      {user && (
+        <div ref={ref} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenu((m) => !m)}
+            aria-expanded={menu}
+            aria-label={collapsed ? `${name}: account menu` : undefined}
+            className={`flex items-center gap-2 rounded-lg hover:bg-white/[0.04] transition-colors ${collapsed ? "mx-auto p-1" : "w-full p-1.5"}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={avatar} alt="" className="w-7 h-7 rounded-full object-cover flex-shrink-0" />
+            {!collapsed && (
+              <span className="min-w-0 text-left">
+                <span className="block truncate text-[12px] text-white">{name}</span>
+                <span className="block truncate text-[11px] text-gray-400">{user.email}</span>
+              </span>
+            )}
+          </button>
+          {menu && (
+            <div className="kz-rise absolute bottom-full left-0 mb-2 w-48 rounded-xl border border-white/10 bg-[#141416] py-1 text-[12px] shadow-[0_16px_40px_rgba(0,0,0,0.55)] z-50">
+              <Link href="/profile" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
+                <UserRound className="w-3.5 h-3.5" aria-hidden /> Profile
+              </Link>
+              {account.hasAgencyLibrary && (
+                <Link href="/agency" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
+                  <Library className="w-3.5 h-3.5" aria-hidden /> Agency library
+                </Link>
+              )}
+              <div className="my-1 h-px bg-white/[0.06]" />
+              <button type="button" onClick={() => { setMenu(false); onNavigate?.(); void account.logout(); }} className="flex w-full items-center gap-2 px-3 py-2 text-gray-400 hover:text-red-300 hover:bg-red-400/[0.06]">
+                <LogOut className="w-3.5 h-3.5" aria-hidden /> Log out
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

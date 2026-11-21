@@ -91,6 +91,31 @@ export async function extractVideoFrames(
   });
 }
 
+/**
+ * JPEG frames at the given seconds (clamped inside the video), at most `maxWidth` wide: the lip sync
+ * timing probe's frames (syncProbeRules.ts), each exactly where the sound was measured.
+ */
+export async function extractFramesAt(video: Buffer, seconds: readonly number[], maxWidth = 720): Promise<Buffer[]> {
+  const duration = await probeDurationSeconds(video);
+  if (!duration) throw new Error("The video length could not be read.");
+  return withTempFile(video, "input.mp4", async (path, dir) => {
+    const frames: Buffer[] = [];
+    for (const [i, s] of seconds.entries()) {
+      const at = Math.max(0, Math.min(duration - 0.05, s));
+      const out = join(dir, `at-${i}.jpg`);
+      await run(resolveFfmpegPath(), [
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", at.toFixed(3), "-i", path,
+        "-frames:v", "1", "-q:v", "3",
+        "-vf", `scale='min(${Math.floor(maxWidth)},iw)':-2`,
+        out,
+      ]);
+      frames.push(await readFile(out));
+    }
+    return frames;
+  });
+}
+
 /** Width and height of the first video stream. */
 export async function probeVideoSize(video: Buffer): Promise<{ width: number; height: number }> {
   return withTempFile(video, "input.mp4", async (path) => {

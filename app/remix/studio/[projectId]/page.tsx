@@ -16,19 +16,20 @@ import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
-import ReferenceStack, { ADD_ELEMENTS_EVENT } from "./ReferenceStack";
+import ReferenceStack, { ADD_ELEMENTS_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
 import ElementsLibrary from "./ElementsLibrary";
 import VaultPicker, { OPEN_VAULT_EVENT } from "./VaultPicker";
-import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from "@/lib/remix/qualityRules";
+import type { QualityTier } from "@/lib/remix/qualityRules";
+import { clearPending, readPending, type LandingPending } from "@/lib/landingPending";
+import { readPrefs, readQuality, savePrefs, saveQuality } from "./studioChoices";
 import NarrationBar from "./NarrationBar";
-import AgentChat, { AGENT_ASK_EVENT, AGENT_HIDE_EVENT } from "./AgentChat";
+import AgentChat, { AGENT_ASK_EVENT, AGENT_HIDE_EVENT, AGENT_RESTORE_EVENT } from "./AgentChat";
 import { HAND_OFF_AUTO_FIX } from "@/lib/remix/agentChatRules";
-import AgentPrompt, { type Prefs } from "./AgentPrompt";
+import AgentPrompt, { AGENT_ENHANCE_EVENT, type Prefs } from "./AgentPrompt";
 import CharacterSheet from "./CharacterSheet";
-import StudioCredits from "./StudioCredits";
 import StudioNav from "./StudioNav";
 import ProjectTitle from "./ProjectTitle";
-import StudioBackdrop from "./StudioBackdrop";
+import StudioBackdrop, { STAGE_BG } from "./StudioBackdrop";
 import IntentPanel from "./IntentPanel";
 import CanvasView from "./CanvasView";
 import { SELECT_VERSION_EVENT } from "./ToolKit";
@@ -44,8 +45,6 @@ import {
 } from "./types";
 
 const POLL_MS = 5000;
-const QUALITY_KEY = "kaizora_remix_quality";
-const PREFS_KEY = "kaizora_remix_prefs";
 /** The project this tab just made from a Decision Layer hand-off (its fix starts by itself, once). */
 const AUTO_FIX_KEY = "kaizora_remix_autofix";
 /** The project a Decision Layer hand-off already became (sessionStorage), so it is never made twice. */
@@ -93,20 +92,12 @@ function RemixCanvasPage() {
   // Clean stage: the elements panel is a drawer, closed until it is needed (wide screens).
   const [panelOpen, setPanelOpen] = useState(false);
   const advancedRef = useRef<HTMLDetailsElement>(null);
-  // Type / Shape / Length set by hand under the prompt (Auto when unset), remembered on this device.
-  const [prefs, setPrefsState] = useState<Prefs>(() => {
-    try {
-      const saved = typeof window !== "undefined" ? JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "{}") : {};
-      return saved && typeof saved === "object" ? (saved as Prefs) : {};
-    } catch {
-      return {};
-    }
-  });
+  // Type / Shape / Length set by hand above the prompt (Auto when unset), remembered on this device
+  // (and set on the landing page too, before sign-up: studioChoices.ts).
+  const [prefs, setPrefsState] = useState<Prefs>(() => (typeof window !== "undefined" ? readPrefs() : {}));
   const setPrefs = (p: Prefs) => {
     setPrefsState(p);
-    try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(p));
-    } catch {}
+    savePrefs(p);
   };
   useEffect(() => {
     const open = () => setPanelOpen(true);
@@ -162,23 +153,16 @@ function RemixCanvasPage() {
   const autoStart = autoFixId !== null && autoFixId === projectId;
   const [autoFix, setAutoFix] = useState<string | null>(null);
   const autoFixSent = useRef(false);
-  // Budget / Standard / Premium, remembered on this device.
-  const [quality, setQualityState] = useState<QualityTier>(() => {
-    try {
-      const saved = typeof window !== "undefined" ? window.localStorage.getItem(QUALITY_KEY) : null;
-      return isQualityTier(saved) ? saved : DEFAULT_QUALITY;
-    } catch {
-      return DEFAULT_QUALITY;
-    }
-  });
+  // Budget / Standard / Premium, remembered on this device (studioChoices.ts).
+  const [quality, setQualityState] = useState<QualityTier>(readQuality);
   const setQuality = (q: QualityTier) => {
     setQualityState(q);
-    try {
-      window.localStorage.setItem(QUALITY_KEY, q);
-    } catch {
-      // Storage blocked: the choice lasts for this visit.
-    }
+    saveQuality(q);
   };
+  // What a visitor started on the landing page before signing up (lib/landingPending.ts): carried out once,
+  // in the first empty project the studio opens for them.
+  const [landingStart, setLandingStart] = useState<LandingPending | null>(null);
+  const landingDone = useRef(false);
   const [dropping, setDropping] = useState(false);
   const creating = useRef(false);
   // The shown version lags the selected one while its detail loads.
@@ -330,6 +314,34 @@ function RemixCanvasPage() {
     return res.versions;
   }, [projectId]);
 
+  // A tool still running on the server (a lip sync takes minutes, Charles 2026-11-21: "It sent over the
+  // request but failed to fetch"): the canvas looks for its new version every 10 s for up to 15 minutes,
+  // and opens it when it arrives.
+  const watching = useRef(false);
+  const watchForToolVersion = useCallback(() => {
+    if (watching.current) return;
+    watching.current = true;
+    void (async () => {
+      try {
+        const before = new Set(flattenVersions(await loadVersions()).map((x) => x.id));
+        for (let i = 0; i < 90; i++) {
+          await new Promise((r) => setTimeout(r, 10_000));
+          const added = flattenVersions(await loadVersions().catch(() => [])).find((x) => !before.has(x.id));
+          if (added) {
+            setSelectedVersion(added.id);
+            showGlobalToast("success", "It's done: the new version is open on the canvas.");
+            window.dispatchEvent(new Event("credits-updated"));
+            return;
+          }
+        }
+      } catch {
+        // Nothing to show: asking the agent again finds it.
+      } finally {
+        watching.current = false;
+      }
+    })();
+  }, [loadVersions]);
+
   // A tool made a new version (captions burned in, an upscale, a dub, a cleaned voice): it joins the
   // list and opens on the canvas, like a generation (Charles 2026-11-16).
   useEffect(() => {
@@ -357,9 +369,14 @@ function RemixCanvasPage() {
         const v = await loadVersions();
         const latest = lastVersion(v);
         if (latest) setSelectedVersion(latest);
+        const started = v.length === 0 && !activeJob && p.source !== "decision_layer" ? readPending(window.localStorage) : null;
         // Just arrived from the Decision Layer with nothing made yet: the agent starts the fix itself.
         if (autoStart && p.source === "decision_layer" && v.length === 0 && !activeJob) {
           setAutoFix(p.initial_instruction || HAND_OFF_AUTO_FIX);
+        } else if (started && (started.text || started.library)) {
+          // Started on the landing page: taken once, so a reload never sends it again.
+          clearPending(window.localStorage);
+          setLandingStart(started);
         } else if (p.initial_instruction) {
           prefill({ input: { instruction: p.initial_instruction }, parentVersionId: null, key: Date.now() });
         }
@@ -387,6 +404,20 @@ function RemixCanvasPage() {
     } catch {}
     window.dispatchEvent(new CustomEvent(AGENT_ASK_EVENT, { detail: autoFix }));
   }, [autoFix, project]);
+
+  // The landing page's start, once the agent and the prompt bar are on the page: Generate goes to the agent
+  // (Davis 2026-11-21: "the sooner the user is see the generate button… the better"), Enhance writes the
+  // prompt up, anything else waits in the box; Elements opens the library.
+  useEffect(() => {
+    if (!landingStart || !project || landingDone.current) return;
+    landingDone.current = true;
+    const { text, send, enhance, library } = landingStart;
+    if (text) {
+      const event = send ? AGENT_ASK_EVENT : enhance ? AGENT_ENHANCE_EVENT : AGENT_RESTORE_EVENT;
+      window.dispatchEvent(new CustomEvent(event, { detail: text }));
+    }
+    if (library) window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
+  }, [landingStart, project]);
 
   // ── Selected version detail ──────────────────────────────
   useEffect(() => {
@@ -489,9 +520,10 @@ function RemixCanvasPage() {
   const jobRunning = Boolean(job && !TERMINAL_JOB_STATUSES.has(job.status));
 
   return (
-    // Full screen: the site navbar and footer are hidden here (lib/remix/studioPaths.ts).
+    // Full screen: no site footer, and the side panel takes the navbar's place (lib/remix/studioPaths.ts hasSidePanel).
     <main
-      className={`fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto lg:overflow-hidden bg-[#0c0c0e] text-white flex flex-col lg:flex-row transition-[padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
+      className={`fixed inset-x-0 bottom-0 top-14 lg:top-0 z-30 overflow-y-auto lg:overflow-hidden text-white flex flex-col lg:flex-row transition-[padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
+      style={{ background: STAGE_BG }}
       // Drop photos, videos or audio anywhere: they become elements and characters.
       onDragOver={(e) => {
         if (!hasFiles(e)) return;
@@ -574,7 +606,6 @@ function RemixCanvasPage() {
           Elements &amp; Characters
           {references.length > 0 && <span className="tabular-nums opacity-70">{references.length}</span>}
         </button>
-        <span className="ml-auto lg:hidden"><StudioCredits userId={userId} /></span>
       </header>
 
       <div
@@ -730,6 +761,7 @@ function RemixCanvasPage() {
                 // A new file the agent made (a narration) shows in Files at once.
                 void loadProject();
               }}
+              onToolRunning={watchForToolVersion}
             />
             <AgentPrompt
               // Compact as soon as the agent is working: the home sections must never sit over the progress card (Charles 2026-11-11).

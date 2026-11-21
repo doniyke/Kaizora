@@ -54,3 +54,57 @@ export function parseLipSyncOutput(data: unknown): { ok: true; url: string } | {
   const url = typeof video?.url === "string" ? video.url : "";
   return /^https:\/\//.test(url) ? { ok: true, url } : { ok: false, error: "Lip sync returned no video." };
 }
+
+// ── A run that outlives its request (Charles 2026-11-21: "It sent over the request but failed to fetch.
+// As you can see we were charged in Fal for this version") ──
+// fal took 126 s on a 15 s clip, past the agent's own time limit: the request was cut off, fal finished
+// and charged, and the fixed video was never saved. Now the run is handed to fal's queue and its id is
+// written down first: whoever asks next (the agent, the button) picks the same run up — its video is
+// saved then, and nothing is charged twice.
+
+export const LIP_SYNC_RUN_FILE = ".run.json";
+/**
+ * How long one request waits on fal before answering "running". The app runs on Railway, where a request
+ * held open about two minutes was dropped ("Failed to fetch") whatever the route's own limit: the server
+ * answers well before that and finishes the run itself (lipSync.ts), and the canvas looks for the video.
+ */
+export const LIP_SYNC_WAIT_MS = 45_000;
+/** The server keeps waiting on fal for this long after answering (a minute of video takes about 8). */
+export const LIP_SYNC_BACKGROUND_MS = 15 * 60 * 1000;
+/** How often fal is asked whether it has finished. */
+export const LIP_SYNC_POLL_MS = 4_000;
+/** A run older than this is treated as lost: its credits are returned and a new one can start. */
+export const LIP_SYNC_RUN_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+export const LIP_SYNC_STILL_RUNNING =
+  "Running: the lip sync takes about 8 seconds for each second of video. It appears on the canvas as a new version when it's done, and nothing more is charged.";
+
+/** The run written down before waiting on fal: its fal request, the credits held for it, its price. */
+export type LipSyncRun = { requestId: string; reservationId: string | null; credits: number; seconds: number; startedAt: number };
+
+export function parseLipSyncRun(raw: unknown): LipSyncRun | null {
+  let value = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.requestId !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(v.requestId)) return null;
+  if (typeof v.startedAt !== "number" || !Number.isFinite(v.startedAt)) return null;
+  return {
+    requestId: v.requestId,
+    reservationId: typeof v.reservationId === "string" ? v.reservationId : null,
+    credits: typeof v.credits === "number" && v.credits >= 0 ? Math.round(v.credits) : 0,
+    seconds: typeof v.seconds === "number" && v.seconds > 0 ? v.seconds : 0,
+    startedAt: v.startedAt,
+  };
+}
+
+/** True when a written-down run is too old to still be waited for. */
+export function lipSyncRunLost(run: LipSyncRun, now: number): boolean {
+  return now - run.startedAt > LIP_SYNC_RUN_MAX_AGE_MS;
+}

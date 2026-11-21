@@ -60,6 +60,8 @@ type Props = {
   onJobStarted: (job: Job) => void;
   /** The assistant changed the project (a crop, stills, a name, a paid tool): reload what's shown. */
   onChanged: () => void;
+  /** A paid tool is still running on the server (a lip sync takes minutes): the canvas looks for its version. */
+  onToolRunning?: () => void;
   /** The panel opened or closed, so the studio can make room for it. */
   onOpenChange?: (open: boolean) => void;
   /** The Budget / Standard / Premium switch next to the prompt. */
@@ -74,7 +76,7 @@ type Props = {
  * itself, and prices paid tools on cards too. The creator's click on a card
  * is the only thing that spends, at the exact price shown.
  */
-export default function AgentChat({ projectId, versionId, job, onJobStarted, onChanged, onOpenChange, quality, prefs }: Props) {
+export default function AgentChat({ projectId, versionId, job, onJobStarted, onChanged, onToolRunning, onOpenChange, quality, prefs }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     onOpenChange?.(open);
@@ -223,6 +225,7 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
       if (res.job) follow(res.job);
       if (res.job || res.actions?.some((a) => a.auto && a.auto.status !== "failed")) window.dispatchEvent(new Event("credits-updated"));
       if (res.changed) onChanged();
+      if (res.actions?.some((a) => a.kind === "tool" && a.auto?.status === "started")) onToolRunning?.();
       // A tool the agent ran (or found already made) opens at once: its new version, or on the canvas
       // (Charles 2026-11-16: "I didn't know something had came back").
       const made = [...(res.actions ?? [])].reverse().find((a) => a.kind === "tool" && a.auto?.status === "done" && a.output);
@@ -248,6 +251,14 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
         setCards((c) => ({ ...c, [card.id]: { done: "Started — watch the canvas." } }));
       } else {
         const res = await remixFetch<{ result: unknown }>(`${endpoint}/confirm`, { body: { kind: "tool", tool: card.tool, args: card.args, expected_credits: card.credits } });
+        // Still running on the server (a lip sync takes minutes): it shows on the canvas when it's done.
+        const running = (res.result as { running?: unknown; note?: unknown } | null) ?? null;
+        if (running?.running === true) {
+          setCards((c) => ({ ...c, [card.id]: { done: typeof running.note === "string" ? running.note : "Running: it appears on the canvas when it's done." } }));
+          onToolRunning?.();
+          window.dispatchEvent(new Event("credits-updated"));
+          return;
+        }
         const output = toolOutputFor(card.tool, res.result);
         const done = output?.versionId ? "Done — it's a new version, open on the canvas." : output ? "Done — it's on the canvas." : "Done — the files are in the result's Tools menu.";
         setCards((c) => ({ ...c, [card.id]: { done, output } }));
@@ -347,15 +358,22 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
                       <Check className="w-3.5 h-3.5" /> {state.done}
                     </p>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => void confirm(card)}
-                      disabled={state.busy}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 transition-colors duration-200"
-                    >
-                      {state.busy && <Dots />}
-                      {card.kind === "generate" ? "Generate" : "Confirm"} · {price}
-                    </button>
+                    <>
+                      {/* Why it waits (Charles 2026-11-21: "I was confused about the additional confirm credits
+                          button and flow"): this button is the one approval, not a second step. */}
+                      <p className="text-[11px] leading-relaxed text-gray-400">
+                        More than the {AUTO_SPEND_DEFAULT} credits the agent spends on its own, so it waits for you. Press to start: you&apos;re charged {price}, nothing else.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void confirm(card)}
+                        disabled={state.busy}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 transition-colors duration-200"
+                      >
+                        {state.busy && <Dots />}
+                        {card.kind === "generate" ? "Generate" : "Start"} · {price}
+                      </button>
+                    </>
                   )}
                   {(() => {
                     // What the tool made can be opened again from its card.

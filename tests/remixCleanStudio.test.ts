@@ -1,5 +1,5 @@
-// A clean, full-screen Remix Studio: no site navbar or footer on the canvas,
-// the balance in the studio bar, one-step uploads, and notes behind an ⓘ —
+// A clean, full-screen Remix Studio: no site footer on the canvas, the side panel in place of
+// the navbar (with the balance), one-step uploads, and notes behind an ⓘ —
 // while consent text, prices and warnings stay visible.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -15,14 +15,34 @@ test("full screen only on the studio canvas (classic studio keeps the site chrom
   for (const p of ["/remix", "/remix/studio/regenerate", "/remix/studio/transform", "/remix/studio/hybrid", "/remix/studio/new/extra", "/", null]) {
     assert.equal(paths.isStudioCanvas(p), false, String(p));
   }
-  const nav = read("../app/components/Navbar.tsx");
-  assert.doesNotMatch(nav, /isStudioCanvas\(pathname\) \? null/, "the studio keeps the full site navbar (Charles 2026-11-11)");
   assert.match(read("../app/components/Footer.tsx"), /isStudioCanvas\(pathname\)\) return null;/);
   const page = read(`${D}page.tsx`);
-  assert.match(page, /className=\{`fixed inset-x-0 bottom-0 top-16 z-30 /, "the canvas starts under the navbar");
   assert.doesNotMatch(page, /sm:pr-\[420px\]/, "no side panel to make room for: the agent answers above the prompt bar");
-  assert.match(page, /<StudioCredits userId=\{userId\} \/>/, "the balance moves into the studio bar");
   assert.doesNotMatch(page, /Remix Canvas · beta/);
+});
+
+// Charles 2026-11-11 asked for the full navbar in the studio; on 2026-11-21 the navbar became cards in the
+// left panel, on the landing page (the studio's front door) and in the studio, with every destination kept.
+test("the navbar becomes the side panel on the landing page and in the studio", () => {
+  for (const p of ["/", "/remix/studio/new", "/remix/studio/0b1c2d3e-0000-4000-8000-000000000000"]) assert.equal(paths.hasSidePanel(p), true, p);
+  for (const p of ["/marketplace", "/remix", "/remix/studio/regenerate", "/campaigns", "/login", "", null]) assert.equal(paths.hasSidePanel(p), false, String(p));
+  const nav = read("../app/components/Navbar.tsx");
+  assert.match(nav, /if \(hasSidePanel\(pathname\)\) return null;/, "the navbar gives way where the panel is");
+  assert.match(read("../app/components/PageFrame.tsx"), /hasSidePanel\(pathname\) \? undefined : "pt-17"/, "and so does its room at the top");
+  const site = read("../app/components/siteNav.ts");
+  const panel = read("../app/components/kaizora/SidePanel.tsx");
+  for (const href of ["/marketplace", "/my-assets", "/community", "/decision-layer", "/pricing", "/enterprise", "/creator", "/remix/studio/new?resume=1", "/campaigns", "/agency"]) {
+    assert.ok(site.includes(`"${href}"`) || href === "/decision-layer", `navbar: ${href}`);
+    assert.ok(panel.includes(`href: "${href}"`), `side panel: ${href}`);
+  }
+  // Who is signed in, the proxy's cookie, suspended accounts: one hook for both.
+  assert.match(nav, /useSiteAccount\(\)/);
+  assert.match(read(`${D}StudioNav.tsx`), /useSiteAccount\(\)/);
+  assert.match(read("../app/components/useSiteAccount.ts"), /setBetaEmailCookie\(data\.user\?\.email\)/);
+  const page = read(`${D}page.tsx`);
+  assert.match(page, /className=\{`fixed inset-x-0 bottom-0 top-14 lg:top-0 z-30 /, "the canvas starts under the phone bar, at the top on wide screens");
+  assert.doesNotMatch(page, /<StudioCredits/, "the balance is in the panel (and the phone bar)");
+  assert.match(panel, /lg:hidden fixed inset-x-0 top-0 z-40 h-14/, "phones get a slim bar whose menu opens the panel");
 });
 
 test("one-step upload: rights confirmed once, several files, audio asks music / own voice / consent", () => {

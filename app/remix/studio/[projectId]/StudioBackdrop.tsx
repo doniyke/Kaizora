@@ -3,15 +3,19 @@
 import { useEffect, useRef } from "react";
 
 /**
- * The studio's stage (Charles 2026-11-09, from his reference): a dark stage
- * whose dot grid the cursor brings out, soft light around the pointer, the
- * rest barely there, never blocking a click. (The fire phoenix was removed:
- * Charles 2026-11-10, "Remove the Phoenix".)
+ * The studio's stage, also behind the landing page: a near-black stage whose dot grid only the pointer
+ * brings out (Charles 2026-11-21: "The background needs to be the same as Wonderclip but our colors…
+ * the dots are not packed close enough together and the background should appear almost black until
+ * you hover and then you see the faint dots"). Never blocks a click. (The fire phoenix was removed from
+ * here: Charles 2026-11-10, "Remove the Phoenix"; it lives on the landing page's mark instead.)
  */
-// The logo's red (Charles 2026-11-09), lightened 20% toward white (Charles 2026-11-10: "lighten the background dots up by 20%").
-const DOTS = "radial-gradient(rgba(225,61,107,0.95) 1.3px, transparent 1.3px)";
+// The logo's red, lightened toward white (Charles 2026-11-10: "lighten the background dots up by 20%").
+const DOTS = "radial-gradient(rgba(232,72,116,0.95) 1px, transparent 1.1px)";
+/** Packed close, like WonderClip's. */
+const GRID = "14px 14px";
+export const STAGE_BG = "#08080a";
 
-export default function StudioBackdrop() {
+export default function StudioBackdrop({ fixed = false }: { fixed?: boolean }) {
   const lit = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,20 +42,20 @@ export default function StudioBackdrop() {
     };
   }, []);
 
-  const spot = "radial-gradient(circle 300px at var(--mx) var(--my), #000 0%, rgba(0,0,0,0.6) 50%, transparent 100%)";
+  const spot = "radial-gradient(circle 280px at var(--mx) var(--my), rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.28) 45%, transparent 100%)";
 
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0c0c0e]">
-      {/* The grid, barely there everywhere… */}
-      <div className="absolute inset-0 opacity-[0.4]" style={{ backgroundImage: DOTS, backgroundSize: "22px 22px" }} />
-      {/* …and brought out around the cursor. */}
+    <div aria-hidden className={`pointer-events-none ${fixed ? "fixed" : "absolute"} inset-0 overflow-hidden`} style={{ background: STAGE_BG }}>
+      {/* Almost black at rest: the grid is only just there… */}
+      <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: DOTS, backgroundSize: GRID }} />
+      {/* …and faint dots come out around the pointer. */}
       <div
         ref={lit}
         data-cursor-light
         className="absolute inset-0 opacity-0 transition-opacity duration-500"
         style={{
           backgroundImage: DOTS,
-          backgroundSize: "22px 22px",
+          backgroundSize: GRID,
           maskImage: spot,
           WebkitMaskImage: spot,
         }}

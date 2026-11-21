@@ -58,7 +58,8 @@ test("wiring: one screen first, the same analysis after, talking it through is t
   assert.match(page, /void runEvaluation\(files\);/, "the same analysis as the chat");
   assert.match(page, /setCreatorContext\(context\);/);
   assert.match(page, /if \(quickStartOpen\) return;/, "the tour waits for the full view");
-  assert.match(page, /sessionStorage\.removeItem\("kz_dl_session"\);\n    setQuickStartOpen\(true\);/, "Start over comes back to the start screen");
+  // 2026-11-21: the kept files are forgotten on the way (keptFiles.ts).
+  assert.match(page, /sessionStorage\.removeItem\("kz_dl_session"\);\n    void forgetKeptFiles\(\);\n    setQuickStartOpen\(true\);/, "Start over comes back to the start screen");
   const screen = read("../app/decision-layer/QuickStart.tsx");
   assert.match(screen, /import StudioBackdrop from "@\/app\/remix\/studio\/\[projectId\]\/StudioBackdrop";/, "the studio's stage");
   assert.match(screen, /\/api\/decision-layer\/intake/);

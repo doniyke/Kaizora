@@ -5,7 +5,7 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { serverLog } from "@/lib/debugLogs";
 import { formatFrameNotesForPrompt } from "@/lib/decisionLayerFrameNotes";
-import { splitRemixPlan, studioBriefInstructions } from "@/lib/decisionLayerRemixBrief";
+import { lipSyncPlanRule, splitRemixPlan, studioBriefInstructions, withStudioTime } from "@/lib/decisionLayerRemixBrief";
 const genai = getGoogleAiClient();
 export async function POST(request: NextRequest) {
   try {
@@ -1016,19 +1016,16 @@ SHOT 1: [Short title]
 - What: [Exactly what to create/fix]
 - Why: [Which weakness this fixes, reference the score]
 - Prompt: "[A ready-to-use AI generation prompt — detailed, specific, style-locked]"
-- Time: [Estimated time]
 
 SHOT 2: [Short title]
 - What: [Exactly what to create/fix]
 - Why: [Which weakness this fixes]
 - Prompt: "[Ready-to-use AI prompt]"
-- Time: [Estimated time]
 
 SHOT 3: [Short title]
 - What: [Exactly what to create/fix]
 - Why: [Which weakness this fixes]
 - Prompt: "[Ready-to-use AI prompt]"
-- Time: [Estimated time]
 
 🔒 CONSISTENCY LOCKS:
 - Color palette: [Specific colors/mood to maintain]
@@ -1038,9 +1035,9 @@ SHOT 3: [Short title]
 🎵 AUDIO STRATEGY:
 - [What audio to add/change/keep]
 
-⏱️ TOTAL ESTIMATED TIME: [Sum of all shots]
-
 RULES:
+- Write no times or durations for the work: the Remix Studio makes it, and its time is added under the plan
+${lipSyncPlanRule(evaluation)}
 - Each shot MUST fix a specific weakness from the evaluation
 - Prompts must be detailed enough to paste into an AI tool
 - Scale shots to time: "${creatorContext?.timeConstraint || "unknown"}". Under-1-hour = max 2 shots. Few-hours = 3. Full-day+ = 4-5.
@@ -1365,7 +1362,7 @@ Answer their question, then ask if they're satisfied and ready to continue with 
     const split = isRemixPlan ? splitRemixPlan(cleanedMessage) : null;
     return NextResponse.json({
       success: true,
-      message: split ? split.plan : cleanedMessage,
+      message: split ? withStudioTime(split.plan) : cleanedMessage,
       ...(split ? { remakeBrief: split.brief } : {}),
       showButtons,
       buttons,

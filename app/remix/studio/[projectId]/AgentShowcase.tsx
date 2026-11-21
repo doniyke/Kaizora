@@ -21,7 +21,8 @@ export function AgentBadge() {
         <span aria-hidden className="kz-live absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#141416]" />
       </span>
       <span className="text-[12px] text-white font-medium">Kaizora Agent</span>
-      <span className="text-[12px] text-gray-400">ready · plans, builds and checks every ad</span>
+      <span className="hidden sm:inline text-[12px] text-gray-400">ready · plans, builds and checks every ad</span>
+      <span className="sm:hidden text-[12px] text-gray-400">ready</span>
     </div>
   );
 }

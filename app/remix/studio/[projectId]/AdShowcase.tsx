@@ -79,7 +79,8 @@ function AdCard({ format, items, offset, still, onPick }: { format: AdFormat; it
   const own = items.length;
   return (
     <button type="button" onClick={onPick} className="group flex flex-col justify-start text-left" aria-label={`${adFormatLabel(format)} ad: write this request`}>
-      <div style={{ aspectRatio: ratios[slides[index].key] ?? TALL }} className="relative overflow-hidden rounded-xl bg-[#151517] border border-white/[0.08] group-hover:border-rose-500/60 group-hover:shadow-[0_0_0_1px_rgba(244,63,94,0.25),0_12px_32px_rgba(0,0,0,0.45)] group-focus-visible:border-rose-500/70 transition-[border-color,box-shadow,transform] duration-300 group-hover:-translate-y-0.5">
+      {/* Cards that stand out (Charles 2026-11-21: "The cards don't seem to stand out enough"): a deeper frame, the name set in the picture, a red glow on hover. */}
+      <div style={{ aspectRatio: ratios[slides[index].key] ?? TALL }} className="relative overflow-hidden rounded-2xl bg-[#151517] border border-white/[0.12] shadow-[0_18px_44px_rgba(0,0,0,0.5)] group-hover:border-rose-500/70 group-hover:shadow-[0_0_0_1px_rgba(244,63,94,0.35),0_22px_50px_rgba(225,29,72,0.25)] group-focus-visible:border-rose-500/70 transition-[border-color,box-shadow,transform] duration-300 group-hover:-translate-y-1">
         {slides.map((s, i) => (
           <div key={s.key} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden={i !== index}>
             {s.kind === "video" ? (
@@ -102,19 +103,22 @@ function AdCard({ format, items, offset, still, onPick }: { format: AdFormat; it
             )}
           </div>
         ))}
-        <span className="absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-gray-200">
+        <span className="absolute left-2.5 top-2.5 rounded-md bg-black/60 backdrop-blur-sm px-1.5 py-0.5 text-[11px] text-gray-200">
           {own ? `Yours · ${own} version${own === 1 ? "" : "s"}` : "Example"}
         </span>
-        {slides.length > 1 && (
-          <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1" aria-hidden>
-            {slides.map((s, i) => (
-              <span key={s.key} className={`h-1 rounded-full transition-all duration-300 ${i === index ? "w-4 bg-white" : "w-1 bg-white/50"}`} />
-            ))}
-          </span>
-        )}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+        <span className="absolute inset-x-0 bottom-0 p-3">
+          <span className="block text-[14px] sm:text-[15px] font-semibold text-white drop-shadow">{adFormatLabel(format)} ad</span>
+          {slides.length > 1 && (
+            <span className="mt-1.5 flex gap-1" aria-hidden>
+              {slides.map((s, i) => (
+                <span key={s.key} className={`h-1 rounded-full transition-all duration-300 ${i === index ? "w-4 bg-white" : "w-1 bg-white/50"}`} />
+              ))}
+            </span>
+          )}
+        </span>
       </div>
-      <p className="mt-2.5 text-[13px] font-medium text-white group-hover:text-rose-100 transition-colors duration-200">{adFormatLabel(format)} ad</p>
-      <p className="mt-0.5 text-[12px] leading-relaxed text-gray-400 line-clamp-2">{AD_FORMAT_RECIPES[format].summary}</p>
+      <p className="mt-2.5 text-[12px] leading-relaxed text-gray-400 line-clamp-2 group-hover:text-gray-300 transition-colors duration-200">{AD_FORMAT_RECIPES[format].summary}</p>
     </button>
   );
 }
@@ -129,8 +133,11 @@ export default function AdShowcase({ active, onPick }: { active: boolean; onPick
   const still = useReducedMotion();
   return (
     <div id="ad-types" className="scroll-mt-6">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="text-[13px] font-medium text-gray-300">Ad types</h3>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-white">Ad types</h3>
+          <p className="mt-0.5 text-[13px] text-gray-400">Tap one to start from it. Nothing runs until you press Generate.</p>
+        </div>
         <button
           type="button"
           onClick={() => onPick("Make all 6 ad types from my characters and products")}
@@ -140,7 +147,7 @@ export default function AdShowcase({ active, onPick }: { active: boolean; onPick
           All 6 at once
         </button>
       </div>
-      <div role="group" aria-label="Ad types" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 items-start gap-x-3 gap-y-5">
+      <div role="group" aria-label="Ad types" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 items-start gap-x-4 gap-y-6">
         {AD_FORMATS.map((format, i) => (
           <AdCard
             key={format}

@@ -344,9 +344,36 @@
 @keyframes kz-live { 0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); } 50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0); } }
 .kz-live { animation: kz-live 2.4s ease-in-out infinite; }
 
+/* ── The phoenix (PhoenixMark): rises in through a fire glow, light passes through it, embers drift up
+   (Charles 2026-11-19: "I like the logo animation as well. We would use the phoenix. The firebird."). ── */
+@keyframes kz-phoenix-in {
+  0% { opacity: 0; transform: translateY(14px) scale(0.72); filter: blur(10px) brightness(1.8); }
+  60% { opacity: 1; filter: blur(0) brightness(1.35); }
+  100% { opacity: 1; transform: none; filter: blur(0) brightness(1); }
+}
+@keyframes kz-phoenix-glow {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 0.95; transform: scale(1.08); }
+}
+@keyframes kz-phoenix-pass {
+  0%, 55% { background-position: 160% 0; }
+  85%, 100% { background-position: -60% 0; }
+}
+@keyframes kz-ember {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--kz-ember-x, 0px), -64px) scale(0.3); }
+}
+.kz-phoenix-in { animation: kz-phoenix-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.kz-phoenix-glow { animation: kz-phoenix-glow 3.6s ease-in-out infinite; }
+.kz-phoenix-pass { animation: kz-phoenix-pass 5s ease-in-out 1.2s infinite; }
+.kz-ember { opacity: 0; animation: kz-ember 3.2s ease-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .kz-orb-a, .kz-orb-b, .kz-sheen-text, .kz-rise { animation: none; }
   .kz-live { animation: none; }
+  .kz-phoenix-in, .kz-phoenix-glow, .kz-phoenix-pass, .kz-ember { animation: none; }
+  .kz-ember { opacity: 0; }
 }
 
 /* kz-dark-select: native dropdown lists follow the dark theme (they showed white text on white). */

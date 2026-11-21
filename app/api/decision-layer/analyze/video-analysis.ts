@@ -1065,14 +1065,16 @@ export interface AudioAnalysis {
   audioNotes: string;
 }
 /**
- * The video's sound: the words said and how it sounds, in one Flash call. It ran as two Pro calls (a
+ * The video's sound: the words said and how it sounds, in one call. It ran as two Pro calls (a
  * transcript, then a quality rating that also read the frame description) after the frames were read;
- * now it runs while the frames are read.
+ * now it runs while the frames are read. On the Pro model, like the rest of the decision (Charles
+ * 2026-11-21: "Flash model may not be the best choice for the actual decision layer"): it runs beside
+ * the frame reading, so it adds no wait.
  */
 async function listenToAudioTrack(audioBase64: string, creatorContext?: CreatorContext): Promise<AudioAnalysis> {
   console.log("  → Analyzing audio track...");
   const model = genai.getGenerativeModel({
-    model: AI_MODELS.flash,
+    model: DECISION_LAYER_PRIMARY_MODEL,
     generationConfig: {
       maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
       temperature: 0,
@@ -1090,7 +1092,7 @@ Return JSON only: {"transcript": the words spoken, word for word ("" if nobody s
     ],
     DECISION_LAYER_REQUEST_OPTIONS,
   );
-  logGeminiUsage(result, { feature: "decision_layer_video", model: AI_MODELS.flash });
+  logGeminiUsage(result, { feature: "decision_layer_video", model: DECISION_LAYER_PRIMARY_MODEL });
   const parsed = parseStructuredJson(result.response.text()) as
     | { transcript?: unknown; quality?: unknown; notes?: unknown }
     | null;

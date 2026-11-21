@@ -104,7 +104,8 @@ function IconFor({ type }: { type: string }) {
   }
 }
 
-export default function NotificationBell() {
+/** `up`: the list opens above the bell, to its right (the side panel's account row sits at the bottom left). */
+export default function NotificationBell({ up = false }: { up?: boolean } = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRow[]>([]);
@@ -227,7 +228,7 @@ export default function NotificationBell() {
       </button>
 
       <div
-        className={`absolute right-0 mt-2 w-96 bg-[#0c0c0c] border border-white/10 rounded-2xl shadow-2xl text-sm transition-all duration-300 origin-top-right z-50 ${
+        className={`absolute ${up ? "left-0 bottom-full mb-2 origin-bottom-left w-[min(24rem,calc(100vw-2rem))]" : "right-0 mt-2 origin-top-right w-96"} bg-[#0c0c0c] border border-white/10 rounded-2xl shadow-2xl text-sm transition-all duration-300 z-50 ${
           open
             ? "opacity-100 scale-100 translate-y-0"
             : "opacity-0 scale-95 -translate-y-2 pointer-events-none"
