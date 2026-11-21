@@ -56,7 +56,8 @@ const out = join(ROOT, "public/remix/showcase");
 for (const p of plan) {
   console.log(`\n→ ${p.format}: making…`);
   const res = await fal.subscribe(ENDPOINT, {
-    input: { prompt: p.prompt, resolution: RESOLUTION, duration: String(p.duration), aspect_ratio: p.aspectRatio, generate_audio: true },
+    // fal's own types list this endpoint's inputs; the length is one of "4"…"30" (the ad types use 10 and 15).
+    input: { prompt: p.prompt, resolution: RESOLUTION, duration: String(p.duration) as "10" | "15", aspect_ratio: p.aspectRatio, generate_audio: true },
     logs: false,
   });
   const url = (res.data as { video?: { url?: string } })?.video?.url;
