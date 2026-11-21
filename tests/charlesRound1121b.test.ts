@@ -67,3 +67,21 @@ test("Recycle. Remix. Resell. is back in the hero and on the Marketplace card", 
   assert.match(read("../app/page.tsx"), /Recycle\. Remix\. <span className="text-rose-400">Resell\.<\/span>/);
   assert.match(read("../app/components/kaizora/landing/MoreFromKaizora.tsx"), /title: "Recycle\. Remix\. Resell\.",/);
 });
+
+// Charles 2026-11-21, with his thumbnail: "The fire phoenix in this thumbnail is what I was referring to as the
+// icon animation. It would need to be high resolution and HD."
+test("the landing page's icon is a fire phoenix clip once it is made, the logo mark until then", async () => {
+  const brand = await import(new URL("../lib/brandAssets.ts", import.meta.url).href);
+  assert.equal(brand.PHOENIX_FIRE.video, "/brand/phoenix-fire.mp4");
+  const fire = read("../app/components/kaizora/PhoenixFire.tsx");
+  assert.match(fire, /if \(!PHOENIX_FIRE\.ready\) return <PhoenixMark size=\{fallbackSize\} \/>;/, "never asks for a file that isn't there");
+  assert.match(fire, /mix-blend-screen/, "the black falls away on the stage");
+  assert.match(fire, /autoPlay\s+loop\s+muted\s+playsInline/);
+  assert.match(fire, /\(prefers-reduced-motion: reduce\)/, "the still frame for less motion");
+  assert.match(read("../app/page.tsx"), /<PhoenixFire size=\{190\} fallbackSize=\{76\} \/>/);
+  const script = read("../scripts/generate-phoenix.mts");
+  assert.match(script, /bytedance\/seedance-2\.5\/us\/text-to-video/);
+  assert.match(script, /split\[a\]\[b\];\[b\]reverse\[r\];\[a\]\[r\]concat=n=2/, "forward then back: no jump in the loop");
+  assert.match(script, /replace\("ready: false,", "ready: true,"\)/);
+  assert.match(script, /--from/, "a clip made in the Remix Studio can be used instead");
+});
