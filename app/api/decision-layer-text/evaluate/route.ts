@@ -1,6 +1,7 @@
 // app/api/decision-layer-text/evaluate/route.ts
 // KAIZORA Text Intelligence — evaluation endpoint
 import { resolveModel } from "@/lib/ai/modelSettings";
+import { withHeartbeat } from "@/lib/heartbeatResponse";
 import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -24,7 +25,15 @@ const maskSecret = (value?: string | null) => {
 
 export const maxDuration = 120; // 2 minutes max for text processing
 
+/**
+ * POST — the analysis, answered through a heartbeat (lib/heartbeatResponse.ts): Railway closes a request
+ * after 5 minutes with no data sent, and a video may now take up to 8 (Charles 2026-11-21).
+ */
 export async function POST(req: NextRequest) {
+  return withHeartbeat(() => evaluate(req));
+}
+
+async function evaluate(req: NextRequest) {
   const exposeDebugUi = shouldExposeDebugUi("KAIZORA_LOG_GEMINI", false);
   const startedAt = new Date().toISOString();
   let requestSummary: Record<string, unknown> = {};

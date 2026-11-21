@@ -110,7 +110,8 @@ test("the studio carries out a landing start once, in an empty project", () => {
   const page = read(`${D}page.tsx`);
   assert.match(page, /v\.length === 0 && !activeJob && p\.source !== "decision_layer" \? readPending/);
   assert.match(page, /clearPending\(window\.localStorage\);\s*setLandingStart\(started\);/, "taken once: a reload never sends it again");
-  assert.match(page, /send \? AGENT_ASK_EVENT : enhance \? AGENT_ENHANCE_EVENT : AGENT_RESTORE_EVENT/);
+  // 2026-11-21: sent only once the visitor's photos are in (sendNow); otherwise it waits in the box.
+  assert.match(page, /sendNow && send \? AGENT_ASK_EVENT : sendNow && enhance \? AGENT_ENHANCE_EVENT : AGENT_RESTORE_EVENT/);
   assert.match(read(`${D}studioChoices.ts`), /QUALITY_KEY = "kaizora_remix_quality"/, "the landing page's settings are the studio's");
 });
 
@@ -121,4 +122,67 @@ test("marketplace cards carry no date; the phoenix holds still for reduced motio
   const css = read("../app/globals.css");
   assert.match(css, /\.kz-phoenix-in, \.kz-phoenix-glow, \.kz-phoenix-pass, \.kz-ember \{ animation: none; \}/);
   assert.match(read("../app/components/kaizora/landing/ExampleWall.tsx"), /prefers-reduced-motion/);
+});
+
+// ── Trying it before signing up (Davis 2026-11-21: "the goal is to get people in, they try things out on
+// the home screen before sign in or sign up") ──
+
+const ideas = await import(new URL("../lib/landingIdeas.ts", import.meta.url).href);
+const photosLib = await import(new URL("../lib/visitorPhotos.ts", import.meta.url).href);
+
+test("an ad type fills a complete example at its own length and shape", () => {
+  const ugc = ideas.landingIdeaFor("A 10-second UGC ad with my characters and products");
+  assert.equal(ugc.format, "ugc");
+  assert.equal(ugc.duration, 15);
+  assert.equal(ugc.aspectRatio, "9:16");
+  assert.match(ugc.prompt, /^A 15-second UGC ad: a woman in her late 20s/);
+  for (const label of ["DTC", "Testimonial", "Unboxing", "Problem → Solution", "Before / After"]) {
+    const idea = ideas.landingIdeaFor(`A 10-second ${label} ad with my characters and products`);
+    assert.ok(idea, label);
+    assert.match(idea.prompt, new RegExp(`^A ${idea.duration}-second `), "the length it is set to");
+    assert.doesNotMatch(idea.prompt, /my characters|my products/, "a visitor has none yet");
+  }
+  assert.equal(ideas.landingIdeaFor("Make all 6 ad types from my characters and products"), null, "the studio's own shortcut stays");
+  assert.equal(ideas.landingIdeaFor("my own words"), null);
+  const prompt = read(`${D}AgentPrompt.tsx`);
+  assert.match(prompt, /const idea = frontDoor \? landingIdeaFor\(shortcut\) : null;/, "only on the landing page");
+  assert.match(prompt, /onPrefs\(\{ \.\.\.prefs, type: "video", duration: idea\.duration, aspectRatio: idea\.aspectRatio \}\);/);
+});
+
+test("the box says what it would cost against the free credits", () => {
+  const prices = { budget: { video10s: 30, image: 4 }, standard: { video10s: 70, image: 6 } };
+  assert.deepEqual(ideas.roughCredits(prices, "budget", { duration: 15 }), { credits: 45, seconds: 15 });
+  assert.deepEqual(ideas.roughCredits(prices, "standard", {}), { credits: 70, seconds: 10 }, "Auto: about 10 s");
+  assert.deepEqual(ideas.roughCredits(prices, "standard", { type: "image" }), { credits: 6, seconds: null });
+  assert.equal(ideas.roughCredits(null, "budget", {}), null, "before the prices are in");
+  assert.equal(ideas.roughCredits(prices, "premium", {}), null);
+  const page = read("../app/page.tsx");
+  assert.match(page, /`≈\$\{estimate\.credits\} credits · free with sign-up`/);
+  assert.match(page, /`≈\$\{estimate\.credits\} credits · \$\{free\} free to start`/);
+  assert.match(page, /onClick=\{\(\) => saveQuality\("budget"\)\}/, "Budget, when it fits the free credits, one click away");
+  assert.match(read(`${D}AgentPrompt.tsx`), /const priceLists = new Map<string, Promise<Prices \| null>>\(\);/, "one price list per page");
+});
+
+test("a visitor's own photos go in the box and into the studio after sign-up", () => {
+  const img = (name: string, size = 1000, type = "image/jpeg") => ({ name, size, type }) as unknown as File;
+  const { kept, skipped } = photosLib.mergeVisitorPhotos([img("a")], [img("b"), img("doc", 10, "application/pdf"), img("big", 20 * 1024 * 1024), img("c"), img("d"), img("e")]);
+  assert.deepEqual(kept.map((f: File) => f.name), ["a", "b", "c", "d"], "four at most: a person, a product, an outfit, a style");
+  assert.equal(skipped, 3, "the PDF, the 20 MB one, and the fifth");
+  // Kept with the start; the studio is where they go.
+  const store = memoryStore();
+  pending.savePending(store, { photos: 9 }, 1);
+  assert.deepEqual(pending.readPending(store, 2), { photos: 4, at: 1 });
+  assert.equal(pending.pendingDestination({ photos: 2, at: 1 }), "/remix/studio/new");
+  pending.savePending(store, { photos: 2, next: "/campaigns" }, 1);
+  assert.equal(pending.readPending(store, 2).next, undefined, "photos go to the studio, not another page");
+
+  const page = read("../app/page.tsx");
+  assert.match(page, /if \(action === "elements" && !account\.user\) \{\n      visitorPhotos\.pick\(\);/, "no sign-up wall to add photos");
+  assert.match(page, /library: action === "elements", photos \}\);/);
+  assert.match(page, /extras: <VisitorPhotoChips photos=\{visitorPhotos\.photos\} onRemove=\{visitorPhotos\.remove\} \/>/);
+  const studio = read(`${D}page.tsx`);
+  assert.match(studio, /window\.dispatchEvent\(new CustomEvent\(ADD_ELEMENTS_EVENT, \{ detail: files \}\)\);/, "added as elements, with the usual rights question");
+  assert.match(studio, /if \(wait && references\.length >= wait\.want\) \{\n      photoWait\.current = null;\n      wait\.carryOut\(true\);/, "the prompt goes once they're in");
+  assert.match(studio, /carryOut\(false\);\n      \}, PHOTO_WAIT_MS\);/, "never sent without them: it waits in the box");
+  assert.match(read("../lib/visitorPhotos.ts"), /maxAgeMs: 24 \* 60 \* 60 \* 1000/);
 });

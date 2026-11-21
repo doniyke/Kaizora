@@ -2,6 +2,7 @@
 // Video evaluation orchestrator with 6-axis scoring, coaching roadmap, tiered pricing
 // Integrates with updated video-analysis.ts
 import { resolveModel } from "@/lib/ai/modelSettings";
+import { withHeartbeat } from "@/lib/heartbeatResponse";
 import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -30,7 +31,8 @@ import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
 import { VIDEO_STAGE_LIMITS_MS, framesFor, isStageTimeout, orFallback, remainingMs } from "@/lib/decisionLayerTiming";
 
 // Vercel's limit (Railway runs a long-lived server: the analysis keeps its own step limits).
-export const maxDuration = 300;
+// Up to 8 minutes of analysis (decisionLayerTiming.ts); Railway itself allows 15 while data flows.
+export const maxDuration = 600;
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 const GOOGLE_AI_DEBUG_LABEL = getGoogleAiProviderDebugLabel();
@@ -38,7 +40,15 @@ const GOOGLE_AI_KEY_LABEL = isVertexProvider()
   ? "GOOGLE_CLOUD_CREDENTIALS_JSON / vertex-api-file.json"
   : "GEMINI_API_KEY";
 
+/**
+ * POST — the analysis, answered through a heartbeat (lib/heartbeatResponse.ts): Railway closes a request
+ * after 5 minutes with no data sent, and a video may now take up to 8 (Charles 2026-11-21).
+ */
 export async function POST(request: NextRequest) {
+  return withHeartbeat(() => evaluate(request));
+}
+
+async function evaluate(request: NextRequest) {
   const exposeDebugUi = shouldExposeDebugUi("KAIZORA_LOG_GEMINI", false);
   const startedAt = new Date().toISOString();
   let requestSummary: Record<string, unknown> = {};

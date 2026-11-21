@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BrainCircuit, Megaphone, Store, Sparkles } from "lucide-react";
+import { ArrowRight, BadgeCheck, BrainCircuit, Handshake, Megaphone, Store, Sparkles, UserRoundCheck, Wand2, Wallet } from "lucide-react";
 import { openAuth } from "../AuthModal";
 import { savePending } from "@/lib/landingPending";
 import { DECISION_LAYER_WELCOME_TRIGGER_KEY } from "../../siteNav";
@@ -76,8 +76,9 @@ const CARDS: Card[] = [
   },
   {
     key: "sell",
-    title: "Sell your work",
-    text: "List what you make on the Marketplace. You set the price and the license, and you earn when others buy or remix it.",
+    // Charles 2026-11-21: the Recycle, Remix, Resell line belongs on the Marketplace card.
+    title: "Recycle. Remix. Resell.",
+    text: "Bring back what you've already made, remix it into something new, and resell it on the Marketplace. You set the price and the license, and you earn when others buy or remix it.",
     cta: "Open the Marketplace",
     href: "/marketplace",
     icon: Store,
@@ -96,6 +97,68 @@ const CARDS: Card[] = [
 ];
 
 /**
+ * How briefs work for a creator (Charles 2026-11-21: "below these three cards there should be one big card
+ * explaining the flow for briefs for creators. The width of the card should be the same as the other 3
+ * combined"). The steps are the Campaigns flow as built: the campaign profile and its rates
+ * (/creator/briefs/profile), the matching agent and the creator's own agent (lib/campaigns/agents.ts), 48
+ * hours to say yes and payment held by KAIZORA (hiring.ts, payments.ts), the delivery checked and approved
+ * (deliveries.ts), paid per approved piece and reviewed (payments.ts, reviews.ts).
+ */
+export const BRIEF_STEPS = [
+  { icon: UserRoundCheck, title: "Set your profile", text: "Your niches, platforms and rates. Your agent never agrees less than you allow." },
+  { icon: Handshake, title: "Get matched", text: "Brands' agents shortlist you for their briefs; your agent agrees the price within your rates." },
+  { icon: BadgeCheck, title: "Say yes", text: "You have 48 hours to accept. The brand pays up front and KAIZORA holds it." },
+  { icon: Wand2, title: "Make it", text: "Upload your video, or pick one you made in the Remix Studio. It's checked before the brand sees it." },
+  { icon: Wallet, title: "Get paid", text: "The brand approves or asks for a change. Each approved piece pays you, and good reviews bring more briefs." },
+] as const;
+
+function BriefsForCreators({ signedIn }: { signedIn: boolean }) {
+  const href = "/creator/briefs/profile";
+  return (
+    <section aria-labelledby="briefs-title" className="mt-4 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214] shadow-[0_14px_36px_rgba(0,0,0,0.4)]">
+      <div className="flex flex-col gap-4 border-b border-white/[0.06] bg-[radial-gradient(circle_at_15%_0%,rgba(244,63,94,0.16),transparent_55%)] p-5 sm:p-6 md:flex-row md:items-end md:justify-between">
+        <div className="max-w-2xl">
+          <p className="text-[11px] uppercase tracking-wider text-rose-300">For creators</p>
+          <h3 id="briefs-title" className="mt-1 text-lg sm:text-xl font-semibold tracking-tight text-white">Briefs: brands pay you to make their ads</h3>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-gray-400">
+            Brands post campaigns on Kaizora. Open your profile to briefs and their matching agents find you. You only ever work on what you said yes to, and the money is held before you start.
+          </p>
+        </div>
+        <Link
+          href={href}
+          onClick={(e) => {
+            if (signedIn) return;
+            e.preventDefault();
+            savePending(window.localStorage, { next: href });
+            openAuth({ title: "Sign up free to get briefs", reason: "Set up your campaign profile once, and brands' agents start shortlisting you." });
+          }}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-500 md:self-auto"
+        >
+          Open my profile to briefs <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+      </div>
+      <ol className="grid grid-cols-1 gap-px bg-white/[0.06] sm:grid-cols-2 lg:grid-cols-5">
+        {BRIEF_STEPS.map((step, i) => {
+          const Icon = step.icon;
+          return (
+            <li key={step.title} className="flex gap-3 bg-[#121214] p-4 lg:flex-col lg:gap-2.5 lg:p-5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300">
+                <Icon className="h-4 w-4" aria-hidden />
+              </span>
+              <span>
+                <span className="block text-[11px] tabular-nums text-gray-400">Step {i + 1}</span>
+                <span className="block text-[14px] font-semibold text-white">{step.title}</span>
+                <span className="mt-1 block text-[12.5px] leading-relaxed text-gray-400">{step.text}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/**
  * The rest of Kaizora, previewed at the bottom of the landing page (Davis 2026-11-21: "figure out how
  * to add marketplace and … previews at the bottom"). A visitor who opens one that needs an account
  * is asked to sign up first, then taken there.
@@ -105,7 +168,7 @@ export default function MoreFromKaizora({ signedIn }: { signedIn: boolean }) {
     <section aria-labelledby="more-title">
       <div className="mb-4">
         <h3 id="more-title" className="text-lg sm:text-xl font-semibold tracking-tight text-white">More in Kaizora</h3>
-        <p className="mt-0.5 text-[13px] text-gray-400">Check a video before it goes out, run a campaign, or sell what you make.</p>
+        <p className="mt-0.5 text-[13px] text-gray-400">Check a video before it goes out, run a campaign, resell what you make, or take briefs from brands.</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {CARDS.map((c) => {
@@ -147,6 +210,7 @@ export default function MoreFromKaizora({ signedIn }: { signedIn: boolean }) {
           );
         })}
       </div>
+      <BriefsForCreators signedIn={signedIn} />
     </section>
   );
 }

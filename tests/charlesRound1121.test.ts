@@ -166,9 +166,10 @@ test("a decision comes back with its file, and never hands off without one", () 
   const guard = page.indexOf("if (uploadedFiles.length === 0) {");
   assert.ok(guard > 0 && guard < page.indexOf('fetch("/api/decision-layer/agent-chat", {\n                method: "POST",\n                headers: { "Content-Type": "application/json" },\n                body: JSON.stringify({\n                  messages: [...agentMessages, msg],'), "said before a plan is written for nothing");
   assert.match(read("../app/decision-layer/DecisionResults.tsx"), /!main && p\.onAddFiles \? <AddFileAgain onAdd=\{p\.onAddFiles\} \/>/);
+  // 2026-11-21: kept through the shared browser file store (lib/browserFiles.ts).
   const kept = read("../app/decision-layer/keptFiles.ts");
-  assert.match(kept, /MAX_AGE_MS = 24 \* 60 \* 60 \* 1000/);
-  assert.match(kept, /new File\(\[f\.blob\], f\.name, \{ type: f\.type, lastModified: f\.lastModified \}\)/, "the same name, size and date: the same file to the stale check");
+  assert.match(kept, /maxAgeMs: 24 \* 60 \* 60 \* 1000/);
+  assert.match(read("../lib/browserFiles.ts"), /new File\(\[f\.blob\], f\.name, \{ type: f\.type, lastModified: f\.lastModified \}\)/, "the same name, size and date: the same file to the stale check");
 });
 
 test("the Decision Layer listens on the Pro model like the rest of the decision", () => {

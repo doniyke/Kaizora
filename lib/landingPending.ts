@@ -20,6 +20,8 @@ export type LandingPending = {
   enhance?: boolean;
   /** Elements & Characters was pressed: the library opens in the studio. */
   library?: boolean;
+  /** Photos the visitor added (kept in this browser, lib/visitorPhotos.ts): the studio adds them first. */
+  photos?: number;
   /** A page from the side panel that needs an account. */
   next?: string;
   at: number;
@@ -37,13 +39,15 @@ function clean(p: Partial<LandingPending>, at: number): LandingPending | null {
   const text = typeof p.text === "string" ? p.text.trim().slice(0, TEXT_MAX) : "";
   const next = safeNext(p.next);
   const library = p.library === true;
-  if (!text && !next && !library) return null;
+  const photos = typeof p.photos === "number" && Number.isFinite(p.photos) ? Math.max(0, Math.min(4, Math.floor(p.photos))) : 0;
+  if (!text && !next && !library && !photos) return null;
   return {
     ...(text ? { text } : {}),
     ...(text && p.send === true ? { send: true } : {}),
     ...(text && p.enhance === true && p.send !== true ? { enhance: true } : {}),
     ...(library ? { library: true } : {}),
-    ...(next && !text && !library ? { next } : {}),
+    ...(photos ? { photos } : {}),
+    ...(next && !text && !library && !photos ? { next } : {}),
     at,
   };
 }
@@ -78,9 +82,9 @@ export function clearPending(store: Store): void {
   }
 }
 
-/** Where a signed-in visitor goes with it: the studio for a prompt or the elements, else the page they asked for. */
+/** Where a signed-in visitor goes with it: the studio for a prompt, photos or the elements, else the page they asked for. */
 export function pendingDestination(p: LandingPending | null): string | null {
   if (!p) return null;
-  if (p.text || p.library) return "/remix/studio/new";
+  if (p.text || p.library || p.photos) return "/remix/studio/new";
   return p.next ?? null;
 }

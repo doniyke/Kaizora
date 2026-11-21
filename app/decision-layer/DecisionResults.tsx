@@ -227,7 +227,7 @@ export function DecisionProgress({ files, elapsedMs, status }: { files: ResultFi
                 );
               })}
             </ol>
-            <p className="text-center text-[11px] text-gray-500">Pictures take under a minute; videos one to four minutes. Stay on this page.</p>
+            <p className="text-center text-[11px] text-gray-500">Pictures take under a minute; videos up to eight minutes. Stay on this page.</p>
           </div>
         </div>
       </div>
