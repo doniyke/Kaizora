@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp, Eye, EyeOff, Loader2, Plus, Music, Film, Volume2, Mic, MicOff, X, RectangleVertical, Clock, Wand2, Video, Image as ImageIcon, Sparkles, Undo2, SlidersHorizontal, Maximize2 } from "lucide-react";
 import Dots from "./Dots";
@@ -31,15 +31,38 @@ import type { Reference } from "./types";
 import { ELEMENT_DESCRIPTION_MAX } from "@/lib/remix/elementGenRules";
 import { LengthNote } from "./LengthNote";
 
+/** Runs Enhance on the text sent with it (a visitor pressed Enhance on the landing page, then signed in). */
+export const AGENT_ENHANCE_EVENT = "kaizora-agent-enhance";
+
 const TYPE_MS = 22;
 const HOLD_MS = 2600;
 const FALLBACK = ["a 10-second vertical ad of her holding the product", "make the motion smoother and add captions"];
 const SHOWN_ELEMENTS = 6;
 /** With a result on the stage and the bar at rest: fewer thumbnails, one line of text. */
 const SHOWN_ELEMENTS_AT_REST = 3;
-const BOX_MAX_HOME = 220;
+/** The start screen's box is big (Charles 2026-11-21: "Make the prompt box larger horizontal and vertical"). */
+const BOX_MAX_HOME = 320;
 const BOX_MAX_OPEN = 144;
 const BOX_MAX_REST = 36;
+
+/**
+ * The landing page is this same start screen with no project yet (Charles 2026-11-21: "the user will
+ * have access to the page but the features are locked behind sign up and sign in"). Anything that
+ * needs an account or a project goes through `gate` instead, with what has been typed so far.
+ */
+export type FrontDoor = {
+  gate: (action: "generate" | "elements" | "enhance", text: string) => void;
+  /** Signed in: their own examples, recent work and agent record can be read. */
+  signedIn: boolean;
+  /** Above the heading (the animated phoenix). */
+  top?: ReactNode;
+  /** Under the heading: the free credits, or the balance. */
+  subtitle?: ReactNode;
+  /** Beside Generate: the credits it runs on. */
+  credits?: ReactNode;
+  /** Under the start screen's own sections: more examples, the marketplace, the rest of Kaizora. */
+  after?: ReactNode;
+};
 
 /**
  * Ideas from the creator's own files, typed into the empty box one after
@@ -82,14 +105,14 @@ function useTypedIdea(references: Reference[], hasResult: boolean, active: boole
 
 type Prices = Record<QualityTier, { video10s: number; image: number }>;
 
-/** Credits per quality, read once (shown before anything runs). */
-function useQualityPrices(): Prices | null {
+/** Credits per quality, read once (shown before anything runs). Visitors on the landing page read the public list. */
+function useQualityPrices(visitor: boolean): Prices | null {
   const [prices, setPrices] = useState<Prices | null>(null);
   useEffect(() => {
-    remixFetch<{ prices: Prices }>("/api/remix/quality-prices")
+    remixFetch<{ prices: Prices }>(visitor ? "/api/credits/quality-prices" : "/api/remix/quality-prices")
       .then((r) => setPrices(r.prices))
       .catch(() => setPrices(null));
-  }, []);
+  }, [visitor]);
   return prices;
 }
 
@@ -174,6 +197,7 @@ export default function AgentPrompt({
   onPrefs,
   projectId,
   onReferencesChanged,
+  frontDoor,
 }: {
   hasResult: boolean;
   references: Reference[];
@@ -185,7 +209,11 @@ export default function AgentPrompt({
   projectId: string;
   /** A new character was added: reload the project's elements. */
   onReferencesChanged: () => void | Promise<void>;
+  /** On the landing page: no project, and what needs an account is gated (see FrontDoor). */
+  frontDoor?: FrontDoor;
 }) {
+  // What reads the creator's own work runs only with an account.
+  const member = !frontDoor || frontDoor.signedIn;
   // A hand-off (Decision Layer) arrives with its first prompt already written.
   const [text, setText] = useState(initialText);
   // Enhance (Charles 2026-11-12: "I had to get a prompt from ChatGPT because the agent prompt was not advanced enough"):
@@ -255,7 +283,8 @@ export default function AgentPrompt({
   // A long prompt gets the whole screen to write in (Charles 2026-11-16: "There still not enough
   // room for long advanced prompts"): the same text, in a big box.
   const [bigEditor, setBigEditor] = useState(false);
-  async function enhance() {
+  async function enhance(from = text) {
+    if (frontDoor) return frontDoor.gate("enhance", from);
     if (enhancing) return;
     setEnhancing(true);
     // Never left on "Writing…" (Charles 2026-11-13: "It got stuck as well"): the button gives up by itself.
@@ -263,10 +292,10 @@ export default function AgentPrompt({
     const timer = setTimeout(() => limit.abort(), ENHANCE_CLIENT_LIMIT_MS);
     try {
       const res = await remixFetch<{ kind: string; prompt: string; learnedFrom: number }>(`/api/remix/projects/${projectId}/agent/enhance`, {
-        body: { text, output: { type: prefs.type, aspectRatio: prefs.aspectRatio, duration: prefs.duration } },
+        body: { text: from, output: { type: prefs.type, aspectRatio: prefs.aspectRatio, duration: prefs.duration } },
         signal: limit.signal,
       });
-      setBeforeEnhance(text);
+      setBeforeEnhance(from);
       setText(res.prompt);
       // The brief is there to be read and edited: the bar opens for it.
       setActive(true);
@@ -282,6 +311,21 @@ export default function AgentPrompt({
       setEnhancing(false);
     }
   }
+  // Enhance asked for from elsewhere (the landing page, carried through sign-up): the text goes in the box and is written up.
+  const enhanceNow = useRef(enhance);
+  useEffect(() => {
+    enhanceNow.current = enhance;
+  });
+  useEffect(() => {
+    const run = (e: Event) => {
+      const value = (e as CustomEvent<string>).detail;
+      if (typeof value !== "string" || !value.trim()) return;
+      setText(value);
+      void enhanceNow.current(value);
+    };
+    window.addEventListener(AGENT_ENHANCE_EVENT, run);
+    return () => window.removeEventListener(AGENT_ENHANCE_EVENT, run);
+  }, []);
   // An ad type keeps what is already typed and turns it into that ad.
   // With a result open and nothing typed, it turns that result into the ad type.
   const pickAd = (shortcut: string) => setText((current) => adShortcutText(current, shortcut, hasResult));
@@ -295,8 +339,8 @@ export default function AgentPrompt({
     window.addEventListener(AGENT_RESTORE_EVENT, restore);
     return () => window.removeEventListener(AGENT_RESTORE_EVENT, restore);
   }, []);
-  const prices = useQualityPrices();
-  const { items: recent, refresh: refreshRecent } = useRecent(!hasResult);
+  const prices = useQualityPrices(!member);
+  const { items: recent, refresh: refreshRecent } = useRecent(!hasResult && member);
   const [before, setBefore] = useState("");
   const dictation = useDictation((spoken) => setText(withSpoken(before, spoken)));
   const [newCharacter, setNewCharacter] = useState<string | null>(null);
@@ -341,13 +385,15 @@ export default function AgentPrompt({
     return () => io.disconnect();
   }, [hasResult]);
   const ask = (value = text.trim()) => {
+    // The landing page: sign in first (or, signed in, on into the studio with it).
+    if (frontDoor) return frontDoor.gate("generate", value);
     if (!value) return;
     window.dispatchEvent(new CustomEvent(AGENT_ASK_EVENT, { detail: value }));
     setText("");
     // The agent is working: the bar folds, the stage is the result's.
     setActive(false);
   };
-  const addElements = () => window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT));
+  const addElements = () => (frontDoor ? frontDoor.gate("elements", text) : window.dispatchEvent(new CustomEvent(OPEN_LIBRARY_EVENT)));
   // Take an element out of this ad, right from the text box (Charles 2026-11-12).
   const [removing, setRemoving] = useState<string | null>(null);
   async function removeElement(r: Reference) {
@@ -386,9 +432,9 @@ export default function AgentPrompt({
     showLength && prefs.voice === "studio" ? "Studio voice" : null,
   ].filter(Boolean).join(" · ");
 
-  // Type first: Auto lets the agent choose; Video or Image fixes it. Above the box on a new project, in the settings row after.
+  // Type first: Auto lets the agent choose; Video or Image fixes it. First in the settings row above the box.
   const typeTabs = (
-    <div role="radiogroup" aria-label="Type" className={`${hasResult ? "p-0.5 rounded-lg border border-white/10" : "mb-3 p-1 rounded-full bg-[#161618] border border-white/[0.06]"} flex w-fit items-center gap-0.5`}>
+    <div role="radiogroup" aria-label="Type" className="flex w-fit items-center gap-0.5 p-0.5 rounded-lg border border-white/10 bg-[#121214]">
       {([["auto", "Auto", Wand2], ["video", "Video", Video], ["image", "Image", ImageIcon]] as const).map(([v, label, Icon]) => {
         const on = (prefs.type ?? "auto") === v;
         return (
@@ -398,7 +444,7 @@ export default function AgentPrompt({
             role="radio"
             aria-checked={on}
             onClick={() => onPrefs({ ...prefs, type: v === "auto" ? undefined : v })}
-            className={`flex items-center gap-1.5 text-[12px] transition-colors duration-200 ${hasResult ? "h-7 px-3 rounded-md" : "h-8 px-3.5 rounded-full"} ${
+            className={`flex items-center gap-1.5 h-7 px-3 rounded-md text-[12px] transition-colors duration-200 ${
               on ? (hasResult ? "bg-white/[0.12] text-white" : "bg-rose-600 text-white") : "text-gray-400 hover:text-white"
             }`}
           >
@@ -426,27 +472,108 @@ export default function AgentPrompt({
       onBlur={(e) => {
         if (!pressing.current && e.relatedTarget && !inBar(e.relatedTarget)) setActive(false);
       }}
-      className={`relative mx-auto w-full flex-shrink-0 ${hasResult ? "max-w-[920px]" : "max-w-4xl"}`}
+      // The start screen's box covers most of the screen (Charles 2026-11-21: "The width should cover 80% of the screen").
+      className={`relative mx-auto w-full flex-shrink-0 ${hasResult ? "max-w-[920px]" : "lg:max-w-[min(80vw,1480px)]"}`}
     >
       {/* An empty project asks one plain question; the agent does the rest. */}
       {!hasResult && (
-        <>
-          <AgentBadge />
-          <h2 className="mb-4 text-2xl sm:text-[28px] font-semibold tracking-tight text-white">What would you like to create?</h2>
-        </>
+        <div className="mb-6 flex flex-col items-center text-center">
+          {frontDoor?.top ?? <AgentBadge />}
+          {frontDoor ? (
+            <h1 className="mt-4 text-3xl sm:text-[44px] font-semibold leading-[1.1] tracking-tight text-white">What would you like to create?</h1>
+          ) : (
+            <h2 className="mt-1 text-3xl sm:text-[38px] font-semibold leading-[1.1] tracking-tight text-white">What would you like to create?</h2>
+          )}
+          {frontDoor?.subtitle}
+        </div>
       )}
 
-      {!hasResult && typeTabs}
+      {/* Visible settings above the box, apart from the text (Charles 2026-11-21: "pulling the settings from the bottom
+          interior of the prompt box… and placing them above the prompt box… This clearly separates text from settings").
+          Each starts on Auto (the agent picks); anything set here wins. */}
+      {open && <div data-settings-row className={`mb-3 flex flex-wrap items-center gap-2 ${hasResult ? "kz-rise" : "justify-center"}`}>
+          {typeTabs}
+          <ChipMenu
+            label="Shape"
+            icon={<RectangleVertical className="w-3.5 h-3.5" />}
+            value={prefs.aspectRatio ?? null}
+            up={hasResult}
+            named={!hasResult}
+            options={[{ value: null, label: "Auto", hint: "agent picks" }, ...SHAPES.map((s) => ({ value: s, label: s, hint: SHAPE_HINTS[s] }))]}
+            onChange={(v) => onPrefs({ ...prefs, aspectRatio: v ?? undefined })}
+          />
+          {showLength && (
+            <ChipMenu
+              label="Length"
+              icon={<Clock className="w-3.5 h-3.5" />}
+              value={prefs.duration ?? null}
+              up={hasResult}
+              named={!hasResult}
+              options={[{ value: null, label: "Auto", hint: "agent picks" }, ...LENGTHS.map((l) => ({ value: l, label: `${l} s`, hint: l > 15 ? "Premium only" : undefined }))]}
+              onChange={(v) => {
+                onPrefs({ ...prefs, duration: v ?? undefined });
+                // Over 15 s is made and priced as Premium: the switch says so (Charles 2026-11-17:
+                // "It's confusing when we have Budget 30s but it's actually premium").
+                if (v != null && v > 15 && quality !== "premium") onQuality("premium");
+              }}
+            />
+          )}
+          {/* Only when a clip is being remixed: keep its sound or make new (Charles 2026-11-11). */}
+          {showLength && references.some((r) => r.media_type === "video") && (
+            <ChipMenu
+              label="Sound"
+              icon={<Volume2 className="w-3.5 h-3.5" />}
+              value={prefs.sound ?? null}
+              up={hasResult}
+              named={!hasResult}
+              options={[
+                { value: null, label: "Auto", hint: "agent picks" },
+                { value: "original" as const, label: "Original", hint: "keep the clip's sound" },
+                { value: "new" as const, label: "New", hint: "make new sound" },
+              ]}
+              onChange={(v) => onPrefs({ ...prefs, sound: v ?? undefined })}
+            />
+          )}
+          {/* Who speaks (Charles 2026-11-17: "the user should have a way to fix the audio"): the video's
+              own voice, or a studio voice read first that the mouth follows. No model names on screen. */}
+          {showLength && (
+            <ChipMenu
+              label="Voice"
+              icon={<Mic className="w-3.5 h-3.5" />}
+              value={prefs.voice ?? null}
+              up={hasResult}
+              named={!hasResult}
+              options={[
+                { value: null, label: "Auto", hint: "the video's own voice" },
+                { value: "model" as const, label: "Video's own", hint: "the video speaks with its own voice" },
+                { value: "studio" as const, label: "Studio voice", hint: "a natural studio read, clean and level, the lips follow it" },
+              ]}
+              onChange={(v) => onPrefs({ ...prefs, voice: v ?? undefined })}
+            />
+          )}
+          <QualitySwitch
+            value={quality}
+            onChange={(q) => {
+              // Budget or Standard with a length only Premium makes: the length goes back to Auto.
+              if (q !== "premium" && showLength && (prefs.duration ?? 0) > 15) onPrefs({ ...prefs, duration: undefined });
+              onQuality(q);
+            }}
+            prices={prices}
+          />
+      </div>}
 
       {/* Lights up only while the cursor is over it (Charles 2026-11-09, like his reference). */}
       <div
         ref={boxRef}
-        className={`rounded-2xl bg-[#151517] border border-white/10 focus-within:border-white/20 transition-[border-color,box-shadow] duration-300 hover:border-rose-500/60 hover:shadow-[0_0_0_1px_rgba(244,63,94,0.14),0_0_44px_rgba(244,63,94,0.14)] ${
-          hasResult ? "shadow-[0_8px_30px_rgba(0,0,0,0.35)]" : ""
+        className={`rounded-2xl bg-[#151517] border focus-within:border-white/20 transition-[border-color,box-shadow] duration-300 hover:border-rose-500/60 hover:shadow-[0_0_0_1px_rgba(244,63,94,0.14),0_0_44px_rgba(244,63,94,0.14)] ${
+          hasResult ? "border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.35)]" : "border-white/[0.14] shadow-[0_24px_70px_rgba(0,0,0,0.55)]"
         }`}
       >
-        <div className={`flex items-start gap-2 px-3 pt-3 ${open ? "" : "pb-3"}`}>
-          <div className="flex flex-shrink-0 items-center gap-1.5 pt-0.5">
+        {/* Open: the text has the whole top of the box, the elements and buttons sit along its bottom (Charles 2026-11-21:
+            "drop the settings including Elements from the top of the prompt box to the bottom interior"). At rest under a
+            result: one quiet row. Moved with order, never re-mounted, so the text keeps its focus when the bar opens. */}
+        <div className={`flex gap-2 ${open ? "flex-wrap items-center" : "items-start"} ${hasResult ? "p-3" : "p-3 sm:p-4"}`}>
+          <div className={`flex items-center gap-1.5 ${open ? "order-3 min-w-0 flex-1 flex-wrap" : "flex-shrink-0 pt-0.5"}`}>
             <button
               type="button"
               onClick={addElements}
@@ -455,8 +582,12 @@ export default function AgentPrompt({
               className={`flex items-center gap-1.5 h-8 rounded-lg border border-white/10 hover:bg-white/[0.06] text-[12px] text-gray-200 hover:text-white transition-colors duration-200 ${references.length ? "w-8 justify-center" : "px-2.5"}`}
             >
               <Plus className="w-4 h-4" aria-hidden />
-              {/* Named in full until the first one is added; then the thumbnails say it. */}
-              {!references.length && <span>Elements &amp; Characters</span>}
+              {/* Named in full until the first one is added; then the thumbnails say it (short on phones). */}
+              {!references.length && (
+                <span className="whitespace-nowrap">
+                  Elements<span className="hidden sm:inline"> &amp; Characters</span>
+                </span>
+              )}
             </button>
             {shown.map((chip) => {
               const r = chip.cover;
@@ -544,9 +675,11 @@ export default function AgentPrompt({
             rows={1}
             placeholder={dictation.listening ? "Listening… speak to the agent" : idea ? `${idea}  ⇥` : "Tell the agent what you want, or tap the mic and say it…"}
             aria-label="Tell the Kaizora Agent what to make"
-            className={`min-w-0 flex-1 bg-transparent py-1.5 text-[14px] leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "min-h-[36px] lg:max-h-[var(--box-max,none)]" : "min-h-[72px]"} ${open ? "" : "overflow-hidden whitespace-nowrap text-ellipsis"}`}
+            className={`min-w-0 bg-transparent py-1.5 leading-relaxed text-white placeholder:text-gray-400 focus:outline-none resize-none ${hasResult ? "text-[14px] min-h-[36px] lg:max-h-[var(--box-max,none)]" : "px-1 text-[15px] sm:text-[17px] min-h-[120px] sm:min-h-[148px]"} ${open ? "order-1 basis-full" : "flex-1 overflow-hidden whitespace-nowrap text-ellipsis"}`}
           />
-          <div className="flex flex-shrink-0 items-center gap-2 self-start">
+          {/* The line between the text and its settings. */}
+          <span aria-hidden className={open ? "order-2 basis-full h-px bg-white/[0.06]" : "hidden"} />
+          <div className={`flex flex-shrink-0 items-center gap-2 ${open ? "order-4 ml-auto" : "self-start"}`}>
             {/* At rest: what is set (quality and its price first), one tap opens the settings. */}
             {!open && (
               <button
@@ -567,12 +700,13 @@ export default function AgentPrompt({
                 onClick={() => setBigEditor(true)}
                 aria-label="Write in a bigger box"
                 title="Write a long prompt in a bigger box"
-                className="grid place-items-center w-9 h-9 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors duration-200"
+                // The start screen's box is already big: on a phone, the room goes to Generate.
+                className={`${hasResult ? "grid" : "hidden sm:grid"} place-items-center w-9 h-9 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors duration-200`}
               >
                 <Maximize2 className="w-4 h-4" aria-hidden />
               </button>
             )}
-            <PromptHistoryButton
+            {!frontDoor && <PromptHistoryButton
               projectId={projectId}
               hidden={!open}
               onPick={(prompt) => {
@@ -580,7 +714,7 @@ export default function AgentPrompt({
                 setBeforeEnhance(null);
                 setActive(true);
               }}
-            />
+            />}
             {beforeEnhance !== null && !enhancing && open && (
               <button
                 type="button"
@@ -620,102 +754,43 @@ export default function AgentPrompt({
                 {dictation.listening ? <MicOff className="w-4 h-4" aria-hidden /> : <Mic className="w-4 h-4" aria-hidden />}
               </button>
             )}
+            {open && frontDoor?.credits && <span className="hidden md:flex">{frontDoor.credits}</span>}
             <button
               type="button"
               onClick={() => ask()}
-              disabled={!text.trim()}
+              // On the landing page Generate always answers: a visitor is asked to sign up (Charles 2026-11-21).
+              disabled={!frontDoor && !text.trim()}
               aria-label="Generate"
-              className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-500 text-[13px] font-medium text-white disabled:bg-white/[0.06] disabled:text-gray-400 transition-colors duration-200"
+              data-generate
+              className={`flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 font-medium text-white disabled:bg-white/[0.06] disabled:text-gray-400 transition-colors duration-200 ${
+                hasResult ? "h-9 px-4 text-[13px]" : "h-10 px-5 text-[14px] shadow-[0_6px_24px_rgba(225,29,72,0.35)]"
+              }`}
             >
-              <span className="hidden sm:inline">Generate</span>
+              {/* Said in words on the start screen, phones too (Davis 2026-11-21: "the sooner the user is see the generate button"). */}
+              <span className={hasResult ? "hidden sm:inline" : undefined}>Generate</span>
               <ArrowUp className="w-4 h-4" aria-hidden />
             </button>
           </div>
         </div>
-
-        {/* Visible settings: each starts on Auto (the agent picks); anything set here wins. */}
-        {open && <div className={`flex flex-wrap items-center gap-2 px-3 pb-3 pt-2 ${hasResult ? "kz-rise" : ""}`}>
-          {hasResult && typeTabs}
-          <ChipMenu
-            label="Shape"
-            icon={<RectangleVertical className="w-3.5 h-3.5" />}
-            value={prefs.aspectRatio ?? null}
-            up={hasResult}
-            options={[{ value: null, label: "Auto", hint: "agent picks" }, ...SHAPES.map((s) => ({ value: s, label: s, hint: SHAPE_HINTS[s] }))]}
-            onChange={(v) => onPrefs({ ...prefs, aspectRatio: v ?? undefined })}
-          />
-          {showLength && (
-            <ChipMenu
-              label="Length"
-              icon={<Clock className="w-3.5 h-3.5" />}
-              value={prefs.duration ?? null}
-              up={hasResult}
-              options={[{ value: null, label: "Auto", hint: "agent picks" }, ...LENGTHS.map((l) => ({ value: l, label: `${l} s`, hint: l > 15 ? "Premium only" : undefined }))]}
-              onChange={(v) => {
-                onPrefs({ ...prefs, duration: v ?? undefined });
-                // Over 15 s is made and priced as Premium: the switch says so (Charles 2026-11-17:
-                // "It's confusing when we have Budget 30s but it's actually premium").
-                if (v != null && v > 15 && quality !== "premium") onQuality("premium");
-              }}
-            />
-          )}
-          {/* Only when a clip is being remixed: keep its sound or make new (Charles 2026-11-11). */}
-          {showLength && references.some((r) => r.media_type === "video") && (
-            <ChipMenu
-              label="Sound"
-              icon={<Volume2 className="w-3.5 h-3.5" />}
-              value={prefs.sound ?? null}
-              up={hasResult}
-              options={[
-                { value: null, label: "Auto", hint: "agent picks" },
-                { value: "original" as const, label: "Original", hint: "keep the clip's sound" },
-                { value: "new" as const, label: "New", hint: "make new sound" },
-              ]}
-              onChange={(v) => onPrefs({ ...prefs, sound: v ?? undefined })}
-            />
-          )}
-          {/* Who speaks (Charles 2026-11-17: "the user should have a way to fix the audio"): the video's
-              own voice, or a studio voice read first that the mouth follows. No model names on screen. */}
-          {showLength && (
-            <ChipMenu
-              label="Voice"
-              icon={<Mic className="w-3.5 h-3.5" />}
-              value={prefs.voice ?? null}
-              up={hasResult}
-              options={[
-                { value: null, label: "Auto", hint: "the video's own voice" },
-                { value: "model" as const, label: "Video's own", hint: "the video speaks with its own voice" },
-                { value: "studio" as const, label: "Studio voice", hint: "a natural studio read, clean and level, the lips follow it" },
-              ]}
-              onChange={(v) => onPrefs({ ...prefs, voice: v ?? undefined })}
-            />
-          )}
-          <QualitySwitch
-            value={quality}
-            onChange={(q) => {
-              // Budget or Standard with a length only Premium makes: the length goes back to Auto.
-              if (q !== "premium" && showLength && (prefs.duration ?? 0) > 15) onPrefs({ ...prefs, duration: undefined });
-              onQuality(q);
-            }}
-            prices={prices}
-          />
-        </div>}
       </div>
 
       {dictation.problem && (
         <p role="status" className="mt-2 text-[12px] text-amber-200">{dictation.problem}</p>
       )}
 
+      {/* Phones: the credits Generate runs on, under the box. */}
+      {open && frontDoor?.credits && <div className="md:hidden mt-3 flex justify-center">{frontDoor.credits}</div>}
+
       {/* Also under a result: one tap turns what is open into that ad type (Charles 2026-11-12). */}
       {open && <AdChips onPick={pickAd} compact={hasResult} />}
 
       {!hasResult && (
-        <div className="mt-10 space-y-10">
-          {/* The agent, showcased: what it does, and its real track record for this creator. */}
-          <AgentPipeline active={!hasResult} />
-
+        <div className="mt-12 space-y-14">
           {/* Ad types as picture/video cards, filled with the creator's own versions (an example until they have one). */}
-          <AdShowcase active={!hasResult} onPick={pickAd} />
+          <AdShowcase active={!hasResult && member} onPick={pickAd} />
+
+          {/* The agent, showcased: what it does, and its real track record for this creator. */}
+          <AgentPipeline active={!hasResult && member} />
 
           {/* Your cast: every element with its sheet. Adding is in the text box and manual settings only (Charles 2026-11-12). */}
           {references.length > 0 && <div>
@@ -748,6 +823,8 @@ export default function AgentPrompt({
               </div>
             </div>
           )}
+
+          {frontDoor?.after}
         </div>
       )}
 
@@ -763,9 +840,9 @@ export default function AgentPrompt({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!text.trim()) return;
+              if (!frontDoor && !text.trim()) return;
               ask();
-              boxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+              if (!frontDoor) boxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
             }}
             className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#151517] p-2 pl-2 shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-rose-500/60 transition-colors duration-300"
           >
@@ -789,11 +866,12 @@ export default function AgentPrompt({
             />
             <button
               type="submit"
-              disabled={!text.trim()}
+              disabled={!frontDoor && !text.trim()}
               tabIndex={boxGone ? 0 : -1}
               aria-label="Generate"
-              className="grid flex-shrink-0 place-items-center w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 text-white disabled:bg-white/[0.06] disabled:text-gray-400 transition-colors duration-200"
+              className="flex flex-shrink-0 items-center gap-1.5 h-9 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-[13px] font-medium text-white disabled:bg-white/[0.06] disabled:text-gray-400 transition-colors duration-200"
             >
+              {frontDoor && <span className="hidden sm:inline">Generate</span>}
               <ArrowUp className="w-4 h-4" aria-hidden />
             </button>
           </form>

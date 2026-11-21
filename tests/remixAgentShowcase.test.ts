@@ -36,7 +36,8 @@ test("nothing is shown as a number when there is no data", () => {
 test("the agent is on the start screen; its stats are the creator's own", () => {
   const prompt = read("../app/remix/studio/[projectId]/AgentPrompt.tsx");
   assert.match(prompt, /<AgentBadge \/>/);
-  assert.match(prompt, /<AgentPipeline active=\{!hasResult\} \/>/);
+  // The landing page shows the same start screen to visitors (2026-11-21): the record is read only with an account.
+  assert.match(prompt, /<AgentPipeline active=\{!hasResult && member\} \/>/);
   const ui = read("../app/remix/studio/[projectId]/AgentShowcase.tsx");
   assert.match(ui, /stats && stats\.made > 0/, "the record only shows with real work behind it");
   assert.match(read("../lib/remix/agentStats.ts"), /\.eq\("owner_id", userId\)/);

@@ -75,7 +75,9 @@ test("G5: remixing from the Library opens the Remix Studio directly, for image, 
     assert.match(read(page), /router\.push\(`\/remix\/studio\/new\?asset=\$\{asset\.id\}`\)/);
     assert.doesNotMatch(read(page), /select-mode/);
   }
-  assert.match(read("../app/components/Navbar.tsx"), /label: "Remix Studio", href: "\/remix\/studio\/new\?resume=1"/, "the navbar opens the studio itself, back on the project being worked on");
+  // The navbar's places live in siteNav.ts since 2026-11-21 (shared with the side panel).
+  assert.match(read("../app/components/siteNav.ts"), /label: "Remix Studio", href: "\/remix\/studio\/new\?resume=1"/, "the navbar opens the studio itself, back on the project being worked on");
+  assert.match(read("../app/components/kaizora/SidePanel.tsx"), /label: "Remix Studio", icon: Clapperboard, href: "\/remix\/studio\/new\?resume=1"/, "and so does the side panel");
   // The vault (originals, remixes, purchased) is inside the studio; rights are checked by the server when adding.
   const vault = read("../app/remix/studio/[projectId]/VaultPicker.tsx");
   assert.match(vault, /purchased_assets/);

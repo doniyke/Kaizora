@@ -10,53 +10,21 @@ import {
   ArrowUpRight,
   BarChart3,
 } from "lucide-react";
-import { supabase } from "@/lib/supabaseClient";
-import { clearBetaEmailCookie, setBetaEmailCookie } from "@/lib/betaAccess";
-import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
-import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
+import { hasSidePanel } from "@/lib/remix/studioPaths";
 import NotificationBell from "./NotificationBell";
 import MusicControl from "./kaizora/MusicControl";
 import MagneticNavLink from "./kaizora/MagneticNavLink";
-
-const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
-
-/**
- * Where each nav item sends a visitor.
- *
- * `section` is set only where the landing page actually explains the
- * destination — signed-out visitors scroll there instead of leaving the
- * marketing page. Everything else goes to its real page, and `gated` marks
- * the pages that need an account so signed-out visitors reach login first.
- * Signed-in users always get the real destination.
- */
-type PrimaryNavItem = { label: string; section?: string; gated?: boolean } & (
-  | { href: string }
-  | { action: "decision-layer"; href?: undefined }
-);
-
-const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
-  { label: "Marketplace", href: "/marketplace" },
-  { label: "My Assets", href: "/my-assets", gated: true },
-  { label: "Pulse", href: "/community", gated: true },
-  { label: "Decision Layer", action: "decision-layer", section: "#decision" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Enterprise", href: "/enterprise" },
-  { label: "Dashboard", href: "/creator", gated: true },
-  // Back to the project being worked on, not a blank one (Charles 2026-11-18: "if I'm remixing and I go
-  // to a different page the remix page resets when I return"). The studio's own "New" starts fresh.
-  { label: "Remix Studio", href: "/remix/studio/new?resume=1", gated: true },
-  { label: "Campaigns", href: "/campaigns", gated: true },
-];
-
-// Agency and Enterprise accounts are already customers: where everyone else
-// sees the Enterprise sales page, they get their library.
-const AGENCY_NAV_ITEM: PrimaryNavItem = { label: "Agency Library", href: "/agency", gated: true };
+import { useSiteAccount } from "./useSiteAccount";
+import { DECISION_LAYER_WELCOME_TRIGGER_KEY, navItemsFor, type PrimaryNavItem } from "./siteNav";
 
 /**
- * The site navbar. The Remix Studio shows it too, above its canvas
- * (Charles 2026-11-11: "Why doesn't the remix studio have the full navbar").
+ * The site navbar. On the landing page and in the Remix Studio the side panel takes its place
+ * (Charles 2026-11-21: "The current navbar will be converted to cards on the left panel"), with the
+ * same destinations (app/components/kaizora/SidePanel.tsx).
  */
 export default function Navbar() {
+  const pathname = usePathname();
+  if (hasSidePanel(pathname)) return null;
   return <SiteNavbar />;
 }
 
@@ -66,88 +34,29 @@ function SiteNavbar() {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  const [user, setUser] = useState<any>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  // The user id that has agency access, so a sign-out or account switch
-  // never shows someone else's library link.
-  const [agencyUserId, setAgencyUserId] = useState<string | null>(null);
-  const hasAgencyLibrary = Boolean(user?.id && agencyUserId === user.id);
-  const navItems = hasAgencyLibrary
-    ? PRIMARY_NAV_ITEMS.map((item) => (item.label === "Enterprise" ? AGENCY_NAV_ITEM : item))
-    : PRIMARY_NAV_ITEMS;
+  const {
+    mounted,
+    user,
+    role: userRole,
+    avatarUrl: profileAvatarUrl,
+    displayName: profileDisplayName,
+    credits: creditBalance,
+    cartCount,
+    hasAgencyLibrary,
+    logout: handleLogout,
+  } = useSiteAccount();
+  const navItems = navItemsFor(hasAgencyLibrary);
 
-  const [cartCount, setCartCount] = useState(0);
-  const [creditBalance, setCreditBalance] = useState<number>(0);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const creditsRef = useRef<HTMLDivElement | null>(null);
   const [isCreditsOpen, setIsCreditsOpen] = useState(false);
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null);
-  const [profileDisplayName, setProfileDisplayName] = useState<string | null>(
-    null,
-  );
-  async function loadCartCount() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      setCartCount(0);
-      return;
-    }
-
-    const { data, count } = await supabase
-      .from("cart")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", user.id);
-
-    setCartCount(count || 0);
-  }
-
-  async function loadCreditBalance() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      setCreditBalance(0);
-      return;
-    }
-
-    await syncSubscriptionCredits();
-
-    const { data } = await supabase
-      .from("user_credits")
-      .select(CREDIT_BUCKET_COLUMNS)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    setCreditBalance(getCreditBuckets(data).totalBalance);
-  }
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  // Agency/Enterprise accounts get a way into their library from the menu.
-  useEffect(() => {
-    const userId: string | undefined = user?.id;
-    if (!userId) return;
-    let cancelled = false;
-    supabase
-      .from("agency_accounts")
-      .select("status")
-      .eq("user_id", userId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setAgencyUserId(data?.status === "active" ? userId : null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -164,113 +73,6 @@ function SiteNavbar() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-  async function loadUserProfile() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      setUserRole(null);
-      return;
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, avatar_url, display_name, is_banned")
-      .eq("id", user.id)
-      .single();
-
-    // If user is banned, sign them out immediately
-    if (profile?.is_banned) {
-      await supabase.auth.signOut();
-      setUser(null);
-      window.location.href = "/login?error=suspended";
-      return;
-    }
-
-    setUserRole(profile?.role || "user");
-    setProfileAvatarUrl(profile?.avatar_url || null);
-    setProfileDisplayName(profile?.display_name || null);
-  }
-  // Load Auth — only set mounted=true AFTER all dynamic data has loaded
-  useEffect(() => {
-    async function loadUser() {
-      const { data } = await supabase.auth.getUser();
-
-      setUser(data.user);
-      setBetaEmailCookie(data.user?.email);
-
-      // For signed-out users, no extra fetches needed
-      if (!data.user) {
-        setMounted(true);
-        return;
-      }
-
-      // Wait for all dynamic content to finish before showing the real navbar
-      await Promise.allSettled([
-        loadCartCount(),
-        loadCreditBalance(),
-        loadUserProfile(),
-      ]);
-      setMounted(true);
-    }
-
-    loadUser();
-
-    // realtime auth changes
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user ?? null);
-        setBetaEmailCookie(session?.user?.email);
-        if (session?.user) {
-          loadUserProfile();
-          loadCreditBalance();
-          loadCartCount();
-        } else {
-          setUserRole(null);
-          setCreditBalance(0);
-          setCartCount(0);
-        }
-      },
-    );
-
-    const cartChannel = supabase
-      .channel("cart-changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "cart" },
-        () => loadCartCount(),
-      )
-      .subscribe();
-
-    const creditsChannel = supabase
-      .channel("credits-changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "user_credits" },
-        () => loadCreditBalance(),
-      )
-      .subscribe();
-
-    const handleCreditsUpdated = () => loadCreditBalance();
-    window.addEventListener("credits-updated", handleCreditsUpdated);
-
-    return () => {
-      authListener.subscription.unsubscribe();
-      cartChannel.unsubscribe();
-      creditsChannel.unsubscribe();
-      window.removeEventListener("credits-updated", handleCreditsUpdated);
-    };
-  }, []);
-
-  async function handleLogout() {
-    setCartCount(0);
-    setCreditBalance(0);
-    await supabase.auth.signOut();
-    clearBetaEmailCookie();
-    setUser(null);
-    router.push("/");
-  }
 
   useEffect(() => {
     const handleScroll = () => {

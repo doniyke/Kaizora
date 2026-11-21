@@ -124,7 +124,8 @@ test("the brief is the request the studio is sent, planned word for word; withou
   assert.match(route, /\$\{studioBriefInstructions\(\)\}`;/);
   assert.match(route, /const chatModelName = isRemixPlan \? AI_MODELS\.flash : AI_MODELS\.lite;/);
   assert.match(route, /const outputTokens = isRemixPlan \? 12000 :/);
-  assert.match(route, /message: split \? split\.plan : cleanedMessage,\s+\.\.\.\(split \? \{ remakeBrief: split\.brief \} : \{\}\),/);
+  // 2026-11-21: the plan carries the studio's time (withStudioTime, charlesRound1121.test.ts).
+  assert.match(route, /message: split \? withStudioTime\(split\.plan\) : cleanedMessage,\s+\.\.\.\(split \? \{ remakeBrief: split\.brief \} : \{\}\),/);
   assert.match(read("../app/decision-layer/page.tsx"), /remakeBrief: !lipSyncOnly && typeof data\.remakeBrief === "string" \? data\.remakeBrief : null,/);
   assert.match(read("../app/remix/studio/[projectId]/page.tsx"), /remixPlan: session\.remixPlan,\s+remakeBrief: session\.remakeBrief,/);
 });

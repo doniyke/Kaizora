@@ -48,7 +48,8 @@ test("the frames, sound and music are read together, then the scores, then the p
   assert.match(a, /scoreVideoAxes\(frames, descriptionWithFullAudio, creatorContext, knowledgeTier\),\n    VIDEO_STAGE_LIMITS_MS\.score,/);
   assert.match(a, /await Promise\.all\(\[\n    generateCoachingAndPricing\(/, "coaching and the edits run together");
   assert.match(a, /orFallback\(generateParsedJson\(coachModel, "coaching \+ pricing"\), VIDEO_STAGE_LIMITS_MS\.coaching/);
-  assert.match(a, /model: AI_MODELS\.flash,/, "the sound is one Flash call, not two Pro calls");
+  // 2026-11-21: one call on the Pro model (Charles: "Flash model may not be the best choice"), still beside the frames.
+  assert.match(a, /async function listenToAudioTrack[\s\S]{0,700}model: DECISION_LAYER_PRIMARY_MODEL,/, "the sound is one call, not two");
   const route = read("../app/api/decision-layer-video/evaluate/route.ts");
   assert.match(route, /framesFor\(formData\.get\("analysisMode"\)\)/);
   assert.match(route, /orFallback\(lipSyncWork, remainingMs\(VIDEO_STAGE_LIMITS_MS\.lipSync, lipSyncStarted\), "lip sync", null\)/);
@@ -109,7 +110,8 @@ test("lip sync is rated from what the checker saw, never better than its own lev
   assert.match(prompt, /closed-lip sound \(m, b, p/);
   assert.match(prompt, /"talking_without_sound"/);
   const c = read("../lib/remix/consistency.ts");
-  assert.match(c, /return lipSyncFromAnswer\(result\.response\.text\(\), threshold\);/);
+  // 2026-11-21: the timing probe's finding is passed in too (charlesRound1121.test.ts).
+  assert.match(c, /return lipSyncFromAnswer\(result\.response\.text\(\), threshold, await probe\);/);
 });
 
 test("the creator can ask for the lip sync repair on a clip the check passed", () => {

@@ -31,7 +31,18 @@ import {
 import { getFaceMatcher } from "@/lib/remix/faceMatch";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
-import { extractVideoFrames, probeDurationSeconds, soundCheckCopy, videoSoundtrack } from "@/lib/remix/videoFrames";
+import { decodeAudioPcm, extractFramesAt, extractVideoFrames, probeDurationSeconds, soundCheckCopy, videoSoundtrack } from "@/lib/remix/videoFrames";
+import {
+  PROBE_MAX_SECONDS,
+  PROBE_STEP,
+  buildMouthProbePrompt,
+  loudnessDb,
+  parseMouthAnswer,
+  probeFinding,
+  probePlan,
+  voiceMask,
+  type ProbeFinding,
+} from "@/lib/remix/syncProbeRules";
 
 // Gemini 4 Argon: Google's flagship (GA 2026-10-13), the step up from 3.1 Pro; reads images, video and audio, structured JSON.
 const CHECK_MODEL = "gemini-4-argon";
@@ -104,6 +115,8 @@ async function checkLipSync(video: Buffer, threshold: number): Promise<Record<st
   try {
     const copy = await soundCheckCopy(video);
     if (!copy) return {};
+    // The timing probe runs at the same time; it never fails the check (null = it saw nothing to go on).
+    const probe = probeLipTiming(video);
     const fps = syncCheckFps(await probeDurationSeconds(copy).catch(() => null));
     const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
     const ask = (setFps: boolean) =>
@@ -121,10 +134,43 @@ async function checkLipSync(video: Buffer, threshold: number): Promise<Record<st
       return ask(false);
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
-    return lipSyncFromAnswer(result.response.text(), threshold);
+    return lipSyncFromAnswer(result.response.text(), threshold, await probe);
   } catch (error) {
     console.error("[remix/consistency] sync check failed", { message: (error as Error).message });
     return notEvaluated([SYNC_ELEMENT], "The lip sync check was unavailable for this result.", "ai_listening_check");
+  }
+}
+
+/**
+ * Where the voice stops, measured from the sound; the frames there shown one by one, and the checker
+ * asked only how open the mouth is in each (syncProbeRules.ts). Null when the sound has no clear
+ * pauses, the mouth can't be seen, or anything fails.
+ */
+async function probeLipTiming(video: Buffer): Promise<ProbeFinding | null> {
+  try {
+    const samples = await decodeAudioPcm(video, 16000, PROBE_MAX_SECONDS);
+    const plan = probePlan(voiceMask(loudnessDb(samples, 16000)));
+    if (!plan.frames.length) return null;
+    // The middle of each tenth of a second, where it was measured.
+    const frames = await extractFramesAt(video, plan.frames.map((f) => f.t + PROBE_STEP / 2));
+    const parts: Array<Record<string, unknown>> = [];
+    frames.forEach((jpg, i) => {
+      parts.push({ text: `Frame ${i + 1} (${plan.frames[i].t.toFixed(1)} s):` });
+      parts.push({ inlineData: { mimeType: "image/jpeg", data: jpg.toString("base64") } });
+    });
+    parts.push({ text: buildMouthProbePrompt(frames.length) });
+    const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts }],
+      generationConfig: { temperature: 0, maxOutputTokens: 3000, responseMimeType: "application/json" },
+    } as never);
+    logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
+    const finding = probeFinding(plan, parseMouthAnswer(result.response.text(), frames.length));
+    if (finding && (finding.gaps.length || finding.lateLips.length)) console.log("[remix/consistency] lip timing probe", JSON.stringify(finding));
+    return finding;
+  } catch (error) {
+    console.warn("[remix/consistency] lip timing probe skipped:", (error as Error).message);
+    return null;
   }
 }
 

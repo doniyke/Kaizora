@@ -7,7 +7,8 @@ import { motion, AnimatePresence } from "framer-motion";
 const TRACK_URL =
   "https://media.base44.com/files/public/6a6984ae3df2ae3b9c071a1c/0c46fc5c0_relax_4820208.mp3";
 
-export default function MusicControl() {
+/** `up`: the volume opens above the button (the side panel's account row sits at the bottom). */
+export default function MusicControl({ up = false }: { up?: boolean } = {}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(0.4);
@@ -54,11 +55,11 @@ export default function MusicControl() {
       <AnimatePresence>
         {showVolume && (
           <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.9 }}
+            initial={{ opacity: 0, y: up ? 8 : -8, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.9 }}
+            exit={{ opacity: 0, y: up ? 8 : -8, scale: 0.9 }}
             transition={{ duration: 0.18 }}
-            className="absolute right-0 top-11 z-50 glass-strong rounded-2xl px-3 py-4 flex flex-col items-center gap-3"
+            className={`absolute ${up ? "left-0 bottom-11" : "right-0 top-11"} z-50 glass-strong rounded-2xl px-3 py-4 flex flex-col items-center gap-3`}
           >
             <input
               type="range"

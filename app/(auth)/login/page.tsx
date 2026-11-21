@@ -6,9 +6,8 @@ import * as React from "react";
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader2, LogIn, KeyRound } from "lucide-react";
-import { SUPERADMIN_EMAIL } from "@/lib/superadmin";
 import { setBetaEmailCookie } from "@/lib/betaAccess";
-import { claimWelcomeCredits } from "@/lib/claimWelcomeCredits";
+import { finishSignIn } from "@/lib/finishSignIn";
 import AuthLayout from "@/app/components/kaizora/AuthLayout";
 import PasswordInput from "@/app/components/kaizora/PasswordInput";
 import {
@@ -164,30 +163,17 @@ export default function LoginPage() {
       if (error) {
         setError(error.message);
       } else if (data.session) {
-        const profileBase = await supabase
-          .from("profiles")
-          .select("id, date_of_birth, is_banned")
-          .eq("id", data.session.user.id)
-          .single();
-
-        // Check if user is banned
-        const profile = profileBase.data;
-
-        if (profile?.is_banned) {
-          await supabase.auth.signOut();
-          setError("Your account has been suspended. Contact support for help.");
+        // Suspended accounts, the sign-in cookie, welcome credits and the profile: shared with the
+        // sign-in pop-up on the landing page (lib/finishSignIn.ts).
+        const outcome = await finishSignIn(data.session);
+        if ("error" in outcome) {
+          setError(outcome.error);
           setIsLoading(false);
           return;
         }
 
-        const userEmail = data.session.user.email;
-        setBetaEmailCookie(userEmail);
-
-        // Safety net for the signup welcome credits — a no-op once the DB
-        // trigger has already granted them.
-        void claimWelcomeCredits();
-
         // Remember me logic
+        const userEmail = data.session.user.email;
         if (rememberMe) {
           // Save email for next visit.
           localStorage.setItem("kz_remembered_email", userEmail || "");
@@ -195,49 +181,9 @@ export default function LoginPage() {
           localStorage.removeItem("kz_remembered_email");
         }
 
-        if (userEmail === SUPERADMIN_EMAIL) {
-          router.push("/superadmin");
+        if (outcome.go) {
+          router.push(outcome.go);
           return;
-        }
-
-        const metadataDob = data.session.user.user_metadata?.date_of_birth;
-
-        if (!profile?.id || !profile.date_of_birth) {
-          if (metadataDob) {
-            const { error: profileUpsertError } = await supabase
-              .from("profiles")
-              .upsert(
-                {
-                  id: data.session.user.id,
-                  date_of_birth: metadataDob,
-                  display_name:
-                    data.session.user.user_metadata?.full_name || userEmail,
-                  avatar_url:
-                    data.session.user.user_metadata?.avatar_url || "",
-                  bio: data.session.user.user_metadata?.bio || null,
-                  twitter_url:
-                    data.session.user.user_metadata?.twitter_url || null,
-                  linkedin_url:
-                    data.session.user.user_metadata?.linkedin_url || null,
-                  website_url:
-                    data.session.user.user_metadata?.website_url || null,
-                  role: "user",
-                },
-                { onConflict: "id" },
-              );
-
-            if (profileUpsertError) {
-              setError(
-                profileUpsertError.message ||
-                  "We could not finish setting up your profile.",
-              );
-              setIsLoading(false);
-              return;
-            }
-          } else {
-            router.push("/complete-profile");
-            return;
-          }
         }
 
         const params = new URLSearchParams(window.location.search);
