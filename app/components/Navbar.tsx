@@ -10,7 +10,7 @@ import {
   ArrowUpRight,
   BarChart3,
 } from "lucide-react";
-import { hasSidePanel } from "@/lib/remix/studioPaths";
+import { keepsOldNavbar } from "@/lib/siteFrameRules";
 import NotificationBell from "./NotificationBell";
 import MusicControl from "./kaizora/MusicControl";
 import MagneticNavLink from "./kaizora/MagneticNavLink";
@@ -18,13 +18,14 @@ import { useSiteAccount } from "./useSiteAccount";
 import { DECISION_LAYER_WELCOME_TRIGGER_KEY, navItemsFor, type PrimaryNavItem } from "./siteNav";
 
 /**
- * The site navbar. On the landing page and in the Remix Studio the side panel takes its place
- * (Charles 2026-11-21: "The current navbar will be converted to cards on the left panel"), with the
- * same destinations (app/components/kaizora/SidePanel.tsx).
+ * The old site navbar, retired: the side panel takes its place on every page (Charles 2026-11-21: "The
+ * current navbar will be converted to cards on the left panel"; "Apply it site wide"), with the same
+ * destinations (app/components/kaizora/SidePanel.tsx, app/components/SiteFrame.tsx). Only the admin pages
+ * keep it, their own sidebar being built under it.
  */
 export default function Navbar() {
   const pathname = usePathname();
-  if (hasSidePanel(pathname)) return null;
+  if (!keepsOldNavbar(pathname ?? "/")) return null;
   return <SiteNavbar />;
 }
 

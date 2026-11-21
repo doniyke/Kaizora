@@ -1,0 +1,100 @@
+// The landing page's frame on every page (Charles 2026-11-21: "You have the blueprint for the remainder of
+// the site in the landing page. Apply it site wide"; "a lot of the pages don't have a back button and what
+// is your plan for the old navbar?"; "I like the new side panel look but it doesn't seem to work for
+// dashboard"; "The pricing page for sure needs an ui update").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const frame = await import(new URL("../lib/siteFrameRules.ts", import.meta.url).href);
+const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+
+test("every page is in the side panel's frame, but the sign-in and admin pages", () => {
+  for (const p of ["/marketplace", "/pricing", "/creator", "/creator/jobs/1", "/campaigns/new", "/decision-layer", "/terms", "/remix", "/remix/studio/regenerate/new", "/assets/9"]) {
+    assert.equal(frame.inSiteFrame(p), true, p);
+  }
+  for (const p of ["/", "/remix/studio/new", "/remix/studio/0b1c2d3e-0000-4000-8000-000000000000"]) {
+    assert.equal(frame.ownsPanel(p), true, `${p} draws its own`);
+    assert.equal(frame.inSiteFrame(p), false);
+  }
+  for (const p of ["/login", "/signup", "/callback", "/complete-profile", "/reset-password", "/superadmin", "/superadmin/users/1"]) {
+    assert.equal(frame.outsideFrame(p), true, p);
+  }
+  assert.equal(frame.keepsOldNavbar("/superadmin/pricing"), true, "the admin sidebar sits under it");
+  assert.equal(frame.keepsOldNavbar("/marketplace"), false, "retired everywhere else");
+  assert.equal(frame.keepsOldNavbar("/login"), false);
+});
+
+test("a Back button on pages that aren't the panel's own places", () => {
+  const cases: Array<[string, string | null]> = [
+    ["/terms", "/"],
+    ["/campaigns/abc", "/campaigns"],
+    ["/campaigns/creators/abc", "/campaigns/creators"],
+    ["/creator/jobs/123", "/creator/jobs"],
+    ["/community/profile/u1", "/community"],
+    ["/checkout/plan1", "/pricing"],
+    ["/remix/studio/hybrid/9", "/remix"],
+    ["/remix/review/9", "/remix"],
+    ["/share/tok", "/marketplace"],
+    ["/credits", "/"],
+    // The panel's own places: none.
+    ["/marketplace", null],
+    ["/pricing", null],
+    ["/creator", null],
+    ["/creator/jobs", null],
+    ["/decision-layer", null],
+    // Their own back link already.
+    ["/assets/9", null],
+    ["/cart", null],
+    ["/decision-layer/history/1", null],
+    ["/marketplace/bundles/1", null],
+    // Outside the frame.
+    ["/login", null],
+    ["/", null],
+  ];
+  for (const [path, want] of cases) assert.equal(frame.backTarget(path), want, path);
+  const src = read("../app/components/SiteFrame.tsx");
+  assert.match(src, /if \(pagesSeen > 1 && window\.history\.length > 1\) router\.back\(\);\n          else router\.push\(target\);/, "back to the page they came from on this site, else up");
+});
+
+test("the panel marks the page shown, the most specific link winning", () => {
+  assert.equal(frame.activeHref("/creator/jobs", ["/creator", "/creator/jobs", "/marketplace"]), "/creator/jobs");
+  assert.equal(frame.activeHref("/creator", ["/creator", "/creator/jobs"]), "/creator");
+  assert.equal(frame.activeHref("/marketplace", ["/", "/marketplace"]), "/marketplace", "Create (/) only on the landing page");
+  assert.equal(frame.activeHref("/", ["/", "/marketplace"]), "/");
+  assert.equal(frame.activeHref("/remix/studio/new", ["/remix/studio/new?resume=1", "/remix"]), "/remix/studio/new", "queries ignored");
+  assert.equal(frame.activeHref("/terms", ["/", "/marketplace"]), null);
+  const panel = read("../app/components/kaizora/SidePanel.tsx");
+  assert.match(panel, /const here = activeHref\(pathname \?\? "\/", groups\.flatMap/);
+  assert.match(panel, /const isOn = \(it: PanelItem\) => it\.active \?\?/, "a group can set its own (the studio's tools)");
+  assert.match(read("../app/remix/studio/[projectId]/StudioNav.tsx"), /href: "\/remix", active: false \}/, "the studio is the Create page, not Projects");
+});
+
+test("the frame replaces the navbar, and the creator dashboard's sidebar is a panel group", () => {
+  const layout = read("../app/layout.tsx");
+  assert.match(layout, /<SiteFrame>\{children\}<\/SiteFrame>/);
+  assert.match(read("../app/components/Navbar.tsx"), /if \(!keepsOldNavbar\(pathname \?\? "\/"\)\) return null;/);
+  assert.match(read("../app/components/Footer.tsx"), /if \(!inPanel && !outsideFrame\(pathname\)\) return null;/, "framed pages draw it beside the panel");
+  const src = read("../app/components/SiteFrame.tsx");
+  assert.match(src, /<SidePanel account=\{account\} createItems=\{landingCreateItems\(\)\} extraGroups=\{groups\} \/>/);
+  assert.match(src, /<StudioBackdrop fixed \/>/, "the landing page's dots behind every page");
+  assert.match(src, /<Footer inPanel \/>/);
+  assert.match(src, /\{ title: "Dashboard", items: dashboardItems\(reports\) \}/);
+  for (const label of ["Overview", "Assets", "Commerce AI", "Briefs", "Jobs", "Earnings", "Reports", "Settings"]) assert.match(src, new RegExp(`label: "${label}"`));
+  assert.match(src, /badge: pendingReports \|\| undefined/, "the pending reports count, as on the old sidebar");
+  const creator = read("../app/creator/layout.tsx");
+  assert.doesNotMatch(creator, /CreatorSidebar/);
+  assert.match(creator, /h-\[calc\(100dvh-3\.5rem\)\] lg:h-screen/, "beside the panel, under the phone bar");
+});
+
+test("the pricing page in the landing page's look", () => {
+  const src = read("../app/pricing/page.tsx");
+  assert.doesNotMatch(src, /min-h-screen bg-black/, "the dots show through");
+  assert.match(src, /rounded-2xl border p-5 md:p-6/, "plans as the landing page's cards");
+  assert.match(src, /QUALITY_TIERS\.map\(\(tier\) => \{/, "the studio's three qualities, per second");
+  assert.match(src, /fetch\("\/api\/credits\/quality-prices"\)/, "the public list: visitors see it too");
+  assert.match(src, /\{visitor && welcome && \(/, "the free credits for a visitor");
+  assert.match(src, /Recycle\. Remix\. <span className="text-rose-400">Resell\.<\/span>/);
+  assert.doesNotMatch(src, /text-\[(8|9|10)px\]/, "no tiny text");
+});

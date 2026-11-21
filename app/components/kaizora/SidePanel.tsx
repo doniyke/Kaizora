@@ -35,6 +35,7 @@ import { useWelcomeCredits } from "./useWelcomeCredits";
 import type { SiteAccount } from "../useSiteAccount";
 import { DECISION_LAYER_WELCOME_TRIGGER_KEY } from "../siteNav";
 import { savePending } from "@/lib/landingPending";
+import { activeHref } from "@/lib/siteFrameRules";
 
 export type PanelItem = {
   key: string;
@@ -45,7 +46,12 @@ export type PanelItem = {
   active?: boolean;
   /** Needs an account: a visitor is asked to sign in or sign up first. */
   gated?: boolean;
+  /** A count beside it (the creator's pending reports). */
+  badge?: number;
 };
+
+/** A group of cards; an untitled one sits under Create (the studio's own tools). */
+export type PanelGroup = PanelItem[] | { title: string; items: PanelItem[] };
 
 const COLLAPSED_KEY = "kaizora_studio_nav_collapsed";
 const COLLAPSED_EVENT = "kaizora-side-panel-collapsed";
@@ -89,10 +95,10 @@ function siteGroups(account: SiteAccount): Array<{ title: string; items: PanelIt
   ];
 }
 
-/** The landing page's create group; the studio passes its own (Create, Projects, My Vault…). */
+/** The create group on the landing page and every other page; the studio passes its own (Create, Projects, My Vault…). */
 export function landingCreateItems(): PanelItem[] {
   return [
-    { key: "create", label: "Create", icon: Home, href: "/", active: true },
+    { key: "create", label: "Create", icon: Home, href: "/" },
     { key: "studio", label: "Remix Studio", icon: Clapperboard, href: "/remix/studio/new?resume=1", gated: true },
     { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix", gated: true },
     ...makeItems(),
@@ -123,8 +129,8 @@ export default function SidePanel({
 }: {
   account: SiteAccount;
   createItems: PanelItem[];
-  /** More cards under Create (the studio's own tools). */
-  extraGroups?: PanelItem[][];
+  /** More cards under Create: the studio's own tools, or a section's own pages (the creator dashboard). */
+  extraGroups?: PanelGroup[];
   /** Mounted with the panel (the studio's "What the agent knows" dialog). */
   children?: ReactNode;
 }) {
@@ -164,22 +170,32 @@ export default function SidePanel({
   const groups: Array<{ title: string; items: PanelItem[] }> = [
     ...(isAdmin ? [{ title: "Admin", items: [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
     { title: "Create", items: createItems },
-    ...extraGroups.map((items) => ({ title: "", items })),
+    ...extraGroups.map((g) => (Array.isArray(g) ? { title: "", items: g } : g)),
     ...siteGroups(account),
   ];
+  // The page shown is marked on every page (Charles 2026-11-21: the panel site-wide): the panel link that
+  // stands for it, unless a group sets its own (the studio's tools).
+  const here = activeHref(pathname ?? "/", groups.flatMap((g) => g.items.map((it) => it.href)));
+  const isOn = (it: PanelItem) => it.active ?? (Boolean(it.href) && here !== null && it.href!.replace(/[?#].*$/, "") === here);
 
   /** One panel, two places: the column on wide screens, the drawer on phones. */
   const body = (collapsed: boolean, onNavigate?: () => void) => {
     const row = (it: PanelItem) => {
       const Icon = it.icon;
+      const on = isOn(it);
       const cls = `group relative flex items-center gap-2.5 h-9 rounded-lg text-[13px] transition-colors duration-200 ${
         collapsed ? "justify-center w-9 mx-auto" : "px-2.5 w-full"
-      } ${it.active ? "bg-white/[0.08] text-white" : "text-gray-400 hover:bg-white/[0.04] hover:text-white"}`;
+      } ${on ? "bg-white/[0.08] text-white" : "text-gray-400 hover:bg-white/[0.04] hover:text-white"}`;
       const inner = (
         <>
-          {it.active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-rose-500" />}
+          {on && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-rose-500" />}
           <Icon className="w-4 h-4 flex-shrink-0" aria-hidden />
           {!collapsed && <span className="truncate">{it.label}</span>}
+          {it.badge ? (
+            <span className={`grid place-items-center min-w-4 h-4 px-1 rounded-full bg-red-600 text-[10px] font-semibold text-white ${collapsed ? "absolute -right-1 -top-1" : "ml-auto"}`} aria-label={`${it.badge} waiting`}>
+              {it.badge}
+            </span>
+          ) : null}
         </>
       );
       const title = collapsed ? it.label : undefined;
@@ -198,7 +214,7 @@ export default function SidePanel({
         onNavigate?.();
       };
       return it.href && !it.onClick ? (
-        <Link key={it.key} href={it.href} onClick={onLink} className={cls} title={title} aria-label={title} aria-current={it.active ? "page" : undefined} data-panel-item={it.key}>
+        <Link key={it.key} href={it.href} onClick={onLink} className={cls} title={title} aria-label={title} aria-current={on ? "page" : undefined} data-panel-item={it.key}>
           {inner}
         </Link>
       ) : (
@@ -211,7 +227,7 @@ export default function SidePanel({
             onNavigate?.();
           }}
           className={`${cls} text-left`}
-          aria-pressed={it.active}
+          aria-pressed={on}
           title={title}
           aria-label={title}
           data-panel-item={it.key}

@@ -4,16 +4,18 @@ import Link from "next/link";
 import Image from "next/image";
 import logoSrc from "@/public/logo.png";
 import { usePathname } from "next/navigation";
-import { hasSidePanel, isStudioCanvas } from "@/lib/remix/studioPaths";
+import { isStudioCanvas } from "@/lib/remix/studioPaths";
+import { outsideFrame } from "@/lib/siteFrameRules";
 
 /**
- * The site footer. The landing page draws its own beside the side panel (`inPanel`), so the global
- * one steps aside there; the studio canvas has none.
+ * The site footer. Inside the side panel's frame it is drawn beside the panel (`inPanel`: the landing page
+ * and every framed page, app/components/SiteFrame.tsx); the global one is left for the pages outside the
+ * frame (the sign-in pages). The studio canvas and the admin pages have none.
  */
 export default function Footer({ inPanel = false }: { inPanel?: boolean }) {
-  const pathname = usePathname();
-  if (pathname?.startsWith("/superadmin") || isStudioCanvas(pathname)) return null;
-  if (hasSidePanel(pathname) && !inPanel) return null;
+  const pathname = usePathname() ?? "/";
+  if (pathname.startsWith("/superadmin") || isStudioCanvas(pathname)) return null;
+  if (!inPanel && !outsideFrame(pathname)) return null;
 
   return (
     <footer id="footer" className=" bg-black mt-24 backdrop-blur-sm">

@@ -23,6 +23,9 @@ import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import { DEFAULT_PRICING_FAQS, type PricingFaq } from "@/lib/pricingFaqs";
 import { pricingPageRows } from "@/lib/remix/pricingPageRows";
+import { QUALITY_INFO, QUALITY_TIERS, type QualityTier } from "@/lib/remix/qualityRules";
+import { openAuth } from "@/app/components/kaizora/AuthModal";
+import { useWelcomeCredits } from "@/app/components/kaizora/useWelcomeCredits";
 
 type AvailableCode = {
   code: string;
@@ -109,30 +112,30 @@ function FaqItem({
   onToggle: () => void;
 }) {
   return (
-    <div className="border-b border-white/5">
+    <div className="border-b border-white/[0.06] last:border-b-0">
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between py-3 md:py-4 text-left cursor-pointer group"
+        className="w-full flex items-center justify-between gap-4 px-4 md:px-6 py-4 text-left cursor-pointer group"
       >
         <span
-          className={`text-xs md:text-sm font-medium transition-colors ${
+          className={`text-[14px] md:text-[15px] font-medium transition-colors ${
             isOpen ? "text-white" : "text-gray-300 group-hover:text-white"
           }`}
         >
           {question}
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-gray-500 shrink-0 transition-transform duration-300 ${
+          className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-300 ${
             isOpen ? "rotate-180" : ""
           }`}
         />
       </button>
       <div
         className={`overflow-hidden transition-all duration-300 ${
-          isOpen ? "max-h-40 pb-3 md:pb-4" : "max-h-0"
+          isOpen ? "max-h-60 px-4 md:px-6 pb-4" : "max-h-0 px-4 md:px-6"
         }`}
       >
-        <p className="text-[10px] md:text-sm text-gray-500 font-light leading-relaxed">
+        <p className="text-[13px] md:text-sm text-gray-400 leading-relaxed">
           {answer}
         </p>
       </div>
@@ -208,15 +211,15 @@ function PlanCard({
 
   return (
     <div
-      className={`relative flex flex-col border p-5 md:p-6 transition-all duration-300 ${
+      className={`relative flex flex-col rounded-2xl border p-5 md:p-6 shadow-[0_14px_36px_rgba(0,0,0,0.4)] transition-colors duration-300 ${
         plan.popular
-          ? "border-red-500/60 bg-red-500/[0.03]"
-          : "border-white/10 hover:border-white/20"
+          ? "border-rose-500/50 bg-[radial-gradient(circle_at_30%_0%,rgba(244,63,94,0.16),transparent_60%),#121214]"
+          : "border-white/[0.1] bg-[#121214] hover:border-rose-500/40"
       }`}
     >
       {plan.popular && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap">
-          <span className="text-[9px] md:text-[10px] px-2.5 py-1 bg-black text-red-400 uppercase tracking-wider font-medium border border-red-500/30">
+          <span className="rounded-full text-[11px] px-3 py-1 bg-[#121214] text-rose-300 uppercase tracking-wider font-medium border border-rose-500/40">
             Most creators choose this
           </span>
         </div>
@@ -228,17 +231,17 @@ function PlanCard({
             {plan.name}
           </h3>
           {isAnnual && plan.discount_percent > 0 && (
-            <span className="text-[10px] md:text-xs text-gray-400">
+            <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] text-emerald-300">
               Save {plan.discount_percent}%
             </span>
           )}
           {isCurrent && (
-            <span className="text-[9px] md:text-[10px] px-2 py-1 bg-white/5 text-gray-300 uppercase tracking-wider font-medium border border-white/10">
+            <span className="rounded-full text-[11px] px-2 py-0.5 bg-white/5 text-gray-300 uppercase tracking-wider font-medium border border-white/10">
               Current Plan
             </span>
           )}
         </div>
-        <p className="mt-1 text-[10px] md:text-xs text-gray-500">
+        <p className="mt-1 text-[13px] text-gray-400">
           {plan.description}
         </p>
       </div>
@@ -247,7 +250,7 @@ function PlanCard({
         <span className="text-3xl md:text-4xl font-bold text-white">
           ${discountedPrice.toFixed(2)}
         </span>
-        <span className="text-xs md:text-sm text-gray-500 mb-1">
+        <span className="text-sm text-gray-400 mb-1">
           /{isAnnual ? "year" : "month"}
         </span>
         {(appliedCoupon || (isAnnual && plan.discount_percent > 0)) && (
@@ -258,13 +261,13 @@ function PlanCard({
       </div>
 
       <div className="mb-2 flex items-center gap-2 flex-wrap">
-        <span className="text-xs md:text-sm font-semibold text-red-400 bg-red-500/10 px-2 py-0.5">
+        <span className="rounded-full text-sm font-semibold text-rose-200 bg-rose-500/15 px-2.5 py-0.5">
           {plan.credits.toLocaleString()} credits
         </span>
       </div>
 
       {isAnnual && (
-        <div className="mb-4 text-[10px] md:text-xs text-gray-500">
+        <div className="mb-4 text-xs text-gray-400">
           ${annualMonthlyEquivalent?.toFixed(2)}/mo
           {annualSavings > 0 && (
             <span className="ml-2">Save ${annualSavings.toFixed(2)}/year</span>
@@ -276,9 +279,9 @@ function PlanCard({
         {plan.features.map((feature, idx) => (
           <li
             key={idx}
-            className="flex items-start gap-2 text-[11px] md:text-sm text-gray-300"
+            className="flex items-start gap-2 text-[13px] md:text-sm text-gray-300"
           >
-            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
             <span>{feature}</span>
           </li>
         ))}
@@ -286,7 +289,7 @@ function PlanCard({
 
       <div className="mt-auto">
         {appliedCoupon && (
-          <p className="mb-1.5 text-center text-[10px] text-emerald-400">
+          <p className="mb-1.5 text-center text-xs text-emerald-400">
             {appliedCoupon.code} ·{" "}
             {discountLabel(appliedCoupon.percentOff, appliedCoupon.amountOff)} applied
           </p>
@@ -294,12 +297,12 @@ function PlanCard({
         <button
           onClick={() => onSelectPlan(plan)}
           disabled={buttonDisabled}
-          className={`w-full py-2.5 text-xs md:text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
+          className={`w-full h-11 rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
             plan.popular
-              ? "bg-red-600 hover:bg-red-500 text-white"
+              ? "bg-rose-600 hover:bg-rose-500 text-white"
               : isPlanChangeAction
-                ? "border border-white/10 text-gray-400 hover:border-red-500 hover:bg-red-600 hover:text-white"
-              : "border border-white/10 text-gray-400 hover:border-white/20 hover:text-white"
+                ? "border border-white/15 text-gray-200 hover:border-rose-500 hover:bg-rose-600 hover:text-white"
+              : "border border-white/15 text-gray-200 hover:border-white/30 hover:text-white"
           }`}
         >
           {loading ? (
@@ -326,6 +329,21 @@ function PricingPageInner() {
   const [monthlyPlans, setMonthlyPlans] = useState<Plan[]>([]);
   const [annualPlans, setAnnualPlans] = useState<Plan[]>([]);
   const [actionCosts, setActionCosts] = useState<ActionCost[]>([]);
+  // The landing page's two facts, here too: the free credits for a visitor, and the studio's price a second.
+  const welcome = useWelcomeCredits();
+  const [visitor, setVisitor] = useState(false);
+  const [qualityPrices, setQualityPrices] = useState<Partial<Record<QualityTier, { video10s: number; image: number }>> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void supabase.auth.getSession().then(({ data }) => live && setVisitor(!data.session));
+    fetch("/api/credits/quality-prices")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { prices?: Partial<Record<QualityTier, { video10s: number; image: number }>> } | null) => live && d?.prices && setQualityPrices(d.prices))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const [currentSubscription, setCurrentSubscription] =
     useState<CreditSubscription | null>(null);
   const [pageLoading, setPageLoading] = useState(true);
@@ -571,14 +589,14 @@ function PricingPageInner() {
 
   if (pageLoading) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-gray-500" />
+      <div className="min-h-screen text-white flex items-center justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {toast && (
         <div
           className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 border text-sm font-medium shadow-lg backdrop-blur-sm transition-all duration-500 ${
@@ -602,28 +620,30 @@ function PricingPageInner() {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto px-3 md:px-6 pt-8 md:pt-16 pb-8 md:pb-20">
-        <div className="mb-6 md:mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      {/* In the landing page's look (Charles 2026-11-21: "The pricing page for sure needs an ui update"). */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-10 md:pt-14 pb-12 md:pb-20">
+        <div className="mb-8 md:mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="text-center md:text-left">
-            <h1 className="text-xl md:text-3xl font-bold">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-rose-300">Pricing</p>
+            <h1 className="mt-2 text-3xl md:text-5xl font-semibold tracking-tight">
               Power your creative pipeline
             </h1>
-            <p className="mt-2 text-[11px] md:text-sm text-gray-500">
-              Credits scale with you — upgrade, downgrade, or cancel anytime.
+            <p className="mt-3 text-[15px] text-gray-400">
+              Credits scale with you: upgrade, downgrade, or cancel anytime.
             </p>
           </div>
 
           <div className="flex justify-center md:justify-end">
-            <div className="relative inline-grid grid-cols-2 border border-white/10 p-0.5 bg-white/[0.02]">
+            <div className="relative inline-grid grid-cols-2 rounded-xl border border-white/10 p-1 bg-[#121214]">
               <span
                 aria-hidden="true"
-                className={`absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] bg-red-600 transition-all duration-300 ease-out ${
-                  billingView === "month" ? "left-0.5" : "left-[calc(50%+1px)]"
+                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg bg-rose-600 transition-all duration-300 ease-out ${
+                  billingView === "month" ? "left-1" : "left-[calc(50%+3px)]"
                 }`}
               />
               <button
                 onClick={() => setBillingView("month")}
-                className={`relative z-10 px-3 py-1.5 text-[11px] md:text-xs transition-colors duration-300 cursor-pointer ${
+                className={`relative z-10 px-4 py-2 text-[13px] font-medium transition-colors duration-300 cursor-pointer ${
                   billingView === "month"
                     ? "text-white"
                     : "text-gray-400 hover:text-white"
@@ -633,7 +653,7 @@ function PricingPageInner() {
               </button>
               <button
                 onClick={() => setBillingView("year")}
-                className={`relative z-10 px-3 py-1.5 text-[11px] md:text-xs transition-colors duration-300 cursor-pointer ${
+                className={`relative z-10 px-4 py-2 text-[13px] font-medium transition-colors duration-300 cursor-pointer ${
                   billingView === "year"
                     ? "text-white"
                     : "text-gray-400 hover:text-white"
@@ -645,27 +665,43 @@ function PricingPageInner() {
           </div>
         </div>
 
+        {/* A visitor sees the free credits first, as on the landing page. */}
+        {visitor && welcome && (
+          <div className="mb-8 flex flex-col items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.07] p-4 text-center sm:flex-row sm:text-left md:p-5">
+            <p className="text-[15px] text-emerald-100">
+              <span className="font-semibold text-emerald-300">Start free:</span> sign up and get {welcome.credits.toLocaleString("en-US")} credits to try everything, then pick a plan when you need more.
+            </p>
+            <button
+              type="button"
+              onClick={() => openAuth({ mode: "signup", title: "Sign up free", reason: `Get ${welcome.credits.toLocaleString("en-US")} credits to start. No plan needed.` })}
+              className="h-10 shrink-0 rounded-xl bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-500"
+            >
+              Sign up free
+            </button>
+          </div>
+        )}
+
         {currentSubscription && (
-          <div className="mb-6 md:mb-8 border border-white/10 p-4 text-center">
-            <p className="text-xs md:text-sm text-white">
+          <div className="mb-8 rounded-2xl border border-white/[0.1] bg-[#121214] p-4 md:p-5 text-center">
+            <p className="text-sm text-white">
               Current plan: <span className="font-semibold">{currentSubscription.plan_name}</span>
             </p>
             {currentSubscription.current_period_end && (
-              <p className="mt-1 text-[10px] md:text-xs text-gray-500">
+              <p className="mt-1 text-xs text-gray-400">
                 {currentSubscription.cancel_at_period_end ? "Access ends" : "Renews"} on{" "}
                 {new Date(currentSubscription.current_period_end).toLocaleDateString()}
               </p>
             )}
             <button
               onClick={() => router.push("/credits")}
-              className="mt-3 px-4 py-2 text-xs border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors cursor-pointer"
+              className="mt-3 h-9 rounded-lg px-4 text-[13px] border border-white/15 text-gray-200 hover:text-white hover:border-white/30 transition-colors cursor-pointer"
             >
               Manage in Credits
             </button>
           </div>
         )}
 
-        <div className="grid gap-3 md:gap-6 md:grid-cols-3">
+        <div className="grid gap-4 md:gap-5 md:grid-cols-3">
           {visiblePlans.map((plan) => (
             <PlanCard
               key={plan.id}
@@ -679,7 +715,7 @@ function PricingPageInner() {
         </div>
 
         {visiblePlans.length === 0 && (
-          <div className="border border-white/10 p-8 text-center text-sm text-gray-500">
+          <div className="rounded-2xl border border-white/[0.1] bg-[#121214] p-8 text-center text-sm text-gray-400">
             No {billingView === "year" ? "annual" : "monthly"} plans are active yet.
           </div>
         )}
@@ -702,7 +738,7 @@ function PricingPageInner() {
           ) : !couponOpen ? (
             <button
               onClick={() => setCouponOpen(true)}
-              className="text-xs text-gray-400 hover:text-white underline underline-offset-2 cursor-pointer"
+              className="text-[13px] text-gray-400 hover:text-white underline underline-offset-2 cursor-pointer"
             >
               Have a discount code?
             </button>
@@ -719,12 +755,12 @@ function PricingPageInner() {
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   onKeyDown={(e) => e.key === "Enter" && applyCoupon(couponInput)}
                   placeholder="Enter code"
-                  className="w-44 bg-white/[0.03] border border-white/10 px-3 py-2 text-xs text-white font-mono uppercase placeholder:normal-case focus:outline-none focus:border-red-500/50"
+                  className="w-44 rounded-lg bg-[#121214] border border-white/15 px-3 py-2 text-[13px] text-white font-mono uppercase placeholder:normal-case focus:outline-none focus:border-rose-500/50"
                 />
                 <button
                   onClick={() => applyCoupon(couponInput)}
                   disabled={couponChecking}
-                  className="px-4 py-2 text-xs bg-red-600 hover:bg-red-500 text-white cursor-pointer disabled:opacity-50"
+                  className="rounded-lg px-4 py-2 text-[13px] font-semibold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer disabled:opacity-50"
                 >
                   {couponChecking ? "..." : "Apply"}
                 </button>
@@ -744,7 +780,7 @@ function PricingPageInner() {
                         setCouponInput(c.code);
                         applyCoupon(c.code);
                       }}
-                      className="px-2 py-0.5 text-[10px] font-mono border border-white/15 text-gray-300 hover:border-red-500/40 hover:text-white transition-colors cursor-pointer"
+                      className="rounded-md px-2 py-0.5 text-xs font-mono border border-white/15 text-gray-300 hover:border-rose-500/40 hover:text-white transition-colors cursor-pointer"
                     >
                       {c.code} · {discountLabel(c.percentOff, c.amountOff)}
                     </button>
@@ -755,111 +791,105 @@ function PricingPageInner() {
           )}
         </div>
 
-        <div className="mt-12 md:mt-20">
-          <h2 className="text-base md:text-xl font-semibold text-center mb-1 md:mb-2">
+        {/* What a video costs: the studio's own three qualities, per second (as on the prompt box). */}
+        <section className="mt-14 md:mt-20" aria-labelledby="costs-title">
+          <h2 id="costs-title" className="text-xl md:text-2xl font-semibold tracking-tight text-center md:text-left">
             What do credits cost?
           </h2>
+          <p className="mt-1 text-[14px] text-gray-400 text-center md:text-left">
+            A video is priced by its length, on the quality you pick in the studio. You only pay for what the agent makes.
+          </p>
+          {qualityPrices && (
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {QUALITY_TIERS.map((tier) => {
+                const p = qualityPrices[tier];
+                if (!p) return null;
+                const perSecond = p.video10s / 10;
+                return (
+                  <div key={tier} data-tier={tier} className="rounded-2xl border border-white/[0.1] bg-[#121214] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.4)]">
+                    <p className="text-[15px] font-semibold text-white">{QUALITY_INFO[tier].label}</p>
+                    <p className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-3xl font-bold text-white tabular-nums">{Number.isInteger(perSecond) ? perSecond : perSecond.toFixed(1)}</span>
+                      <span className="text-sm text-gray-400">credits a second</span>
+                    </p>
+                    <p className="mt-1 text-[13px] text-gray-400 tabular-nums">
+                      {p.video10s} credits for a 10 s video · {p.image} for an image
+                    </p>
+                    <p className="mt-3 text-[13px] leading-relaxed text-gray-400">{QUALITY_INFO[tier].summary}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-          <div className="border border-white/10 overflow-hidden">
+          <div className="mt-4 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214]">
             {pricingPageRows(actionCosts).map((item, idx) => {
               const Icon = ICON_MAP[item.icon] || Zap;
               return (
                 <div
                   key={item.id || idx}
-                  className="flex items-center justify-between px-3 md:px-6 py-3 md:py-4 border-b border-white/5"
+                  className="flex items-center justify-between gap-3 px-4 md:px-6 py-3.5 border-b border-white/[0.06]"
                 >
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <Icon className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 text-red-500" />
-                    <div>
-                      <p className="text-[10px] md:text-sm font-medium">
-                        {item.note}
-                      </p>
-                      <p className="text-[8px] md:text-xs text-gray-600">
-                        {item.action.replace(/_/g, " ")}
-                      </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-500/25 bg-rose-500/10">
+                      <Icon className="h-4 w-4 text-rose-300" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-medium text-white">{item.note}</p>
+                      <p className="text-xs text-gray-400 capitalize">{item.action.replace(/_/g, " ")}</p>
                     </div>
                   </div>
-                  <div className="shrink-0">
-                    <span className="text-[9px] md:text-xs px-1.5 md:px-2 py-0.5 bg-white/5 text-gray-300 font-semibold">
-                      {item.credits} credits
-                    </span>
-                  </div>
+                  <span className="shrink-0 rounded-full bg-white/[0.06] px-2.5 py-1 text-[12px] font-semibold text-gray-200 tabular-nums">
+                    {item.credits} credits
+                  </span>
                 </div>
               );
             })}
+            <div className="flex items-center justify-between gap-3 px-4 md:px-6 py-3.5">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-500/25 bg-rose-500/10">
+                  <BookOpen className="h-4 w-4 text-rose-300" />
+                </span>
+                <div>
+                  <p className="text-[14px] font-medium text-white">Upload &amp; save assets</p>
+                  <p className="text-xs text-gray-400">Store content in your vault</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[12px] font-semibold text-emerald-300">Free</span>
+            </div>
+          </div>
+        </section>
 
-            {[
-              {
-                icon: BookOpen,
-                label: "Upload & Save Assets",
-                note: "Store content in your vault",
-              },
-            ].map((item, idx, arr) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={`free-${idx}`}
-                  className={`flex items-center justify-between px-3 md:px-6 py-3 md:py-4 ${
-                    idx !== arr.length - 1 ? "border-b border-white/5" : ""
-                  }`}
-                >
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <Icon className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 text-red-500" />
-                    <div>
-                      <p className="text-[10px] md:text-sm font-medium">
-                        {item.label}
-                      </p>
-                      <p className="text-[8px] md:text-xs text-gray-600">
-                        {item.note}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="shrink-0">
-                    <span className="text-[9px] md:text-xs px-1.5 md:px-2 py-0.5 bg-red-500/15 text-red-400 font-semibold">
-                      Free
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+        <div className="mt-6 md:mt-8 grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-white/[0.1] bg-[#121214] p-5 md:p-6">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-gray-300">
+              Recycle. Remix. <span className="text-rose-400">Resell.</span>
+            </p>
+            <h2 className="mt-2 text-lg md:text-xl font-semibold">Marketplace fees</h2>
+            <p className="mt-1.5 text-[14px] text-gray-400 leading-relaxed">
+              Platform takes a percentage of completed sales. No publishing fees. No upfront selling costs.
+            </p>
+            <p className="mt-3 text-[14px] font-medium text-rose-300">KAIZORA only makes money when creators do.</p>
+          </div>
+          <div className="rounded-2xl border border-rose-500/30 bg-[radial-gradient(circle_at_20%_0%,rgba(244,63,94,0.16),transparent_60%),#121214] p-5 md:p-6">
+            <h2 className="text-lg md:text-xl font-semibold">Enterprise &amp; Agency</h2>
+            <p className="mt-1.5 text-[14px] text-gray-300 leading-relaxed">
+              Bulk-import your whole content library, score it with the Decision Layer, check usage rights, keep it healthy with a 24/7 audit agent, and connect your own AI model and agents over MCP.
+            </p>
+            <Link
+              href="/enterprise"
+              className="mt-4 inline-flex h-10 items-center rounded-xl bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-500 transition-colors"
+            >
+              Talk to us about Enterprise
+            </Link>
           </div>
         </div>
 
-        <div className="mt-6 md:mt-10 border border-white/10 p-4 md:p-6 text-center">
-          <h2 className="text-sm md:text-lg font-semibold mb-1 md:mb-2">
-            Marketplace Fees
+        <section className="mt-14 md:mt-20" aria-labelledby="faq-title">
+          <h2 id="faq-title" className="text-xl md:text-2xl font-semibold tracking-tight text-center md:text-left mb-4">
+            Frequently asked questions
           </h2>
-          <p className="text-[10px] md:text-sm text-gray-500 leading-relaxed">
-            Platform takes a percentage of completed sales. No publishing fees.
-            No upfront selling costs.
-          </p>
-          <p className="mt-2 md:mt-3 text-[10px] md:text-sm font-medium text-red-400">
-            KAIZORA only makes money when creators do.
-          </p>
-        </div>
-
-        <div className="mt-6 md:mt-10 border border-red-500/30 bg-red-500/[0.04] p-4 md:p-6 text-center">
-          <h2 className="text-sm md:text-lg font-semibold mb-1 md:mb-2">
-            Enterprise &amp; Agency
-          </h2>
-          <p className="text-[10px] md:text-sm text-gray-400 leading-relaxed max-w-2xl mx-auto">
-            Bulk-import your whole content library, score it with the Decision
-            Layer, check usage rights, keep it healthy with a 24/7 audit agent,
-            and connect your own AI model and agents over MCP.
-          </p>
-          <Link
-            href="/enterprise"
-            className="mt-3 md:mt-4 inline-block rounded bg-red-500 px-4 py-2 text-[10px] md:text-sm text-white hover:bg-red-600 transition-colors"
-          >
-            Talk to us about Enterprise
-          </Link>
-        </div>
-
-        <div className="mt-6 md:mt-10">
-          <h2 className="text-base md:text-xl font-semibold text-center mb-4 md:mb-6">
-            Frequently Asked Questions
-          </h2>
-          <div className="space-y-0">
+          <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#121214]">
             {faqs.map((faq, idx) => (
               <FaqItem
                 key={faq.id}
@@ -870,7 +900,7 @@ function PricingPageInner() {
               />
             ))}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

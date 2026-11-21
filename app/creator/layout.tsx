@@ -4,7 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter, usePathname } from "next/navigation";
-import CreatorSidebar from "../components/CreatorSidebar";
 
 export default function CreatorLayout({
   children,
@@ -46,7 +45,7 @@ export default function CreatorLayout({
 
   if (loading) {
     return (
-      <div className="bg-black text-white h-[calc(100vh-4rem)] overflow-hidden p-3">
+      <div className="text-white h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden p-3">
         <Skeleton className="h-10 w-64 bg-white/10 mb-6" />
         <div className="space-y-4">
           <Skeleton className="h-32 w-full bg-white/10" />
@@ -58,8 +57,10 @@ export default function CreatorLayout({
   }
 
   return (
-    <div className="flex bg-black text-white h-[calc(100vh-4rem)] overflow-hidden">
-      <CreatorSidebar />
+    // The dashboard's pages are a group in the site's side panel now (app/components/SiteFrame.tsx; Charles
+    // 2026-11-21: "I like the new side panel look but it doesn't seem to work for dashboard"); this is the
+    // screen beside it, scrolling on its own.
+    <div className="flex text-white h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden">
       <main
         ref={mainRef}
         data-lenis-prevent

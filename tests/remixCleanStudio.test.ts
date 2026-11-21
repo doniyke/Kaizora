@@ -27,8 +27,9 @@ test("the navbar becomes the side panel on the landing page and in the studio", 
   for (const p of ["/", "/remix/studio/new", "/remix/studio/0b1c2d3e-0000-4000-8000-000000000000"]) assert.equal(paths.hasSidePanel(p), true, p);
   for (const p of ["/marketplace", "/remix", "/remix/studio/regenerate", "/campaigns", "/login", "", null]) assert.equal(paths.hasSidePanel(p), false, String(p));
   const nav = read("../app/components/Navbar.tsx");
-  assert.match(nav, /if \(hasSidePanel\(pathname\)\) return null;/, "the navbar gives way where the panel is");
-  assert.match(read("../app/components/PageFrame.tsx"), /hasSidePanel\(pathname\) \? undefined : "pt-17"/, "and so does its room at the top");
+  // 2026-11-21: the panel frames every page (SiteFrame.tsx); the old navbar stays only on the admin pages.
+  assert.match(nav, /if \(!keepsOldNavbar\(pathname \?\? "\/"\)\) return null;/, "the navbar gives way to the panel");
+  assert.match(read("../app/components/SiteFrame.tsx"), /keepsOldNavbar\(pathname\) \? "pt-17" : undefined/, "and so does its room at the top");
   const site = read("../app/components/siteNav.ts");
   const panel = read("../app/components/kaizora/SidePanel.tsx");
   for (const href of ["/marketplace", "/my-assets", "/community", "/decision-layer", "/pricing", "/enterprise", "/creator", "/remix/studio/new?resume=1", "/campaigns", "/agency"]) {
