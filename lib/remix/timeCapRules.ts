@@ -23,7 +23,11 @@ export function timeCapMessage(quality?: string | null): string {
 /** What the progress card says while a generation runs. */
 export const TIME_CAP_NOTE = `If it isn't ready within ${JOB_MAX_MINUTES} minutes, it stops and your credits are refunded.`;
 
-/** Stop is for testing on staging; production has none (Charles 2026-11-15). */
+/**
+ * No Stop anywhere now: production never had it (Charles 2026-11-15) and staging's testing button is gone
+ * too (Davis 2026-11-21: "remember to remove the stop button in the remix studio"). The API refuses it.
+ */
 export function stopAllowed(env: AppEnv): boolean {
-  return env !== "production";
+  void env;
+  return false;
 }

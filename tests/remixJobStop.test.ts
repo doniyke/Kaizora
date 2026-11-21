@@ -45,9 +45,10 @@ test("a running job can be stopped: credits back at once, the worker quits befor
   const worker = read("../lib/remix/worker.ts");
   assert.match(worker, /if \(await stopped\(\)\) throw new JobStoppedError/);
   assert.match(worker, /if \(error instanceof JobStoppedError \|\| error instanceof FalCancelledError\) \{/);
+  // 2026-11-21: the Stop button is gone (Davis: "remember to remove the stop button in the remix studio");
+  // the worker still honours a stop (the time cap uses the same path), and the API refuses one (remixTimeCap).
   const card = read("../app/remix/studio/[projectId]/GeneratingCard.tsx");
-  assert.match(card, /Stop\? Credits come back; anything already made is kept\./);
-  assert.match(card, /\{ method: "DELETE" \}/);
+  assert.doesNotMatch(card, /method: "DELETE"/);
 });
 
 test("a stop never wastes a finished render; a clip edit says how long it takes ('charged by Fal when nothing is rendered')", async () => {

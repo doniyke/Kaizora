@@ -57,7 +57,8 @@ test("Charles's clip: the mouth talks after the voice, and the check now fails i
   const plan = probe.probePlan(probe.voiceMask(CHARLES_DB));
   const mouths = plan.frames.map((f: { t: number }) => SEEN[f.t.toFixed(1)]);
   const found = probe.probeFinding(plan, mouths);
-  assert.deepEqual(found.gaps, [{ kind: "talking_without_sound", from: 8, to: 8.2 }]);
+  // The mouth opens again at 7.9 s and is still moving to 8.4 s (the movement rule widens the open run).
+  assert.deepEqual(found.gaps, [{ kind: "talking_without_sound", from: 7.9, to: 8.4 }]);
   assert.deepEqual(found.lateLips, [7.7], "lips closed on the last words, open after them");
   assert.equal(probe.probeLevel(found), "noticeable");
 
@@ -66,7 +67,7 @@ test("Charles's clip: the mouth talks after the voice, and the check now fails i
   const now = checks.lipSyncFromAnswer(modelSaid("none"), 80, found).lip_sync;
   assert.equal(now.score, 75);
   assert.equal(now.verdict, "weak", "the repair is now the first thing in the fix plan");
-  assert.match(now.reason, /^The mouth keeps talking after the voice stops \(8\.0–8\.2 s\); the lips close on the last words/);
+  assert.match(now.reason, /^The mouth keeps talking after the voice stops \(7\.9–8\.4 s\); the lips close on the last words/);
 });
 
 test("a clip in sync, or a mouth the checker can't see, is never failed by the probe", () => {
@@ -108,7 +109,7 @@ test("half a second of talking with no sound is a fault, not a slip", () => {
 test("the studio's and the Decision Layer's lip sync check run the probe beside the whole-clip check", () => {
   const c = read("../lib/remix/consistency.ts");
   assert.match(c, /const probe = probeLipTiming\(video\);/, "started at the same time");
-  assert.match(c, /return lipSyncFromAnswer\(result\.response\.text\(\), threshold, await probe\);/);
+  assert.match(c, /const rated = lipSyncFromAnswer\(answer, threshold, await probe\);/);
   assert.match(c, /extractFramesAt\(video, plan\.frames\.map\(\(f\) => f\.t \+ PROBE_STEP \/ 2\)\)/, "each frame where the sound was measured");
   assert.match(c, /lip timing probe skipped/, "a probe failure never fails the check");
   assert.match(read("../app/api/decision-layer-video/evaluate/route.ts"), /rateLipSync\(videoBuffer\)/, "the Decision Layer uses the same check");
@@ -192,4 +193,28 @@ test("while the plan is written, the Decision Layer says it in Charles's words",
   assert.match(results, /export const PREPARING_STUDIO = "Creating Remix Plan Then Sending To Remix Studio…";/);
   assert.match(results, /const fixLabel = p\.preparingStudio \? PREPARING_STUDIO/);
   assert.match(results, /busyText=\{p\.preparingStudio \? PREPARING_STUDIO : undefined\}/);
+});
+
+// Davis 2026-11-21: "Decision layer still can not catch lip sync issues."
+test("a mouth still moving after the voice stops is caught, even called only 'slightly open'", () => {
+  const plan = probe.probePlan(probe.voiceMask(CHARLES_DB));
+  const soft: Record<string, string> = {
+    ...Object.fromEntries(plan.frames.map((f: { t: number }) => [f.t.toFixed(1), "slightly_open"])),
+    "7.7": "open", "7.8": "slightly_open", "7.9": "slightly_open", "8.0": "slightly_open", "8.1": "open", "8.2": "slightly_open", "8.3": "closed",
+  };
+  const found = probe.probeFinding(plan, plan.frames.map((f: { t: number }) => soft[f.t.toFixed(1)]));
+  assert.deepEqual(found.gaps, [{ kind: "talking_without_sound", from: 8, to: 8.4 }], "opening and closing again with no sound");
+  assert.equal(probe.probeLevel(found), "noticeable");
+
+  // At rest after the last word: one shape held (closed, or a smile), or a single change, is not talking.
+  for (const rest of ["closed", "slightly_open"]) {
+    const calm = probe.probeFinding(plan, plan.frames.map((f: { t: number; voice: boolean }) => (f.voice ? "open" : rest)));
+    assert.equal(probe.probeLevel(calm), null, rest);
+  }
+  const blink = plan.frames.map((f: { t: number; voice: boolean; stop: number }) => (f.voice ? "open" : f.t - plan.stops[f.stop] >= 0.45 ? "slightly_open" : "closed"));
+  assert.equal(probe.probeLevel(probe.probeFinding(plan, blink)), null, "one change is a mouth settling, not talking");
+
+  const c = read("../lib/remix/consistency.ts");
+  assert.match(c, /console\.log\(\n      "\[remix\/consistency\] lip timing probe",/, "every probe is in the server log, caught or not");
+  assert.match(c, /console\.log\("\[remix\/consistency\] lip sync", JSON\.stringify\(\{ rated: rated\[SYNC_ELEMENT\] \?\? null, answer: answer\.slice\(0, 1500\) \}\)\);/);
 });

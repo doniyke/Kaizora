@@ -152,6 +152,28 @@ export function probeFinding(plan: { stops: number[]; frames: ProbeFrame[] }, mo
       else flush();
     }
     flush();
+    // Or still moving after the voice stopped (Davis 2026-11-21: "Decision layer still can not catch lip sync
+    // issues"): a mouth at rest holds one shape, a talking one keeps changing. Once it has had time to close,
+    // shapes changing at least twice, one of them clearly open, is talking with no sound, even when the
+    // checker calls most of them only "slightly open".
+    const settled = after.filter((x) => x.f.t >= stop + SETTLE_STEPS * step - 1e-9 && x.m !== "hidden");
+    let changes = 0;
+    let firstChange: number | null = null;
+    let lastChange: number | null = null;
+    for (let i = 1; i < settled.length; i++) {
+      if (settled[i].m !== settled[i - 1].m) {
+        changes += 1;
+        firstChange ??= settled[i - 1].f.t;
+        lastChange = settled[i].f.t;
+      }
+    }
+    if (changes >= 2 && settled.some((x) => x.m === "open") && firstChange !== null && lastChange !== null) {
+      const moving = { kind: "talking_without_sound" as const, from: firstChange, to: Math.round((lastChange + step) * 1000) / 1000 };
+      // One stretch per stop: the moving one covers the open run it contains.
+      const overlap = gaps.findIndex((g) => g.from < moving.to && moving.from < g.to);
+      if (overlap >= 0) gaps[overlap] = { kind: moving.kind, from: Math.min(gaps[overlap].from, moving.from), to: Math.max(gaps[overlap].to, moving.to) };
+      else gaps.push(moving);
+    }
     // Lips closed on the last words, then open with no sound: the mouth is late.
     const closedAtEnd = before.filter((x) => x.m === "closed").length >= 2;
     const openAfter = after.some((x) => x.m === "open");
