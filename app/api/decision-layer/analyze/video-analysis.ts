@@ -17,6 +17,7 @@ import {
   formatMarkerSeconds,
   parseFrameNoteLines,
 } from "@/lib/decisionLayerFrameNotes";
+import { VIDEO_STAGE_LIMITS_MS, orFallback, withTimeLimit } from "@/lib/decisionLayerTiming";
 const genai = getGoogleAiClient();
 const DECISION_LAYER_PRIMARY_MODEL = AI_MODELS.pro;
 const DECISION_LAYER_REQUEST_OPTIONS = disableGeminiFallback();
@@ -905,7 +906,8 @@ RESPOND WITH VALID JSON ONLY — no markdown, no backticks:
       responseSchema: videoCoachingResponseSchema,
     },
   });
-  const parsed: any = await generateParsedJson(coachModel, "coaching + pricing");
+  // Past its limit the roadmap falls back to the steps below (the decision still comes).
+  const parsed: any = await orFallback(generateParsedJson(coachModel, "coaching + pricing"), VIDEO_STAGE_LIMITS_MS.coaching, "coaching + pricing", null);
   if (!parsed) {
     return {
     roadmap: [
@@ -1044,7 +1046,7 @@ RESPOND WITH VALID JSON ONLY:
       responseSchema: videoAlignmentResponseSchema,
     },
   });
-  const parsed: any = await generateParsedJson(alignModel, "alignment + edits");
+  const parsed: any = await orFallback(generateParsedJson(alignModel, "alignment + edits"), VIDEO_STAGE_LIMITS_MS.alignment, "alignment + edits", null);
 
   return {
     realAlignment: parsed?.realAlignment || {
@@ -1062,6 +1064,50 @@ export interface AudioAnalysis {
   audioQuality: string;
   audioNotes: string;
 }
+/**
+ * The video's sound: the words said and how it sounds, in one Flash call. It ran as two Pro calls (a
+ * transcript, then a quality rating that also read the frame description) after the frames were read;
+ * now it runs while the frames are read.
+ */
+async function listenToAudioTrack(audioBase64: string, creatorContext?: CreatorContext): Promise<AudioAnalysis> {
+  console.log("  → Analyzing audio track...");
+  const model = genai.getGenerativeModel({
+    model: AI_MODELS.flash,
+    generationConfig: {
+      maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
+      temperature: 0,
+      responseMimeType: "application/json",
+    },
+  });
+  const result = await model.generateContent(
+    [
+      { inlineData: { mimeType: "audio/mpeg", data: audioBase64 } },
+      {
+        text: `You are an audio quality expert. Listen to this ad's sound.
+${creatorContext ? `Creator goal: ${creatorContext.goal}, buyer: ${creatorContext.buyer}, quality aim: ${creatorContext.qualityLevel}` : ""}
+Return JSON only: {"transcript": the words spoken, word for word ("" if nobody speaks), "audioType": "speech" | "music" | "speech and music" | "ambient", "quality": "professional" | "good" | "amateur" | "poor", "hasSpeech": boolean, "hasMusic": boolean, "notes": "2-3 sentences on clarity, levels, noise, and how the sound fits the ad"}`,
+      },
+    ],
+    DECISION_LAYER_REQUEST_OPTIONS,
+  );
+  logGeminiUsage(result, { feature: "decision_layer_video", model: AI_MODELS.flash });
+  const parsed = parseStructuredJson(result.response.text()) as
+    | { transcript?: unknown; quality?: unknown; notes?: unknown }
+    | null;
+  const transcript = typeof parsed?.transcript === "string" ? parsed.transcript.trim() : "";
+  const analysis: AudioAnalysis = {
+    hasAudio: true,
+    transcript: transcript.slice(0, 500) || "(no speech — music/ambient audio present)",
+    audioQuality: typeof parsed?.quality === "string" && parsed.quality ? parsed.quality : "unknown",
+    audioNotes:
+      typeof parsed?.notes === "string" && parsed.notes
+        ? parsed.notes
+        : "Audio track detected — no speech but music or ambient sound present.",
+  };
+  console.log(`  ✓ Audio analysis complete — quality: ${analysis.audioQuality}`);
+  return analysis;
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // REPLICATE: Music Classification (for video audio track)
 // ═══════════════════════════════════════════════════════════════════
@@ -1069,6 +1115,8 @@ async function classifyMusicFromVideo(
   audioBase64: string,
   mimeType: string,
   replicate: Replicate,
+  /** Cancels both Replicate predictions when the step runs past its limit (no minutes billed for nothing). */
+  signal?: AbortSignal,
 ): Promise<AudioIntelligence | null> {
   console.log("  → Replicate: Music classifiers on video audio track...");
 
@@ -1091,12 +1139,14 @@ async function classifyMusicFromVideo(
             top_n: 10,
             output_format: "JSON",
           },
+          signal,
         },
       ),
       replicate.run(
         "cwalo/all-in-one-music-structure-analysis:6deeba047db17da69e9826c0285cd137cd2a81af05eb44ff496b7acd69b3a383",
         {
           input: { music_input: audioUrl, visualize: false, demux: false },
+          signal,
         },
       ),
     ]);
@@ -1224,12 +1274,43 @@ export async function analyzeVideo(
   creatorContext?.qualityLevel === "professional" ? "STUDIO/COMMERCIAL"
   : creatorContext?.qualityLevel === "intermediate" ? "INDEPENDENT"
   : "HOBBYIST";
- const { description, evidence, whatISaw, frameNotes } = await describeVideoFrames(
-  frames,
-  creatorContext,
-  clientSignals,
-  knowledgeTier,
-);
+  // The frames, the sound and the music are read at the same time, each step with a limit
+  // (lib/decisionLayerTiming.ts): they ran one after another, and a run took 12-13 minutes.
+  const runStarted = Date.now();
+  const took = (since: number) => `${((Date.now() - since) / 1000).toFixed(1)}s`;
+  const describeWork = withTimeLimit(
+    describeVideoFrames(frames, creatorContext, clientSignals, knowledgeTier),
+    VIDEO_STAGE_LIMITS_MS.describe,
+    "frame reading",
+  );
+  const soundTrack = audioData?.hasAudio && audioData.audioBase64 ? audioData.audioBase64 : null;
+  const audioWork: Promise<AudioAnalysis> = soundTrack
+    ? orFallback(listenToAudioTrack(soundTrack, creatorContext), VIDEO_STAGE_LIMITS_MS.audio, "sound", {
+        hasAudio: true,
+        transcript: "",
+        audioQuality: "unknown",
+        audioNotes: "Audio track detected but analysis failed.",
+      })
+    : Promise.resolve({
+        hasAudio: false,
+        transcript: "",
+        audioQuality: "no audio",
+        audioNotes: "No audio track detected in this video.",
+      });
+  // The Replicate predictions are cancelled when the step runs over (a cold start takes minutes).
+  const musicStop = new AbortController();
+  const musicWork: Promise<AudioIntelligence | null> =
+    soundTrack && replicate
+      ? orFallback(
+          classifyMusicFromVideo(soundTrack, "audio/mpeg", replicate, musicStop.signal),
+          VIDEO_STAGE_LIMITS_MS.music,
+          "music check",
+          null,
+        ).finally(() => musicStop.abort())
+      : Promise.resolve(null);
+
+  const { description, evidence, whatISaw, frameNotes } = await describeWork;
+  console.log(`  ✓ Frames read (${took(runStarted)})`);
 
   // Vision failure check
 const forbiddenPhrases = [
@@ -1257,106 +1338,8 @@ if (description.length < 50) {
   });
 }
 
-  // ── Audio Analysis ──
-  let audioAnalysis: AudioAnalysis = {
-    hasAudio: false,
-    transcript: "",
-    audioQuality: "no audio",
-    audioNotes: "No audio track detected in this video.",
-  };
-
-  if (audioData?.hasAudio && audioData.audioBase64) {
-    console.log("  → Analyzing audio track...");
-    try {
-      // Step 1: Transcribe with Whisper
-      const audioBuffer = Buffer.from(audioData.audioBase64, "base64");
-      const audioFile = new File([audioBuffer], "audio.mp3", {
-        type: "audio/mpeg",
-      });
-      const whisperModel = genai.getGenerativeModel({
-        model: DECISION_LAYER_PRIMARY_MODEL,
-      });
-      const whisperResult = await whisperModel.generateContent(
-        [
-          {
-            text: "Transcribe any speech in this audio. If no speech, return empty string only.",
-          },
-          {
-            inlineData: {
-              mimeType: "audio/mpeg",
-              data: audioData.audioBase64,
-            },
-          },
-        ],
-        DECISION_LAYER_REQUEST_OPTIONS,
-      );
-      logGeminiUsage(whisperResult, { feature: "decision_layer_video", model: DECISION_LAYER_PRIMARY_MODEL });
-      const transcript = whisperResult.response.text().trim();
-
-      const aqModel = genai.getGenerativeModel({
-        model: DECISION_LAYER_PRIMARY_MODEL,
-        generationConfig: {
-          maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
-          responseMimeType: "application/json",
-        },
-      });
-      const aqResult = await aqModel.generateContent(
-        [
-          {
-            text: `You are an audio quality expert. Respond with valid JSON only, no markdown, no backticks, no extra text.
-${creatorContext ? `Creator goal: ${creatorContext.goal}, buyer: ${creatorContext.buyer}, quality aim: ${creatorContext.qualityLevel}` : ""}
-TRANSCRIPT: "${transcript.slice(0, 1000)}"
-VIDEO DESCRIPTION: ${description.slice(0, 500)}
-Return exactly: {"audioType":"speech","quality":"professional","hasSpeech":false,"hasMusic":true,"notes":"2-3 sentences here"}`,
-          },
-        ],
-        DECISION_LAYER_REQUEST_OPTIONS,
-      );
-
-      let audioResult: any = { quality: "unknown", notes: "Audio detected." };
-      try {
-        logGeminiUsage(aqResult, { feature: "decision_layer_video", model: DECISION_LAYER_PRIMARY_MODEL });
-        audioResult = JSON.parse(aqResult.response.text());
-      } catch {
-        // ignore bad JSON, use defaults
-      }
-      audioAnalysis = {
-        hasAudio: true,
-        transcript:
-          transcript.slice(0, 500) ||
-          "(no speech — music/ambient audio present)",
-        audioQuality: audioResult.quality || "unknown",
-        audioNotes:
-          audioResult.notes ||
-          "Audio track detected — no speech but music or ambient sound present.",
-      };
-
-      console.log(
-        `  ✓ Audio analysis complete — quality: ${audioAnalysis.audioQuality}`,
-      );
-      console.log(`  ✓ Transcript: "${transcript.slice(0, 100)}..."`);
-    } catch (e) {
-      console.error("  ⚠️ Audio analysis failed:", e);
-      audioAnalysis.audioNotes = "Audio track detected but analysis failed.";
-    }
-  }
-
-  // ── Replicate Audio Intelligence (real listening) ──
-  let audioIntelligence: AudioIntelligence | null = null;
-  if (audioData?.hasAudio && audioData.audioBase64 && replicate) {
-    try {
-      audioIntelligence = await classifyMusicFromVideo(
-        audioData.audioBase64,
-        "audio/mpeg",
-        replicate,
-      );
-    } catch (e) {
-      console.error(
-        "Replicate audio intelligence failed, continuing without:",
-        e,
-      );
-    }
-  }
+  const [audioAnalysis, audioIntelligence] = await Promise.all([audioWork, musicWork]);
+  console.log(`  ✓ Sound ${audioAnalysis.hasAudio ? `(${audioAnalysis.audioQuality})` : "none"}, music ${audioIntelligence ? "classified" : "left out"} (${took(runStarted)})`);
 
   const descriptionWithAudio = audioAnalysis.hasAudio
     ? `${description}\n\nAUDIO ANALYSIS:\n- Audio type: present (${audioAnalysis.transcript ? "with speech" : "music/ambient, no speech"})\n- Quality: ${audioAnalysis.audioQuality}\n- ${audioAnalysis.audioNotes}${audioAnalysis.transcript && audioAnalysis.transcript !== "(no speech — music/ambient audio present)" ? `\n- Transcript preview: "${audioAnalysis.transcript.slice(0, 200)}"` : ""}`
@@ -1376,31 +1359,21 @@ Return exactly: {"audioType":"speech","quality":"professional","hasSpeech":false
 - Song sections: ${audioIntelligence.structure.length} detected`
     : descriptionWithAudio;
 
-  // ── Call 2: 6-Axis Scoring ──
- const { scores, overall, verdict } = await scoreVideoAxes(
-  frames,
-  descriptionWithFullAudio,
-  creatorContext,
-  knowledgeTier,
-);
-  // ── Call 3: Coaching + Pricing ──
-const { roadmap, pricing, painPoint, honestPricing } =
-  await generateCoachingAndPricing(
-    descriptionWithFullAudio,
-    scores,
-    overall,
-    creatorContext,
-    knowledgeTier,
+  // ── Call 2: 6-Axis Scoring (needs the frames and the sound) ──
+  const scoreStarted = Date.now();
+  const { scores, overall, verdict } = await withTimeLimit(
+    scoreVideoAxes(frames, descriptionWithFullAudio, creatorContext, knowledgeTier),
+    VIDEO_STAGE_LIMITS_MS.score,
+    "scoring",
   );
-  // ── Call 2.5 equivalent: Alignment + Edits ──
-const { realAlignment, exactEdits, fastestPath } =
-  await generateAlignmentAndEdits(
-    descriptionWithFullAudio,
-    scores,
-    overall,
-    creatorContext,
-    knowledgeTier,
-  );
+  console.log(`  ✓ Scored ${overall}% (${took(scoreStarted)})`);
+  // ── Call 3: coaching + pricing, and alignment + edits, together (both read the scores) ──
+  const planStarted = Date.now();
+  const [{ roadmap, pricing, painPoint, honestPricing }, { realAlignment, exactEdits, fastestPath }] = await Promise.all([
+    generateCoachingAndPricing(descriptionWithFullAudio, scores, overall, creatorContext, knowledgeTier),
+    generateAlignmentAndEdits(descriptionWithFullAudio, scores, overall, creatorContext, knowledgeTier),
+  ]);
+  console.log(`  ✓ Plan and pricing (${took(planStarted)}); whole analysis ${took(runStarted)}`);
   return {
     visualDescription: description,
     evidenceUsed: evidence,

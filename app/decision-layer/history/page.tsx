@@ -3,26 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowsLeftRight, MagnifyingGlass, Trash } from "phosphor-react";
+import { ArrowLeft, ArrowLeftRight, FileText, Film, Image as ImageIcon, Loader2, Music, Plus, Search, Trash2 } from "lucide-react";
 import type { DecisionLayerHistoryEntry } from "@/lib/decisionLayerHistory";
-import {
-  DECISION_LABELS,
-  MEDIA_FILTERS,
-  errorMessage,
-  formatEntryDate,
-  historyFetch,
-} from "@/app/components/decision-layer/historyClient";
-import { decisionTone } from "@/app/components/decision-layer/SavedEvaluationView";
+import { MEDIA_FILTERS, errorMessage, formatEntryDate, historyFetch } from "@/app/components/decision-layer/historyClient";
+import { Page, VERDICT, tone } from "@/app/decision-layer/DecisionResults";
 
 /**
- * Decision Layer history — the overview.
- *
- * Built for scanning: one card per evaluation carrying the five things a
- * creator compares runs by (date, what it was, readiness, confidence, and the
- * recommendations it came with), with the full evaluation one click away.
- *
- * It pages backwards forever rather than covering a fixed window — see the
- * migration for why there is no retention cut-off.
+ * Past decisions, in the Decision Layer's look (Charles 2026-11-19: "Update the UI of the history page
+ * as well"). One card per decision with what a creator compares runs by: what it was, the verdict, the
+ * readiness and the first fixes, the full decision one click away. Pages back to the first one (see
+ * the migration for why there is no retention cut-off).
  */
 
 interface HistoryResponse {
@@ -31,39 +21,16 @@ interface HistoryResponse {
 }
 
 /**
- * A loaded page of results, stamped with the query that produced it. Loading is
- * then derived — "what I hold isn't what I asked for" — which also settles
- * out-of-order responses: a slow reply for an abandoned filter is stamped with
- * a key nothing is waiting on.
+ * A loaded page of results, stamped with the query that produced it. Loading is then derived ("what I
+ * hold isn't what I asked for"), which also settles out-of-order replies: a slow reply for an abandoned
+ * filter is stamped with a key nothing is waiting on.
  */
 interface LoadedPage extends HistoryResponse {
   key: string;
   error: string;
 }
 
-const scoreColor = (score: number | null) => {
-  if (score === null) return "text-zinc-600";
-  if (score >= 80) return "text-green-400";
-  if (score >= 60) return "text-yellow-400";
-  return "text-red-400";
-};
-
-const ScoreBlock = ({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: number | null;
-  hint?: string;
-}) => (
-  <div title={hint}>
-    <p className="text-zinc-600 text-[10px] uppercase tracking-wider">{label}</p>
-    <p className={`text-sm font-medium ${scoreColor(value)}`}>
-      {value === null ? "—" : `${value}%`}
-    </p>
-  </div>
-);
+const KIND_ICON = { video: Film, audio: Music, image: ImageIcon, text: FileText } as const;
 
 export default function DecisionLayerHistoryPage() {
   const router = useRouter();
@@ -93,22 +60,13 @@ export default function DecisionLayerHistoryPage() {
 
   useEffect(() => {
     let active = true;
-
     historyFetch<HistoryResponse>(`/api/decision-layer/history?${queryKey}`)
       .then((data) => {
         if (active) setPage({ key: queryKey, ...data, error: "" });
       })
       .catch((e) => {
-        if (active) {
-          setPage({
-            key: queryKey,
-            entries: [],
-            nextCursor: null,
-            error: errorMessage(e),
-          });
-        }
+        if (active) setPage({ key: queryKey, entries: [], nextCursor: null, error: errorMessage(e) });
       });
-
     return () => {
       active = false;
     };
@@ -124,23 +82,11 @@ export default function DecisionLayerHistoryPage() {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
     setActionError("");
-
     try {
       const params = new URLSearchParams(queryKey);
       params.set("before", cursor);
-      const data = await historyFetch<HistoryResponse>(
-        `/api/decision-layer/history?${params}`,
-      );
-
-      setPage((previous) =>
-        previous
-          ? {
-              ...previous,
-              entries: [...previous.entries, ...data.entries],
-              nextCursor: data.nextCursor,
-            }
-          : previous,
-      );
+      const data = await historyFetch<HistoryResponse>(`/api/decision-layer/history?${params}`);
+      setPage((previous) => (previous ? { ...previous, entries: [...previous.entries, ...data.entries], nextCursor: data.nextCursor } : previous));
     } catch (e) {
       setActionError(errorMessage(e));
     } finally {
@@ -150,32 +96,19 @@ export default function DecisionLayerHistoryPage() {
 
   const toggleSelected = (id: string) => {
     setSelected((previous) => {
-      if (previous.includes(id)) {
-        return previous.filter((entryId) => entryId !== id);
-      }
-      // Two at a time: a third pick replaces the older of the pair rather than
-      // silently doing nothing.
+      if (previous.includes(id)) return previous.filter((entryId) => entryId !== id);
+      // Two at a time: a third pick replaces the older of the pair rather than silently doing nothing.
       return previous.length < 2 ? [...previous, id] : [previous[1], id];
     });
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm("Delete this evaluation from your history?")) return;
+    if (!window.confirm("Delete this decision from your history?")) return;
     setDeleting(id);
     setActionError("");
-
     try {
-      await historyFetch(`/api/decision-layer/history/${id}`, {
-        method: "DELETE",
-      });
-      setPage((previous) =>
-        previous
-          ? {
-              ...previous,
-              entries: previous.entries.filter((entry) => entry.id !== id),
-            }
-          : previous,
-      );
+      await historyFetch(`/api/decision-layer/history/${id}`, { method: "DELETE" });
+      setPage((previous) => (previous ? { ...previous, entries: previous.entries.filter((entry) => entry.id !== id) } : previous));
       setSelected((previous) => previous.filter((entryId) => entryId !== id));
     } catch (e) {
       setActionError(errorMessage(e));
@@ -185,220 +118,196 @@ export default function DecisionLayerHistoryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <div className="max-w-5xl mx-auto px-4 md:px-6 py-8">
-        <div className="mb-6">
-          <Link
-            href="/decision-layer"
-            className="text-zinc-500 hover:text-white text-xs inline-flex items-center gap-1 mb-2"
-          >
-            <ArrowLeft className="w-3 h-3" /> Decision Layer
-          </Link>
-          <h1 className="text-xl font-extralight tracking-tight">
-            Evaluation history
-          </h1>
-          <p className="text-zinc-600 text-xs mt-1">
-            Every evaluation you have run, back to your first one.
-          </p>
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
-          {MEDIA_FILTERS.map((filter) => (
-            <button
-              key={filter.value}
-              onClick={() => setMedia(filter.value)}
-              className={`text-[10px] uppercase tracking-wider px-3 py-1.5 border ${
-                media === filter.value
-                  ? "border-red-500 text-red-400"
-                  : "border-zinc-800 text-zinc-500 hover:text-zinc-300"
-              }`}
+    <>
+      <Page>
+        <div className="mx-auto max-w-5xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link href="/decision-layer" className="inline-flex items-center gap-1.5 text-[12px] text-gray-400 hover:text-white transition-colors">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Decision Layer
+            </Link>
+            <Link
+              href="/decision-layer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-[12px] text-gray-200 hover:border-white/25 hover:text-white transition-colors"
             >
-              {filter.label}
-            </button>
-          ))}
-          <div className="flex items-center gap-2 border border-zinc-800 px-3 py-1.5 ml-auto">
-            <MagnifyingGlass className="w-3 h-3 text-zinc-600" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name"
-              className="bg-transparent text-xs text-white placeholder:text-zinc-700 outline-hidden w-40"
-            />
+              <Plus className="h-3.5 w-3.5" aria-hidden /> New decision
+            </Link>
           </div>
-        </div>
 
-        {error && (
-          <div className="border border-red-500/50 bg-red-950/10 text-red-300 text-xs p-4 mb-6">
-            {error}
-          </div>
-        )}
+          <h1 className="mt-6 text-2xl font-semibold tracking-tight sm:text-[30px]">Past decisions</h1>
+          <p className="mt-1.5 text-[13px] text-gray-400">Every decision you&apos;ve run, back to your first one. Open one to see it in full and talk it through with the agent.</p>
 
-        {loading ? (
-          <div className="space-y-3">
-            {[0, 1, 2].map((index) => (
-              <div
-                key={index}
-                className="border border-zinc-900 h-28 animate-pulse bg-zinc-950"
+          {/* Filters */}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <div role="radiogroup" aria-label="Kind of content" className="flex flex-wrap items-center gap-1.5">
+              {MEDIA_FILTERS.map((filter) => {
+                const on = media === filter.value;
+                return (
+                  <button
+                    key={filter.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setMedia(filter.value)}
+                    className={`h-8 rounded-full border px-3 text-[12px] transition-colors ${
+                      on ? "border-rose-500/70 bg-rose-500/15 text-white" : "border-white/10 bg-[#151517] text-gray-300 hover:border-white/25 hover:text-white"
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="ml-auto flex h-9 w-full items-center gap-2 rounded-lg border border-white/10 bg-[#151517] px-3 focus-within:border-white/25 sm:w-64">
+              <Search className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by name"
+                aria-label="Search by name"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-white placeholder:text-gray-500 focus:outline-none"
               />
-            ))}
+            </label>
           </div>
-        ) : entries.length === 0 ? (
-          <div className="border border-zinc-800 p-8 text-center">
-            <p className="text-zinc-400 text-sm mb-1">
-              {filtered
-                ? "Nothing matches that filter."
-                : "No evaluations saved yet."}
-            </p>
-            <p className="text-zinc-600 text-xs">
-              {filtered
-                ? "Try a different name or media type."
-                : "Run an evaluation and it will be kept here for good."}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {entries.map((entry) => {
-              const tone = decisionTone(entry.decision);
-              const isSelected = selected.includes(entry.id);
 
-              return (
-                <div
-                  key={entry.id}
-                  className={`border p-4 transition-colors ${
-                    isSelected
-                      ? "border-red-500/60 bg-red-950/5"
-                      : "border-zinc-800 hover:border-zinc-700"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] uppercase tracking-wider text-zinc-500 border border-zinc-800 px-2 py-0.5">
-                          {entry.media_type}
-                        </span>
-                        {entry.decision && (
-                          <span
-                            className={`text-[10px] uppercase tracking-wider px-2 py-0.5 border ${tone.border} ${tone.text}`}
-                          >
-                            {DECISION_LABELS[entry.decision] ?? entry.decision}
-                          </span>
-                        )}
-                        <span className="text-zinc-600 text-[10px]">
-                          {formatEntryDate(entry.created_at)}
-                        </span>
-                      </div>
+          {error && <div className="mt-5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-[12px] text-rose-200">{error}</div>}
 
-                      <Link
-                        href={`/decision-layer/history/${entry.id}`}
-                        className="block mt-2 text-sm text-white hover:text-red-400 truncate"
-                      >
-                        {entry.content_name}
-                      </Link>
-
-                      {entry.headline && (
-                        <p className="text-zinc-500 text-xs mt-1 line-clamp-2">
-                          {entry.headline}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-start gap-4 shrink-0">
-                      <ScoreBlock label="Readiness" value={entry.readiness_score} />
-                      <ScoreBlock
-                        label="Confidence"
-                        value={entry.confidence}
-                        hint="How sure the model was about this call"
-                      />
-                    </div>
-                  </div>
-
-                  {entry.key_recommendations.length > 0 && (
-                    <div className="mt-3 border-t border-zinc-900 pt-3 space-y-1">
-                      {entry.key_recommendations.map((recommendation, index) => (
-                        <p
-                          key={index}
-                          className="text-zinc-500 text-xs leading-relaxed"
-                        >
-                          → {recommendation}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="mt-3 flex items-center gap-3">
-                    <Link
-                      href={`/decision-layer/history/${entry.id}`}
-                      className="text-[10px] uppercase tracking-wider text-zinc-400 hover:text-white border border-zinc-800 px-3 py-1"
-                    >
-                      Open
-                    </Link>
-                    <button
-                      onClick={() => toggleSelected(entry.id)}
-                      className={`text-[10px] uppercase tracking-wider px-3 py-1 border ${
-                        isSelected
-                          ? "border-red-500 text-red-400"
-                          : "border-zinc-800 text-zinc-500 hover:text-zinc-300"
+          <div className="mt-5">
+            {loading ? (
+              <div className="space-y-3">
+                {[0, 1, 2].map((index) => (
+                  <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/6 bg-[#111113]/85" />
+                ))}
+              </div>
+            ) : entries.length === 0 ? (
+              <div className="rounded-2xl border border-white/8 bg-[#111113]/85 p-8 text-center">
+                <p className="text-sm text-gray-200">{filtered ? "Nothing matches that filter." : "No decisions saved yet."}</p>
+                <p className="mt-1 text-[12px] text-gray-500">{filtered ? "Try a different name or kind of content." : "Run a decision and it will be kept here for good."}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {entries.map((entry) => {
+                  const verdict = entry.decision ? VERDICT[entry.decision] : null;
+                  const isSelected = selected.includes(entry.id);
+                  const Icon = KIND_ICON[entry.media_type] ?? FileText;
+                  const score = entry.readiness_score;
+                  // Confidence is shown only where it says something the readiness doesn't (a video's was the same number).
+                  const confidence = entry.confidence !== null && entry.confidence !== score ? entry.confidence : null;
+                  return (
+                    <article
+                      key={entry.id}
+                      className={`rounded-2xl border p-4 transition-colors sm:p-5 ${
+                        isSelected ? "border-rose-500/60 bg-rose-500/[0.05]" : "border-white/8 bg-[#111113]/85 hover:border-white/20"
                       }`}
                     >
-                      {isSelected ? "Selected" : "Compare"}
-                    </button>
-                    <button
-                      onClick={() => remove(entry.id)}
-                      disabled={deleting === entry.id}
-                      className="text-[10px] uppercase tracking-wider text-zinc-600 hover:text-red-400 ml-auto inline-flex items-center gap-1 disabled:opacity-50"
-                    >
-                      <Trash className="w-3 h-3" />
-                      {deleting === entry.id ? "Deleting" : "Delete"}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                      <div className="flex items-start gap-4">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/6 text-gray-300">
+                          <Icon className="h-4.5 w-4.5" aria-hidden />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {verdict && <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${verdict.chip}`}>{verdict.label}</span>}
+                            <span className="text-[11px] capitalize text-gray-500">{entry.media_type}</span>
+                            <span className="text-[11px] text-gray-500">· {formatEntryDate(entry.created_at)}</span>
+                          </div>
+                          <Link href={`/decision-layer/history/${entry.id}`} className="mt-1.5 block truncate text-[15px] font-medium text-white hover:text-rose-200">
+                            {entry.content_name}
+                          </Link>
+                          {entry.headline && <p className="mt-0.5 line-clamp-2 text-[12px] text-gray-400">{entry.headline}</p>}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[10px] uppercase tracking-wider text-gray-500">Readiness</p>
+                          <p className={`text-2xl font-semibold tabular-nums ${score === null ? "text-gray-500" : tone(score)}`}>
+                            {score === null ? "—" : score}
+                            {score !== null && <span className="text-sm text-gray-500">/100</span>}
+                          </p>
+                          {confidence !== null && (
+                            <p className="text-[11px] text-gray-500" title="How sure the model was about this call">
+                              {confidence}% sure
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-            {cursor && (
-              <button
-                onClick={loadMore}
-                disabled={loadingMore}
-                className="w-full border border-zinc-800 text-zinc-400 hover:text-white text-[10px] uppercase tracking-wider py-3 disabled:opacity-50"
-              >
-                {loadingMore ? "Loading" : "Load older evaluations"}
-              </button>
+                      {entry.key_recommendations.length > 0 && (
+                        <ol className="mt-4 space-y-1.5 border-t border-white/6 pt-3">
+                          {entry.key_recommendations.map((recommendation, index) => (
+                            <li key={index} className="flex gap-2.5 text-[12px] leading-relaxed text-gray-300">
+                              <span className="mt-0.5 grid h-4.5 w-4.5 shrink-0 place-items-center rounded-full bg-rose-500/15 text-[10px] font-semibold tabular-nums text-rose-200">{index + 1}</span>
+                              <span className="min-w-0">{recommendation}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/decision-layer/history/${entry.id}`}
+                          className="inline-flex h-8 items-center rounded-lg bg-rose-600 px-3.5 text-[12px] font-medium text-white hover:bg-rose-500 transition-colors"
+                        >
+                          Open
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => toggleSelected(entry.id)}
+                          aria-pressed={isSelected}
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12px] transition-colors ${
+                            isSelected ? "border-rose-500/60 bg-rose-500/15 text-white" : "border-white/10 bg-[#151517] text-gray-300 hover:border-white/25 hover:text-white"
+                          }`}
+                        >
+                          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
+                          {isSelected ? "Selected" : "Compare"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(entry.id)}
+                          disabled={deleting === entry.id}
+                          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] text-gray-500 hover:text-rose-300 disabled:opacity-50 transition-colors"
+                        >
+                          {deleting === entry.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />}
+                          {deleting === entry.id ? "Deleting" : "Delete"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {cursor && (
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#151517] text-[13px] text-gray-300 hover:border-white/25 hover:text-white disabled:opacity-50 transition-colors"
+                  >
+                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                    {loadingMore ? "Loading" : "Load older decisions"}
+                  </button>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      </Page>
 
-      {/* Compare tray — only useful once two entries are picked. */}
+      {/* Compare tray: only once a decision is picked. */}
       {selected.length > 0 && (
-        <div className="sticky bottom-0 border-t border-zinc-800 bg-black/95 backdrop-blur-xs">
-          <div className="max-w-5xl mx-auto px-4 md:px-6 py-3 flex items-center gap-3">
-            <p className="text-zinc-500 text-xs">
-              {selected.length === 1
-                ? "Pick one more evaluation to compare."
-                : "Two evaluations selected."}
-            </p>
-            <button
-              onClick={() => setSelected([])}
-              className="text-[10px] uppercase tracking-wider text-zinc-600 hover:text-zinc-300 ml-auto"
-            >
+        <div className="fixed inset-x-0 bottom-4 z-30 mx-auto w-full max-w-5xl px-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#151517]/95 px-4 py-3 shadow-[0_10px_40px_rgba(0,0,0,0.5)] backdrop-blur">
+            <p className="text-[12px] text-gray-300">{selected.length === 1 ? "Pick one more decision to compare." : "Two decisions selected."}</p>
+            <button type="button" onClick={() => setSelected([])} className="ml-auto text-[12px] text-gray-500 hover:text-white">
               Clear
             </button>
             <button
+              type="button"
               disabled={selected.length !== 2}
-              onClick={() =>
-                router.push(
-                  `/decision-layer/history/compare?a=${selected[0]}&b=${selected[1]}`,
-                )
-              }
-              className="text-[10px] uppercase tracking-wider border border-red-500 text-red-400 px-4 py-2 disabled:border-zinc-800 disabled:text-zinc-700 inline-flex items-center gap-2"
+              onClick={() => router.push(`/decision-layer/history/compare?a=${selected[0]}&b=${selected[1]}`)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-rose-600 px-4 text-[13px] font-medium text-white hover:bg-rose-500 disabled:bg-white/10 disabled:text-gray-400 transition-colors"
             >
-              <ArrowsLeftRight className="w-3 h-3" />
+              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
               Compare
             </button>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

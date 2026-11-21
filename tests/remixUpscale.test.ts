@@ -65,7 +65,9 @@ test("prices: superadmin rows with fallbacks; video per started 5 seconds; provi
   assert.equal(up.upscaleCostUsd({ kind: "video", level: "premium", target: "4k" }, { width: 1280, height: 720, seconds: 5 }), 1.3);
   assert.equal(up.upscaleCostUsd({ kind: "image", factor: 4 }, { width: 1024, height: 1024 }), 0.08);
   const server = read("../lib/remix/upscale.ts");
-  assert.match(server, /unit \* Math\.max\(1, Math\.ceil\(\(seconds \?\? VIDEO_PRICE_SECONDS\) \/ VIDEO_PRICE_SECONDS\)\)/);
+  assert.match(server, /unit \* upscaleVideoBlocks\(seconds\)/, "per started 5 seconds (upscaleRules.ts)");
+  assert.equal(up.upscaleVideoBlocks(5), 1);
+  assert.equal(up.upscaleVideoBlocks(5.5), 2);
 });
 
 test("server: price first, reserve before the call, refund on failure, once per option, labelled", () => {

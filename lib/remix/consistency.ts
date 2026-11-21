@@ -11,8 +11,9 @@ import {
   SCENE_ELEMENT,
   LISTENING_ELEMENTS,
   SPEECH_LABEL,
-  SYNC_CHECK_FPS,
   SYNC_ELEMENT,
+  lipSyncFromAnswer,
+  syncCheckFps,
   buildLipSyncCheckPrompt,
   buildSpeechCheckPrompt,
   needsSceneCheck,
@@ -96,30 +97,31 @@ async function checkSpeech(video: Buffer, blueprint: Blueprint, threshold: numbe
 /**
  * Watches a video with its sound for lips that don't match the words (SYNC_ELEMENT). Nobody speaking
  * on screen, or no sound = no rating; a checker failure = "not_evaluated" (never a paid retry).
- * Shown a few frames a second so mouths can be followed; if the model takes no frame rate, it is
- * asked again at its default.
+ * Shown up to 10 frames a second so closing lips can be seen (syncCheckFps); if the model takes no
+ * frame rate, it is asked again at its default. The rating comes from what it saw (lipSyncFromAnswer).
  */
 async function checkLipSync(video: Buffer, threshold: number): Promise<Record<string, ElementCheck>> {
   try {
     const copy = await soundCheckCopy(video);
     if (!copy) return {};
+    const fps = syncCheckFps(await probeDurationSeconds(copy).catch(() => null));
     const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
-    const ask = (fps: boolean) =>
+    const ask = (setFps: boolean) =>
       model.generateContent({
         contents: [{ role: "user", parts: [
-          { text: "The generated video, with its sound:" },
-          { inlineData: { mimeType: "video/mp4", data: copy.toString("base64") }, ...(fps ? { videoMetadata: { fps: SYNC_CHECK_FPS } } : {}) },
+          { text: "The video, with its sound:" },
+          { inlineData: { mimeType: "video/mp4", data: copy.toString("base64") }, ...(setFps ? { videoMetadata: { fps } } : {}) },
           { text: buildLipSyncCheckPrompt() },
         ] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 800, responseMimeType: "application/json" },
+        // Room for the words and gaps it lists (a thinking model spends part of this thinking).
+        generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
       } as never);
     const result = await ask(true).catch((error) => {
       console.warn("[remix/consistency] sync check at a set frame rate failed, asking at the default:", (error as Error).message);
       return ask(false);
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
-    const rated = parseVisualAnswer(result.response.text(), [SYNC_ELEMENT], "ai_listening_check", threshold);
-    return Object.fromEntries(Object.entries(rated).filter(([, r]) => r.verdict !== "not_evaluated"));
+    return lipSyncFromAnswer(result.response.text(), threshold);
   } catch (error) {
     console.error("[remix/consistency] sync check failed", { message: (error as Error).message });
     return notEvaluated([SYNC_ELEMENT], "The lip sync check was unavailable for this result.", "ai_listening_check");

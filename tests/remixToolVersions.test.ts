@@ -35,7 +35,9 @@ test("the new version: a copy of the file under the result, the owner's only, ne
 });
 
 test("each tool adds its version once it has made something new, and returns its id", () => {
-  assert.match(read("lib/remix/captions.ts"), /const burned = options\.burn \? stored\.find\(\(f\) => f\.file === "captioned\.mp4"\) : undefined;\s+const version_id = burned \? await addToolVersion\(\{[^}]+mediaType: "video", label: "With captions" \}\) : null;\s+return \{ files: stored, version_id,/);
+  // Only a copy drawn in this run becomes a version (Arabic etc. are drawn; scripts no bundled font has get files only).
+  assert.match(read("lib/remix/captions.ts"), /const drawn = burned \? stored\.find\(\(f\) => f\.file === "captioned\.mp4"\) : undefined;\s+const version_id = drawn \? await addToolVersion\(\{[^}]+mediaType: "video", label: "With captions" \}\) : null;/);
+  assert.match(read("lib/remix/captions.ts"), /return \{ files, version_id,/);
   assert.match(read("lib/remix/upscale.ts"), /const version_id = await addToolVersion\(\{ ownerId: v\.owner_id, sourceVersionId: v\.id, url: made\.url,[^}]+\}\);\s+return \{ upscale: made, version_id,/);
   assert.match(read("lib/remix/dubbing.ts"), /const version_id = made && v\.noun === "result" \? await addToolVersion\(\{[^}]+label: `\$\{languageName\} dub` \}\) : null;\s+return \{ dubs, version_id,/);
   assert.match(read("lib/remix/voiceCleanup.ts"), /const version_id = url && v\.noun === "result" \? await addToolVersion\(\{[^}]+label: "Clean voice" \}\) : null;\s+return \{ url, version_id,/);

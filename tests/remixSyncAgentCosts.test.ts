@@ -78,12 +78,13 @@ test("the agent fixes sync with lip sync, on the result or the uploaded clip, ne
 test("lip sync is checked by watching the video with its sound, edits and laid tracks included", () => {
   assert.equal(checks.SYNC_ELEMENT, "lip_sync");
   const p = checks.buildLipSyncCheckPrompt();
-  assert.match(p, /Watch this generated ad video WITH its sound/);
+  assert.match(p, /Watch this video WITH its sound/);
   assert.match(p, /"not_visible" = nobody speaks on screen/);
   const c = read("../lib/remix/consistency.ts");
   assert.match(c, /const syncCheck = isVideo && outputVideo && \(input\.blueprint\.output as \{ audio\?: boolean \}\)\.audio !== false \? checkLipSync\(outputVideo, threshold\) : null;/);
   assert.match(c, /if \(syncCheck\) results = \{ \.\.\.results, \.\.\.\(await syncCheck\) \};/);
-  assert.match(c, /videoMetadata: \{ fps: SYNC_CHECK_FPS \}/);
+  assert.match(c, /const fps = syncCheckFps\(await probeDurationSeconds\(copy\)\.catch\(\(\) => null\)\);/);
+  assert.match(c, /videoMetadata: \{ fps \}/);
   assert.match(c, /return ask\(false\);/, "a model that takes no frame rate is asked at its default");
 });
 

@@ -27,6 +27,10 @@ import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
 import { rateLipSync } from "@/lib/remix/consistency";
 import { withLipSync } from "@/lib/decisionLayerLipSyncRules";
 import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
+import { VIDEO_STAGE_LIMITS_MS, framesFor, isStageTimeout, orFallback, remainingMs } from "@/lib/decisionLayerTiming";
+
+// Vercel's limit (Railway runs a long-lived server: the analysis keeps its own step limits).
+export const maxDuration = 300;
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 const GOOGLE_AI_DEBUG_LABEL = getGoogleAiProviderDebugLabel();
@@ -111,7 +115,7 @@ export async function POST(request: NextRequest) {
     const extraction = await extractVideoFrames(
       videoBuffer,
       videoFile.name || "upload.mp4",
-      40,
+      framesFor(formData.get("analysisMode")),
     );
     const frames = extraction.frames.map((f) => ({
       base64: f.base64,
@@ -134,6 +138,7 @@ export async function POST(request: NextRequest) {
     console.log("\n🎨 Running 3-call analysis pipeline...");
     // Lips against the sound, watched with the sound at the same time (the Remix Studio's own check):
     // the analysis below sees frames and hears the track apart, so it can't tell (Charles 2026-11-19).
+    const lipSyncStarted = Date.now();
     const lipSyncWork = audioData.hasAudio ? rateLipSync(videoBuffer).catch(() => null) : Promise.resolve(null);
     const videoAnalysis = await analyzeVideo(
       frames,
@@ -157,7 +162,8 @@ export async function POST(request: NextRequest) {
   : videoAnalysis.alignmentVerdict === "monetize-with-fixes" ? "not-yet"
   : videoAnalysis.alignmentVerdict === "portfolio-only" ? "not-yet"
   : "no";
-    const lipSync = await lipSyncWork;
+    // Left out past its limit (counted from the start, so it rarely adds any wait).
+    const lipSync = await orFallback(lipSyncWork, remainingMs(VIDEO_STAGE_LIMITS_MS.lipSync, lipSyncStarted), "lip sync", null);
     if (lipSync) console.log(`  Lip sync: ${lipSync.score}${lipSync.weak ? " (weak)" : ""}`);
     const evaluation = withLipSync({
       decision,
@@ -428,6 +434,28 @@ demandLevel:
     });
   } catch (error: any) {
     console.error("❌ Video decision layer API error:", error);
+    // A step it can't do without ran past its limit: said plainly, nothing charged (credits are only
+    // taken after a finished analysis).
+    if (isStageTimeout(error)) {
+      const analysisLogFile = await writeDecisionLayerAnalysisLog({
+        route: "/api/decision-layer-video/evaluate",
+        mediaType: "video",
+        status: "error",
+        startedAt,
+        request: requestSummary,
+        responseStatus: 504,
+        error,
+      });
+      return NextResponse.json(
+        {
+          error: "The analysis took too long and was stopped. No credits were taken. Try again in a moment, or try a shorter clip.",
+          details: error.message,
+          stage: error.stage,
+          ...(exposeDebugUi ? { debug: { analysis_log_file: analysisLogFile } } : {}),
+        },
+        { status: 504 },
+      );
+    }
     if (error?.message?.includes("Failed to parse body as FormData")) {
       const analysisLogFile = await writeDecisionLayerAnalysisLog({
         route: "/api/decision-layer-video/evaluate",

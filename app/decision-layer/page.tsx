@@ -29,6 +29,10 @@ import type { Evaluation } from "@/lib/decisionLayerEvaluation";
 import QuickStart, { type QuickStartInput } from "./QuickStart";
 import DecisionResults, { DecisionFailed, DecisionProgress } from "./DecisionResults";
 import { briefMessage, mediaTypeFor } from "@/lib/decisionLayerIntakeRules";
+import { withCreatorLipSyncFix } from "@/lib/decisionLayerLipSyncRules";
+
+/** The clock, for timing a run's tries (read in the analyze handler, never during render). */
+const clockNow = () => Date.now();
 const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 const DECISION_LAYER_INPUT_DEBUG =
   process.env.NEXT_PUBLIC_DECISION_LAYER_INPUT_DEBUG === "true";
@@ -1349,44 +1353,52 @@ function DecisionLayerFlowContent() {
       }
       return;
     }
-    if (buttonId === "create_remix_plan") {
+    if (buttonId === "create_remix_plan" || buttonId === "fix_lip_sync") {
+      // "Fix the lip sync": the creator saw the lips off on a clip the check passed. The studio repairs
+      // the clip's mouths as it arrives (no remake), so no plan is written for it.
+      const lipSyncOnly = buttonId === "fix_lip_sync";
+      const handEvaluation = lipSyncOnly ? withCreatorLipSyncFix(evaluation) : evaluation;
       setShowButtons(false);
       setButtons([]);
       setIsPreparingRemixStudio(true);
       const msg = {
         role: "user" as const,
-        content: "Create a remix plan for my content",
+        content: lipSyncOnly ? "Fix the lip sync of my video" : "Create a remix plan for my content",
       };
       setAgentMessages((prev) => [...prev, msg]);
       setIsAgentTyping(true);
       try {
-        const response = await fetch("/api/decision-layer/agent-chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: [...agentMessages, msg],
-            phase: "companion",
-            hasUploadedFiles: true,
-            hasEvaluation: true,
-            userIntent,
-            evaluation,
-            buttonClicked: "create_remix_plan",
-            creatorContext,
-          }),
-        });
-        const data = await response.json();
-        if (data.success) {
+        const data: { success?: boolean; message?: string; remakeBrief?: unknown } = lipSyncOnly
+          ? { success: true, message: "Sending your video to the Remix Studio: it redraws the mouths to follow the video's own sound and keeps everything else." }
+          : await (
+              await fetch("/api/decision-layer/agent-chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  messages: [...agentMessages, msg],
+                  phase: "companion",
+                  hasUploadedFiles: true,
+                  hasEvaluation: true,
+                  userIntent,
+                  evaluation,
+                  buttonClicked: "create_remix_plan",
+                  creatorContext,
+                }),
+              })
+            ).json();
+        if (data.success && typeof data.message === "string") {
+          const plan = data.message;
           setAgentMessages((prev) => [
             ...prev,
-            { role: "agent", content: data.message },
+            { role: "agent", content: plan },
           ]);
-          speakText("Your remix plan is ready.");
+          if (!lipSyncOnly) speakText("Your remix plan is ready. Opening the Remix Studio.");
           setIsAgentTyping(false);
           const promptMatch =
-            data.message.match(/Prompt:\s*"([^"]+)"/i) ||
-            data.message.match(/Prompt:\s*"(.+?)"/i) ||
-            data.message.match(/Prompt:\s*(.+?)(?:\n|$)/i);
-          const firstPrompt = promptMatch ? promptMatch[1].trim() : "";
+            plan.match(/Prompt:\s*"([^"]+)"/i) ||
+            plan.match(/Prompt:\s*"(.+?)"/i) ||
+            plan.match(/Prompt:\s*(.+?)(?:\n|$)/i);
+          const firstPrompt = lipSyncOnly || !promptMatch ? "" : promptMatch[1].trim();
           // Upload files to Supabase storage instead of base64
           const {
             data: { user },
@@ -1444,29 +1456,34 @@ function DecisionLayerFlowContent() {
           sessionStorage.setItem(
             "kaizora_remix_session",
             JSON.stringify({
-              remixPlan: data.message,
+              remixPlan: lipSyncOnly ? "" : plan,
               // The detailed remake brief for the studio (written under the plan; null when missing).
-              remakeBrief: typeof data.remakeBrief === "string" ? data.remakeBrief : null,
+              remakeBrief: !lipSyncOnly && typeof data.remakeBrief === "string" ? data.remakeBrief : null,
               firstPrompt,
               uploadedAssets: validAssets,
-              evaluation,
+              evaluation: handEvaluation,
               creatorContext,
             }),
           );
 
+          // One click: with every file across, the studio opens with the plan (Charles 2026-11-19: "I'm
+          // not sure all the buttons are available. The flow has to make sense"). A missing file is
+          // said first, and the creator opens the studio once they've read it.
+          if (validAssets.length > 0 && uploadFailures.length === 0) {
+            router.push("/remix/studio/regenerate/new");
+            return;
+          }
           setShowButtons(true);
-          setButtons([
-            {
-              id: "open_remix_studio",
-              label: "Open Remix Studio",
-              description: "Start with prefilled prompt",
-            },
-            {
-              id: "create_remix_plan",
-              label: "Create Remix Plan Again",
-              description: "Regenerate the plan",
-            },
-          ]);
+          setButtons(
+            validAssets.length > 0
+              ? [
+                  { id: "open_remix_studio", label: "Open Remix Studio", description: "Start with prefilled prompt" },
+                  { id: "create_remix_plan", label: "Create Remix Plan Again", description: "Regenerate the plan" },
+                ]
+              : [{ id: "create_remix_plan", label: "Try again", description: "Send the files again" }],
+          );
+        } else {
+          throw new Error("No plan came back");
         }
       } catch (error) {
         console.error("Remix plan error:", error);
@@ -1475,7 +1492,7 @@ function DecisionLayerFlowContent() {
           {
             role: "agent",
             content:
-              "Something went wrong generating the remix plan. Try again.",
+              "Something went wrong sending this to the Remix Studio. Try again.",
           },
         ]);
       } finally {
@@ -2666,7 +2683,12 @@ function DecisionLayerFlowContent() {
       console.error("Upload ack error:", e);
     }
 
-    const maxRetries = fileMode === "video" ? 3 : 1;
+    // One more try only after a quick failure (a dropped upload): a run that failed after minutes is not
+    // run again on its own (Charles 2026-11-19: "The analysis took 13 minutes"; three full tries could).
+    const maxRetries = fileMode === "video" ? 2 : 1;
+    const QUICK_FAILURE_MS = 30_000;
+    // The server stops a run at its own limit; this only catches a connection that never answers.
+    const CLIENT_LIMIT_MS = 6 * 60_000;
 
     const buildFormData = async () => {
       const formData = new FormData();
@@ -2695,11 +2717,17 @@ function DecisionLayerFlowContent() {
       url: string,
       formData: FormData,
     ): Promise<Response> => {
-      const response = await fetch(url, {
-        method: "POST",
-        body: formData,
-      });
-      return response;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), CLIENT_LIMIT_MS);
+      try {
+        return await fetch(url, {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        });
+      } finally {
+        window.clearTimeout(timer);
+      }
     };
 
     const apiUrl =
@@ -2712,6 +2740,7 @@ function DecisionLayerFlowContent() {
             : "/api/decision-layer/evaluate";
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const attemptStartedAt = clockNow();
       try {
         if (attempt > 1) {
           // Notify user of retry
@@ -2779,13 +2808,17 @@ function DecisionLayerFlowContent() {
           throw new Error("Invalid response from server");
         }
       } catch (err: any) {
-        const isTimeout = false;
-        const isLastAttempt = attempt === maxRetries;
+        const isTimeout = err?.name === "AbortError";
+        const isLastAttempt =
+          attempt === maxRetries ||
+          isTimeout ||
+          clockNow() - attemptStartedAt > QUICK_FAILURE_MS;
 
         if (isLastAttempt) {
           console.error("Evaluation error after all retries:", err);
-          const message =
-            err.message || "Failed to evaluate content. Please try again.";
+          const message = isTimeout
+            ? "The analysis took too long and was stopped. Try again, or try a shorter clip."
+            : err.message || "Failed to evaluate content. Please try again.";
           stopAnalysisTimer();
           setError(message);
           setRunFailed(true);
@@ -2808,6 +2841,7 @@ function DecisionLayerFlowContent() {
               description: "Re-run evaluation",
             },
           ]);
+          break;
         } else {
           console.warn(`Attempt ${attempt} failed:`, err.message);
         }
@@ -3679,7 +3713,7 @@ function DecisionLayerFlowContent() {
     return (
       <>
         <CreditGate />
-        <QuickStart onStart={startFromQuickStart} onTalk={() => setQuickStartOpen(false)} />
+        <QuickStart onStart={startFromQuickStart} />
       </>
     );
   }

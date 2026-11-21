@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, Check, FileText, Film, History, Image as ImageIcon, Loader2, MessageSquare, Music, Plus, Sparkles, X } from "lucide-react";
+import { ArrowUp, Check, FileText, Film, History, Image as ImageIcon, Loader2, Mic, MicOff, Music, Plus, Sparkles, X } from "lucide-react";
 import StudioBackdrop from "@/app/remix/studio/[projectId]/StudioBackdrop";
 import { useActionCost, useCreditBalance } from "@/app/hooks/useCreditStatus";
+import { useDictation, withSpoken } from "@/app/hooks/useDictation";
 import { historyFetch, DECISION_LABELS, formatEntryDate } from "@/app/components/decision-layer/historyClient";
 import { validateImageFile } from "@/lib/imageValidation";
 import {
@@ -81,11 +82,15 @@ const KIND_ICON = { video: Film, audio: Music, image: ImageIcon, text: FileText,
  * The Decision Layer's start, on one screen like the Remix Studio: the content, what the creator is
  * after and what's in the way, in one go. Words typed in the box are read by the agent into the same
  * chips (shown, so the creator sees what it understood and can change it). Analyze hands everything
- * to the same analysis the step-by-step chat ran; "Talk it through" opens that chat instead.
+ * to the same analysis the step-by-step chat ran. Talking it through is the mic, as in the Remix
+ * Studio (Charles 2026-11-19: the "talk it through" link back to the old chat page is gone).
  */
-export default function QuickStart({ onStart, onTalk, busy = false }: { onStart: (input: QuickStartInput) => void; onTalk: () => void; busy?: boolean }) {
+export default function QuickStart({ onStart, busy = false }: { onStart: (input: QuickStartInput) => void; busy?: boolean }) {
   const [files, setFiles] = useState<Array<{ file: File; preview: string | null }>>([]);
   const [words, setWords] = useState("");
+  // What was in the box when the mic opened: what is said is added after it.
+  const [beforeSpeech, setBeforeSpeech] = useState("");
+  const dictation = useDictation((spoken) => setWords(withSpoken(beforeSpeech, spoken).slice(0, 3000)));
   const [context, setContext] = useState<CreatorContext>({});
   // Chips the creator set by hand: the agent never overrides them.
   const touched = useRef(new Set<IntakeField>());
@@ -316,7 +321,11 @@ export default function QuickStart({ onStart, onTalk, busy = false }: { onStart:
               }
             }}
             rows={3}
-            placeholder="Tell the agent about it: who it's for, what you want from it, what's in your way… (optional, it fills the choices below)"
+            placeholder={
+              dictation.listening
+                ? "Listening… tell the agent about it"
+                : "Tell the agent about it, or tap the mic and say it: who it's for, what you want from it, what's in your way… (it fills the choices below)"
+            }
             className="block w-full resize-none bg-transparent px-4 py-3 text-[14px] leading-relaxed text-white placeholder:text-gray-500 focus:outline-none"
           />
 
@@ -350,6 +359,24 @@ export default function QuickStart({ onStart, onTalk, busy = false }: { onStart:
             </div>
             <div className="flex items-center gap-2">
               {cost !== null && cost > 0 && <span className="text-[12px] tabular-nums text-gray-400">{cost} credits</span>}
+              {/* Speak to the agent, as in the Remix Studio: the words land in the box and fill the choices. */}
+              {dictation.supported && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!dictation.listening) setBeforeSpeech(words);
+                    dictation.toggle();
+                  }}
+                  aria-pressed={dictation.listening}
+                  aria-label={dictation.listening ? "Stop listening" : "Speak to the agent"}
+                  title={dictation.listening ? "Stop listening" : "Speak to the agent"}
+                  className={`grid place-items-center w-9 h-9 rounded-lg border transition-colors duration-200 ${
+                    dictation.listening ? "border-rose-500/60 bg-rose-600/15 text-rose-200" : "border-white/10 text-gray-300 hover:text-white hover:border-white/20"
+                  }`}
+                >
+                  {dictation.listening ? <MicOff className="w-4 h-4" aria-hidden /> : <Mic className="w-4 h-4" aria-hidden />}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void analyze()}
@@ -364,6 +391,7 @@ export default function QuickStart({ onStart, onTalk, busy = false }: { onStart:
             </div>
           </div>
         </div>
+        {dictation.problem && <p role="status" className="mt-2 text-[12px] text-amber-200">{dictation.problem}</p>}
         {short && <p className="mt-2 text-[12px] text-amber-300">You need {cost} credits for this decision. Top up from the credits button above.</p>}
         {problem && <p className="mt-2 text-[12px] text-rose-300">{problem}</p>}
 
@@ -400,13 +428,7 @@ export default function QuickStart({ onStart, onTalk, busy = false }: { onStart:
           ))}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3 text-[12px]">
-          <button type="button" onClick={onTalk} className="inline-flex items-center gap-1.5 text-gray-300 hover:text-white transition-colors">
-            <MessageSquare className="w-3.5 h-3.5" aria-hidden /> Rather talk it through? Chat with the agent
-          </button>
-          <span className="text-gray-600">·</span>
-          <span className="text-gray-500">⌘/Ctrl + Enter to analyze</span>
-        </div>
+        <p className="mt-6 text-[12px] text-gray-500">⌘/Ctrl + Enter to analyze</p>
 
         {/* What happens next: the agent's whole check, step by step (as on the studio's start). */}
         <div className="mt-8 rounded-2xl border border-white/8 bg-[#111113]/80 p-4">

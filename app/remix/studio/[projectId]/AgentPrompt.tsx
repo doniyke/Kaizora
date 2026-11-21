@@ -7,6 +7,7 @@ import Dots from "./Dots";
 import ChipMenu from "./ChipMenu";
 import Link from "next/link";
 import { INSTRUCTION_MAX } from "@/lib/remix/blueprintRules";
+import { useDictation, withSpoken } from "@/app/hooks/useDictation";
 
 /** The prompt boxes hold what a plan keeps whole: 6,000 characters (Charles 2026-11-17: "Adjust prompt boxes to 6,000"). */
 const PROMPT_MAX = INSTRUCTION_MAX;
@@ -155,65 +156,6 @@ const SHAPES = ["9:16", "16:9", "1:1", "4:3", "3:4"] as const;
 const SHAPE_HINTS: Record<string, string> = { "9:16": "Reels, TikTok", "16:9": "YouTube", "1:1": "Feed", "4:3": "Classic", "3:4": "Portrait" };
 const LENGTHS = [5, 10, 15, 20, 25, 30] as const;
 
-type SpeechCtor = new () => {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((e: { error?: string }) => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-/** Talk to the agent: the browser turns speech into words in the box (free, nothing is uploaded by us). */
-function useDictation(onText: (t: string) => void) {
-  const [listening, setListening] = useState(false);
-  const [rec, setRec] = useState<InstanceType<SpeechCtor> | null>(null);
-  // Said in plain words when it does not work, so the mic never fails silently.
-  const [problem, setProblem] = useState<string | null>(null);
-  const supported =
-    typeof window !== "undefined" &&
-    Boolean((window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor }).SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: SpeechCtor }).webkitSpeechRecognition);
-  const toggle = () => {
-    if (listening && rec) {
-      rec.stop();
-      return;
-    }
-    const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
-    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) return;
-    const r = new Ctor();
-    r.lang = navigator.language || "en-US";
-    r.interimResults = true;
-    r.continuous = false;
-    r.onresult = (e) => onText(Array.from(e.results).map((x) => x[0].transcript).join(" "));
-    r.onend = () => setListening(false);
-    r.onerror = (e) => {
-      setListening(false);
-      const code = e?.error ?? "";
-      setProblem(
-        code === "not-allowed" || code === "service-not-allowed"
-          ? "The microphone is blocked. Allow it for this site in the browser's address bar, then try again."
-          : code === "no-speech"
-            ? "Didn't catch that. Tap the mic and speak again."
-            : code === "audio-capture"
-              ? "No microphone found."
-              : code === "network"
-                ? "Speech typing needs an internet connection. Type instead, or try again."
-                : code === "aborted"
-                  ? null
-                  : "Speech typing stopped. Tap the mic to try again.",
-      );
-    };
-    setRec(r);
-    setProblem(null);
-    setListening(true);
-    r.start();
-  };
-  return { supported, listening, toggle, problem };
-}
 
 /**
  * The studio's front door: the creator's elements and characters, what to
@@ -356,7 +298,7 @@ export default function AgentPrompt({
   const prices = useQualityPrices();
   const { items: recent, refresh: refreshRecent } = useRecent(!hasResult);
   const [before, setBefore] = useState("");
-  const dictation = useDictation((spoken) => setText(`${before}${before && !before.endsWith(" ") ? " " : ""}${spoken}`));
+  const dictation = useDictation((spoken) => setText(withSpoken(before, spoken)));
   const [newCharacter, setNewCharacter] = useState<string | null>(null);
   const [charPrice, setCharPrice] = useState<number | null>(null);
   const [charBusy, setCharBusy] = useState(false);
