@@ -88,14 +88,15 @@ export function withStudioTime(plan: string): string {
 }
 
 /**
- * The plan's rule for lips that are off (Charles 2026-11-21: "The agent should already know to add it to
- * the fix plan if it's bad"): the lip sync repair is the first shot, on the clip itself. "" when the
- * lips weren't rated weak.
+ * The plan's rule for lips that are off (Charles 2026-11-21: "The agent should already know to add it to the
+ * fix plan if it's bad"; 2026-11-22: "There were several other issues with the video but the only prompt that
+ * came over … was to fix the lip sync"; "we have to fix the entire video"): the lips are one of the fixes, and
+ * every other weakness is still fixed. "" when the lips weren't rated weak.
  */
 export function lipSyncPlanRule(evaluation: unknown): string {
   const lip = evaluation && typeof evaluation === "object" ? (evaluation as { lipSync?: { weak?: unknown; score?: unknown; reason?: unknown } }).lipSync : null;
   if (!lip || lip.weak !== true) return "";
   const score = typeof lip.score === "number" ? ` (${Math.round(lip.score)}/100)` : "";
   const reason = typeof lip.reason === "string" && lip.reason.trim() ? `: ${lip.reason.trim().slice(0, 300).replace(/[.\s]+$/, "")}` : "";
-  return `- The lips are out of sync with the voice${score}${reason}. SHOT 1 MUST be "Fix the lip sync": the studio redraws the mouths to follow the video's own sound and keeps everything else. Name it in the studio brief's AVOID section too.`;
+  return `- The lips are out of sync with the voice${score}${reason}. Fix this as ONE of the shots (the fixed video's mouths must follow every spoken word), and still fix every other weakness the evaluation found: the plan fixes the whole video, never only the lips. In the studio brief, say under PERFORMANCE that every spoken word must match the mouth.`;
 }

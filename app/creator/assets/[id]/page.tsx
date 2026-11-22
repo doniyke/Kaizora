@@ -237,7 +237,7 @@ export default function AssetDetailPage() {
 
   if (loading || !asset) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <p className="text-gray-400 text-sm font-light">Loading asset...</p>
       </div>
     );
@@ -551,10 +551,10 @@ export default function AssetDetailPage() {
     );
   }
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       <div className="max-w-6xl mx-auto py-4 md:py-8 px-3 md:px-6">
         <div className="mb-3 md:mb-6">
-          <h1 className="text-xl md:text-3xl font-extralight tracking-tight">
+          <h1 className="text-xl md:text-3xl tracking-tight font-semibold">
             Edit Asset
           </h1>
         </div>
@@ -572,12 +572,12 @@ export default function AssetDetailPage() {
                   Thumbnail (Optional)
                 </label>
                 {autoThumbnailing && asset.content_type === "video" && (
-                  <p className="text-[10px] text-gray-500 mb-2">
+                  <p className="text-[11px] text-gray-500 mb-2">
                     Generating thumbnail from first frame...
                   </p>
                 )}
                 {newContentType === "video" && !newThumbnail && (
-                  <p className="text-[10px] text-gray-600 mb-2">
+                  <p className="text-[11px] text-gray-600 mb-2">
                     If empty, first frame of the video is used on save
                   </p>
                 )}
@@ -609,7 +609,7 @@ export default function AssetDetailPage() {
                 />
                 <label
                   htmlFor="edit-thumbnail-upload"
-                  className="block w-full p-3 bg-white/5 border border-dashed border-white/20 hover:border-red-500/40 transition-all cursor-pointer"
+                  className="block w-full p-3 bg-white/5 border border-dashed border-white/20 hover:border-white/20 transition-all cursor-pointer rounded-xl"
                 >
                   {newThumbnail ? (
                     <div className="space-y-1">
@@ -654,7 +654,7 @@ export default function AssetDetailPage() {
               <h3 className="text-xs font-light text-gray-500 uppercase tracking-wider mb-3">
                 Technical Info
               </h3>
-              <div className="p-2 bg-white/5 border border-white/10">
+              <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
                 <div className="text-xs text-gray-600">File Size</div>
                 <div className="text-sm font-light">
                   {metadata?.file_size
@@ -664,7 +664,7 @@ export default function AssetDetailPage() {
               </div>
 
               {metadata?.width && metadata?.height && (
-                <div className="p-2 bg-white/5 border border-white/10">
+                <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
                   <div className="text-xs text-gray-600">Dimensions</div>
                   <div className="text-sm font-light">
                     {metadata.width} × {metadata.height}
@@ -673,7 +673,7 @@ export default function AssetDetailPage() {
               )}
 
               {metadata?.word_count && (
-                <div className="p-2 bg-white/5 border border-white/10">
+                <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
                   <div className="text-xs text-gray-600">Word Count</div>
                   <div className="text-sm font-light">
                     {metadata.word_count}
@@ -681,7 +681,7 @@ export default function AssetDetailPage() {
                 </div>
               )}
 
-              <div className="p-2 bg-white/5 border border-white/10">
+              <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
                 <div className="text-xs text-gray-600">Created</div>
                 <div className="text-sm font-light">
                   {new Date(asset.created_at).toLocaleDateString()}
@@ -813,7 +813,7 @@ export default function AssetDetailPage() {
                 <label className="block text-xs font-light text-gray-500 mb-2 uppercase tracking-wider">
                   Tags
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-white/5 border border-white/10 focus-within:border-white/20 transition-all min-h-[40px]">
+                <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-white/5 border border-white/10 focus-within:border-white/20 transition-all min-h-[40px] rounded-2xl">
                   {newTags.map((tag) => (
                     <span
                       key={tag}
@@ -911,7 +911,7 @@ export default function AssetDetailPage() {
                             isDisabled
                               ? "bg-white/5 border-white/10 opacity-45"
                               : isActive
-                              ? "bg-red-500/10 border-red-500/30"
+                              ? "bg-[#121214] border-white/[0.08]"
                               : "bg-white/5 border-white/10"
                           }`}
                         >
@@ -933,7 +933,7 @@ export default function AssetDetailPage() {
                                     ×{licenseType.price_multiplier}
                                   </span>
                                   {isDisabled && (
-                                    <span className="text-[10px] uppercase tracking-wider text-amber-300">
+                                    <span className="text-[11px] uppercase tracking-wider text-amber-300">
                                       Disabled
                                     </span>
                                   )}
@@ -975,10 +975,10 @@ export default function AssetDetailPage() {
                                   const youGet = calculatedPrice - fee;
                                   return (
                                     <div className="mt-2 space-y-0.5 border-t border-white/10 pt-2">
-                                      <div className="text-[10px] text-gray-600">
+                                      <div className="text-[11px] text-gray-600">
                                         Fee ({feePercent}%): <span className="text-yellow-500/70">−${fee.toFixed(2)}</span>
                                       </div>
-                                      <div className="text-[10px] text-gray-500">
+                                      <div className="text-[11px] text-gray-500">
                                         You get: <span className="text-emerald-400">${youGet.toFixed(2)}</span>
                                       </div>
                                     </div>
@@ -1035,7 +1035,7 @@ export default function AssetDetailPage() {
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="px-4 md:px-8 py-2 md:py-2.5 bg-linear-to-r from-red-600 to-red-700 text-xs md:text-sm hover:shadow-lg hover:shadow-red-500/30 transition-all disabled:opacity-50 flex items-center gap-2"
+                  className="px-4 md:px-8 py-2 md:py-2.5 bg-linear-to-r from-red-600 to-red-700 text-xs md:text-sm hover:shadow-lg hover:shadow-black/40 transition-all disabled:opacity-50 flex items-center gap-2 rounded-xl"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                   {saving ? "Saving..." : "Save Changes"}

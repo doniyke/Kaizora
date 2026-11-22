@@ -24,8 +24,8 @@ export default function CreditGate() {
       <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
 
       {/* Modal */}
-      <div className="relative z-10 w-full max-w-sm border border-white/10 bg-black p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
+      <div className="relative z-10 w-full max-w-sm border border-white/10 bg-black p-6 text-center shadow-2xl rounded-2xl">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#121214]">
           <AlertTriangle className="h-6 w-6 text-red-400" />
         </div>
         <h2 className="text-lg font-bold text-white">Insufficient balance</h2>
@@ -36,7 +36,7 @@ export default function CreditGate() {
         <button
           type="button"
           onClick={() => router.push("/credits")}
-          className="mt-5 flex w-full items-center justify-center gap-1.5 bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-500"
+          className="mt-5 flex w-full items-center justify-center gap-1.5 bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
         >
           <Zap className="h-3.5 w-3.5" />
           Upgrade or Top Up

@@ -86,7 +86,7 @@ export function StageTracker({ stage, cancelled }: { stage: CampaignStage | null
             <span
               className={`flex h-6 items-center gap-1.5 rounded-full border px-2.5 ${
                 active
-                  ? "border-red-500/60 bg-red-500/15 text-white"
+                  ? "border-white/[0.08] bg-red-500/15 text-white"
                   : done
                     ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
                     : "border-white/10 text-gray-500"
@@ -273,7 +273,7 @@ export function ReviewCard({ review, creatorName, children }: { review: ReviewDa
         </p>
       )}
       {review.creator_reply && (
-        <div className="mt-3 border-l-2 border-red-400/40 pl-3">
+        <div className="mt-3 border-l-2 border-white/[0.08] pl-3">
           <p className="text-[11px] text-gray-500">{creatorName ? `${creatorName} replied` : "The creator replied"}</p>
           <p className="mt-0.5 whitespace-pre-line text-xs text-gray-300">{review.creator_reply}</p>
         </div>
@@ -449,7 +449,7 @@ export function AssetTile({ media, title, label }: { media: AssetMedia; title: s
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={media.src} alt={title} className="h-full w-full object-cover" loading="lazy" />;
   }
-  return <span className="flex h-full items-center justify-center p-1 text-center text-[10px] text-gray-500">{label}</span>;
+  return <span className="flex h-full items-center justify-center p-1 text-center text-[11px] text-gray-500">{label}</span>;
 }
 
 export interface FeedEvent {
@@ -520,7 +520,7 @@ export function Transcript({ lines, viewer }: { lines: TranscriptLine[]; viewer:
                 own ? "border-red-500/30 bg-red-500/10 text-red-50" : "border-white/10 bg-white/[0.04] text-gray-200"
               }`}
             >
-              <p className="mb-0.5 text-[10px] uppercase tracking-wide text-gray-500">
+              <p className="mb-0.5 text-[11px] uppercase tracking-wide text-gray-500">
                 {own && line.from.endsWith("_agent") ? "Your agent" : SPEAKER[line.from] ?? line.from}
               </p>
               {line.text}

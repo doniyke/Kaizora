@@ -68,7 +68,7 @@ export default function PayoutSetupBanner({
       className={`border ${
         isPending
           ? "border-yellow-500/30 bg-yellow-500/10"
-          : "border-red-500/30 bg-red-500/10"
+          : "border-white/[0.08] bg-[#121214]"
       } p-4 md:p-5 ${className}`}
     >
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

@@ -30,14 +30,14 @@ export default function AIDisclosurePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
 
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center gap-3 mb-5">
             <span className="text-xs text-gray-600 uppercase tracking-widest">Transparency</span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-extralight mb-4 tracking-tight">AI Disclosure</h1>
+          <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">AI Disclosure</h1>
           <p className="text-sm text-gray-500 font-light leading-relaxed max-w-xl">
             KAIZORA utilizes multiple third-party artificial intelligence providers. These vendors may vary over time. Model names branded as KAIZORA denote capability levels rather than specific vendors.
           </p>

@@ -185,7 +185,7 @@ export default function RemixHub() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white">
+      <div className="min-h-screen text-white">
         <div className="border-b border-white/10">
           <div className="max-w-7xl mx-auto px-3 md:px-8 py-4 md:py-8">
             <Skeleton className="h-7 md:h-10 w-36 md:w-48 bg-white/10 mb-2" />
@@ -206,13 +206,13 @@ export default function RemixHub() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Header - Clean & Minimal */}
       <div className="border-b border-white/10">
         <div className="max-w-7xl mx-auto px-3 md:px-8 py-4 md:py-8">
           <div className="flex items-center gap-2 md:gap-3 mb-1 md:mb-2">
             <Sparkles className="w-4 h-4 md:w-6 md:h-6 text-red-500" />
-            <h1 className="text-xl md:text-4xl font-extralight tracking-tight">Remix</h1>
+            <h1 className="text-xl md:text-4xl tracking-tight font-semibold">Remix</h1>
           </div>
           <p className="text-gray-500 text-xs md:text-sm font-light">
             Your creative workspace
@@ -248,26 +248,26 @@ export default function RemixHub() {
                 <div
                   key={asset.id}
                   onClick={() => router.push(`/remix/studio/new?asset=${asset.id}`)}
-                  className="group aspect-square bg-white/5 border border-white/10 hover:border-red-500/40 transition-all duration-500 overflow-hidden relative cursor-pointer"
+                  className="group aspect-square bg-white/5 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden relative cursor-pointer"
                 >
                   {/* Real content */}
                   <div className="w-full h-full">{renderThumbnail(asset)}</div>
 
                   {/* Animated border glow */}
-                  <div className="absolute inset-0 pointer-events-none rounded-sm opacity-0 group-hover:opacity-100 transition-opacity duration-500 ring-1 ring-red-500/30 shadow-[inset_0_0_20px_rgba(239,68,68,0.08)]" />
+                  <div className="absolute inset-0 pointer-events-none rounded-sm opacity-0 group-hover:opacity-100 transition-opacity duration-500 ring-1 ring-red-500/30 shadow-[0_14px_36px_rgba(0,0,0,0.4)]" />
 
                   {/* Title bar — always visible on mobile, hover-only on md+ */}
                   <div className="absolute top-0 left-0 right-0 translate-y-0 md:-translate-y-full md:group-hover:translate-y-0 transition-transform duration-300 ease-out bg-gradient-to-b from-black/80 to-transparent px-2 md:px-3 py-2 pointer-events-none">
-                    <div className="text-[10px] md:text-xs font-light text-white truncate">
+                    <div className="text-[11px] md:text-xs font-light text-white truncate">
                       {asset.title || "Untitled"}
                     </div>
-                    <div className="text-[9px] md:text-[10px] text-gray-400 uppercase tracking-wider">
+                    <div className="text-[11px] md:text-[11px] text-gray-400 uppercase tracking-wider">
                       {asset.content_type}
                     </div>
                   </div>
 
                   {/* Remix button — always visible on mobile, hover-only on md+ */}
-                  <div className="absolute bottom-2 right-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 bg-black/70 text-white text-[10px] px-2 py-1 uppercase tracking-wider pointer-events-none">
+                  <div className="absolute bottom-2 right-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 bg-black/70 text-white text-[11px] px-2 py-1 uppercase tracking-wider pointer-events-none">
                     Remix →
                   </div>
                 </div>
@@ -284,9 +284,9 @@ export default function RemixHub() {
 
           <button
             onClick={() => router.push("/library?action=select-for-remix")}
-            className="group w-full max-w-md border border-white/10 bg-white/5 hover:bg-white/10 hover:border-red-500/30 transition-all duration-300 p-6 md:p-12 flex flex-col items-center justify-center gap-3 md:gap-4"
+            className="group w-full max-w-md border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 transition-all duration-300 p-6 md:p-12 flex flex-col items-center justify-center gap-3 md:gap-4"
           >
-            <div className="w-12 h-12 md:w-16 md:h-16 border border-white/20 group-hover:border-red-500/50 transition-colors duration-300 flex items-center justify-center">
+            <div className="w-12 h-12 md:w-16 md:h-16 border border-white/20 group-hover:border-white/20 transition-colors duration-300 flex items-center justify-center">
               <Plus className="w-6 h-6 md:w-8 md:h-8 text-gray-600 group-hover:text-red-500 transition-colors duration-300" />
             </div>
 
@@ -294,7 +294,7 @@ export default function RemixHub() {
               <div className="text-xs md:text-sm font-light mb-1 group-hover:text-white transition-colors duration-300">
                 Select Asset from Library
               </div>
-              <div className="text-[10px] md:text-xs text-gray-600 font-light">
+              <div className="text-[11px] md:text-xs text-gray-600 font-light">
                 Choose an asset you own to begin remixing
               </div>
             </div>

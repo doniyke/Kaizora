@@ -38,7 +38,7 @@ function NoAccess({ suspended, request }: { suspended: boolean; request: AccessR
     return (
       <div className={`${panelClass} mx-auto max-w-2xl p-6 md:p-10`}>
         <p className="text-xs uppercase tracking-[0.2em] text-red-400">Request received</p>
-        <h1 className="mt-3 text-2xl font-light md:text-3xl">We&apos;re setting up {request.company}&apos;s library</h1>
+        <h1 className="mt-3 text-2xl md:text-3xl font-semibold">We&apos;re setting up {request.company}&apos;s library</h1>
         <p className="mt-3 text-sm text-gray-400">
           You asked about the Agency Library on {submitted}. Our team reviews every request and usually replies within
           one business day.
@@ -76,7 +76,7 @@ function NoAccess({ suspended, request }: { suspended: boolean; request: AccessR
   return (
     <div className={`${panelClass} mx-auto max-w-2xl p-6 text-center md:p-10`}>
       <p className="text-xs uppercase tracking-[0.2em] text-red-400">KAIZORA Enterprise</p>
-      <h1 className="mt-3 text-2xl font-light md:text-3xl">
+      <h1 className="mt-3 text-2xl md:text-3xl font-semibold">
         {suspended ? "This agency account is paused" : "Your agency library isn't set up yet"}
       </h1>
       <p className="mt-3 text-sm text-gray-400">
@@ -134,9 +134,9 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#070b13] text-white">
+    <div className="relative min-h-screen overflow-x-hidden text-white">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-red-500/8 blur-[140px]" />
+        <div className="absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[#121214] blur-[140px]" />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-3 py-4 md:px-6 md:py-8">
@@ -174,7 +174,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
                   <p className="text-xs uppercase tracking-[0.2em] text-red-400">
                     {state.me.account!.tier === "enterprise" ? "Enterprise" : "Agency"}
                   </p>
-                  <h1 className="mt-1 text-2xl font-light md:text-3xl">
+                  <h1 className="mt-1 text-2xl md:text-3xl font-semibold">
                     {state.me.account!.organization_name || "Agency library"}
                   </h1>
                 </div>

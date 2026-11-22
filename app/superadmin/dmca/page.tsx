@@ -152,7 +152,7 @@ export default function DmcaAdminPage() {
 
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-extralight tracking-tight">
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold">
           DMCA Takedown Notices
         </h1>
         <p className="text-xs text-gray-600 mt-1">
@@ -199,7 +199,7 @@ export default function DmcaAdminPage() {
                     {new Date(n.created_at).toLocaleDateString()}
                   </span>
                   <span
-                    className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded-md border shrink-0 ${STATUS_STYLE[n.status]}`}
+                    className={`text-[11px] uppercase tracking-wider px-2 py-1 rounded-md border shrink-0 ${STATUS_STYLE[n.status]}`}
                   >
                     {n.status}
                   </span>
@@ -360,7 +360,7 @@ function Detail({
     <div className="flex items-start gap-2">
       <Icon className="w-3.5 h-3.5 text-gray-600 mt-0.5 shrink-0" />
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-widest text-gray-600">
+        <p className="text-[11px] uppercase tracking-widest text-gray-600">
           {label}
         </p>
         <p className="text-sm text-gray-300 font-light break-words">{value}</p>

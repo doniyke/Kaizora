@@ -511,7 +511,7 @@ export const PREPARING_STUDIO = "Creating Remix Plan Then Sending To Remix Studi
 
 // Buttons on the decision card, and the old chat's "start over" (New decision is up top): not repeated
 // as chips beside the agent.
-const ON_CARD = new Set(["create_remix_plan", "open_remix_studio", "fix_lip_sync", "proceed_to_publish", "improve_help", "analyze_again", "start_over", "other_option"]);
+const ON_CARD = new Set(["create_remix_plan", "open_remix_studio", "proceed_to_publish", "improve_help", "analyze_again", "start_over", "other_option"]);
 
 export default function DecisionResults(p: ResultsProps) {
   const e = p.evaluation;
@@ -519,13 +519,14 @@ export default function DecisionResults(p: ResultsProps) {
   const video = useRef<HTMLVideoElement | null>(null);
   const studioReady = p.buttons.some((b) => b.id === "open_remix_studio");
   const disabled = p.typing || p.preparingStudio;
-  const syncOff = Boolean(e.lipSync?.weak);
 
   // One click to the studio: the plan is written and the studio opens with it (the page goes there when
   // the plan is ready). "Open the Remix Studio" only shows when the plan is written and the creator is
   // still here; writing it again is beside it.
   // While it works, in Charles's words (2026-11-21): the plan is written first, then the studio opens.
-  const fixLabel = p.preparingStudio ? PREPARING_STUDIO : syncOff ? "Fix the lip sync in the Remix Studio" : "Fix it in the Remix Studio";
+  // One button fixes the whole video; the lips are one of the things in the plan, not the button's job
+  // (Charles 2026-11-22: "why did lip sync show up on the fix in remix studio button?").
+  const fixLabel = p.preparingStudio ? PREPARING_STUDIO : "Fix it in the Remix Studio";
   const fix = studioReady
     ? { id: "open_remix_studio", label: "Open the Remix Studio", icon: <ArrowRight className="h-4 w-4" aria-hidden /> }
     : { id: "create_remix_plan", label: fixLabel, icon: <Wand2 className="h-4 w-4" aria-hidden /> };
@@ -550,13 +551,6 @@ export default function DecisionResults(p: ResultsProps) {
         <SecondaryButton onClick={() => p.onButton(fix.id)} disabled={disabled} busy={p.preparingStudio}>{fix.label}</SecondaryButton>
       ) : (
         <SecondaryButton onClick={() => p.onButton("proceed_to_publish")} disabled={disabled}>Publish to KAIZORA</SecondaryButton>
-      )}
-      {/* Someone speaks on screen and the check passed it: the creator can still see the lips drift
-          (Charles 2026-11-19: "The decision layer did not point out bad lip sync"). */}
-      {e.lipSync && !syncOff && (
-        <SecondaryButton onClick={() => p.onButton("fix_lip_sync")} disabled={disabled} title="The lips don't follow the words? The studio redraws the mouths to the video's own sound.">
-          Fix the lip sync
-        </SecondaryButton>
       )}
       {studioReady && (
         <SecondaryButton onClick={() => p.onButton("create_remix_plan")} disabled={disabled}>Write the plan again</SecondaryButton>

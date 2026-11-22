@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "driver.js/dist/driver.css";
 
-import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import SmoothScroll from "./components/SmoothScroll";
 import SecurityGuard from "./components/SecurityGuard";
@@ -38,7 +37,6 @@ export default function RootLayout({
         <GlobalToast />
         <AuthModalHost />
         <SmoothScroll>
-          <Navbar />
 
           <SiteFrame>{children}</SiteFrame>
 

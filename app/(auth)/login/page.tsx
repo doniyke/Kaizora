@@ -307,7 +307,7 @@ const handleAppleLogin = async () => {
             <div
               className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center transition-colors duration-200 ${
                 rememberMe
-                  ? "bg-[#ff3344] border-[#ff3344]"
+                  ? "bg-[#121214] border-white/[0.08]"
                   : "bg-transparent border-white/20 group-hover:border-white/40"
               }`}
             >

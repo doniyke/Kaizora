@@ -385,7 +385,7 @@ function PulsePostMedia({
             >
               <RotateCcw className="h-4 w-4" />
             </button>
-            <div className="ml-auto flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-gray-500">
+            <div className="ml-auto flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-gray-500">
               <Video className="h-3.5 w-3.5" />
               Video
             </div>
@@ -427,7 +427,7 @@ function PulsePostMedia({
           preload="metadata"
         />
         <div className="flex items-center gap-4 px-4 py-4">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08] bg-[radial-gradient(circle_at_top,rgba(239,68,68,0.18),transparent_45%),linear-gradient(180deg,rgba(24,24,27,1),rgba(13,13,15,1))]">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121214]">
             {imageUrl ? (
               <img
                 src={imageUrl}
@@ -460,7 +460,7 @@ function PulsePostMedia({
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
-              <div className="ml-auto text-[10px] font-medium uppercase tracking-[0.14em] text-gray-500">
+              <div className="ml-auto text-[11px] font-medium uppercase tracking-[0.14em] text-gray-500">
                 Audio
               </div>
             </div>
@@ -2059,7 +2059,7 @@ export default function PulseFeedPage() {
   // ── Loading ───────────────────────────────────────────────────────────────────
   if (loading)
     return (
-      <div className="min-h-screen bg-[#070707] text-white">
+      <div className="min-h-screen text-white">
         {/* shimmer keyframe injected inline */}
         <style>{`
           @keyframes shimmer {
@@ -2075,7 +2075,7 @@ export default function PulseFeedPage() {
         `}</style>
 
         {/* Topbar placeholder */}
-        <div className="sticky top-17 z-40 bg-[#070707]/97 backdrop-blur-xl border-b border-white/[0.05]">
+        <div className="sticky top-14 lg:top-0 z-40 bg-[#070707]/97 backdrop-blur-xl border-b border-white/[0.05]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center h-12 gap-4">
               <div className="sk h-4 w-16 rounded-lg" />
@@ -2165,7 +2165,7 @@ export default function PulseFeedPage() {
               setPriceFilter("all");
               setSortBy("newest");
             }}
-            className="flex items-center gap-1 text-[10px] font-medium text-red-400 bg-red-500/10 border border-red-500/20 px-2.5 py-1 rounded-full"
+            className="flex items-center gap-1 text-[11px] font-medium text-red-400 bg-red-500/10 border border-red-500/20 px-2.5 py-1 rounded-full"
           >
             <X className="w-2.5 h-2.5" />
             Clear {activeFilterCount}
@@ -2173,7 +2173,7 @@ export default function PulseFeedPage() {
         )}
       </div>
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-600 mb-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-600 mb-2">
           Category
         </p>
         <div className="space-y-0.5">
@@ -2192,7 +2192,7 @@ export default function PulseFeedPage() {
       </div>
       <div className="h-px bg-white/[0.05]" />
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-600 mb-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-600 mb-2">
           Sort By
         </p>
         <div className="space-y-0.5">
@@ -2249,13 +2249,13 @@ export default function PulseFeedPage() {
             <img
               src={owner.avatar_url}
               alt={owner.display_name}
-              className="w-9 h-9 rounded-full object-cover border border-white/[0.1] cursor-pointer hover:border-red-500/40 transition-colors"
+              className="w-9 h-9 rounded-full object-cover border border-white/[0.1] cursor-pointer hover:border-white/20 transition-colors"
               onClick={() => router.push(`/community/profile/${asset.user_id}`)}
             />
           ) : (
             <button
               onClick={() => router.push(`/community/profile/${asset.user_id}`)}
-              className="w-9 h-9 rounded-full bg-gradient-to-br from-red-500/30 to-rose-600/30 border border-white/[0.1] flex items-center justify-center flex-shrink-0"
+              className="w-9 h-9 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center flex-shrink-0"
             >
               <span className="text-[11px] font-bold text-red-300">
                 {initials}
@@ -2269,7 +2269,7 @@ export default function PulseFeedPage() {
             >
               {owner?.display_name || "Creator"}
             </button>
-            <span className="text-gray-700 text-[10px] mx-1.5">·</span>
+            <span className="text-gray-700 text-[11px] mx-1.5">·</span>
             <span className="text-[11px] text-gray-600">
               {timeAgo(asset.created_at)}
             </span>
@@ -2280,7 +2280,7 @@ export default function PulseFeedPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(asset)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-white/[0.08] text-[10px] font-medium text-gray-400 hover:text-white hover:border-white/[0.14] transition-all"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-white/[0.08] text-[11px] font-medium text-gray-400 hover:text-white hover:border-white/[0.14] transition-all"
                 >
                   <Pencil className="w-3 h-3" />
                   Edit
@@ -2289,18 +2289,18 @@ export default function PulseFeedPage() {
                   type="button"
                   onClick={() => void deletePost(asset)}
                   disabled={deletingPostId === asset.id}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/18 text-[10px] font-medium text-red-300 hover:bg-red-500/10 hover:border-red-500/28 transition-all disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/18 text-[11px] font-medium text-red-300 hover:bg-red-500/10 hover:border-white/20 transition-all disabled:opacity-50"
                 >
                   <Trash2 className="w-3 h-3" />
                   {deletingPostId === asset.id ? "Deleting..." : "Delete"}
                 </button>
               </>
             )}
-            <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[10px] text-gray-500 capitalize font-medium">
+            <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[11px] text-gray-500 capitalize font-medium">
               {asset.content_type || "post"}
             </span>
             {isPaid && (
-              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-400 font-semibold">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-400 font-semibold">
                 ${(asset.price_cents / 100).toFixed(2)}
               </span>
             )}
@@ -2404,7 +2404,7 @@ export default function PulseFeedPage() {
                             className="w-7 h-7 rounded-full object-cover border border-white/[0.1]"
                           />
                         ) : (
-                          <div className="w-7 h-7 rounded-full bg-red-500/20 border border-red-500/30 text-[10px] font-semibold text-red-300 flex items-center justify-center">
+                          <div className="w-7 h-7 rounded-full bg-red-500/20 border border-red-500/30 text-[11px] font-semibold text-red-300 flex items-center justify-center">
                             {(commentName || "C").slice(0, 2).toUpperCase()}
                           </div>
                         )}
@@ -2478,9 +2478,9 @@ export default function PulseFeedPage() {
 
   // ─────────────────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#070707] text-white">
+    <div className="min-h-screen text-white">
       {/* ══ TOPBAR ══════════════════════════════════════════════════════ */}
-      <div className="sticky top-17 z-40 bg-[#070707]/97 backdrop-blur-xl border-b border-white/[0.05]">
+      <div className="sticky top-14 lg:top-0 z-40 bg-[#070707]/97 backdrop-blur-xl border-b border-white/[0.05]">
         {/* Brand row — Pulse tab only */}
         {activeTab === "pulse" && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -2511,7 +2511,7 @@ export default function PulseFeedPage() {
                         `https://api.dicebear.com/7.x/adventurer/svg?seed=${currentUser.id}`
                       }
                       alt="me"
-                      className="w-7 h-7 rounded-full object-cover border border-white/[0.1] hover:border-red-500/40 transition-colors"
+                      className="w-7 h-7 rounded-full object-cover border border-white/[0.1] hover:border-white/20 transition-colors"
                     />
                   </button>
                 )}
@@ -2523,7 +2523,7 @@ export default function PulseFeedPage() {
                 </button>
                 <button
                   onClick={() => openCreateModal()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-red-600/20"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-black/40"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Create Post</span>
@@ -2568,7 +2568,7 @@ export default function PulseFeedPage() {
       {activeTab === "pulse" && (
         <div className="relative border-b border-white/[0.04] overflow-hidden">
           <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[700px] h-[300px] bg-red-600/[0.04] rounded-full blur-[110px]" />
+            <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[700px] h-[300px] bg-[#121214] rounded-full blur-[110px]" />
             <div
               className="absolute inset-0 opacity-[0.015]"
               style={{
@@ -2680,12 +2680,12 @@ export default function PulseFeedPage() {
             <aside className="hidden xl:flex flex-col w-60 flex-shrink-0 space-y-4">
               {/* Live challenge card — only when challenges exist */}
               {challenges.length > 0 && (
-                <div className="relative rounded-2xl overflow-hidden border border-red-500/20 bg-gradient-to-br from-red-950/50 via-[#0f0a0a] to-[#0a0a0a] p-4">
-                  <div className="absolute top-0 right-0 w-28 h-28 bg-red-500/[0.07] rounded-full -translate-x-4 -translate-y-4 blur-xl" />
+                <div className="relative rounded-2xl overflow-hidden border border-white/[0.08] bg-gradient-to-br from-white/[0.04] via-[#0f0a0a] to-[#0a0a0a] p-4">
+                  <div className="absolute top-0 right-0 w-28 h-28 bg-[#121214] rounded-full -translate-x-4 -translate-y-4 blur-xl" />
                   <div className="relative">
                     <div className="flex items-center gap-2 mb-2">
                       <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
-                      <span className="text-[10px] font-bold text-red-400 uppercase tracking-widest">
+                      <span className="text-[11px] font-bold text-red-400 uppercase tracking-widest">
                         Live Challenge
                       </span>
                     </div>
@@ -2703,7 +2703,7 @@ export default function PulseFeedPage() {
                       ) : (
                         <button
                           onClick={() => changeTab("challenges")}
-                          className="w-full py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-red-600/20"
+                          className="w-full py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-black/40"
                         >
                           Enter Challenge
                         </button>
@@ -2720,7 +2720,7 @@ export default function PulseFeedPage() {
                   </h4>
                   <button
                     onClick={() => changeTab("creators")}
-                    className="text-[10px] text-gray-600 hover:text-red-400 flex items-center gap-0.5 transition-colors"
+                    className="text-[11px] text-gray-600 hover:text-red-400 flex items-center gap-0.5 transition-colors"
                   >
                     All
                     <ChevronRight className="w-3 h-3" />
@@ -2752,8 +2752,8 @@ export default function PulseFeedPage() {
                           className="w-8 h-8 rounded-full object-cover border border-white/[0.08]"
                         />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-500/25 to-rose-600/25 border border-white/[0.08] flex items-center justify-center">
-                          <span className="text-[9px] font-bold text-red-300">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.08] flex items-center justify-center">
+                          <span className="text-[11px] font-bold text-red-300">
                             {(c.display_name || "C").slice(0, 2).toUpperCase()}
                           </span>
                         </div>
@@ -2762,7 +2762,7 @@ export default function PulseFeedPage() {
                         <p className="text-[12px] font-medium text-white group-hover:text-red-400 transition-colors truncate">
                           {c.display_name || "Creator"}
                         </p>
-                        <p className="text-[10px] text-gray-700">
+                        <p className="text-[11px] text-gray-700">
                           {c.assetCount ?? 0} assets
                         </p>
                       </div>
@@ -2784,10 +2784,10 @@ export default function PulseFeedPage() {
                         onClick={() => {
                           setActiveCategory(tag.charAt(0).toUpperCase() + tag.slice(1));
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-white/[0.07] text-gray-500 hover:border-red-500/25 hover:text-red-300 hover:bg-red-500/[0.07] capitalize transition-all"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-white/[0.07] text-gray-500 hover:border-white/20 hover:text-red-300 hover:bg-red-500/[0.07] capitalize transition-all"
                       >
                         {tag}
-                        <span className="text-[9px] text-gray-700">
+                        <span className="text-[11px] text-gray-700">
                           {count}
                         </span>
                       </button>
@@ -2826,7 +2826,7 @@ export default function PulseFeedPage() {
                       return (
                         <div className="rounded-2xl overflow-hidden border border-white/[0.08] bg-[#0f0f0f]">
                           <div className="relative p-6 sm:p-8">
-                            <div className="absolute inset-0 bg-gradient-to-br from-red-950/30 via-transparent to-transparent pointer-events-none" />
+                            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] via-transparent to-transparent pointer-events-none" />
                             <div className="relative">
                               <div className="flex items-center gap-2 mb-4 flex-wrap">
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-semibold">
@@ -2873,7 +2873,7 @@ export default function PulseFeedPage() {
                                   ["CONTENT", featured.content_type === "any" ? "Any" : (featured.content_type || "Any"), false],
                                 ].map(([label, val, hl]) => (
                                   <div key={label as string}>
-                                    <p className="text-[9px] font-bold uppercase tracking-widest text-gray-600 mb-1">{label}</p>
+                                    <p className="text-[11px] font-bold uppercase tracking-widest text-gray-600 mb-1">{label}</p>
                                     <p className={`text-[13px] font-semibold capitalize ${hl ? "text-amber-400" : "text-white"}`}>{val}</p>
                                   </div>
                                 ))}
@@ -2886,11 +2886,11 @@ export default function PulseFeedPage() {
                                       <Trophy className="w-4 h-4" /> Entered ✓
                                     </span>
                                   ) : savedChallengeIds.has(featured.id) ? (
-                                    <button onClick={() => openChallengeEntry(featured)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-gradient-to-b from-red-500 to-red-600 text-white hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-red-600/20">
+                                    <button onClick={() => openChallengeEntry(featured)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-gradient-to-b from-white/[0.04] to-transparent text-white hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-black/40">
                                       <Trophy className="w-4 h-4" /> Submit Entry
                                     </button>
                                   ) : (
-                                    <button onClick={() => enterChallenge(featured.id)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-gradient-to-b from-red-500 to-red-600 text-white hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-red-600/20">
+                                    <button onClick={() => enterChallenge(featured.id)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-gradient-to-b from-white/[0.04] to-transparent text-white hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-black/40">
                                       <Trophy className="w-4 h-4" /> Join Challenge
                                     </button>
                                   )
@@ -2922,7 +2922,7 @@ export default function PulseFeedPage() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest ${liveStatus(selectedChallenge) === "active" ? "bg-emerald-500/10 text-emerald-400" : liveStatus(selectedChallenge) === "upcoming" ? "bg-yellow-500/10 text-yellow-400" : "bg-gray-500/10 text-gray-500"}`}>
+                              <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-widest ${liveStatus(selectedChallenge) === "active" ? "bg-emerald-500/10 text-emerald-400" : liveStatus(selectedChallenge) === "upcoming" ? "bg-yellow-500/10 text-yellow-400" : "bg-gray-500/10 text-gray-500"}`}>
                                 {liveStatus(selectedChallenge)}
                               </span>
                               {selectedChallenge.prize_credits && (
@@ -2947,7 +2947,7 @@ export default function PulseFeedPage() {
                             )}
                             {liveStatus(selectedChallenge) === "active" && userEntryIds.size === 0 && (
                               savedChallengeIds.has(selectedChallenge.id) ? (
-                                <button onClick={() => openChallengeEntry(selectedChallenge)} className="px-3 py-1.5 rounded-xl text-[12px] font-semibold bg-gradient-to-b from-red-500 to-red-600 text-white hover:from-red-400 transition-all">Submit Entry</button>
+                                <button onClick={() => openChallengeEntry(selectedChallenge)} className="px-3 py-1.5 rounded-xl text-[12px] font-semibold bg-gradient-to-b from-white/[0.04] to-transparent text-white hover:from-red-400 transition-all">Submit Entry</button>
                               ) : (
                                 <button onClick={() => enterChallenge(selectedChallenge.id)} className="px-3 py-1.5 rounded-xl text-[12px] font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/15 transition-all">Join</button>
                               )
@@ -3001,7 +3001,7 @@ export default function PulseFeedPage() {
                                 className={`group relative block w-full break-inside-avoid mb-3 text-left rounded-2xl border overflow-hidden transition-all hover:-translate-y-0.5 ${isWinner ? "border-amber-500/40 ring-1 ring-amber-500/20" : "border-white/[0.06] hover:border-white/[0.16]"} bg-[#0f0f0f]`}
                               >
                                 {isWinner && (
-                                  <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/90 text-black text-[10px] font-bold">
+                                  <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/90 text-black text-[11px] font-bold">
                                     🏆 Winner
                                   </span>
                                 )}
@@ -3021,7 +3021,7 @@ export default function PulseFeedPage() {
                                     </span>
                                   </div>
                                 ) : type === "audio" ? (
-                                  <div className="aspect-square flex items-center justify-center bg-gradient-to-br from-red-950/40 to-[#0b0b0c] text-4xl">🎵</div>
+                                  <div className="aspect-square flex items-center justify-center bg-gradient-to-br from-white/[0.04] to-[#0b0b0c] text-4xl">🎵</div>
                                 ) : (
                                   <div className="aspect-square flex items-center justify-center bg-gradient-to-br from-white/[0.04] to-[#0b0b0c] text-4xl">📝</div>
                                 )}
@@ -3030,7 +3030,7 @@ export default function PulseFeedPage() {
                                 <div className="px-3 py-2.5">
                                   <p className="text-[12.5px] font-semibold text-white truncate">{entry.title}</p>
                                   <div className="flex items-center gap-1.5 mt-1">
-                                    <div className="w-4 h-4 rounded-full overflow-hidden bg-white/[0.08] flex items-center justify-center text-[8px] text-gray-400 shrink-0">
+                                    <div className="w-4 h-4 rounded-full overflow-hidden bg-white/[0.08] flex items-center justify-center text-[11px] text-gray-400 shrink-0">
                                       {profile?.avatar_url ? (
                                         <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
                                       ) : (
@@ -3086,7 +3086,7 @@ export default function PulseFeedPage() {
                           selectChallenge(ch);
                         }
                       }}
-                      className={`relative w-full text-left pl-3.5 pr-3 py-2 rounded-lg border transition-all overflow-hidden ${selectedChallenge?.id === ch.id ? "bg-red-500/[0.08] border-red-500/40 ring-1 ring-red-500/30" : isResult ? "bg-amber-500/[0.04] border-amber-500/[0.15] hover:border-amber-500/30" : "bg-[#0f0f0f] border-white/[0.06] hover:border-white/[0.14]"}`}
+                      className={`relative w-full text-left pl-3.5 pr-3 py-2 rounded-lg border transition-all overflow-hidden ${selectedChallenge?.id === ch.id ? "bg-[#121214] border-white/[0.08] ring-1 ring-red-500/30" : isResult ? "bg-amber-500/[0.04] border-amber-500/[0.15] hover:border-amber-500/30" : "bg-[#0f0f0f] border-white/[0.06] hover:border-white/[0.14]"}`}
                     >
                       {selectedChallenge?.id === ch.id && (
                         <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-red-500" />
@@ -3094,14 +3094,14 @@ export default function PulseFeedPage() {
                       <div className="flex items-center gap-1.5">
                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isResult ? "bg-amber-400" : liveStatus(ch) === "active" ? "bg-emerald-400" : "bg-yellow-400"}`} />
                         <p className={`text-[12.5px] font-semibold truncate flex-1 ${selectedChallenge?.id === ch.id ? "text-white" : isResult ? "text-amber-200" : "text-gray-300"}`}>{ch.title}</p>
-                        {isResult && <span className="text-[10px]">🏆</span>}
+                        {isResult && <span className="text-[11px]">🏆</span>}
                       </div>
                       <p className="text-[10.5px] text-gray-600 mt-0.5 pl-3">
                         {ch.entries_count || 0} entries
                         {ch.prize_credits ? ` · ${ch.prize_credits.toLocaleString()} cr` : ""}
                       </p>
                       {!isResult && ch.deadline && (
-                        <p className="text-[10px] text-gray-600 mt-0.5 pl-3 flex items-center gap-1">
+                        <p className="text-[11px] text-gray-600 mt-0.5 pl-3 flex items-center gap-1">
                           <Clock className="w-2.5 h-2.5" />
                           {fmtDeadline(ch.deadline)}
                         </p>
@@ -3136,7 +3136,7 @@ export default function PulseFeedPage() {
                             value={challengeSearch}
                             onChange={(e) => setChallengeSearch(e.target.value)}
                             placeholder="Search challenges…"
-                            className="w-full pl-9 pr-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-red-500/30"
+                            className="w-full pl-9 pr-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
                           />
                         </div>
 
@@ -3149,7 +3149,7 @@ export default function PulseFeedPage() {
                               className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${challengeListFilter === f.key ? "bg-red-500/15 border border-red-500/30 text-red-300" : "bg-white/[0.03] border border-white/[0.06] text-gray-500 hover:text-gray-300"}`}
                             >
                               {f.label}
-                              <span className="ml-1 text-[9px] opacity-70">{f.count}</span>
+                              <span className="ml-1 text-[11px] opacity-70">{f.count}</span>
                             </button>
                           ))}
                         </div>
@@ -3158,7 +3158,7 @@ export default function PulseFeedPage() {
                         <div className="overflow-y-auto pr-1 space-y-2 flex-1 min-h-0" data-lenis-prevent>
                           {showActive && fActive.length > 0 && (
                             <>
-                              <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70 mb-1.5 flex items-center gap-1.5">
+                              <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-500/70 mb-1.5 flex items-center gap-1.5">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Active
                               </p>
                               {fActive.map((ch) => renderItem(ch, false))}
@@ -3166,7 +3166,7 @@ export default function PulseFeedPage() {
                           )}
                           {showUpcoming && fUpcoming.length > 0 && (
                             <>
-                              <p className="text-[10px] font-bold uppercase tracking-widest text-yellow-500/70 mt-3 mb-1.5 flex items-center gap-1.5">
+                              <p className="text-[11px] font-bold uppercase tracking-widest text-yellow-500/70 mt-3 mb-1.5 flex items-center gap-1.5">
                                 <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" /> Upcoming
                               </p>
                               {fUpcoming.map((ch) => renderItem(ch, false))}
@@ -3174,7 +3174,7 @@ export default function PulseFeedPage() {
                           )}
                           {showResults && fResults.length > 0 && (
                             <>
-                              <p className="text-[10px] font-bold uppercase tracking-widest text-amber-500/70 mt-3 mb-1.5 flex items-center gap-1.5">
+                              <p className="text-[11px] font-bold uppercase tracking-widest text-amber-500/70 mt-3 mb-1.5 flex items-center gap-1.5">
                                 <Trophy className="w-3 h-3" /> Results Out
                               </p>
                               {fResults.map((ch) => renderItem(ch, true))}
@@ -3231,7 +3231,7 @@ export default function PulseFeedPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-white truncate">{profile?.display_name || "Creator"}</p>
-                        <p className="text-[10px] text-gray-600">{fmtChallengeDate(openEntry.created_at)}</p>
+                        <p className="text-[11px] text-gray-600">{fmtChallengeDate(openEntry.created_at)}</p>
                       </div>
                     </div>
                     <button onClick={() => setOpenEntry(null)} className="p-1.5 text-gray-500 hover:text-white rounded-lg transition-colors shrink-0">
@@ -3310,7 +3310,7 @@ export default function PulseFeedPage() {
                 )}
                 {(rulesChallenge.rules || []).map((rule: string, i: number) => (
                   <div key={i} className="flex items-start gap-3">
-                    <span className="w-5 h-5 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-5 h-5 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                       {i + 1}
                     </span>
                     <p className="text-[13px] text-gray-300 leading-relaxed">{rule}</p>
@@ -3324,14 +3324,14 @@ export default function PulseFeedPage() {
                   savedChallengeIds.has(rulesChallenge.id) ? (
                     <button
                       onClick={() => { setRulesChallenge(null); openChallengeEntry(rulesChallenge); }}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 transition-all"
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 transition-all"
                     >
                       Submit Entry
                     </button>
                   ) : (
                     <button
                       onClick={() => { enterChallenge(rulesChallenge.id); setRulesChallenge(null); }}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 transition-all"
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 transition-all"
                     >
                       Join Challenge
                     </button>
@@ -3346,7 +3346,7 @@ export default function PulseFeedPage() {
         {activeTab === "signals" && (
           <div className="max-w-2xl mx-auto space-y-5">
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-8 h-8 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[#121214] border border-white/[0.08] flex items-center justify-center">
                 <Megaphone className="w-4 h-4 text-red-400" />
               </div>
               <div>
@@ -3388,7 +3388,7 @@ export default function PulseFeedPage() {
                     <div className="p-5 sm:p-6">
                       <div className="flex items-center gap-2.5 mb-3">
                         <span
-                          className="px-2.5 py-1 rounded-full text-[10px] font-bold border uppercase tracking-wider"
+                          className="px-2.5 py-1 rounded-full text-[11px] font-bold border uppercase tracking-wider"
                           style={{
                             color: resolvedTagColor,
                             borderColor: resolvedTagColor,
@@ -3440,7 +3440,7 @@ export default function PulseFeedPage() {
                     placeholder="Search creators by name or bio…"
                     value={creatorSearch}
                     onChange={(e) => setCreatorSearch(e.target.value)}
-                    className="w-full pl-11 pr-4 py-2.5 rounded-2xl bg-[#0f0f0f] border border-white/[0.07] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/25 focus:border-red-500/20 hover:border-white/[0.12] transition-all"
+                    className="w-full pl-11 pr-4 py-2.5 rounded-2xl bg-[#0f0f0f] border border-white/[0.07] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/25 focus:border-white/20 hover:border-white/[0.12] transition-all"
                   />
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -3569,7 +3569,7 @@ export default function PulseFeedPage() {
                             </span>
                           </div>
                         )}
-                        <div className="ml-auto text-gray-700 text-[10px]">
+                        <div className="ml-auto text-gray-700 text-[11px]">
                           Joined {new Date(creator.created_at).getFullYear()}
                         </div>
                       </div>
@@ -3856,11 +3856,11 @@ export default function PulseFeedPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
-                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest ${liveStatus(ch) === "active" ? "bg-emerald-500/10 text-emerald-400" : liveStatus(ch) === "upcoming" ? "bg-yellow-500/10 text-yellow-400" : "bg-gray-500/10 text-gray-500"}`}>
+                          <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-widest ${liveStatus(ch) === "active" ? "bg-emerald-500/10 text-emerald-400" : liveStatus(ch) === "upcoming" ? "bg-yellow-500/10 text-yellow-400" : "bg-gray-500/10 text-gray-500"}`}>
                             {liveStatus(ch)}
                           </span>
                           {ch.prize_credits && (
-                            <span className="text-[10px] text-amber-400 font-semibold">
+                            <span className="text-[11px] text-amber-400 font-semibold">
                               {ch.prize_credits.toLocaleString()} credits
                             </span>
                           )}
@@ -4090,7 +4090,7 @@ export default function PulseFeedPage() {
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] flex-shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-[#121214] border border-white/[0.08] flex items-center justify-center">
                   {editingPost ? (
                     <Pencil className="w-3.5 h-3.5 text-red-400" />
                   ) : (
@@ -4127,7 +4127,7 @@ export default function PulseFeedPage() {
                   </p>
                   <div className="flex items-center gap-1 mt-0.5">
                     <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                    <span className="text-[10px] text-emerald-400 font-medium">
+                    <span className="text-[11px] text-emerald-400 font-medium">
                       {entryChallenge
                         ? `Entering: ${entryChallenge.title}`
                         : editingPost
@@ -4140,7 +4140,7 @@ export default function PulseFeedPage() {
 
               {/* Title */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-gray-600 mb-1.5">
                   Title <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -4149,10 +4149,10 @@ export default function PulseFeedPage() {
                   value={postTitle}
                   onChange={(e) => setPostTitle(e.target.value)}
                   maxLength={80}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/20 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-white/20 transition-all"
                 />
                 <div className="flex justify-end mt-1">
-                  <span className="text-[10px] text-gray-700">
+                  <span className="text-[11px] text-gray-700">
                     {postTitle.length}/80
                   </span>
                 </div>
@@ -4160,7 +4160,7 @@ export default function PulseFeedPage() {
 
               {/* Description */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-gray-600 mb-1.5">
                   Description
                 </label>
                 <textarea
@@ -4169,10 +4169,10 @@ export default function PulseFeedPage() {
                   onChange={(e) => setPostDescription(e.target.value)}
                   rows={3}
                   maxLength={500}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/20 transition-all resize-none leading-relaxed"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-white/20 transition-all resize-none leading-relaxed"
                 />
                 <div className="flex justify-end mt-1">
-                  <span className="text-[10px] text-gray-700">
+                  <span className="text-[11px] text-gray-700">
                     {postDescription.length}/500
                   </span>
                 </div>
@@ -4182,7 +4182,7 @@ export default function PulseFeedPage() {
               {/* Content type — hidden when challenge locks to a specific type */}
               {!(entryChallenge && entryChallenge.content_type && entryChallenge.content_type !== "any") && (
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-widest text-gray-600 mb-2">
                     Content Type
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -4209,10 +4209,10 @@ export default function PulseFeedPage() {
               {/* Challenge rules */}
               {entryChallenge?.rules?.length > 0 && (
                 <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 space-y-1.5">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Rules</p>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500 mb-2">Rules</p>
                   {entryChallenge.rules.map((rule: string, i: number) => (
                     <div key={i} className="flex items-start gap-2.5">
-                      <span className="w-4 h-4 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-4 h-4 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {i + 1}
                       </span>
                       <p className="text-[12px] text-gray-300 leading-relaxed">{rule}</p>
@@ -4223,7 +4223,7 @@ export default function PulseFeedPage() {
 
               {/* File upload */}
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-2">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-gray-600 mb-2">
                   Attach Media{" "}
                   <span className="text-gray-700 font-normal normal-case">
                     (optional)
@@ -4267,7 +4267,7 @@ export default function PulseFeedPage() {
                   </div>
                 ) : postFile ? (
                   <div className="flex items-center gap-3 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
-                    <div className="w-8 h-8 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center flex-shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#121214] border border-white/[0.08] flex items-center justify-center flex-shrink-0">
                       {postContentType === "code" ? (
                         <FileCode2 className="w-4 h-4 text-red-400" />
                       ) : postContentType === "text" ? (
@@ -4280,7 +4280,7 @@ export default function PulseFeedPage() {
                       <p className="text-[12px] text-white font-medium truncate">
                         {postFile.name}
                       </p>
-                      <p className="text-[10px] text-gray-600">
+                      <p className="text-[11px] text-gray-600">
                         {postContentType.toUpperCase()} ·{" "}
                         {(postFile.size / 1024).toFixed(1)} KB
                       </p>
@@ -4299,9 +4299,9 @@ export default function PulseFeedPage() {
                 ) : (
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full py-6 rounded-xl border border-dashed border-white/[0.1] flex flex-col items-center gap-2 text-gray-600 hover:border-red-500/25 hover:text-gray-400 hover:bg-red-500/[0.03] transition-all group"
+                    className="w-full py-6 rounded-xl border border-dashed border-white/[0.1] flex flex-col items-center gap-2 text-gray-600 hover:border-white/20 hover:text-gray-400 hover:bg-red-500/[0.03] transition-all group"
                   >
-                    <div className="w-9 h-9 rounded-xl bg-white/[0.03] border border-white/[0.07] flex items-center justify-center group-hover:border-red-500/20 transition-all">
+                    <div className="w-9 h-9 rounded-xl bg-white/[0.03] border border-white/[0.07] flex items-center justify-center group-hover:border-white/20 transition-all">
                       <FileCode2 className="w-4 h-4" />
                     </div>
                     <span className="text-[12px] font-medium">
@@ -4309,7 +4309,7 @@ export default function PulseFeedPage() {
                         ? `Click to attach ${entryChallenge.content_type}`
                         : "Click to attach image, video, audio, code, or text"}
                     </span>
-                    <span className="text-[10px] text-gray-700">
+                    <span className="text-[11px] text-gray-700">
                       {entryChallenge?.content_type === "image" ? "JPG, PNG, GIF, WebP, SVG"
                         : entryChallenge?.content_type === "video" ? "MP4, MOV, WebM, AVI"
                         : entryChallenge?.content_type === "audio" ? "MP3, WAV, OGG, FLAC"
@@ -4341,7 +4341,7 @@ export default function PulseFeedPage() {
               <button
                 onClick={handleCreatePost}
                 disabled={postUploading || !postTitle.trim()}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-red-600/20 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-black/40 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {postUploading ? (
                   <>

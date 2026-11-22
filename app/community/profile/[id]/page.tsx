@@ -653,7 +653,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
   //
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white flex flex-col md:flex-row">
+      <div className="min-h-screen text-white flex flex-col md:flex-row">
         {/* Mobile skeleton */}
         <div className="md:hidden w-full border-b border-white/10 p-3 flex items-center gap-3">
           <div className="w-8 h-8 bg-white/10 rounded-full animate-pulse shrink-0" />
@@ -677,7 +677,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <p className="text-gray-400 font-light">Profile not found</p>
       </div>
     );
@@ -686,7 +686,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
     (conn) => conn.id !== currentUser?.id,
   );
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col md:flex-row">
+    <div className="min-h-screen text-white flex flex-col md:flex-row">
       <ProfileSidebar
         profile={profile}
         isOwnProfile={isOwnProfile}
@@ -733,7 +733,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                   {assets.map((asset) => (
                     <div
                       key={asset.id}
-                      className="bg-white/5 border border-white/10 rounded hover:border-red-500/50 transition-all cursor-pointer overflow-hidden"
+                      className="bg-white/5 border border-white/10 rounded hover:border-white/20 transition-all cursor-pointer overflow-hidden"
                     >
                       {/* Thumbnail */}
                       <div className="aspect-video bg-gradient-to-br from-gray-900 to-black relative">
@@ -818,7 +818,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                       }}
                       className={`flex items-center gap-3 p-2 rounded cursor-pointer transition-all ${
                         selectedChat?.id === conn.id
-                          ? "bg-red-600/20 border border-red-500/50"
+                          ? "bg-red-600/20 border border-white/[0.08]"
                           : "hover:bg-white/5"
                       }`}
                     >
@@ -946,12 +946,12 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                           if (e.key === "Enter") sendMessage();
                         }}
                         placeholder="Type a message..."
-                        className="flex-1 bg-white/5 border border-white/10 px-4 py-3 text-sm font-light focus:outline-none focus:border-red-500 transition-colors rounded"
+                        className="flex-1 bg-white/5 border border-white/10 px-4 py-3 text-sm font-light focus:outline-none focus:border-white/20 transition-colors rounded"
                       />
                       <button
                         onClick={sendMessage}
                         disabled={!newMessage.trim()}
-                        className="px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer rounded"
+                        className="px-4 py-3 bg-gradient-to-r from-white/[0.04] to-transparent hover:shadow-lg hover:shadow-black/40 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer rounded"
                       >
                         <PaperPlaneRight className="w-5 h-5" weight="fill" />
                       </button>
@@ -1058,7 +1058,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                     return (
                       <div
                         key={conn.id}
-                        className="bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl border border-white/10 p-6 hover:border-red-500/50 transition-all duration-300 rounded"
+                        className="bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl border border-white/10 p-6 hover:border-white/20 transition-all duration-300 rounded"
                       >
                         <div className="flex items-start gap-3">
                           <div
@@ -1110,7 +1110,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                                   e.stopPropagation();
                                   handleConnectFromConnectionsTab(conn.id);
                                 }}
-                                className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-700 hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300 text-xs font-light rounded flex items-center gap-1.5"
+                                className="px-3 py-1.5 bg-gradient-to-r from-white/[0.04] to-transparent hover:shadow-lg hover:shadow-black/40 transition-all duration-300 text-xs font-light rounded flex items-center gap-1.5"
                               >
                                 <UserPlus
                                   className="w-4 h-4"
@@ -1170,7 +1170,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
                     placeholder="Quick review (optional)..."
-                    className="flex-1 min-w-[200px] bg-white/5 border border-white/10 px-3 py-1.5 text-xs font-light focus:outline-none focus:border-red-500/50 transition-colors rounded placeholder:text-gray-600"
+                    className="flex-1 min-w-[200px] bg-white/5 border border-white/10 px-3 py-1.5 text-xs font-light focus:outline-none focus:border-white/20 transition-colors rounded placeholder:text-gray-600"
                     maxLength={500}
                   />
 
@@ -1178,7 +1178,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                   <button
                     onClick={submitReview}
                     disabled={!reviewRating || submittingReview}
-                    className="px-4 py-1.5 bg-gradient-to-r from-red-600 to-red-700 hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed rounded text-xs font-light whitespace-nowrap"
+                    className="px-4 py-1.5 bg-gradient-to-r from-white/[0.04] to-transparent hover:shadow-lg hover:shadow-black/40 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed rounded text-xs font-light whitespace-nowrap"
                   >
                     {submittingReview ? (
                       <span className="flex items-center gap-1.5">
@@ -1270,7 +1270,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                       )}
 
                       {/* Date - Small */}
-                      <p className="text-[10px] text-gray-500">
+                      <p className="text-[11px] text-gray-500">
                         {new Date(review.created_at).toLocaleDateString()}
                       </p>
                     </div>

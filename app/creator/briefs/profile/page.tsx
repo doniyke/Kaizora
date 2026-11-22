@@ -147,7 +147,7 @@ export default function CampaignProfilePage() {
           <Link href="/creator/briefs" className="text-xs text-gray-400 hover:text-white">
             ← Briefs
           </Link>
-          <h1 className="mt-1 text-2xl font-light">Campaign profile</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mt-1">Campaign profile</h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-400">
             Part of your existing account, not a new one. Brands see the card on the right when their matching agent
             shortlists you.
@@ -342,7 +342,7 @@ export default function CampaignProfilePage() {
                       className={`relative aspect-square overflow-hidden rounded-xl border ${chosen ? "border-red-500 ring-2 ring-red-500/40" : "border-white/10"}`}
                     >
                       <AssetTile media={option.media} title={option.title} label={option.content_type} />
-                      {chosen && <span className="absolute right-1 top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">✓</span>}
+                      {chosen && <span className="absolute right-1 top-1 rounded-full bg-rose-600 px-1.5 text-[11px] text-white">✓</span>}
                     </button>
                   );
                 })}

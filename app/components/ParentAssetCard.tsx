@@ -73,7 +73,7 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
 
   if (loading) {
     return (
-      <div className="bg-white/5 border border-white/10 p-4 animate-pulse">
+      <div className="bg-white/5 border border-white/10 p-4 animate-pulse rounded-2xl">
         <div className="flex gap-4">
           <div className="w-24 h-24 bg-white/10"></div>
           <div className="flex-1 space-y-2">
@@ -87,7 +87,7 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
 
   if (!parentAsset) {
     return (
-      <div className="bg-white/5 border border-white/10 p-4">
+      <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
         <p className="text-xs text-gray-600 font-light">
           Original asset not found
         </p>
@@ -101,13 +101,13 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
   const creator = parentAsset.profiles;
 
   return (
-    <div className="bg-white/5 border border-white/10 hover:border-red-500/30 transition-all duration-300 group">
+    <div className="bg-white/5 border border-white/10 hover:border-white/20 transition-all duration-300 group">
       <div className="p-4">
         <div className="flex gap-4">
           {/* Thumbnail */}
           <div
             onClick={() => router.push(`/assets/${parentAsset.id}`)}
-            className="w-24 h-24 bg-black border border-white/10 shrink-0 overflow-hidden cursor-pointer group-hover:border-red-500/30 transition-colors"
+            className="w-24 h-24 bg-black border border-white/10 shrink-0 overflow-hidden cursor-pointer group-hover:border-white/20 transition-colors"
           >
             {parentAsset.content_type === "image" && thumbnail ? (
               <img

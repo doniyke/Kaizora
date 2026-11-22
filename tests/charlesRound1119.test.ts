@@ -58,14 +58,15 @@ test("the Decision Layer rates lip sync and makes a weak one the first fix", () 
   assert.match(route, /const evaluation = withLipSync\(\{/);
 });
 
-test("a hand-off whose lips are off is repaired with lip sync, not remade", () => {
+// 2026-11-22: the whole plan goes, the lips one item in it (Charles: "we have to fix the entire video").
+test("a hand-off whose lips are off carries the whole plan, the lips one of its fixes", () => {
   const req = rules.handOffRequest("Plan", "a prompt", "FORMAT: …", { score: 50, weak: true, reason: "the voice runs ahead of the lips" });
-  assert.equal(rules.isLipSyncHandOff(req), true);
-  assert.match(req, /lip sync 50\/100\)\. the voice runs ahead of the lips\. Redraw the mouths/);
-  assert.equal(rules.isLipSyncHandOff(rules.handOffRequest("Plan", null, null, { score: 95, weak: false, reason: "" })), false, "in sync: the plan as before");
+  assert.equal(rules.isLipSyncHandOff(req), false, "not a lip-sync-only repair any more");
+  assert.match(req, /^Fix this following the Decision Layer plan below\./);
+  assert.match(req, /\n\nPlan\n\nLIP SYNC: the Decision Layer found the voice and the lips out of sync \(lip sync 50\/100\)\. the voice runs ahead of the lips\. In the fixed video every spoken word must match the mouth/);
+  assert.doesNotMatch(rules.handOffRequest("Plan", null, null, { score: 95, weak: false, reason: "" }), /LIP SYNC/, "in sync: the plan as before");
   const chat = read("../lib/remix/agentChat.ts");
   assert.match(chat, /const syncFirst = isHandOffMessage\(project\.source, project\.initial_instruction, lastUser\) && isLipSyncHandOff\(lastUser\);/);
-  assert.match(chat, /if \(syncFirst\) \{\s+const out = await tools\.run\("price_tool", \{ tool: "lip_sync" \}\);/, "the lip sync tool on the clip, at once");
   assert.match(read("../lib/remix/projects.ts"), /lipSyncFinding\(dl\.evaluation\)/);
 });
 

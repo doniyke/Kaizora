@@ -63,7 +63,7 @@ function StripePaymentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="bg-white/5 border border-white/10 p-4 space-y-2">
+      <div className="bg-white/5 border border-white/10 p-4 space-y-2 rounded-2xl">
         <div className="text-xs uppercase text-gray-600 font-light tracking-wider">
           Payment Summary
         </div>
@@ -100,13 +100,13 @@ function StripePaymentForm({
         <h3 className="text-xs uppercase text-gray-600 font-light tracking-wider mb-3">
           Payment Information
         </h3>
-        <div className="bg-white/5 border border-white/10 p-4">
+        <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
           <PaymentElement />
         </div>
       </div>
 
       {errorMessage && (
-        <div className="text-red-500 text-sm font-light bg-red-500/10 border border-red-500/30 p-3">
+        <div className="text-red-500 text-sm font-light bg-red-500/10 border border-red-500/30 p-3 rounded-2xl">
           {errorMessage}
         </div>
       )}
@@ -114,7 +114,7 @@ function StripePaymentForm({
       <button
         type="submit"
         disabled={processing || !stripe}
-        className="w-full py-4 bg-white text-black hover:bg-gray-200 cursor-pointer disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed text-sm font-light flex items-center justify-center gap-2 transition-colors duration-300"
+        className="w-full py-4 bg-white text-black hover:bg-gray-200 cursor-pointer disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed text-sm font-light flex items-center justify-center gap-2 transition-colors duration-300 rounded-xl"
       >
         {processing ? (
           <>Processing...</>
@@ -137,7 +137,7 @@ function StripePaymentForm({
 // Skeleton Loader Component
 function CheckoutSkeleton() {
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       <div className="border-b border-white/10">
         <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4">
           <Skeleton className="h-4 w-24 mb-4 bg-white/10" />
@@ -164,7 +164,7 @@ function CheckoutSkeleton() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="bg-white/5 border border-white/10 p-3 md:p-6 space-y-4">
+            <div className="bg-white/5 border border-white/10 p-3 md:p-6 space-y-4 rounded-2xl">
               <Skeleton className="h-4 w-20 bg-white/10" />
               <Skeleton className="h-20 w-full bg-white/10" />
               <Skeleton className="h-12 w-full bg-white/10" />
@@ -190,7 +190,7 @@ function SuccessScreen({
 }) {
   return (
     <div className="fixed inset-0 bg-black/95 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-black border border-white/10 max-w-md w-full text-center p-8">
+      <div className="bg-black border border-white/10 max-w-md w-full text-center p-8 rounded-2xl">
         <div className="flex justify-center mb-6">
           <CheckCircle2 className="w-16 h-16 text-green-500" />
         </div>
@@ -200,7 +200,7 @@ function SuccessScreen({
           Your order has been confirmed
         </p>
 
-        <div className="bg-white/5 border border-white/10 p-4 mb-6 text-left">
+        <div className="bg-white/5 border border-white/10 p-4 mb-6 text-left rounded-2xl">
           <div className="text-xs uppercase text-gray-600 font-light tracking-wider mb-3">
             Order Summary
           </div>
@@ -243,7 +243,7 @@ function SuccessScreen({
 
         <button
           onClick={onClose}
-          className="w-full py-3 bg-white text-black hover:bg-gray-200 text-sm font-light transition-colors duration-300"
+          className="w-full py-3 bg-white text-black hover:bg-gray-200 text-sm font-light transition-colors duration-300 rounded-xl"
         >
           Continue Shopping
         </button>
@@ -546,7 +546,7 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-sm text-gray-400 font-light">
           No items to checkout
         </div>
@@ -566,7 +566,7 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       <div className="border-b border-white/10">
         <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4">
           <button
@@ -576,7 +576,7 @@ export default function CheckoutPage() {
             <ArrowLeft className="w-4 h-4" /> Back to Cart
           </button>
 
-          <h1 className="text-xl md:text-4xl font-extralight tracking-tight">Checkout</h1>
+          <h1 className="text-xl md:text-4xl tracking-tight font-semibold">Checkout</h1>
         </div>
       </div>
 
@@ -627,7 +627,7 @@ export default function CheckoutPage() {
 
           <div className="lg:col-span-1">
             <div className="sticky top-6 space-y-3 md:space-y-6">
-              <div className="bg-white/5 border border-white/10 p-3 md:p-6">
+              <div className="bg-white/5 border border-white/10 p-3 md:p-6 rounded-2xl">
                 <h2 className="text-xs uppercase text-gray-600 font-light tracking-wider mb-2 md:mb-4">
                   Order Summary
                 </h2>
@@ -639,7 +639,7 @@ export default function CheckoutPage() {
                       <div className="min-w-0 mr-2">
                         <span className="truncate block">{item.title}</span>
                         {item.license?.license_type?.name && (
-                          <span className="text-[10px] text-red-400/70">{item.license.license_type.name}</span>
+                          <span className="text-[11px] text-red-400/70">{item.license.license_type.name}</span>
                         )}
                       </div>
                       <span className="text-white shrink-0">${(item.price_cents / 100).toFixed(2)}</span>
@@ -676,7 +676,7 @@ export default function CheckoutPage() {
 
               <button
                 onClick={handleOpenPaymentModal}
-                className="w-full py-2.5 md:py-4 bg-white text-black hover:bg-gray-200 cursor-pointer text-xs md:text-sm font-light flex items-center justify-center gap-2 transition-colors duration-300"
+                className="w-full py-2.5 md:py-4 bg-white text-black hover:bg-gray-200 cursor-pointer text-xs md:text-sm font-light flex items-center justify-center gap-2 transition-colors duration-300 rounded-xl"
               >
                 <CreditCard className="w-4 h-4" />
                 Proceed to Payment

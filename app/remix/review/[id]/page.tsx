@@ -522,7 +522,7 @@ export default function ReviewPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white p-3 md:p-8">
+      <div className="min-h-screen text-white p-3 md:p-8">
         <Skeleton className="h-6 md:h-8 w-36 md:w-48 bg-white/10 mb-4 md:mb-8" />
         <div className="grid md:grid-cols-2 gap-3 md:gap-8">
           <Skeleton className="h-48 md:h-96 bg-white/10" />
@@ -541,19 +541,19 @@ export default function ReviewPage() {
     : "image";
 
   return (
-    <div className="min-h-screen md:h-screen bg-black text-white flex flex-col overflow-auto md:overflow-hidden" data-lenis-prevent>
+    <div className="min-h-screen md:h-screen text-white flex flex-col overflow-auto md:overflow-hidden" data-lenis-prevent>
       {/* 3 Panel Layout */}
       <div className="flex-1 flex flex-col md:flex-row gap-0 md:overflow-hidden">
         {/* LEFT PANEL — Original */}
         <div className="md:flex-1 border-b md:border-b-0 md:border-r border-white/10 flex flex-col">
           <div className="px-3 md:px-4 py-2 md:py-3 border-b border-white/10">
-            <p className="text-[10px] uppercase tracking-widest text-gray-600">
+            <p className="text-[11px] uppercase tracking-widest text-gray-600">
               Original
             </p>
             <p className="text-xs text-white font-medium mt-0.5 truncate">
               {asset.title}
             </p>
-            <p className="text-[10px] text-gray-600">{asset.content_type}</p>
+            <p className="text-[11px] text-gray-600">{asset.content_type}</p>
           </div>
           <div className="flex items-center justify-center p-3 md:p-4 bg-white/[0.02]">
             <div className="w-full max-w-xs aspect-square bg-white/5 border border-white/10 overflow-hidden mx-auto">
@@ -578,7 +578,7 @@ export default function ReviewPage() {
                   <div className="w-16 h-16 bg-white/5 border border-white/10 flex items-center justify-center">
                     <Music className="w-8 h-8 text-red-500" />
                   </div>
-                  <p className="text-[10px] text-gray-400 truncate max-w-full">
+                  <p className="text-[11px] text-gray-400 truncate max-w-full">
                     {asset.title}
                   </p>
                   <audio
@@ -600,17 +600,17 @@ export default function ReviewPage() {
         {/* MIDDLE PANEL — Result */}
         <div className="md:flex-1 border-b md:border-b-0 md:border-r border-white/10 flex flex-col">
           <div className="px-3 md:px-4 py-2 md:py-3 border-b border-white/10 flex items-center gap-2">
-            <p className="text-[10px] uppercase tracking-widest text-gray-600 flex-1">
+            <p className="text-[11px] uppercase tracking-widest text-gray-600 flex-1">
               AI Result
             </p>
             {remixData?.modelLabel && (
-              <div className="flex items-center gap-1 px-2 py-1 bg-red-600/10 border border-red-600/30 text-[9px] text-red-400 uppercase tracking-wider">
+              <div className="flex items-center gap-1 px-2 py-1 bg-red-600/10 border border-red-600/30 text-[11px] text-red-400 uppercase tracking-wider rounded-2xl">
                 <Sparkles className="w-2.5 h-2.5" />
                 {remixData.modelLabel}
               </div>
             )}
             {remixData?.modeLabel && (
-              <div className="px-2 py-1 bg-white/5 border border-white/10 text-[9px] text-gray-400 uppercase tracking-wider">
+              <div className="px-2 py-1 bg-white/5 border border-white/10 text-[11px] text-gray-400 uppercase tracking-wider rounded-2xl">
                 {remixData.modeLabel}
               </div>
             )}
@@ -630,7 +630,7 @@ export default function ReviewPage() {
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 bg-red-600" />
-                        <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                        <span className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
                           Audio Result
                         </span>
                       </div>
@@ -649,7 +649,7 @@ export default function ReviewPage() {
                     <div className="flex items-center gap-1 px-3 py-2.5 border-t border-white/10">
                       <button
                         onClick={handleDownload}
-                        className="flex items-center gap-1.5 px-3 h-9 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-red-600/50 text-gray-400 hover:text-white text-[10px] uppercase tracking-wider transition-colors"
+                        className="flex items-center gap-1.5 px-3 h-9 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-gray-400 hover:text-white text-[11px] uppercase tracking-wider transition-colors rounded-xl"
                       >
                         <Download className="w-3.5 h-3.5" />
                         Export
@@ -662,7 +662,7 @@ export default function ReviewPage() {
                 <img
                   src={generatedUrl}
                   alt="Generated"
-                  className="max-w-sm max-h-96 object-contain border border-red-600/20"
+                  className="max-w-sm max-h-96 object-contain border border-white/[0.08]"
                   crossOrigin="anonymous"
                 />
               )
@@ -670,7 +670,7 @@ export default function ReviewPage() {
               <div className="text-gray-600 text-xs">No result</div>
             )}
           </div>
-          <div className="px-4 py-3 border-t border-white/10 text-[10px] text-gray-600">
+          <div className="px-4 py-3 border-t border-white/10 text-[11px] text-gray-600">
             {contentType} · AI Generated
           </div>
         </div>
@@ -678,7 +678,7 @@ export default function ReviewPage() {
         {/* RIGHT PANEL — Details + Actions */}
         <div className="md:flex-1 flex flex-col overflow-y-auto" data-lenis-prevent>
           <div className="px-3 md:px-4 py-2 md:py-3 border-b border-white/10">
-            <p className="text-[10px] uppercase tracking-widest text-gray-600">
+            <p className="text-[11px] uppercase tracking-widest text-gray-600">
               Details & Actions
             </p>
           </div>
@@ -749,21 +749,21 @@ export default function ReviewPage() {
 
             {/* Actions */}
             <div className="px-4 py-4 space-y-2">
-              <p className="text-[10px] uppercase tracking-widest text-gray-600 mb-3">
+              <p className="text-[11px] uppercase tracking-widest text-gray-600 mb-3">
                 Save Options
               </p>
 
               <button
                 onClick={handleSaveToLibrary}
                 disabled={saving}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-red-600 hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full flex items-center gap-3 px-4 py-3 bg-red-600 hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer rounded-xl"
               >
                 <Save className="w-4 h-4 text-white flex-shrink-0" />
                 <div className="flex-1 text-left">
                   <div className="text-xs font-semibold text-white">
                     {saving ? "Saving..." : "Save to Library"}
                   </div>
-                  <div className="text-[10px] text-red-200 mt-0.5">
+                  <div className="text-[11px] text-red-200 mt-0.5">
                     Keep private in your library
                   </div>
                 </div>
@@ -789,7 +789,7 @@ export default function ReviewPage() {
                       ? "Opening Marketplace Draft..."
                       : "List on Marketplace"}
                   </div>
-                  <div className="text-[10px] text-gray-500 mt-0.5">
+                  <div className="text-[11px] text-gray-500 mt-0.5">
                     {listingToMarketplace
                       ? "Saving remix details and carrying lineage..."
                       : "Sell your AI asset"}
@@ -800,7 +800,7 @@ export default function ReviewPage() {
           </div>
 
           <div className="px-4 py-3 border-t border-white/10">
-            <p className="text-[10px] text-gray-600 leading-relaxed">
+            <p className="text-[11px] text-gray-600 leading-relaxed">
               Original asset remains unchanged. New asset created with lineage
               tracking.
             </p>

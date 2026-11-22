@@ -55,9 +55,9 @@ export default function LegacyCreditsNotice() {
   };
 
   return (
-    <div className="flex items-start gap-2 p-3 mb-4 border border-amber-500/30 bg-amber-500/10">
+    <div className="flex items-start gap-2 p-3 mb-4 border border-amber-500/30 bg-amber-500/10 rounded-2xl">
       <AlertTriangle className="h-4 w-4 text-amber-400 mt-0.5 shrink-0" />
-      <p className="flex-1 text-[10px] md:text-xs text-amber-200/90 leading-relaxed">
+      <p className="flex-1 text-[11px] md:text-xs text-amber-200/90 leading-relaxed">
         We&apos;ve introduced a credit expiry policy, so your previous credits
         have expired. We&apos;re sincerely sorry for the inconvenience — thank you
         for your understanding.

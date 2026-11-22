@@ -117,20 +117,17 @@ test("lip sync is rated from what the checker saw, never better than its own lev
   assert.match(c, /const rated = lipSyncFromAnswer\(answer, threshold, await probe\);/);
 });
 
-test("the creator can ask for the lip sync repair on a clip the check passed", () => {
-  const passed = { decision: "not-yet", lipSync: { score: 90, weak: false, reason: "One brief slip." } };
-  const handed = lip.withCreatorLipSyncFix(passed);
-  assert.deepEqual(handed.lipSync, { score: 90, weak: true, reason: "One brief slip.", byCreator: true });
-  assert.equal(passed.lipSync.weak, false, "the decision itself is unchanged");
-  assert.equal(lip.withCreatorLipSyncFix({ decision: "no" }).lipSync, undefined, "nobody rated speaking: nothing to repair");
-  const message = rules.handOffRequest("plan", "", null, lip.lipSyncFinding(handed));
-  assert.equal(rules.isLipSyncHandOff(message), true, "the studio runs the lip sync tool on the clip, no remake");
-  assert.match(message, /I can see it, though the Decision Layer's check rated it 90\/100/);
+// 2026-11-22: no "Fix the lip sync" button; one plan for the whole video (Charles: "Do we still need the fix lip
+// sync button? Remember, it's the agents job to catch these things and to build the best remix plan").
+test("one way to the studio: the whole plan, no lip-sync-only button", () => {
   const page = read("../app/decision-layer/page.tsx");
-  assert.match(page, /if \(buttonId === "create_remix_plan" \|\| buttonId === "fix_lip_sync"\) \{/);
-  assert.match(page, /const handEvaluation = lipSyncOnly \? withCreatorLipSyncFix\(evaluation\) : evaluation;/);
-  assert.match(page, /evaluation: handEvaluation,/);
+  assert.match(page, /if \(buttonId === "create_remix_plan"\) \{/);
+  assert.doesNotMatch(page, /fix_lip_sync|lipSyncOnly|withCreatorLipSyncFix/);
+  assert.match(page, /remixPlan: plan,/);
   assert.match(page, /if \(validAssets\.length > 0 && uploadFailures\.length === 0\) \{\n            router\.push\("\/remix\/studio\/regenerate\/new"\);/, "one click to the studio");
+  const results = read("../app/decision-layer/DecisionResults.tsx");
+  assert.doesNotMatch(results, /fix_lip_sync|Fix the lip sync/);
+  assert.match(results, /const fixLabel = p\.preparingStudio \? PREPARING_STUDIO : "Fix it in the Remix Studio";/);
 });
 
 // ── Layout ─────────────────────────────────────────────────────────────
@@ -146,7 +143,8 @@ test("results: fix plan beside the moments, no 'what works' or 'what I saw', the
   assert.ok(pricing > 0 && web > pricing && road > web, "the web comes last, with the road to ready inside the same card");
   assert.match(r, /<ReadinessRadar scores=\{axes\} size=\{300\} legend=\{false\} \/>/);
   assert.match(r, /<DecisionDetails evaluation=\{e\} mediaKind=\{main\?\.type\} onSeek=\{seek\} \/>/, "under the decision and the agent, full width");
-  assert.match(r, /Fix the lip sync/);
+  // 2026-11-22: no lip sync button on the card (the plan fixes the whole video).
+  assert.doesNotMatch(r, /Fix the lip sync/);
 });
 
 test("talking it through is the studio's mic, on the start screen and beside every decision", () => {

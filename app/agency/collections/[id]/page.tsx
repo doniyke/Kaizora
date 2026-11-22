@@ -465,7 +465,7 @@ export default function AgencyCollectionPage() {
                       </span>
                     )}
                     {item.is_private && (
-                      <span className="absolute right-2 top-2 rounded-full bg-sky-950/90 px-2 py-0.5 text-[10px] text-sky-100">
+                      <span className="absolute right-2 top-2 rounded-full bg-sky-950/90 px-2 py-0.5 text-[11px] text-sky-100">
                         <span aria-hidden>🔒 </span>Private
                       </span>
                     )}

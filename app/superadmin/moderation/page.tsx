@@ -148,7 +148,7 @@ export default function ModerationPage() {
   const ago = (d: string) => { const m = Math.floor((Date.now() - +new Date(d)) / 60000); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 
   if (loading) return (
-    <div className="min-h-screen bg-[#080808] flex items-center justify-center">
+    <div className="min-h-screen flex items-center justify-center">
       <div className="flex items-center gap-3 text-gray-600">
         <ArrowsClockwise size={18} className="animate-spin" />
         <span className="text-sm">Loading moderation data…</span>
@@ -157,17 +157,17 @@ export default function ModerationPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white">
+    <div className="min-h-screen text-white">
 
       {/* ── Top Header ── */}
       <div className="border-b border-white/[0.06] bg-[#080808] sticky top-0 z-10">
         <div className="px-8 py-5 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-red-500/20 to-red-600/10 border border-red-500/20 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.08] flex items-center justify-center">
               <Shield size={20} className="text-red-400" weight="fill" />
             </div>
             <div>
-              <h1 className="text-base font-semibold text-white tracking-tight">Content Moderation</h1>
+              <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold text-white">Content Moderation</h1>
               <p className="text-xs text-gray-500 mt-0.5">Review flagged content · view AI scan logs · take action</p>
             </div>
           </div>
@@ -197,7 +197,7 @@ export default function ModerationPage() {
                   ? accent === "yellow" ? "border-yellow-500/30 bg-yellow-500/[0.07]"
                     : accent === "emerald" ? "border-emerald-500/30 bg-emerald-500/[0.07]"
                     : accent === "blue" ? "border-blue-500/30 bg-blue-500/[0.07]"
-                    : "border-red-500/30 bg-red-500/[0.07]"
+                    : "border-white/[0.08] bg-[#121214]"
                   : "border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.1]"
               }`}>
               {tab === key && (
@@ -216,7 +216,7 @@ export default function ModerationPage() {
                   <div className="text-[11px] text-gray-600 mt-0.5">{desc}</div>
                 </div>
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  accent === "yellow" ? "bg-yellow-500/10" : accent === "emerald" ? "bg-emerald-500/10" : accent === "blue" ? "bg-blue-500/10" : "bg-red-500/10"
+                  accent === "yellow" ? "bg-yellow-500/10" : accent === "emerald" ? "bg-emerald-500/10" : accent === "blue" ? "bg-blue-500/10" : "bg-[#121214]"
                 }`}>
                   <Icon size={15} weight="fill" className={
                     accent === "yellow" ? "text-yellow-500" : accent === "emerald" ? "text-emerald-500" : accent === "blue" ? "text-blue-500" : "text-red-500"
@@ -298,7 +298,7 @@ export default function ModerationPage() {
                           <div className="flex items-center gap-1.5 min-w-0">
                             <div className="text-sm text-white font-light truncate">{asset?.title || "Untitled"}</div>
                             {flag.kind === "post" && (
-                              <span className="shrink-0 text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/15">Post</span>
+                              <span className="shrink-0 text-[11px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/15">Post</span>
                             )}
                           </div>
                           <div className="text-[11px] text-gray-600 truncate">{asset?.owner?.display_name || asset?.owner?.email || "Unknown"} · {ago(flag.created_at)}</div>
@@ -345,18 +345,18 @@ export default function ModerationPage() {
                       {/* Explicit + Hate */}
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-gray-700 w-10 shrink-0">Expl.</span>
+                          <span className="text-[11px] text-gray-700 w-10 shrink-0">Expl.</span>
                           <div className="flex-1 h-1 bg-white/[0.05] rounded-full overflow-hidden">
                             <div className={`h-full rounded-full ${sBg(cats?.explicit_content ?? 0)}`} style={{ width: `${cats?.explicit_content ?? 0}%`, opacity: 0.8 }} />
                           </div>
-                          <span className={`text-[10px] font-mono w-5 text-right ${sColor(cats?.explicit_content ?? 0)}`}>{cats?.explicit_content ?? "—"}</span>
+                          <span className={`text-[11px] font-mono w-5 text-right ${sColor(cats?.explicit_content ?? 0)}`}>{cats?.explicit_content ?? "—"}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-gray-700 w-10 shrink-0">Hate</span>
+                          <span className="text-[11px] text-gray-700 w-10 shrink-0">Hate</span>
                           <div className="flex-1 h-1 bg-white/[0.05] rounded-full overflow-hidden">
                             <div className={`h-full rounded-full ${sBg(cats?.hate_speech ?? 0)}`} style={{ width: `${cats?.hate_speech ?? 0}%`, opacity: 0.8 }} />
                           </div>
-                          <span className={`text-[10px] font-mono w-5 text-right ${sColor(cats?.hate_speech ?? 0)}`}>{cats?.hate_speech ?? "—"}</span>
+                          <span className={`text-[11px] font-mono w-5 text-right ${sColor(cats?.hate_speech ?? 0)}`}>{cats?.hate_speech ?? "—"}</span>
                         </div>
                       </div>
                     </div>
@@ -436,7 +436,7 @@ export default function ModerationPage() {
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="text-sm text-white font-light truncate">{asset?.title || "Untitled"}</div>
                             {flag.kind === "post" && (
-                              <span className="shrink-0 text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/15">Post</span>
+                              <span className="shrink-0 text-[11px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/15">Post</span>
                             )}
                           </div>
                           <div className="text-[11px] text-gray-600 truncate">{asset?.owner?.display_name || asset?.owner?.email || "Unknown"}</div>
@@ -565,13 +565,13 @@ export default function ModerationPage() {
                           <div className="text-xs text-gray-500 capitalize">{a?.content_type} · {a?.is_public ? "Public" : "Hidden"}</div>
                           <div className="space-y-1.5 pt-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-gray-600 uppercase tracking-wider w-14">Creator</span>
+                              <span className="text-[11px] text-gray-600 uppercase tracking-wider w-14">Creator</span>
                               <span className="text-xs text-gray-300">{a?.owner?.display_name || "Unknown"}</span>
                               <span className="text-[11px] text-gray-600">{a?.owner?.email}</span>
                             </div>
                             {modal.reporter && (
                               <div className="flex items-center gap-2">
-                                <span className="text-[10px] text-gray-600 uppercase tracking-wider w-14">Reporter</span>
+                                <span className="text-[11px] text-gray-600 uppercase tracking-wider w-14">Reporter</span>
                                 <span className="text-xs text-orange-300">{modal.reporter.display_name || "Unknown"}</span>
                                 <span className="text-[11px] text-gray-600">{modal.reporter.email}</span>
                               </div>
@@ -621,12 +621,12 @@ export default function ModerationPage() {
                       <div className="space-y-3">
                         <div className="grid grid-cols-2 gap-3">
                           <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-4">
-                            <div className="text-[10px] text-gray-600 uppercase tracking-widest mb-2">Reason</div>
+                            <div className="text-[11px] text-gray-600 uppercase tracking-widest mb-2">Reason</div>
                             <div className="text-sm text-white font-light">{REASONS[modal.report_reason || ""] || modal.report_reason || "—"}</div>
                           </div>
                           {modal.reporter && (
                             <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-4">
-                              <div className="text-[10px] text-gray-600 uppercase tracking-widest mb-2">Reported by</div>
+                              <div className="text-[11px] text-gray-600 uppercase tracking-widest mb-2">Reported by</div>
                               <div className="text-sm text-white font-light">{modal.reporter.display_name}</div>
                               <div className="text-[11px] text-gray-600 mt-0.5">{modal.reporter.email}</div>
                             </div>
@@ -634,7 +634,7 @@ export default function ModerationPage() {
                         </div>
                         {modal.report_description && (
                           <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-4">
-                            <div className="text-[10px] text-gray-600 uppercase tracking-widest mb-2">Message</div>
+                            <div className="text-[11px] text-gray-600 uppercase tracking-widest mb-2">Message</div>
                             <p className="text-sm text-gray-300 leading-relaxed">"{modal.report_description}"</p>
                           </div>
                         )}
@@ -649,7 +649,7 @@ export default function ModerationPage() {
                   {/* Already decided */}
                   {modal.status !== "pending" && (
                     <div className={`rounded-2xl border p-5 ${
-                      modal.status === "approved" ? "border-emerald-500/20 bg-emerald-500/[0.05]" : "border-red-500/20 bg-red-500/[0.05]"
+                      modal.status === "approved" ? "border-emerald-500/20 bg-emerald-500/[0.05]" : "border-white/[0.08] bg-[#121214]"
                     }`}>
                       <div className="flex items-center gap-2 mb-2">
                         {modal.status === "approved"
@@ -693,7 +693,7 @@ export default function ModerationPage() {
                           <button
                             onClick={() => act(modal.id, "remove")}
                             disabled={!!actionLoading}
-                            className="w-full flex items-center gap-4 px-5 py-4 rounded-2xl bg-red-500/[0.08] border border-red-500/20 hover:bg-red-500/[0.14] hover:border-red-500/35 text-red-400 transition-all cursor-pointer disabled:opacity-40">
+                            className="w-full flex items-center gap-4 px-5 py-4 rounded-2xl bg-red-500/[0.08] border border-red-500/20 hover:bg-red-500/[0.14] hover:border-white/20 text-red-400 transition-all cursor-pointer disabled:opacity-40">
                             <div className="w-9 h-9 rounded-xl bg-red-500/15 flex items-center justify-center shrink-0">
                               <Trash size={18} weight="fill" />
                             </div>

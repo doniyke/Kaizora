@@ -134,7 +134,8 @@ test("disputes are decided by the superadmin only", () => {
   assert.match(route, /await resolveDispute\(id, auth\.userId, share,/);
   const page = read("app/superadmin/campaign-disputes/page.tsx");
   assert.match(page, /adminFetch\("\/api\/admin\/campaign-disputes"/);
-  assert.match(read("app/superadmin/layout.tsx"), /href="\/superadmin\/campaign-disputes"/);
+  // 2026-11-21: the admin links moved into the side panel's Admin group.
+  assert.match(read("app/components/adminNav.ts"), /href: "\/superadmin\/campaign-disputes"/);
 });
 
 test("both pages show the request, the answer buttons and the outcome", () => {

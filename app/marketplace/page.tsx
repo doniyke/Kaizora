@@ -2831,7 +2831,7 @@ export default function MarketplacePage() {
         {activeFilterCount > 0 && (
           <button
             onClick={clearAll}
-            className="flex items-center gap-1 text-[10px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/20 px-2.5 py-1 rounded-full transition-all"
+            className="flex items-center gap-1 text-[11px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/20 px-2.5 py-1 rounded-full transition-all"
           >
             <X className="w-2.5 h-2.5" />
             Clear {activeFilterCount}
@@ -2945,14 +2945,14 @@ export default function MarketplacePage() {
 
   // ──────────────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#070707] text-white">
+    <div className="min-h-screen text-white">
       {/* ═══════════════════════════════════════════════
           HERO
       ═══════════════════════════════════════════════ */}
       <section className="relative overflow-hidden border-b border-white/[0.05]">
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-red-600/[0.055] rounded-full blur-[130px]" />
-          <div className="absolute top-0 right-[10%] w-[350px] h-[280px] bg-rose-700/[0.04] rounded-full blur-[90px]" />
+          <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-[#121214] rounded-full blur-[130px]" />
+          <div className="absolute top-0 right-[10%] w-[350px] h-[280px] bg-[#121214] rounded-full blur-[90px]" />
           <div
             className="absolute inset-0 opacity-[0.018]"
             style={{
@@ -2960,7 +2960,7 @@ export default function MarketplacePage() {
               backgroundSize: "30px 30px",
             }}
           />
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-transparent to-transparent" />
         </div>
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-10 md:pt-28 md:pb-12">
@@ -2971,7 +2971,7 @@ export default function MarketplacePage() {
 
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.02em] leading-[1.1] mb-3">
             Marketplace{" "}
-            <span className="text-transparent bg-clip-text bg-linear-to-r from-red-400 via-red-500 to-rose-500">
+            <span className="bg-linear-to-r text-white">
               Commerce OS
             </span>
           </h1>
@@ -3042,7 +3042,7 @@ export default function MarketplacePage() {
         {activeTab === "browse" && (
           <div id="listings-grid">
             {/* Sticky search + horizontal filters */}
-            <div className="sticky top-16 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-3 pb-3 bg-[#070707]/95 backdrop-blur-md border-b border-white/[0.06] mb-5">
+            <div className="sticky top-14 lg:top-0 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-3 pb-3 bg-[#070707]/95 backdrop-blur-md border-b border-white/[0.06] mb-5">
               {/* Search */}
               <div className="relative mb-2.5">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-gray-600 pointer-events-none" />
@@ -3051,7 +3051,7 @@ export default function MarketplacePage() {
                   placeholder="Search content, creators, AI models..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 hover:border-white/[0.13] transition-all"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-white/20 hover:border-white/[0.13] transition-all"
                 />
                 {searchQuery && (
                   <button
@@ -3346,20 +3346,20 @@ export default function MarketplacePage() {
                               <div className="w-11 h-11 rounded-xl border border-white/[0.07] bg-white/[0.02] flex items-center justify-center">
                                 <ImageIcon className="w-5 h-5 text-gray-700" />
                               </div>
-                              <span className="text-[10px] text-gray-700">No preview</span>
+                              <span className="text-[11px] text-gray-700">No preview</span>
                             </div>
                           )}
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent" />
                           <button
                             onClick={(e) => toggleLike(listing.id, e)}
-                            className={`absolute top-3 right-3 z-10 w-8 h-8 flex items-center justify-center rounded-full backdrop-blur-md border transition-all duration-200 ${isLiked ? "bg-red-500/25 border-red-400/40 shadow-lg shadow-red-500/20" : "bg-black/45 border-white/[0.14] hover:bg-black/65 hover:border-white/25"}`}
+                            className={`absolute top-3 right-3 z-10 w-8 h-8 flex items-center justify-center rounded-full backdrop-blur-md border transition-all duration-200 ${isLiked ? "bg-red-500/25 border-white/[0.08] shadow-lg shadow-black/40" : "bg-black/45 border-white/[0.14] hover:bg-black/65 hover:border-white/25"}`}
                           >
                             <Heart className={`w-3.5 h-3.5 transition-all duration-200 ${isLiked ? "text-red-400 fill-red-400" : "text-gray-300"}`} />
                           </button>
                           {user && !isOwnListing && (
                             <button
                               onClick={(e) => { e.stopPropagation(); setReportingAssetId(listing.id); setReportReason(""); setReportDescription(""); }}
-                              className="absolute top-3 left-3 z-10 w-8 h-8 opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-full backdrop-blur-md bg-black/45 border border-white/[0.14] hover:bg-red-500/20 hover:border-red-500/30 transition-all duration-200"
+                              className="absolute top-3 left-3 z-10 w-8 h-8 opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-full backdrop-blur-md bg-black/45 border border-white/[0.14] hover:bg-red-500/20 hover:border-white/20 transition-all duration-200"
                               title="Report this asset"
                             >
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400 hover:text-red-400"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
@@ -3367,10 +3367,10 @@ export default function MarketplacePage() {
                           )}
                           <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between px-3 pb-2.5">
                             <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/[0.1] text-[10px] text-gray-200 font-medium">{displayType}</span>
+                              <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/[0.1] text-[11px] text-gray-200 font-medium">{displayType}</span>
                               {/* Only show license badge when it's a real license (CC / Personal / Commercial) — hide the redundant "Paid" tag */}
                               {licenseBadge !== "Paid" && (
-                                <span className={`px-2 py-0.5 rounded-md backdrop-blur-sm border text-[10px] font-medium ${licenseBadge === "CC" ? "bg-sky-500/20 border-sky-500/25 text-sky-300" : !isPaid ? "bg-emerald-500/15 border-emerald-500/25 text-emerald-300" : "bg-black/60 border-white/[0.1] text-gray-300"}`}>{licenseBadge}</span>
+                                <span className={`px-2 py-0.5 rounded-md backdrop-blur-sm border text-[11px] font-medium ${licenseBadge === "CC" ? "bg-sky-500/20 border-sky-500/25 text-sky-300" : !isPaid ? "bg-emerald-500/15 border-emerald-500/25 text-emerald-300" : "bg-black/60 border-white/[0.1] text-gray-300"}`}>{licenseBadge}</span>
                               )}
                               {blueprint && <BlueprintBadge blueprint={blueprint} />}
                             </div>
@@ -3382,18 +3382,18 @@ export default function MarketplacePage() {
                           <h3 className="text-[13.5px] font-semibold text-white/90 line-clamp-1 mb-1.5 group-hover:text-red-400 transition-colors duration-200">{listing.title}</h3>
                           <p className="text-[11.5px] text-gray-600 line-clamp-2 leading-[1.6] mb-4 flex-1">{listing.description || listing.category || "No description provided."}</p>
                           <div className="flex flex-wrap items-center gap-1.5 mb-3">
-                            <span className="px-2 py-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[10px] text-gray-500">
+                            <span className="px-2 py-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[11px] text-gray-500">
                               {createdAtLabel}
                             </span>
                             {aiModel && (
-                              <span className="px-2 py-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[10px] text-gray-500 truncate max-w-[170px]">
+                              <span className="px-2 py-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[11px] text-gray-500 truncate max-w-[170px]">
                                 {aiModel}
                               </span>
                             )}
                           </div>
                           <div className="flex items-center gap-2 mb-3.5">
-                            <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-red-500/30 to-rose-600/30 border border-white/[0.1] flex items-center justify-center">
-                              <span className="text-[8px] font-bold text-red-300/90">{initials}</span>
+                            <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center">
+                              <span className="text-[11px] font-bold text-red-300/90">{initials}</span>
                             </div>
                             <p className="text-[11px] text-gray-600 truncate min-w-0">
                               {aiModel && <span>via <span className="text-gray-500">{aiModel}</span> · </span>}
@@ -3409,7 +3409,7 @@ export default function MarketplacePage() {
                             </p>
                           </div>
                           <div className="flex gap-2">
-                            <button onClick={(e) => { e.stopPropagation(); router.push(`/assets/${listing.id}`); }} className="w-full py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.97] transition-all shadow-md shadow-red-600/20">{isOwnListing ? "View" : "Buy"}</button>
+                            <button onClick={(e) => { e.stopPropagation(); router.push(`/assets/${listing.id}`); }} className="w-full py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.97] transition-all shadow-md shadow-black/40">{isOwnListing ? "View" : "Buy"}</button>
                             {/* <button onClick={(e) => { e.stopPropagation(); router.push(`/remix?asset=${listing.id}`); }} className="flex-1 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-[12px] text-gray-300 hover:bg-white/[0.09] hover:text-white hover:border-white/[0.16] active:scale-[0.97] transition-all">Remix</button> */}
                           </div>
                         </div>
@@ -3455,7 +3455,7 @@ export default function MarketplacePage() {
                 </p>
                 <button
                   onClick={() => router.push("/login?redirectTo=/marketplace")}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-sm font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-lg shadow-red-600/20"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-sm font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-lg shadow-black/40"
                 >
                   Sign In
                 </button>
@@ -3508,7 +3508,7 @@ export default function MarketplacePage() {
                       resetUpload();
                       setUploadOpen(true);
                     }}
-                    className="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.98] transition-all shadow-md shadow-red-600/20"
+                    className="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.98] transition-all shadow-md shadow-black/40"
                   >
                     <Upload className="w-4 h-4" />
                     Upload
@@ -3516,7 +3516,7 @@ export default function MarketplacePage() {
                 </div>
 
                 {uploadError && (
-                  <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                  <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#121214] border border-white/[0.08]">
                     <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
                     <p className="text-[12px] text-red-300">{uploadError}</p>
                   </div>
@@ -3554,7 +3554,7 @@ export default function MarketplacePage() {
                         resetUpload();
                         setUploadOpen(true);
                       }}
-                      className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-red-600/20"
+                      className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[13px] font-semibold hover:from-red-400 hover:to-red-500 transition-all shadow-md shadow-black/40"
                     >
                       Upload Now
                     </button>
@@ -3852,7 +3852,7 @@ export default function MarketplacePage() {
                         value={uploadTitle}
                         onChange={(e) => setUploadTitle(e.target.value)}
                         placeholder="My Amazing AI Creation"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-white/20 transition-all"
                       />
                     </FieldGroup>
 
@@ -3866,9 +3866,9 @@ export default function MarketplacePage() {
                           }
                           placeholder="Tell us about your creation..."
                           rows={5}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-red-500/25 transition-all resize-none"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-white/20 transition-all resize-none"
                         />
-                        <span className="absolute bottom-2.5 right-3 text-[10px] text-gray-700">
+                        <span className="absolute bottom-2.5 right-3 text-[11px] text-gray-700">
                           {uploadDesc.length}/1000
                         </span>
                       </div>
@@ -3880,7 +3880,7 @@ export default function MarketplacePage() {
                         onClick={() => fileInputRef.current?.click()}
                         className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all ${
                           uploadFile
-                            ? "border-red-500/30 bg-red-500/[0.06]"
+                            ? "border-white/[0.08] bg-[#121214]"
                             : "border-white/[0.09] bg-white/[0.03] hover:border-white/[0.15] hover:bg-white/[0.05]"
                         }`}
                       >
@@ -3893,7 +3893,7 @@ export default function MarketplacePage() {
                           >
                             {uploadFile ? uploadFile.name : "Choose file"}
                           </p>
-                          <p className="text-[10px] text-gray-700 mt-0.5">
+                          <p className="text-[11px] text-gray-700 mt-0.5">
                             Max size: 20 MB · Images: min {IMAGE_UPLOAD_RULES.minWidth}x{IMAGE_UPLOAD_RULES.minHeight}
                           </p>
                         </div>
@@ -4229,7 +4229,7 @@ export default function MarketplacePage() {
 
                 {/* Error */}
                 {uploadError && (
-                  <div className="mt-5 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                  <div className="mt-5 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#121214] border border-white/[0.08]">
                     <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
                     <p className="text-[12px] text-red-300">{uploadError}</p>
                   </div>
@@ -4244,7 +4244,7 @@ export default function MarketplacePage() {
                   className={`w-full py-3 rounded-xl text-[13px] font-semibold active:scale-[0.99] transition-all flex items-center justify-center gap-2 ${
                     uploadSubmitDisabled
                       ? "bg-white/[0.08] border border-white/[0.08] text-gray-500 cursor-not-allowed shadow-none"
-                      : "bg-gradient-to-b from-red-500 to-red-600 text-white hover:from-red-400 hover:to-red-500 shadow-lg shadow-red-600/20"
+                      : "bg-gradient-to-b from-white/[0.04] to-transparent text-white hover:from-red-400 hover:to-red-500 shadow-lg shadow-black/40"
                   }`}
                 >
                   {uploading ? (
@@ -4327,12 +4327,12 @@ export default function MarketplacePage() {
                   ${(marketPriceCents / 100).toFixed(2)}
                 </span>
                 {marketPricing?.pricing_band && (
-                  <span className="ml-1.5 text-[10px] text-gray-500 capitalize">
+                  <span className="ml-1.5 text-[11px] text-gray-500 capitalize">
                     · {marketPricing.pricing_band.replace("_", " ")}
                   </span>
                 )}
                 {marketContext && marketContext.sample_count > 0 && (
-                  <p className="text-[10px] text-gray-600 leading-snug">
+                  <p className="text-[11px] text-gray-600 leading-snug">
                     Based on {marketContext.sample_count} similar assets
                     {marketContext.proven_sample_count > 0
                       ? ` · ${marketContext.proven_sample_count} confirmed sales`
@@ -4343,7 +4343,7 @@ export default function MarketplacePage() {
                   </p>
                 )}
                 {marketPricing?.pricing_strategy && (
-                  <p className="text-[10px] text-gray-500 leading-snug italic">
+                  <p className="text-[11px] text-gray-500 leading-snug italic">
                     {marketPricing.pricing_strategy}
                   </p>
                 )}
@@ -4396,7 +4396,7 @@ export default function MarketplacePage() {
           }) => (
             <div className="grid grid-cols-2 gap-3 py-3 border-b border-white/[0.05]">
               <div>
-                <p className="text-[9px] uppercase tracking-wider text-gray-600 mb-1">
+                <p className="text-[11px] uppercase tracking-wider text-gray-600 mb-1">
                   {label}
                 </p>
                 <div className="text-[11.5px] text-gray-200 break-words">
@@ -4404,7 +4404,7 @@ export default function MarketplacePage() {
                 </div>
               </div>
               <div>
-                <p className="text-[9px] uppercase tracking-wider text-red-400/70 mb-1">
+                <p className="text-[11px] uppercase tracking-wider text-red-400/70 mb-1">
                   {label}
                 </p>
                 <div className="text-[11.5px] text-gray-200 break-words">
@@ -4467,7 +4467,7 @@ export default function MarketplacePage() {
                       <p className="text-[13px] font-bold text-white leading-snug">
                         {myTitle || "Untitled Asset"}
                       </p>
-                      <p className="text-[10px] text-emerald-400 font-medium">
+                      <p className="text-[11px] text-emerald-400 font-medium">
                         Ready to publish · AI analysis complete
                       </p>
                     </div>
@@ -4504,7 +4504,7 @@ export default function MarketplacePage() {
                           <span className="text-[13px] font-bold text-emerald-300 tabular-nums">
                             {profile.commerce_readiness_score}%
                           </span>
-                          <span className="text-[10px] text-emerald-400/70">readiness</span>
+                          <span className="text-[11px] text-emerald-400/70">readiness</span>
                         </div>
                       )}
                     </div>
@@ -4622,7 +4622,7 @@ export default function MarketplacePage() {
                       const published = await handleQuickPublishAsset(id, true, true);
                       if (published) openBrowseAfterPublish();
                     }}
-                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[11.5px] font-semibold hover:from-red-400 hover:to-red-500 disabled:opacity-60 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-red-600/20"
+                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[11.5px] font-semibold hover:from-red-400 hover:to-red-500 disabled:opacity-60 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-black/40"
                   >
                     {isPublishing ? (
                       <>
@@ -4702,7 +4702,7 @@ export default function MarketplacePage() {
                 <button
                   onClick={handleReport}
                   disabled={!reportReason || reportLoading}
-                  className="w-full py-2.5 rounded-xl text-sm bg-red-600 text-white hover:bg-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full py-2.5 rounded-xl text-sm bg-rose-600 text-white hover:bg-rose-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {reportLoading ? "Submitting..." : "Submit Report"}
                 </button>
@@ -4799,11 +4799,11 @@ function BundleCard({ bundle }: { bundle: any }) {
         {/* Bottom row: badges + price */}
         <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between px-3 pb-2.5">
           <div className="flex items-center gap-1.5">
-            <span className="px-2 py-0.5 rounded-md bg-red-500/90 backdrop-blur-sm text-[10px] text-white font-semibold uppercase tracking-wide flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-md bg-red-500/90 backdrop-blur-sm text-[11px] text-white font-semibold uppercase tracking-wide flex items-center gap-1">
               <ShoppingBag className="w-2.5 h-2.5" />
               Bundle
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/[0.1] text-[10px] text-gray-300">
+            <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/[0.1] text-[11px] text-gray-300">
               {assetCount} assets
             </span>
             {bundle.blueprint && <BlueprintBadge blueprint={bundle.blueprint} />}
@@ -4823,7 +4823,7 @@ function BundleCard({ bundle }: { bundle: any }) {
           {bundle.description || `${assetCount} assets · ${bundle.bundle_type?.replace(/_/g, " ") || "bundle"}`}
         </p>
         <div className="flex items-center gap-2 mb-3.5">
-          <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-red-500/30 to-rose-600/30 border border-white/[0.1] flex items-center justify-center">
+          <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center">
             <ShoppingBag className="w-2.5 h-2.5 text-red-300/90" />
           </div>
           <p className="text-[11px] text-gray-600 truncate min-w-0">
@@ -4833,7 +4833,7 @@ function BundleCard({ bundle }: { bundle: any }) {
         <div className="flex gap-2">
           <button
             onClick={e => { e.stopPropagation(); window.location.href = `/marketplace/bundles/${bundle.id}`; }}
-            className="flex-1 py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.97] transition-all shadow-md shadow-red-600/20"
+            className="flex-1 py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[12px] font-semibold hover:from-red-400 hover:to-red-500 active:scale-[0.97] transition-all shadow-md shadow-black/40"
           >
             Buy Bundle
           </button>
@@ -4884,7 +4884,7 @@ function FilterGroup({
 }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-gray-600 mb-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-gray-600 mb-2">
         {label}
       </p>
       {children}
@@ -4906,7 +4906,7 @@ function SelectInput({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-white/[0.04] border border-white/[0.08] text-[12.5px] text-gray-300 px-3 py-2 pr-8 rounded-lg focus:outline-none focus:ring-1 focus:ring-red-500/25 focus:border-red-500/20 appearance-none cursor-pointer transition-all hover:bg-white/[0.06] hover:border-white/[0.13]"
+        className="w-full bg-white/[0.04] border border-white/[0.08] text-[12.5px] text-gray-300 px-3 py-2 pr-8 rounded-lg focus:outline-none focus:ring-1 focus:ring-red-500/25 focus:border-white/20 appearance-none cursor-pointer transition-all hover:bg-white/[0.06] hover:border-white/[0.13]"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value} className="bg-[#111]">
@@ -5052,7 +5052,7 @@ function MultiSelectDropdown({
               placeholder={`Search ${options.length} tags...`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-red-500/30"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
             />
           </div>
           <div className="max-h-72 overflow-y-auto py-1" data-lenis-prevent>
@@ -5138,7 +5138,7 @@ function CategoryFilterDropdown({
               placeholder="Search categories..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-red-500/30"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
             />
           </div>
           <div className="max-h-72 overflow-y-auto py-1" data-lenis-prevent>
@@ -5357,7 +5357,7 @@ function ComboBox({
         onClick={openList}
         onKeyDown={onKeyDown}
         className={`w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white/[0.04] border text-[13px] focus:outline-none focus:ring-1 focus:ring-red-500/30 cursor-text transition-all hover:border-white/[0.14] ${
-          open ? "border-red-500/30" : "border-white/[0.09]"
+          open ? "border-white/[0.08]" : "border-white/[0.09]"
         } ${value && !open ? "text-gray-300" : "text-white"} placeholder-gray-600`}
       />
       <button
@@ -5686,7 +5686,7 @@ function CommerceAnalysisCard({
                 />
               </svg>
             </div>
-            <span className="text-[10px] text-gray-700">{meta.title}</span>
+            <span className="text-[11px] text-gray-700">{meta.title}</span>
           </div>
         ) : imageUrl ? (
           <img
@@ -5705,11 +5705,11 @@ function CommerceAnalysisCard({
         {analyzing && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 backdrop-blur-[2px]">
             <div className="w-9 h-9 rounded-full border-[3px] border-white/10 border-t-red-500 animate-spin" />
-            <span className="text-[10px] text-white/60 font-medium tracking-wide">
+            <span className="text-[11px] text-white/60 font-medium tracking-wide">
               Analyzing...
             </span>
             {elapsedLabel && (
-              <span className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-medium tabular-nums text-white/75">
+              <span className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/75">
                 {elapsedLabel}
               </span>
             )}
@@ -5719,7 +5719,7 @@ function CommerceAnalysisCard({
         {/* Status badge */}
         {!analyzing && profile && (
           <span
-            className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border backdrop-blur-sm ${
+            className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border backdrop-blur-sm ${
               isReady
                 ? "bg-emerald-500/20 border-emerald-500/30 text-emerald-300"
                 : "bg-amber-500/20 border-amber-500/30 text-amber-300"
@@ -5751,7 +5751,7 @@ function CommerceAnalysisCard({
           type="button"
           onClick={onDelete}
           disabled={isDeleting || isPublishing}
-          className="absolute top-2.5 right-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-black/45 text-gray-300 backdrop-blur-sm transition-all hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute top-2.5 right-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-black/45 text-gray-300 backdrop-blur-sm transition-all hover:border-white/20 hover:bg-red-500/15 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Delete asset"
         >
           {isDeleting ? (
@@ -5769,7 +5769,7 @@ function CommerceAnalysisCard({
           <p className="text-[13px] font-semibold text-white/90 line-clamp-1 flex-1 leading-snug">
             {meta.title}
           </p>
-          <span className="flex-shrink-0 px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[9px] text-gray-500 capitalize mt-0.5">
+          <span className="flex-shrink-0 px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[11px] text-gray-500 capitalize mt-0.5">
             {formatMarketplaceContentTypeLabel(effectiveContentType)}
           </span>
         </div>
@@ -5777,7 +5777,7 @@ function CommerceAnalysisCard({
         {analyzing && (
           <div className="space-y-2 mt-1">
             {elapsedLabel && (
-              <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium tabular-nums text-white/70">
+              <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/70">
                 Time elapsed: {elapsedLabel}
               </div>
             )}
@@ -5807,7 +5807,7 @@ function CommerceAnalysisCard({
 
             {/* Next action for needs-work */}
             {!isReady && profile.recommended_next_commerce_action && (
-              <p className="text-[10px] text-amber-400/70 line-clamp-2 leading-relaxed border-t border-white/[0.05] pt-2">
+              <p className="text-[11px] text-amber-400/70 line-clamp-2 leading-relaxed border-t border-white/[0.05] pt-2">
                 {profile.recommended_next_commerce_action}
               </p>
             )}
@@ -5819,7 +5819,7 @@ function CommerceAnalysisCard({
                   <button
                     onClick={onQuickPublish}
                     disabled={isPublishing || isDeleting}
-                    className="flex-1 py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[11px] font-semibold hover:from-red-400 hover:to-red-500 disabled:opacity-60 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-red-600/20"
+                    className="flex-1 py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[11px] font-semibold hover:from-red-400 hover:to-red-500 disabled:opacity-60 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-black/40"
                   >
                     {isPublishing ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -5841,7 +5841,7 @@ function CommerceAnalysisCard({
                   <button
                     onClick={onDeepAnalysis}
                     disabled={isDeleting}
-                    className="flex-1 py-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 text-white text-[11px] font-semibold hover:from-red-400 hover:to-red-500 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-red-600/20"
+                    className="flex-1 py-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent text-white text-[11px] font-semibold hover:from-red-400 hover:to-red-500 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-black/40"
                   >
                     <Sparkles className="w-3 h-3" />
                     Deep Analysis
@@ -5955,7 +5955,7 @@ function CommerceAssetCard({
                 />
               </svg>
             </div>
-            <span className="text-[10px] text-gray-700">{asset.title}</span>
+            <span className="text-[11px] text-gray-700">{asset.title}</span>
           </div>
         ) : imageUrl ? (
           <img
@@ -5970,7 +5970,7 @@ function CommerceAssetCard({
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
         <span
-          className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-medium border backdrop-blur-sm ${badgeClasses[badgeTone]}`}
+          className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[11px] font-medium border backdrop-blur-sm ${badgeClasses[badgeTone]}`}
         >
           {badgeLabel}
         </span>
@@ -5991,7 +5991,7 @@ function CommerceAssetCard({
               e.stopPropagation();
               onAction();
             }}
-            className="mt-2.5 w-full py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-[11px] text-gray-300 hover:bg-red-500/10 hover:border-red-500/25 hover:text-red-300 transition-all flex items-center justify-center gap-1.5"
+            className="mt-2.5 w-full py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] text-[11px] text-gray-300 hover:bg-red-500/10 hover:border-white/20 hover:text-red-300 transition-all flex items-center justify-center gap-1.5"
           >
             <Sparkles className="w-3 h-3" />
             {actionLabel}

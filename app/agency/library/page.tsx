@@ -455,8 +455,8 @@ function LibraryBrowser() {
               type="button"
               onClick={() => (selecting ? togglePicked(asset.id) : setSelected(asset.id))}
               aria-pressed={selecting ? isPicked : undefined}
-              className={`group overflow-hidden rounded-2xl border bg-white/[0.03] text-left transition-colors focus:border-red-500 focus:outline-none ${
-                isPicked ? "border-red-500 ring-1 ring-red-500" : "border-white/10 hover:border-red-500/50"
+              className={`group overflow-hidden rounded-2xl border bg-white/[0.03] text-left transition-colors focus:border-white/20 focus:outline-none ${
+                isPicked ? "border-red-500 ring-1 ring-red-500" : "border-white/10 hover:border-white/20"
               }`}
             >
               <div className="relative flex aspect-square items-center justify-center bg-black/50">
@@ -469,7 +469,7 @@ function LibraryBrowser() {
                   </span>
                 )}
                 {asset.status !== "ready" && (
-                  <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-gray-300">
+                  <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] text-gray-300">
                     {asset.status === "failed" ? "Failed" : "Analyzing…"}
                   </span>
                 )}
@@ -485,10 +485,10 @@ function LibraryBrowser() {
                 )}
                 <span className="absolute right-2 top-2 flex flex-col items-end gap-1">
                   {asset.listing_status === "listed" && (
-                    <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-[10px] text-white">Listed</span>
+                    <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-[11px] text-white">Listed</span>
                   )}
                   {asset.is_private && (
-                    <span className="rounded-full bg-sky-950/90 px-2 py-0.5 text-[10px] text-sky-100" title="Client work: never listed">
+                    <span className="rounded-full bg-sky-950/90 px-2 py-0.5 text-[11px] text-sky-100" title="Client work: never listed">
                       <span aria-hidden>🔒 </span>Private
                     </span>
                   )}

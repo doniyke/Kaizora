@@ -139,7 +139,7 @@ export default function TransformStudio() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white">
+      <div className="min-h-screen text-white">
         <div className="border-b border-white/10">
           <div className="max-w-[1800px] mx-auto px-3 md:px-6 py-3">
             <Skeleton className="h-4 w-32 bg-white/10" />
@@ -155,7 +155,7 @@ export default function TransformStudio() {
 
   if (!asset) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen text-white flex items-center justify-center">
         <p className="text-xs font-light text-gray-400">Asset not found</p>
       </div>
     );
@@ -170,7 +170,7 @@ export default function TransformStudio() {
   `;
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
+    <div className="min-h-screen text-white flex flex-col">
       {/* Compact Header */}
       <div className="border-b border-white/10 flex-shrink-0">
         <div className="max-w-[1800px] mx-auto px-3 md:px-6 py-3">
@@ -183,10 +183,10 @@ export default function TransformStudio() {
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <div>
-                <h1 className="text-base font-light">
+                <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">
                   {asset.title || "Untitled"}
                 </h1>
-                <p className="text-[10px] text-gray-600 uppercase tracking-wider">
+                <p className="text-[11px] text-gray-600 uppercase tracking-wider">
                   Transform
                 </p>
               </div>
@@ -195,7 +195,7 @@ export default function TransformStudio() {
               onClick={handleSave}
               disabled={saving || asset.content_type !== "image"}
               title={asset.content_type !== "image" ? "Transform supports images only" : undefined}
-              className="px-4 py-1.5 bg-red-500 hover:bg-red-600 text-white text-xs font-light transition-colors disabled:opacity-50"
+              className="px-4 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-light transition-colors disabled:opacity-50 rounded-xl"
             >
               {saving ? "Saving…" : "Save"}
             </button>
@@ -271,30 +271,30 @@ export default function TransformStudio() {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={() => setRotation((prev) => (prev + 90) % 360)}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                <span className="text-[9px] uppercase tracking-wider text-gray-500">
+                <span className="text-[11px] uppercase tracking-wider text-gray-500">
                   Rotate
                 </span>
               </button>
 
               <button
                 onClick={() => setFlipH(!flipH)}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
               >
                 <FlipHorizontal className="w-3.5 h-3.5" />
-                <span className="text-[9px] uppercase tracking-wider text-gray-500">
+                <span className="text-[11px] uppercase tracking-wider text-gray-500">
                   Flip H
                 </span>
               </button>
 
               <button
                 onClick={() => setFlipV(!flipV)}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
               >
                 <FlipVertical className="w-3.5 h-3.5" />
-                <span className="text-[9px] uppercase tracking-wider text-gray-500">
+                <span className="text-[11px] uppercase tracking-wider text-gray-500">
                   Flip V
                 </span>
               </button>
@@ -306,10 +306,10 @@ export default function TransformStudio() {
                   setFlipV(false);
                   setScale(100);
                 }}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
               >
                 <span className="text-xs">↻</span>
-                <span className="text-[9px] uppercase tracking-wider text-gray-500">
+                <span className="text-[11px] uppercase tracking-wider text-gray-500">
                   Reset
                 </span>
               </button>
@@ -317,25 +317,25 @@ export default function TransformStudio() {
 
             {/* Zoom */}
             <div className="pt-2 border-t border-white/10">
-              <div className="text-[10px] uppercase tracking-wider text-gray-600 mb-1.5 text-center">
+              <div className="text-[11px] uppercase tracking-wider text-gray-600 mb-1.5 text-center">
                 Output size {scale}%
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => setScale((prev) => Math.max(prev - 10, 50))}
                   disabled={scale <= 50}
-                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all disabled:opacity-30 flex items-center justify-center gap-1"
+                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all disabled:opacity-30 flex items-center justify-center gap-1"
                 >
                   <ZoomOut className="w-3 h-3" />
-                  <span className="text-[9px]">Out</span>
+                  <span className="text-[11px]">Out</span>
                 </button>
                 <button
                   onClick={() => setScale((prev) => Math.min(prev + 10, 200))}
                   disabled={scale >= 200}
-                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-red-500/30 transition-all disabled:opacity-30 flex items-center justify-center gap-1"
+                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all disabled:opacity-30 flex items-center justify-center gap-1"
                 >
                   <ZoomIn className="w-3 h-3" />
-                  <span className="text-[9px]">In</span>
+                  <span className="text-[11px]">In</span>
                 </button>
               </div>
             </div>

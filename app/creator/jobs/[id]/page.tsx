@@ -159,7 +159,7 @@ export default function CreatorJobPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-red-400">{view.brand?.name ?? "Brand"}</p>
-            <h1 className="mt-1 text-2xl font-light">{campaign.name}</h1>
+            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mt-1">{campaign.name}</h1>
             <p className="mt-1 text-xs text-gray-500">
               {[campaign.due_date ? `Due ${campaign.due_date}` : null, `${campaign.revisions_included} round${campaign.revisions_included === 1 ? "" : "s"} of changes`, campaign.rights_summary].filter(Boolean).join(" · ")}
             </p>
@@ -497,7 +497,7 @@ function DeliverableWork({
                       key={asset.id}
                       title={asset.title}
                       disabled={busy !== null}
-                      className="group relative aspect-square overflow-hidden rounded-lg border border-white/10 hover:border-red-500"
+                      className="group relative aspect-square overflow-hidden rounded-lg border border-white/10 hover:border-white/20"
                       onClick={() =>
                         run(label, async () => {
                           await postJson(`/api/creator/jobs/${campaignId}`, { action: "submit_asset", deliverable_id: deliverable.id, asset_id: asset.id, note });
@@ -507,7 +507,7 @@ function DeliverableWork({
                       }
                     >
                       <AssetTile media={asset.media} title={asset.title} label={asset.title} />
-                      {asset.is_remix && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[9px] text-gray-200">Remix</span>}
+                      {asset.is_remix && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[11px] text-gray-200">Remix</span>}
                     </button>
                   ))}
                 </div>

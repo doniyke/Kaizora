@@ -240,7 +240,7 @@ function NewCampaignForm() {
             <legend className="text-sm text-gray-300">Goal</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               {(Object.keys(GOALS) as CampaignGoal[]).map((key) => (
-                <label key={key} className={`cursor-pointer rounded-xl border p-3 text-sm ${goal === key ? "border-red-500 bg-red-500/10" : "border-white/10 hover:border-white/20"}`}>
+                <label key={key} className={`cursor-pointer rounded-xl border p-3 text-sm ${goal === key ? "border-red-500 bg-[#121214]" : "border-white/10 hover:border-white/20"}`}>
                   <input type="radio" name="goal" value={key} checked={goal === key} onChange={() => setGoal(key)} className="sr-only" />
                   <span className="block text-white">{GOALS[key].label}</span>
                   <span className="mt-0.5 block text-xs text-gray-500">{GOALS[key].hint}</span>
@@ -268,7 +268,7 @@ function NewCampaignForm() {
                 {FORMATS.filter((format) => format.platform === group.platform).map((format) => {
                   const quantity = quantities[format.key] ?? 0;
                   return (
-                    <li key={format.key} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${quantity > 0 ? "border-red-500/50 bg-red-500/5" : "border-white/10"}`}>
+                    <li key={format.key} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${quantity > 0 ? "border-white/[0.08] bg-[#121214]" : "border-white/10"}`}>
                       <div className="min-w-0">
                         <p className="text-sm text-white">{format.label}</p>
                         <p className="text-[11px] text-gray-500">
@@ -337,7 +337,7 @@ function NewCampaignForm() {
             <legend className="text-sm text-gray-300">How you&apos;ll use the work</legend>
             <div className="mt-2 space-y-2">
               {(Object.keys(USAGE) as Usage[]).map((key) => (
-                <label key={key} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${rights.usage === key ? "border-red-500 bg-red-500/10" : "border-white/10"}`}>
+                <label key={key} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${rights.usage === key ? "border-red-500 bg-[#121214]" : "border-white/10"}`}>
                   <input type="radio" name="usage" checked={rights.usage === key} onChange={() => setRights({ ...rights, usage: key })} className="mt-1 accent-red-500" />
                   <span>
                     <span className="block text-white">{USAGE[key].label}</span>
@@ -403,7 +403,7 @@ function NewCampaignForm() {
           {(Object.keys(CREATOR_POOLS) as CreatorPool[]).map((key) => (
             <label
               key={key}
-              className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${pool === key ? "border-red-400/50 bg-red-500/5" : "border-white/10"}`}
+              className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${pool === key ? "border-white/[0.08] bg-[#121214]" : "border-white/10"}`}
             >
               <input type="radio" name="creator_pool" className="mt-1 accent-red-500" checked={pool === key} onChange={() => setPool(key)} />
               <span>

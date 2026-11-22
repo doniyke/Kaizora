@@ -479,7 +479,7 @@ export default function EarningsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white p-4 md:p-6">
+      <div className="min-h-screen text-white p-4 md:p-6">
         <div className="max-w-7xl mx-auto space-y-4">
           {/* Header Skeleton */}
           <div className="flex items-center justify-between">
@@ -493,7 +493,7 @@ export default function EarningsPage() {
           {/* Stats Skeleton */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="bg-white/5 border border-white/10 p-4">
+              <div key={i} className="bg-white/5 border border-white/10 p-4 rounded-2xl">
                 <Skeleton className="h-5 w-5 mb-2" />
                 <Skeleton className="h-3 w-20 mb-2" />
                 <Skeleton className="h-6 w-24" />
@@ -503,18 +503,18 @@ export default function EarningsPage() {
 
           {/* Charts Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 bg-white/5 border border-white/10 p-4">
+            <div className="lg:col-span-2 bg-white/5 border border-white/10 p-4 rounded-2xl">
               <Skeleton className="h-4 w-32 mb-3" />
               <Skeleton className="h-48 w-full" />
             </div>
-            <div className="bg-white/5 border border-white/10 p-4">
+            <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
               <Skeleton className="h-4 w-24 mb-3" />
               <Skeleton className="h-48 w-full" />
             </div>
           </div>
 
           {/* Table Skeleton */}
-          <div className="bg-white/5 border border-white/10 p-4">
+          <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
             <Skeleton className="h-4 w-32 mb-3" />
             <div className="space-y-2">
               {[1, 2, 3, 4].map((i) => (
@@ -531,12 +531,12 @@ export default function EarningsPage() {
     stats.totalSales > 0 ? stats.totalEarnings / stats.totalSales / 100 : 0;
 
   return (
-    <div className="min-h-screen bg-black text-white p-2 md:p-4 md:p-6">
+    <div className="min-h-screen text-white px-3 pb-6 pt-6 md:px-6 md:pt-8">
       <div className="max-w-7xl mx-auto space-y-3 md:space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl md:text-3xl font-light bg-gradient-to-r from-green-400 to-green-600 bg-clip-text text-transparent">
+            <h1 className="text-xl md:text-3xl text-white font-semibold">
               Earnings
             </h1>
             <p className="text-gray-400 text-xs mt-1">
@@ -550,7 +550,7 @@ export default function EarningsPage() {
                 href={stripeDashboardUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-2 md:px-3 py-1 md:py-1.5 bg-white text-black hover:bg-gray-200 text-[10px] md:text-xs transition-colors"
+                className="flex items-center gap-1.5 px-2 md:px-3 py-1 md:py-1.5 bg-white text-black hover:bg-gray-200 text-[11px] md:text-xs transition-colors rounded-xl"
               >
                 <CurrencyDollar className="w-3.5 h-3.5" weight="bold" />
                 Stripe
@@ -562,7 +562,7 @@ export default function EarningsPage() {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-center justify-between mb-2">
               <CurrencyDollar
                 className="w-5 h-5 text-green-500"
@@ -581,44 +581,44 @@ export default function EarningsPage() {
                 {Math.abs(growthRate).toFixed(1)}%
               </div>
             </div>
-            <div className="text-[10px] md:text-xs text-gray-400">Total Earnings</div>
+            <div className="text-[11px] md:text-xs text-gray-400">Total Earnings</div>
             <div className="text-lg md:text-2xl font-light mt-1">
               ${(stats.totalEarnings / 100).toFixed(2)}
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <Package className="w-5 h-5 text-blue-500 mb-2" weight="bold" />
-            <div className="text-[10px] md:text-xs text-gray-400">Total Sales</div>
+            <div className="text-[11px] md:text-xs text-gray-400">Total Sales</div>
             <div className="text-lg md:text-2xl font-light mt-1">{stats.totalSales}</div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <TrendUp className="w-5 h-5 text-purple-500 mb-2" weight="bold" />
-            <div className="text-[10px] md:text-xs text-gray-400">This Month</div>
+            <div className="text-[11px] md:text-xs text-gray-400">This Month</div>
             <div className="text-lg md:text-2xl font-light mt-1">
               ${(stats.thisMonth / 100).toFixed(2)}
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <Calendar className="w-5 h-5 text-orange-500 mb-2" weight="bold" />
-            <div className="text-[10px] md:text-xs text-gray-400">Avg Order</div>
+            <div className="text-[11px] md:text-xs text-gray-400">Avg Order</div>
             <div className="text-lg md:text-2xl font-light mt-1">
               ${avgOrderValue.toFixed(2)}
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-center justify-between mb-2">
               <Coins className="w-5 h-5 text-amber-400" weight="bold" />
               {stats.royaltyPending > 0 && (
-                <span className="text-[10px] text-amber-400">
+                <span className="text-[11px] text-amber-400">
                   ${(stats.royaltyPending / 100).toFixed(2)} pending
                 </span>
               )}
             </div>
-            <div className="text-[10px] md:text-xs text-gray-400">
+            <div className="text-[11px] md:text-xs text-gray-400">
               Royalty Income
             </div>
             <div className="text-lg md:text-2xl font-light mt-1">
@@ -629,7 +629,7 @@ export default function EarningsPage() {
 
         {/* Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <div className="lg:col-span-2 bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="lg:col-span-2 bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="mb-3">
               <h2 className="text-xs md:text-sm font-light">Revenue Over Time</h2>
             </div>
@@ -645,7 +645,7 @@ export default function EarningsPage() {
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="mb-3">
               <h2 className="text-xs md:text-sm font-light">Top Assets</h2>
             </div>
@@ -663,7 +663,7 @@ export default function EarningsPage() {
         </div>
 
         {/* Sales Bar Chart */}
-        <div className="bg-white/5 border border-white/10 p-3 md:p-4">
+        <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
           <div className="mb-3">
             <h2 className="text-xs md:text-sm font-light">Sales Volume</h2>
           </div>
@@ -687,7 +687,7 @@ export default function EarningsPage() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="border-b border-white/10 bg-white/5">
-                <tr className="text-left text-[10px] md:text-xs text-gray-400">
+                <tr className="text-left text-[11px] md:text-xs text-gray-400">
                   <th className="p-2 md:p-3">Asset</th>
                   <th className="p-2 md:p-3">Sales</th>
                   <th className="p-2 md:p-3">Revenue</th>
@@ -700,10 +700,10 @@ export default function EarningsPage() {
                     key={index}
                     className="border-b border-white/5 hover:bg-white/5 transition-colors"
                   >
-                    <td className="p-2 md:p-3 text-[10px] md:text-xs">{asset.name}</td>
-                    <td className="p-2 md:p-3 text-[10px] md:text-xs">{asset.sales}</td>
-                    <td className="p-2 md:p-3 text-[10px] md:text-xs">${asset.revenue.toFixed(2)}</td>
-                    <td className="p-2 md:p-3 text-[10px] md:text-xs">
+                    <td className="p-2 md:p-3 text-[11px] md:text-xs">{asset.name}</td>
+                    <td className="p-2 md:p-3 text-[11px] md:text-xs">{asset.sales}</td>
+                    <td className="p-2 md:p-3 text-[11px] md:text-xs">${asset.revenue.toFixed(2)}</td>
+                    <td className="p-2 md:p-3 text-[11px] md:text-xs">
                       ${(asset.revenue / asset.sales).toFixed(2)}
                     </td>
                   </tr>
@@ -732,7 +732,7 @@ export default function EarningsPage() {
               <Coins className="w-4 h-4 text-amber-400" weight="bold" />
               <h2 className="text-xs md:text-sm font-light">Royalty Earnings</h2>
             </div>
-            <span className="text-[9px] md:text-xs text-gray-500 text-right">
+            <span className="text-[11px] md:text-xs text-gray-500 text-right">
               {royaltyPercent}% of every downstream resale of your Commercial
               assets
             </span>
@@ -755,7 +755,7 @@ export default function EarningsPage() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="border-b border-white/10 bg-white/5">
-                  <tr className="text-left text-[10px] md:text-xs text-gray-400">
+                  <tr className="text-left text-[11px] md:text-xs text-gray-400">
                     <th className="p-2 md:p-3">Date</th>
                     <th className="p-2 md:p-3">Asset</th>
                     <th className="p-2 md:p-3">Resold By</th>
@@ -772,7 +772,7 @@ export default function EarningsPage() {
                         index % 2 === 0 ? "bg-black/20" : ""
                       }`}
                     >
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs">
                         {r.created_at
                           ? new Date(r.created_at).toLocaleDateString("en-US", {
                               month: "short",
@@ -780,25 +780,25 @@ export default function EarningsPage() {
                             })
                           : "—"}
                       </td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs">
                         {r.asset_title}
                       </td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs text-gray-400">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs text-gray-400">
                         {r.seller_name}
                       </td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs text-gray-400">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs text-gray-400">
                         ${(r.sale_price_cents / 100).toFixed(2)}
                       </td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs text-amber-400">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs text-amber-400">
                         ${(r.royalty_cents / 100).toFixed(2)}
                       </td>
                       <td className="p-2 md:p-3">
                         {r.status === "paid" ? (
-                          <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-[10px] md:text-xs rounded border border-green-500/30">
+                          <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-[11px] md:text-xs rounded border border-green-500/30">
                             Paid
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 bg-amber-500/20 text-amber-400 text-[10px] md:text-xs rounded border border-amber-500/30">
+                          <span className="px-2 py-0.5 bg-amber-500/20 text-amber-400 text-[11px] md:text-xs rounded border border-amber-500/30">
                             Pending
                           </span>
                         )}
@@ -860,7 +860,7 @@ export default function EarningsPage() {
                     onChange={(e) =>
                       setFilters({ ...filters, search: e.target.value })
                     }
-                    className="w-full bg-black/50 border border-white/10 text-[10px] md:text-xs px-8 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                    className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-8 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
                   />
                 </div>
 
@@ -870,7 +870,7 @@ export default function EarningsPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, dateRange: e.target.value })
                   }
-                  className="w-full bg-black/50 border border-white/10 text-[10px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
                 >
                   <option value="all">All Time</option>
                   <option value="7">Last 7 Days</option>
@@ -886,7 +886,7 @@ export default function EarningsPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, minAmount: e.target.value })
                   }
-                  className="w-full bg-black/50 border border-white/10 text-[10px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
                 />
 
                 {/* Max Amount */}
@@ -897,7 +897,7 @@ export default function EarningsPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, maxAmount: e.target.value })
                   }
-                  className="w-full bg-black/50 border border-white/10 text-[10px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
                 />
               </div>
 
@@ -947,7 +947,7 @@ export default function EarningsPage() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="border-b border-white/10 bg-white/5">
-                  <tr className="text-left text-[10px] md:text-xs text-gray-400">
+                  <tr className="text-left text-[11px] md:text-xs text-gray-400">
                     <th className="p-2 md:p-3">Date</th>
                     <th className="p-2 md:p-3">Asset</th>
                     <th className="p-2 md:p-3">Buyer</th>
@@ -965,7 +965,7 @@ export default function EarningsPage() {
                         index % 2 === 0 ? "bg-black/20" : ""
                       }`}
                     >
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs">
                         {new Date(sale.purchased_at).toLocaleDateString(
                           "en-US",
                           {
@@ -974,16 +974,16 @@ export default function EarningsPage() {
                           }
                         )}
                       </td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs">{sale.asset_title}</td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs text-gray-400">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs">{sale.asset_title}</td>
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs text-gray-400">
                         {sale.buyer_name || sale.buyer_email}
                       </td>
-                      <td className="p-2 md:p-3 text-[10px] md:text-xs">
+                      <td className="p-2 md:p-3 text-[11px] md:text-xs">
                         ${(getNetEarningsCents(sale) / 100).toFixed(2)}
                       </td>
                       <td className="p-2 md:p-3">
                         <span
-                          className={`px-2 py-0.5 text-[10px] md:text-xs rounded border ${getPayoutStatusClasses(
+                          className={`px-2 py-0.5 text-[11px] md:text-xs rounded border ${getPayoutStatusClasses(
                             sale.payout_status || sale.status,
                           )}`}
                         >

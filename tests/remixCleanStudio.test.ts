@@ -3,7 +3,7 @@
 // while consent text, prices and warnings stay visible.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const paths = await import(new URL("../lib/remix/studioPaths.ts", import.meta.url).href);
@@ -26,10 +26,9 @@ test("full screen only on the studio canvas (classic studio keeps the site chrom
 test("the navbar becomes the side panel on the landing page and in the studio", () => {
   for (const p of ["/", "/remix/studio/new", "/remix/studio/0b1c2d3e-0000-4000-8000-000000000000"]) assert.equal(paths.hasSidePanel(p), true, p);
   for (const p of ["/marketplace", "/remix", "/remix/studio/regenerate", "/campaigns", "/login", "", null]) assert.equal(paths.hasSidePanel(p), false, String(p));
-  const nav = read("../app/components/Navbar.tsx");
-  // 2026-11-21: the panel frames every page (SiteFrame.tsx); the old navbar stays only on the admin pages.
-  assert.match(nav, /if \(!keepsOldNavbar\(pathname \?\? "\/"\)\) return null;/, "the navbar gives way to the panel");
-  assert.match(read("../app/components/SiteFrame.tsx"), /keepsOldNavbar\(pathname\) \? "pt-17" : undefined/, "and so does its room at the top");
+  // 2026-11-21: the panel frames every page, admin included (SiteFrame.tsx); the old navbar is gone.
+  assert.ok(!existsSync(fileURLToPath(new URL("../app/components/Navbar.tsx", import.meta.url))), "no old navbar");
+  assert.doesNotMatch(read("../app/layout.tsx"), /Navbar/);
   const site = read("../app/components/siteNav.ts");
   const panel = read("../app/components/kaizora/SidePanel.tsx");
   for (const href of ["/marketplace", "/my-assets", "/community", "/decision-layer", "/pricing", "/enterprise", "/creator", "/remix/studio/new?resume=1", "/campaigns", "/agency"]) {
@@ -37,7 +36,7 @@ test("the navbar becomes the side panel on the landing page and in the studio", 
     assert.ok(panel.includes(`href: "${href}"`), `side panel: ${href}`);
   }
   // Who is signed in, the proxy's cookie, suspended accounts: one hook for both.
-  assert.match(nav, /useSiteAccount\(\)/);
+  assert.match(read("../app/components/SiteFrame.tsx"), /useSiteAccount\(\)/, "the frame keeps the account (the old navbar did)");
   assert.match(read(`${D}StudioNav.tsx`), /useSiteAccount\(\)/);
   assert.match(read("../app/components/useSiteAccount.ts"), /setBetaEmailCookie\(data\.user\?\.email\)/);
   const page = read(`${D}page.tsx`);

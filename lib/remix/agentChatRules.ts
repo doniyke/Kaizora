@@ -130,24 +130,36 @@ export function handOffRequest(
   /** The Decision Layer's lip sync rating of the clip (decisionLayerLipSyncRules.ts), when it rated one. */
   lipSync?: { score: number; weak: boolean; reason: string; byCreator?: boolean } | null,
 ): string {
-  // Lips that don't follow the sound are repaired first, with the lip sync tool on the clip itself: a
-  // remake has new timing and doesn't fix them (Charles 2026-11-19: "it didn't get repaired").
-  if (lipSync?.weak) return lipSyncHandOff(lipSync);
+  // Lips that don't follow the sound are one of the things to fix, never the only one (Charles 2026-11-22:
+  // "There were several other issues with the video but the only prompt that came over from the decision
+  // layer was to fix the lip sync"; "we have to fix the entire video"; "it's the agents job to catch these
+  // things and to build the best remix plan"). The whole plan goes, with the lips named in it; the result's
+  // lip sync is checked and the agent repairs it with the lip sync tool if it still slips.
+  const sync = lipSync?.weak ? lipSyncLine(lipSync) : "";
+  const fit = (text: string, room: number) => (text.length <= room ? text : `${text.slice(0, room - 1).replace(/\s+\S*$/, "")}…`);
   // The Decision Layer's studio brief, when it wrote one: a full brief is planned word for word
   // (Charles 2026-11-17: "a more detailed remix remake prompt ... The more detailed the better").
   const studioBrief = (brief ?? "").trim();
   if (studioBrief && isFullBrief(studioBrief)) {
-    return studioBrief.length <= INSTRUCTION_MAX ? studioBrief : studioBrief.slice(0, INSTRUCTION_MAX).replace(/\n[^\n]*$/, "").trim();
+    const room = INSTRUCTION_MAX - (sync ? sync.length + 1 : 0);
+    const kept = studioBrief.length <= room ? studioBrief : studioBrief.slice(0, room).replace(/\n[^\n]*$/, "").trim();
+    return sync ? `${kept}\n${sync}` : kept;
   }
   const steps = (plan ?? "").trim();
   if (!steps) {
     const prompt = (firstPrompt ?? "").trim();
-    return prompt ? `${HAND_OFF_AUTO_FIX.replace(/\.$/, ":")} ${prompt}`.slice(0, INSTRUCTION_MAX) : HAND_OFF_AUTO_FIX;
+    const base = prompt ? `${HAND_OFF_AUTO_FIX.replace(/\.$/, ":")} ${prompt}` : HAND_OFF_AUTO_FIX;
+    return sync ? `${fit(base, INSTRUCTION_MAX - sync.length - 1)}\n${sync}` : base.slice(0, INSTRUCTION_MAX);
   }
   const intro = "Fix this following the Decision Layer plan below. Make the fixed version here in the studio from my files, with the studio's own tools for any step the plan gives to another app.";
-  const room = INSTRUCTION_MAX - intro.length - 2;
-  const body = steps.length <= room ? steps : `${steps.slice(0, room - 1).replace(/\s+\S*$/, "")}…`;
-  return `${intro}\n\n${body}`;
+  const room = INSTRUCTION_MAX - intro.length - 2 - (sync ? sync.length + 2 : 0);
+  return `${intro}\n\n${fit(steps, room)}${sync ? `\n\n${sync}` : ""}`;
+}
+
+/** The lips, as one line of the request: what was found, and that the new video's must follow its words. */
+export function lipSyncLine(f: { score: number; reason: string }): string {
+  const why = f.reason ? ` ${f.reason.replace(/\s+/g, " ").trim().replace(/([^.!?])$/, "$1.")}` : "";
+  return `LIP SYNC: the Decision Layer found the voice and the lips out of sync (lip sync ${Math.round(f.score)}/100).${why} In the fixed video every spoken word must match the mouth; if the lips still slip, repair them with the lip sync tool.`;
 }
 /** How much of the hand-off plan the agent reads. */
 export const HAND_OFF_PLAN_CHARS = 3000;

@@ -34,7 +34,7 @@ export default function CreatorJobsPage() {
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-light">Jobs</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Jobs</h1>
           <p className="mt-1 text-sm text-gray-400">Campaigns you were hired for: deliver, take feedback, get paid on approval.</p>
         </div>
         <Link href="/creator/briefs" className={secondaryButtonClass}>

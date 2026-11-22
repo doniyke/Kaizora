@@ -623,7 +623,7 @@ function IconButton({
       aria-label={label}
       className={`w-7 h-7 rounded-lg border border-white/[0.08] bg-white/[0.03] flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
         danger
-          ? "text-gray-500 hover:text-red-400 hover:border-red-500/30"
+          ? "text-gray-500 hover:text-red-400 hover:border-white/20"
           : "text-gray-500 hover:text-gray-200 hover:border-white/20"
       }`}
     >

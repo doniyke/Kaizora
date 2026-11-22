@@ -451,7 +451,7 @@ export default function UserDetailPage() {
   if (loading) {
     return (
       <div>
-        <h1 className="text-2xl font-light mb-6">Profiles</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Profiles</h1>
         <div className="border border-white/10 rounded-lg overflow-hidden">
           {[1, 2, 3, 4, 5].map((i) => (
             <AssetsTableSkeleton key={i} />
@@ -523,7 +523,7 @@ export default function UserDetailPage() {
           <CaretLeft size={16} />
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-light truncate">
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight truncate">
             {user.display_name || user.email}
           </h1>
           <p className="text-xs text-gray-500 truncate">{user.email}</p>
@@ -537,7 +537,7 @@ export default function UserDetailPage() {
 
       {/* Financial Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <p className="text-xs text-gray-600 mb-1">Total Spent</p>
           <p className="text-2xl font-light">
             ${(totalSpent / 100).toFixed(2)}
@@ -545,7 +545,7 @@ export default function UserDetailPage() {
           <p className="text-xs text-gray-500">{purchaseCount} purchases</p>
         </div>
 
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <p className="text-xs text-gray-600 mb-1">Total Earned</p>
           <p className="text-2xl font-light">
             ${(totalEarned / 100).toFixed(2)}
@@ -553,13 +553,13 @@ export default function UserDetailPage() {
           <p className="text-xs text-gray-500">{salesCount} sales</p>
         </div>
 
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <p className="text-xs text-gray-600 mb-1">Platform Fees</p>
           <p className="text-2xl font-light">${(totalFees / 100).toFixed(2)}</p>
           <p className="text-xs text-gray-500">From sales</p>
         </div>
 
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <p className="text-xs text-gray-600 mb-1">Cart Value</p>
           <p className="text-2xl font-light">${(cartValue / 100).toFixed(2)}</p>
           <p className="text-xs text-gray-500">{cartItems.length} items</p>
@@ -568,21 +568,21 @@ export default function UserDetailPage() {
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <h3 className="text-sm font-light mb-3">Revenue (Last 30 Days)</h3>
           <div className="h-48">
             <canvas ref={revenueChartRef}></canvas>
           </div>
         </div>
 
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <h3 className="text-sm font-light mb-3">Spending (Last 30 Days)</h3>
           <div className="h-48">
             <canvas ref={spendingChartRef}></canvas>
           </div>
         </div>
 
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <h3 className="text-sm font-light mb-3">Transaction Status</h3>
           <div className="h-48">
             <canvas ref={statusChartRef}></canvas>
@@ -593,7 +593,7 @@ export default function UserDetailPage() {
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Profile */}
-        <div className="border border-white/10 bg-white/5 p-4">
+        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-3">
             <User size={16} className="text-gray-500" />
             <h2 className="text-sm font-light">Profile</h2>
@@ -641,7 +641,7 @@ export default function UserDetailPage() {
         </div>
 
         {/* Credits Overview */}
-        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-2">
+        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-2 rounded-2xl">
           <div className="flex items-center gap-2 mb-4">
             <Lightning size={16} className="text-red-500" weight="fill" />
             <h2 className="text-sm font-light">Credits Overview</h2>
@@ -687,7 +687,7 @@ export default function UserDetailPage() {
         </div>
 
         {/* Credit Statements - Full Width */}
-        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3">
+        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3 rounded-2xl">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <CurrencyDollar size={16} className="text-gray-500" />
@@ -839,7 +839,7 @@ export default function UserDetailPage() {
                           {/* Stripe Session */}
                           <td className="p-2.5">
                             {tx.stripe_session_id ? (
-                              <span className="text-gray-600 font-mono text-[10px] block truncate max-w-[140px]" title={tx.stripe_session_id}>
+                              <span className="text-gray-600 font-mono text-[11px] block truncate max-w-[140px]" title={tx.stripe_session_id}>
                                 {tx.stripe_session_id}
                               </span>
                             ) : (
@@ -888,7 +888,7 @@ export default function UserDetailPage() {
         </div>
 
         {/* Assets Table */}
-        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3">
+        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3 rounded-2xl">
           <h2 className="text-sm font-light mb-3">
             User Assets ({assets.length})
           </h2>
@@ -926,7 +926,7 @@ export default function UserDetailPage() {
         </div>
 
         {/* Transactions */}
-        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3">
+        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3 rounded-2xl">
           <h2 className="text-sm font-light mb-3">Recent Transactions</h2>
 
           {transactions.length === 0 && salesAsCreator.length === 0 ? (
@@ -988,7 +988,7 @@ export default function UserDetailPage() {
         </div>
 
         {/* Purchased Licenses */}
-        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3">
+        <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3 rounded-2xl">
           <h2 className="text-sm font-light mb-3">
             Purchased Licenses ({purchasedLicenses.length})
           </h2>
@@ -1046,7 +1046,7 @@ export default function UserDetailPage() {
 
         {/* Cart Items */}
         {cartItems.length > 0 && (
-          <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3">
+          <div className="border border-white/10 bg-white/5 p-4 lg:col-span-3 rounded-2xl">
             <h2 className="text-sm font-light mb-3">
               Current Cart ({cartItems.length} items - $
               {(cartValue / 100).toFixed(2)})

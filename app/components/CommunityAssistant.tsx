@@ -318,7 +318,7 @@ export default function CommunityAssistant({
     <>
       {/* Popup hint */}
       {showPopup && !isOpen && (
-        <div className="fixed bottom-16 right-3 md:bottom-20 md:right-6 bg-[#0e0e0e] border border-red-500/30 text-white px-3 py-2 shadow-xl shadow-red-500/10 z-50 max-w-[190px] rounded-xl">
+        <div className="fixed bottom-16 right-3 md:bottom-20 md:right-6 bg-[#0e0e0e] border border-white/[0.08] text-white px-3 py-2 shadow-xl shadow-black/40 z-50 max-w-[190px] rounded-xl">
           <p className="text-[11px] text-gray-300 flex items-center gap-1.5">
             <Zap className="w-3 h-3 text-red-400 flex-shrink-0" />
             Ask me about the community
@@ -330,7 +330,7 @@ export default function CommunityAssistant({
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-3 right-3 md:bottom-6 md:right-6 bg-red-600 rounded-full text-white p-3 shadow-lg shadow-red-500/30 hover:bg-red-500 hover:scale-105 transition-all duration-200 z-50"
+          className="fixed bottom-3 right-3 md:bottom-6 md:right-6 bg-red-600 rounded-full text-white p-3 shadow-lg shadow-black/40 hover:bg-rose-500 hover:scale-105 transition-all duration-200 z-50"
           aria-label="Open Community Assistant"
         >
           <Users className="w-5 h-5" />
@@ -344,16 +344,16 @@ export default function CommunityAssistant({
           style={{ height: "55dvh", maxHeight: "540px" }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-gradient-to-r from-red-600/10 to-transparent shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-gradient-to-r from-white/[0.04] to-transparent shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 bg-red-600/20 border border-red-500/30 rounded-full flex items-center justify-center">
+              <div className="w-7 h-7 bg-red-600/20 border border-white/[0.08] rounded-full flex items-center justify-center">
                 <Sparkles className="w-3.5 h-3.5 text-red-400" />
               </div>
               <div>
                 <span className="text-white text-[13px] font-semibold block leading-tight">
                   Community Assistant
                 </span>
-                <span className="text-[10px] text-emerald-400 flex items-center gap-1">
+                <span className="text-[11px] text-emerald-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block" />
                   Powered by Gemini
                 </span>
@@ -385,7 +385,7 @@ export default function CommunityAssistant({
                   }`}
                 >
                   {msg.isProactive && (
-                    <div className="flex items-center gap-1 mb-1.5 text-[10px] text-red-400/80">
+                    <div className="flex items-center gap-1 mb-1.5 text-[11px] text-red-400/80">
                       <Sparkles className="w-2.5 h-2.5" />
                       <span>Creator insight</span>
                     </div>
@@ -403,7 +403,7 @@ export default function CommunityAssistant({
             {/* Quick Prompts */}
             {showQuickPrompts && messages.length <= 1 && (
               <div className="space-y-2 pt-1">
-                <p className="text-[10px] text-gray-600 uppercase tracking-wider px-1">
+                <p className="text-[11px] text-gray-600 uppercase tracking-wider px-1">
                   Quick questions
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -411,7 +411,7 @@ export default function CommunityAssistant({
                     <button
                       key={prompt}
                       onClick={() => handleSend(prompt)}
-                      className="text-left px-2.5 py-2 bg-white/[0.03] border border-white/[0.08] hover:border-red-500/35 hover:bg-red-500/[0.05] text-[11px] text-gray-500 hover:text-white transition-all rounded-lg leading-snug"
+                      className="text-left px-2.5 py-2 bg-white/[0.03] border border-white/[0.08] hover:border-white/20 hover:bg-red-500/[0.05] text-[11px] text-gray-500 hover:text-white transition-all rounded-lg leading-snug"
                     >
                       {prompt}
                     </button>
@@ -425,7 +425,7 @@ export default function CommunityAssistant({
 
           {/* Input */}
           <div className="px-3 pb-3 pt-2 border-t border-white/[0.08] shrink-0">
-            <div className="flex gap-2 items-center bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 focus-within:border-red-500/40 transition-colors">
+            <div className="flex gap-2 items-center bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 focus-within:border-white/20 transition-colors">
               <input
                 type="text"
                 value={input}
@@ -441,7 +441,7 @@ export default function CommunityAssistant({
               <button
                 onClick={() => handleSend()}
                 disabled={isLoading || isTypingEffect || !input.trim()}
-                className="p-1.5 bg-red-600 text-white rounded-lg hover:bg-red-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                className="p-1.5 bg-red-600 text-white rounded-lg hover:bg-rose-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

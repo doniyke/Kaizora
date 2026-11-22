@@ -504,7 +504,7 @@ export default function SuperAdminUsersPage() {
   if (loading) {
     return (
       <div>
-        <h1 className="text-2xl font-light mb-6">Users</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Users</h1>
         <div className="border border-white/10 overflow-hidden">
           {[1, 2, 3, 4, 5].map((i) => (
             <AssetsTableSkeleton key={i} />
@@ -515,11 +515,11 @@ export default function SuperAdminUsersPage() {
   }
 
   return (
-    <div ref={topRef} className="-mt-17 pt-6">
+    <div ref={topRef} className="pt-2">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-light mb-1">Users</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-1">Users</h1>
           <p className="text-sm text-gray-400">
             {filteredProfiles.length} of {profiles.length} users
           </p>
@@ -548,7 +548,7 @@ export default function SuperAdminUsersPage() {
             <FunnelSimple size={18} weight="bold" />
             Filters
             {activeFilterCount > 0 && (
-              <span className="ml-1 min-w-[20px] h-5 flex items-center justify-center bg-red-500 text-white text-xs rounded-full px-1.5">
+              <span className="ml-1 min-w-[20px] h-5 flex items-center justify-center bg-rose-600 text-white text-xs rounded-full px-1.5">
                 {activeFilterCount}
               </span>
             )}
@@ -574,7 +574,7 @@ export default function SuperAdminUsersPage() {
         </div>
       </div>
 
-      <div className="border border-white/10 bg-white/[0.02] p-4 mb-4">
+      <div className="border border-white/10 bg-white/[0.02] p-4 mb-4 rounded-2xl">
         <div className="flex items-start justify-between gap-4 mb-4 flex-wrap">
           <div>
             <h2 className="text-sm uppercase tracking-[0.18em] text-gray-400 mb-1">
@@ -599,7 +599,7 @@ export default function SuperAdminUsersPage() {
               onChange={(e) =>
                 setGrantScope(e.target.value as "selected" | "filtered")
               }
-              className={selectClass + " w-full"}
+              className={selectClass + "w-full"}
             >
               <option value="selected">Selected Users</option>
               <option value="filtered">All Filtered Users</option>
@@ -639,7 +639,7 @@ export default function SuperAdminUsersPage() {
               grantLoading ||
               (grantScope === "selected" ? selectedCount === 0 : filteredCount === 0)
             }
-            className="h-[42px] px-4 bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-[42px] px-4 bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed rounded-xl"
           >
             {grantLoading ? "Granting..." : "Grant Credits"}
           </button>
@@ -660,7 +660,7 @@ export default function SuperAdminUsersPage() {
 
       {/* Filters Panel */}
       {showFilters && (
-        <div className="border border-white/10 bg-white/[0.02] p-4 mb-4 space-y-4">
+        <div className="border border-white/10 bg-white/[0.02] p-4 mb-4 space-y-4 rounded-2xl">
           {/* Row 1: Credit & Joined & Community Role */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div>
@@ -672,7 +672,7 @@ export default function SuperAdminUsersPage() {
                 onChange={(e) =>
                   setCreditFilter(e.target.value as CreditFilter)
                 }
-                className={selectClass + " w-full"}
+                className={selectClass + "w-full"}
               >
                 <option value="all">All</option>
                 <option value="has_credits">Has Credits</option>
@@ -692,7 +692,7 @@ export default function SuperAdminUsersPage() {
                 onChange={(e) =>
                   setJoinedFilter(e.target.value as JoinedFilter)
                 }
-                className={selectClass + " w-full"}
+                className={selectClass + "w-full"}
               >
                 <option value="all">All Time</option>
                 <option value="today">Today</option>
@@ -710,7 +710,7 @@ export default function SuperAdminUsersPage() {
               <select
                 value={communityRole}
                 onChange={(e) => setCommunityRole(e.target.value)}
-                className={selectClass + " w-full"}
+                className={selectClass + "w-full"}
               >
                 <option value="all">All</option>
                 <option value="creator">Creators</option>
@@ -727,7 +727,7 @@ export default function SuperAdminUsersPage() {
                 onChange={(e) =>
                   setProfileFilter(e.target.value as ProfileFilter)
                 }
-                className={selectClass + " w-full"}
+                className={selectClass + "w-full"}
               >
                 <option value="all">All</option>
                 <option value="has_avatar">Has Avatar</option>
@@ -748,7 +748,7 @@ export default function SuperAdminUsersPage() {
                 onChange={(e) =>
                   setStripeFilter(e.target.value as StripeFilter)
                 }
-                className={selectClass + " w-full"}
+                className={selectClass + "w-full"}
               >
                 <option value="all">All</option>
                 <option value="connected">Connected</option>
@@ -766,7 +766,7 @@ export default function SuperAdminUsersPage() {
                 onChange={(e) =>
                   setActivityFilter(e.target.value as ActivityFilter)
                 }
-                className={selectClass + " w-full"}
+                className={selectClass + "w-full"}
               >
                 <option value="all">All</option>
                 <option value="has_assets">Has Assets</option>
@@ -973,7 +973,7 @@ export default function SuperAdminUsersPage() {
                         <div className="font-light flex items-center gap-2">
                           {profile.display_name || "—"}
                           {profile.community_role === "creator" && (
-                            <span className="px-1.5 py-0.5 text-[10px] bg-purple-500/20 text-purple-400 border border-purple-500/30 uppercase tracking-wider">
+                            <span className="px-1.5 py-0.5 text-[11px] bg-purple-500/20 text-purple-400 border border-purple-500/30 uppercase tracking-wider">
                               Creator
                             </span>
                           )}

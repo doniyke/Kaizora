@@ -114,13 +114,13 @@ export default function EnterprisePage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Hero */}
       <section className="relative overflow-hidden px-3 pb-10 pt-10 md:px-6 md:pb-20 md:pt-24">
-        <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-red-500/10 blur-[150px]" />
+        <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-[#121214] blur-[150px]" />
         <div className="relative mx-auto max-w-5xl text-center">
           <p className="text-xs uppercase tracking-[0.25em] text-red-400">KAIZORA Enterprise</p>
-          <h1 className="mt-4 text-3xl font-light leading-tight md:text-6xl">
+          <h1 className="mt-4 text-3xl leading-tight md:text-6xl font-semibold">
             Your whole content library — organized, audited and earning.
           </h1>
           <p className="mx-auto mt-4 max-w-3xl text-sm font-light text-gray-400 md:mt-6 md:text-lg">
@@ -129,7 +129,7 @@ export default function EnterprisePage() {
             clock, and lists what&apos;s ready to sell.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href="#contact" className="rounded bg-red-500 px-6 py-3 text-sm font-light text-white transition-colors hover:bg-red-600 md:text-base">
+            <a href="#contact" className="rounded bg-rose-600 px-6 py-3 text-sm font-light text-white transition-colors hover:bg-rose-500 md:text-base">
               Talk to us
             </a>
             {hasLibrary && (
@@ -159,7 +159,7 @@ export default function EnterprisePage() {
       {/* Built for your stack */}
       <section className="px-3 pb-12 md:px-6 md:pb-24">
         <div className="mx-auto grid max-w-6xl gap-3 md:grid-cols-2 md:gap-5">
-          <div className="rounded-2xl border border-red-500/30 bg-gradient-to-br from-red-500/10 to-transparent p-6 md:p-8">
+          <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-white/[0.04] to-transparent p-6 md:p-8">
             <p className="text-xs uppercase tracking-[0.2em] text-red-400">MCP</p>
             <h3 className="mt-2 text-lg font-light md:text-2xl">Your agents, connected to your library</h3>
             <p className="mt-3 text-xs font-light leading-relaxed text-gray-400 md:text-sm">
@@ -245,7 +245,7 @@ export default function EnterprisePage() {
                   {!signedInEmail && (
                     <Link
                       href="/signup"
-                      className="rounded-full bg-red-500 px-4 py-2 text-xs font-medium text-white hover:bg-red-600"
+                      className="rounded-full bg-rose-600 px-4 py-2 text-xs font-medium text-white hover:bg-rose-500"
                     >
                       Create your account
                     </Link>
@@ -356,7 +356,7 @@ export default function EnterprisePage() {
               <button
                 type="submit"
                 disabled={status === "sending"}
-                className="rounded bg-red-500 px-5 py-2 text-xs font-light text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50 md:px-8 md:py-3 md:text-base"
+                className="rounded bg-rose-600 px-5 py-2 text-xs font-light text-white transition-colors hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50 md:px-8 md:py-3 md:text-base"
               >
                 {status === "sending" ? "Sending…" : "Talk to us"}
               </button>

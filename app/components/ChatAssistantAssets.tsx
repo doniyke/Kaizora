@@ -105,7 +105,7 @@ export default function ChatAssistantAssets({
     <>
       {/* Minimal Popup */}
       {showPopup && !isOpen && (
-        <div className="fixed bottom-20 right-6 bg-gradient-to-r from-red-500 to-red-600 text-white px-4 py-3 rounded-lg shadow-xl z-50 max-w-xs">
+        <div className="fixed bottom-20 right-6 bg-gradient-to-r from-white/[0.04] to-transparent text-white px-4 py-3 rounded-lg shadow-xl z-50 max-w-xs">
           <p className="text-sm font-light">
             Need help finding the perfect asset? I'm here to assist!
           </p>
@@ -116,7 +116,7 @@ export default function ChatAssistantAssets({
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 bg-gradient-to-r cursor-pointer from-red-500 to-red-600 text-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110 z-50 group"
+          className="fixed bottom-6 right-6 bg-gradient-to-r cursor-pointer from-white/[0.04] to-transparent text-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110 z-50 group"
         >
           <MessageCircle className="w-5 h-5" />
         </button>
@@ -184,7 +184,7 @@ export default function ChatAssistantAssets({
               <button
                 onClick={handleSend}
                 disabled={isLoading || !input.trim()}
-                className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-rose-600 text-white rounded hover:bg-rose-500 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Send className="w-4 h-4" />
               </button>

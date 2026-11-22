@@ -18,7 +18,7 @@ import { parsePrefs, readPrefsRaw, readQuality, savePrefs, saveQuality, watchCho
 import { DEFAULT_QUALITY } from "@/lib/remix/qualityRules";
 import { clearPending, pendingDestination, readPending, savePending } from "@/lib/landingPending";
 import SidePanel, { landingCreateItems } from "./components/kaizora/SidePanel";
-import PhoenixMark from "./components/kaizora/PhoenixMark";
+import PhoenixFire from "./components/kaizora/PhoenixFire";
 import { openAuth } from "./components/kaizora/AuthModal";
 import { useWelcomeCredits } from "./components/kaizora/useWelcomeCredits";
 import { useSiteAccount } from "./components/useSiteAccount";
@@ -183,7 +183,8 @@ export default function HomePage() {
               signedIn,
               top: (
                 <div className="flex flex-col items-center gap-5">
-                  <PhoenixMark size={76} />
+                  {/* The fire phoenix (Charles 2026-11-21); the logo mark until its clip is made. */}
+                  <PhoenixFire size={190} fallbackSize={76} />
                   <AgentBadge />
                   {/* Kaizora's own line, back in the hero (Charles 2026-11-21: "We kind of lost the Recycle, Remix, Resell messaging"). */}
                   <p data-tagline className="text-[12px] sm:text-[13px] font-semibold uppercase tracking-[0.32em] text-gray-300">

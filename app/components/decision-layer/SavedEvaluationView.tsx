@@ -27,7 +27,7 @@ const Section = ({
   title: string;
   children: React.ReactNode;
 }) => (
-  <div className="border border-zinc-800 p-5">
+  <div className="border border-zinc-800 p-5 rounded-2xl">
     <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
       {title}
     </p>
@@ -42,7 +42,7 @@ const ObservationGrid = ({ observations }: { observations: Record<string, string
       .filter(([, value]) => Boolean(value))
       .map(([key, value]) => (
         <div key={key}>
-          <p className="text-zinc-600 text-[10px] uppercase tracking-wider mb-1">
+          <p className="text-zinc-600 text-[11px] uppercase tracking-wider mb-1">
             {key.replace(/([A-Z])/g, " $1")}
           </p>
           <p className="text-zinc-400 text-xs leading-relaxed">{value}</p>
@@ -86,7 +86,7 @@ export default function SavedEvaluationView({
           {evaluation.honestAssessment}
         </p>
         {evaluation.evidenceUsed && (
-          <p className="text-zinc-600 text-[10px] mt-2 italic">
+          <p className="text-zinc-600 text-[11px] mt-2 italic">
             {Array.isArray(evaluation.evidenceUsed)
               ? evaluation.evidenceUsed.join(" · ")
               : evaluation.evidenceUsed}
@@ -108,7 +108,7 @@ export default function SavedEvaluationView({
               .filter((axis) => axis.note)
               .map((axis, idx) => (
                 <div key={idx}>
-                  <p className="text-zinc-500 text-[10px] uppercase tracking-wider">
+                  <p className="text-zinc-500 text-[11px] uppercase tracking-wider">
                     {axis.axis} — {axis.score}%
                   </p>
                   <p className="text-zinc-400 text-xs leading-relaxed">
@@ -210,12 +210,12 @@ export default function SavedEvaluationView({
                     {edit.edit}
                   </p>
                   {edit.why && (
-                    <p className="text-zinc-600 text-[10px] mt-1 leading-relaxed">
+                    <p className="text-zinc-600 text-[11px] mt-1 leading-relaxed">
                       {edit.why}
                     </p>
                   )}
                   {edit.effort && (
-                    <span className="inline-block mt-1 text-[10px] text-zinc-500 border border-zinc-800 px-2 py-0.5">
+                    <span className="inline-block mt-1 text-[11px] text-zinc-500 border border-zinc-800 px-2 py-0.5">
                       {edit.effort}
                     </span>
                   )}
@@ -246,7 +246,7 @@ export default function SavedEvaluationView({
               </p>
             )}
             {evaluation.pricingGuidance.rationale && (
-              <p className="text-zinc-600 text-[10px] leading-relaxed">
+              <p className="text-zinc-600 text-[11px] leading-relaxed">
                 {evaluation.pricingGuidance.rationale}
               </p>
             )}
@@ -276,7 +276,7 @@ export default function SavedEvaluationView({
           {evaluation.fastestPath.map((step, idx) => (
             <div key={idx} className="flex items-baseline gap-2 mb-1">
               <p className="text-zinc-400 text-xs">→ {step.step}</p>
-              <span className="text-zinc-600 text-[10px]">
+              <span className="text-zinc-600 text-[11px]">
                 {step.timeEstimate}
               </span>
             </div>

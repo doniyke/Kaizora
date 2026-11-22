@@ -215,13 +215,13 @@ export default function NotificationBell({ up = false }: { up?: boolean } = {}) 
       <button
         onClick={() => setOpen((v) => !v)}
         className={`relative w-8 h-8 rounded-full bg-white/5 border flex items-center justify-center cursor-pointer transition-all duration-300 ${
-          open ? "border-red-400/60" : "border-white/20 hover:border-white/40"
+          open ? "border-white/[0.08]" : "border-white/20 hover:border-white/40"
         }`}
         aria-label="Notifications"
       >
         <Bell className="w-4 h-4 text-gray-300" weight="regular" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-linear-to-r from-red-500 to-red-600 text-white text-[10px] font-light flex items-center justify-center rounded-full">
+          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-linear-to-r from-red-500 to-red-600 text-white text-[11px] font-light flex items-center justify-center rounded-full">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -285,7 +285,7 @@ export default function NotificationBell({ up = false }: { up?: boolean } = {}) 
                           {n.body}
                         </p>
                       )}
-                      <span className="block text-[10px] text-gray-600 mt-1 font-light">
+                      <span className="block text-[11px] text-gray-600 mt-1 font-light">
                         {timeAgo(n.created_at)}
                       </span>
                     </div>

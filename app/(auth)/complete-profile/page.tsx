@@ -156,15 +156,15 @@ export default function CompleteProfilePage() {
   return (
     <main className="min-h-screen bg-black text-white flex items-center justify-center py-3">
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-red-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#121214] rounded-full blur-3xl animate-pulse" />
         <div
-          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-red-600/10 rounded-full blur-3xl animate-pulse"
+          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#121214] rounded-full blur-3xl animate-pulse"
           style={{ animationDelay: "1s" }}
         />
       </div>
 
       <div className="relative w-full max-w-md px-3 md:px-6">
-        <div className="bg-white/5 backdrop-blur-xl border border-white/10 p-5 md:p-10">
+        <div className="bg-white/5 backdrop-blur-xl border border-white/10 p-5 md:p-10 rounded-2xl">
           <div className="text-center mb-5 md:mb-8">
             <h1 className="text-xl md:text-2xl font-extralight mb-2 tracking-tight">
               One Last Step
@@ -175,14 +175,14 @@ export default function CompleteProfilePage() {
           </div>
 
           {error && (
-            <div className="mb-4 p-3 md:p-4 bg-red-500/10 border border-red-500/30">
+            <div className="mb-4 p-3 md:p-4 bg-[#121214] border border-white/[0.08] rounded-2xl">
               <p className="text-red-400 text-sm font-light">{error}</p>
             </div>
           )}
 
           <div className="space-y-4 md:space-y-5">
             <div>
-              <label className="block text-[10px] md:text-xs font-light text-gray-500 mb-1.5 md:mb-3 uppercase tracking-wider">
+              <label className="block text-[11px] md:text-xs font-light text-gray-500 mb-1.5 md:mb-3 uppercase tracking-wider">
                 Date of Birth
               </label>
               <input
@@ -231,7 +231,7 @@ export default function CompleteProfilePage() {
             <button
               onClick={handleSubmit}
               disabled={isLoading}
-              className="w-full bg-linear-to-r from-red-600 to-red-700 text-white font-light py-2 md:py-3 text-xs md:text-sm transition-all duration-300 hover:shadow-lg hover:shadow-red-500/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-linear-to-r from-red-600 to-red-700 text-white font-light py-2 md:py-3 text-xs md:text-sm transition-all duration-300 hover:shadow-lg hover:shadow-black/40 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 rounded-xl"
             >
               {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
               {isLoading ? "Saving..." : "Continue to Kaizora"}

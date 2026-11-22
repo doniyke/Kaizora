@@ -109,8 +109,8 @@ export default function PlatformFeePage() {
     <div className="max-w-4xl space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-light flex items-center gap-2">
-          <Percent className="w-5 h-5 text-red-500" />
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-center gap-2">
+          <Percent className="w-5 h-5 text-white" />
           Platform Fee
         </h1>
         <p className="text-xs text-gray-500 mt-1">
@@ -120,7 +120,7 @@ export default function PlatformFeePage() {
 
       {/* DB error banner */}
       {dbError && (
-        <div className="p-4 border border-yellow-500/20 bg-yellow-500/5 flex items-start gap-3">
+        <div className="p-4 border border-yellow-500/20 bg-yellow-500/5 flex items-start gap-3 rounded-2xl">
           <AlertTriangle className="w-4 h-4 text-yellow-400 mt-0.5 flex-shrink-0" />
           <div className="text-xs space-y-2">
             <p className="text-yellow-300">
@@ -132,7 +132,7 @@ export default function PlatformFeePage() {
             <p className="text-gray-500">
               Run this SQL in Supabase to enable persistence:
             </p>
-            <pre className="text-[10px] text-emerald-300 font-mono bg-black/60 p-3 border border-white/5 overflow-x-auto leading-snug">
+            <pre className="text-[11px] text-emerald-300 font-mono bg-black/60 p-3 border border-white/5 overflow-x-auto leading-snug">
 {`CREATE TABLE IF NOT EXISTS platform_settings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   key text UNIQUE NOT NULL,
@@ -150,26 +150,26 @@ ON CONFLICT (key) DO NOTHING;`}
       )}
 
       {/* Current fee card */}
-      <div className="border border-white/10 bg-white/[0.02] p-6">
+      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
         <div className="flex items-baseline gap-3 mb-1">
           <span className="text-5xl font-light text-white tabular-nums">{currentFee}</span>
           <span className="text-xl text-gray-500">%</span>
           {isDefault && (
-            <span className="text-[10px] px-2 py-0.5 border border-yellow-500/30 text-yellow-400 uppercase tracking-wider">
+            <span className="text-[11px] px-2 py-0.5 border border-yellow-500/30 text-yellow-400 uppercase tracking-wider">
               default
             </span>
           )}
         </div>
         <p className="text-xs text-gray-500">Current platform fee on every sale</p>
         {updatedAt && (
-          <p className="text-[10px] text-gray-600 mt-2">
+          <p className="text-[11px] text-gray-600 mt-2">
             Last updated: {new Date(updatedAt).toLocaleString()}
           </p>
         )}
       </div>
 
       {/* Edit fee */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 space-y-4">
+      <div className="border border-white/10 bg-white/[0.02] p-6 space-y-4 rounded-2xl">
         <div>
           <label className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
             Adjust Fee Percentage
@@ -183,14 +183,14 @@ ON CONFLICT (key) DO NOTHING;`}
                 step="0.5"
                 value={inputFee}
                 onChange={(e) => setInputFee(e.target.value)}
-                className="w-full bg-black border border-white/15 px-4 py-3 pr-10 text-2xl font-light tabular-nums focus:outline-none focus:border-red-500/50"
+                className="w-full bg-black border border-white/15 px-4 py-3 pr-10 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
               />
               <Percent className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
             </div>
             <button
               onClick={handleSave}
               disabled={saving || Number(inputFee) === currentFee}
-              className="flex items-center gap-2 px-5 py-3 bg-red-500 hover:bg-red-600 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors"
+              className="flex items-center gap-2 px-5 py-3 bg-rose-600 hover:bg-rose-500 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors rounded-xl"
             >
               {saving ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
@@ -210,7 +210,7 @@ ON CONFLICT (key) DO NOTHING;`}
 
         {/* Quick preset buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] text-gray-600 uppercase tracking-wider">Presets:</span>
+          <span className="text-[11px] text-gray-600 uppercase tracking-wider">Presets:</span>
           {[5, 10, 15, 20, 25, 30].map((p) => (
             <button
               key={p}
@@ -228,7 +228,7 @@ ON CONFLICT (key) DO NOTHING;`}
       </div>
 
       {/* Live preview */}
-      <div className="border border-white/10 bg-white/[0.02] p-6">
+      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="w-4 h-4 text-emerald-400" />
           <p className="text-xs text-gray-400 uppercase tracking-wider">
@@ -238,7 +238,7 @@ ON CONFLICT (key) DO NOTHING;`}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-[10px] text-gray-500 uppercase tracking-wider">
+              <tr className="text-[11px] text-gray-500 uppercase tracking-wider">
                 <th className="text-left pb-3 font-light">Sale Total</th>
                 <th className="text-right pb-3 font-light">Platform Fee</th>
                 <th className="text-right pb-3 font-light">Seller Receives</th>
@@ -269,10 +269,10 @@ ON CONFLICT (key) DO NOTHING;`}
       </div>
 
       {/* Info card */}
-      <div className="border border-white/10 bg-white/[0.02] p-5 text-xs text-gray-400 space-y-2">
+      <div className="border border-white/10 bg-white/[0.02] p-5 text-xs text-gray-400 space-y-2 rounded-2xl">
         <div className="flex items-center gap-2 mb-1">
           <Info className="w-3.5 h-3.5 text-blue-400" />
-          <span className="text-gray-300 uppercase tracking-wider text-[10px]">Where this applies</span>
+          <span className="text-gray-300 uppercase tracking-wider text-[11px]">Where this applies</span>
         </div>
         <ul className="space-y-1.5 list-none pl-5">
           <li className="flex gap-2"><span className="text-gray-600">·</span> Individual asset purchases (`/api/create-payment-intent`)</li>

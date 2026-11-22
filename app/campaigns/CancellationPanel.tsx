@@ -135,7 +135,7 @@ export function CancellationPanel({ state, viewer, busy, send }: Props) {
     const counterCents = Math.round(Number(counterDollars) * 100);
     const counterValid = Number.isFinite(counterCents) && counterCents >= paidPieces && counterCents <= creatorPart && counterDollars.trim() !== "";
     return (
-      <div className="space-y-2 rounded-lg border border-rose-400/30 bg-rose-500/[0.06] p-3 text-xs text-gray-100">
+      <div className="space-y-2 rounded-lg border border-white/[0.08] bg-[#121214] p-3 text-xs text-gray-100">
         <p className="font-medium text-white">{open.requested_by === "brand" ? "The brand" : "The creator"} asked to cancel</p>
         <p>“{open.reason}”</p>
         <p>{open.sentence}</p>

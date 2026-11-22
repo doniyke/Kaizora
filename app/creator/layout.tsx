@@ -60,11 +60,13 @@ export default function CreatorLayout({
     // The dashboard's pages are a group in the site's side panel now (app/components/SiteFrame.tsx; Charles
     // 2026-11-21: "I like the new side panel look but it doesn't seem to work for dashboard"); this is the
     // screen beside it, scrolling on its own.
-    <div className="flex text-white h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden">
+    <div className="flex text-white h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden p-2 md:p-3">
+      {/* The dashboard on one card over the stage, the dots around it (Charles 2026-11-22: "several pages are
+          just laid over the new background not the cards of the page over the new background"). */}
       <main
         ref={mainRef}
         data-lenis-prevent
-        className="flex-1 min-w-0 overflow-y-auto h-full"
+        className="flex-1 min-w-0 overflow-y-auto h-full rounded-2xl border border-white/[0.06] bg-[#0c0c0e]/95"
       >
         <div className="h-full">{children}</div>
       </main>

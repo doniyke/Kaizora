@@ -113,7 +113,7 @@ export default function AgencyAgentsPage() {
                   aria-label="Agent"
                   value={filter}
                   onChange={(event) => setFilter(event.target.value as AgentKey | "all")}
-                  className="rounded-full border border-white/10 bg-black/40 px-3 py-1 text-xs text-white focus:border-red-500 focus:outline-none"
+                  className="rounded-full border border-white/10 bg-black/40 px-3 py-1 text-xs text-white focus:border-white/20 focus:outline-none"
                 >
                   {AGENT_FILTERS.map((option) => (
                     <option key={option.key} value={option.key}>

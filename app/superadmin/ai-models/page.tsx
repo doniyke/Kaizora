@@ -78,7 +78,7 @@ export default function AiModelsPage() {
   return (
     <div className="max-w-4xl space-y-6 p-6 md:p-8">
       <header>
-        <h1 className="flex items-center gap-2 text-2xl font-light text-white">
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-center gap-2 text-white">
           <Cpu size={22} /> AI Models
         </h1>
         <p className="mt-1 text-sm text-gray-400">

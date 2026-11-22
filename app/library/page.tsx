@@ -224,11 +224,11 @@ function LibraryPageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070707] text-white">
+    <div className="min-h-screen text-white">
       <section className="relative overflow-hidden border-b border-white/[0.05]">
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-24 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-red-600/[0.055] blur-[130px]" />
-          <div className="absolute right-[10%] top-14 h-[220px] w-[220px] rounded-full bg-rose-700/[0.04] blur-[90px]" />
+          <div className="absolute -top-24 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-[#121214] blur-[130px]" />
+          <div className="absolute right-[10%] top-14 h-[220px] w-[220px] rounded-full bg-[#121214] blur-[90px]" />
           <div
             className="absolute inset-0 opacity-[0.018]"
             style={{
@@ -256,7 +256,7 @@ function LibraryPageContent() {
             </div>
             <button
               onClick={() => router.push("/creator/assets/create")}
-              className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
+              className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
             >
               <Plus className="h-4 w-4" />
               Add New Asset
@@ -314,7 +314,7 @@ function LibraryPageContent() {
 
         {filteredAssets.length === 0 ? (
           <div className="rounded-[28px] border border-white/[0.06] bg-[#0f0f0f] px-6 py-14 text-center">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-red-500/20 bg-red-500/10">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-white/[0.08] bg-[#121214]">
               <LibraryIcon className="h-7 w-7 text-red-400" />
             </div>
             <h2 className="mb-2 text-xl font-semibold text-white">
@@ -332,7 +332,7 @@ function LibraryPageContent() {
             <div className="flex flex-wrap justify-center gap-3">
               <button
                 onClick={() => router.push("/creator/assets/create")}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
               >
                 <Plus className="h-4 w-4" />
                 Create Asset
@@ -479,7 +479,7 @@ function LibraryPageContent() {
                       </button>
                       <button
                         onClick={() => router.push(`/remix/studio/new?asset=${asset.id}`)}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-red-500 to-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:from-red-400 hover:to-red-500"
                       >
                         <Wand2 className="h-4 w-4" />
                         Remix
@@ -498,7 +498,7 @@ function LibraryPageContent() {
 
 function LibraryPageSkeleton() {
   return (
-    <div className="min-h-screen bg-[#070707] text-white">
+    <div className="min-h-screen text-white">
       <section className="border-b border-white/[0.05]">
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
           <Skeleton className="mb-4 h-7 w-32 rounded-full bg-white/[0.05]" />

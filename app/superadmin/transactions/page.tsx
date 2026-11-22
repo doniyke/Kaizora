@@ -314,7 +314,7 @@ export default function TransactionsPage() {
   if (loading) {
     return (
       <div>
-        <h1 className="text-2xl font-light mb-6">Transactions</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Transactions</h1>
         <div className="border border-white/10 overflow-hidden">
           {[1, 2, 3, 4, 5].map((i) => (
             <AssetsTableSkeleton key={i} />
@@ -329,7 +329,7 @@ export default function TransactionsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-light mb-1">Transactions</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-1">Transactions</h1>
           <p className="text-sm text-gray-400">
             Full record of all platform transactions
           </p>
@@ -337,13 +337,13 @@ export default function TransactionsPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={loadData}
-            className="flex items-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm cursor-pointer"
+            className="flex items-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm cursor-pointer rounded-xl"
           >
             <ArrowsClockwise size={16} weight="bold" />
           </button>
           <button
             onClick={exportToCSV}
-            className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm cursor-pointer rounded-xl"
           >
             <Download size={16} weight="duotone" />
             Export CSV
@@ -353,26 +353,26 @@ export default function TransactionsPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <div className="border border-white/10 bg-white/5 p-3">
-          <p className="text-[10px] text-gray-500 mb-1">Credits Purchased</p>
+        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1">Credits Purchased</p>
           <p className="text-lg font-semibold text-green-400">
             {totalCreditsPurchased.toLocaleString()}
           </p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-3">
-          <p className="text-[10px] text-gray-500 mb-1">Credits Spent</p>
+        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1">Credits Spent</p>
           <p className="text-lg font-semibold text-red-400">
             {totalCreditsSpent.toLocaleString()}
           </p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-3">
-          <p className="text-[10px] text-gray-500 mb-1">Marketplace Revenue</p>
+        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1">Marketplace Revenue</p>
           <p className="text-lg font-semibold text-white">
             ${totalMarketplaceRevenue.toFixed(2)}
           </p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-3">
-          <p className="text-[10px] text-gray-500 mb-1">Platform Fees (all)</p>
+        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+          <p className="text-[11px] text-gray-500 mb-1">Platform Fees (all)</p>
           <p className="text-lg font-semibold text-yellow-400">
             ${totalPlatformFees.toFixed(2)}
           </p>
@@ -488,9 +488,9 @@ export default function TransactionsPage() {
 
       {/* Expandable Filters */}
       {showFilters && (
-        <div className="flex items-center gap-3 mb-4 p-3 border border-white/10 bg-white/[0.02]">
+        <div className="flex items-center gap-3 mb-4 p-3 border border-white/10 bg-white/[0.02] rounded-2xl">
           <div>
-            <label className="text-[10px] text-gray-500 block mb-1">
+            <label className="text-[11px] text-gray-500 block mb-1">
               From
             </label>
             <input
@@ -501,7 +501,7 @@ export default function TransactionsPage() {
             />
           </div>
           <div>
-            <label className="text-[10px] text-gray-500 block mb-1">To</label>
+            <label className="text-[11px] text-gray-500 block mb-1">To</label>
             <input
               type="date"
               value={dateTo}
@@ -580,7 +580,7 @@ export default function TransactionsPage() {
                         <p className="text-xs">
                           {usersMap[creditTx.user_id]?.display_name || "—"}
                         </p>
-                        <p className="text-[10px] text-gray-600 font-mono">
+                        <p className="text-[11px] text-gray-600 font-mono">
                           {creditTx.user_id.slice(0, 8)}...
                         </p>
                       </div>
@@ -626,7 +626,7 @@ export default function TransactionsPage() {
                   {/* Stripe Session */}
                   <td className="p-3">
                     {creditTx.stripe_session_id ? (
-                      <span className="text-[10px] text-gray-600 font-mono">
+                      <span className="text-[11px] text-gray-600 font-mono">
                         {creditTx.stripe_session_id.slice(0, 20)}...
                       </span>
                     ) : (
@@ -672,7 +672,7 @@ export default function TransactionsPage() {
                         <p className="text-xs">
                           {usersMap[marketplaceTransaction.buyer_id]?.display_name || "—"}
                         </p>
-                        <p className="text-[10px] text-gray-600 font-mono">
+                        <p className="text-[11px] text-gray-600 font-mono">
                           {marketplaceTransaction.buyer_id.slice(0, 8)}...
                         </p>
                       </div>
@@ -697,7 +697,7 @@ export default function TransactionsPage() {
                         <p className="text-xs">
                           {usersMap[marketplaceTransaction.creator_id]?.display_name || "—"}
                         </p>
-                        <p className="text-[10px] text-gray-600 font-mono">
+                        <p className="text-[11px] text-gray-600 font-mono">
                           {marketplaceTransaction.creator_id.slice(0, 8)}...
                         </p>
                       </div>

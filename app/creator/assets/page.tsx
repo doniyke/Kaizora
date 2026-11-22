@@ -130,7 +130,7 @@ export default function CreatorAssetsPage() {
         return (
           <div className="w-full h-full flex flex-col items-center justify-center bg-white/5 gap-2 px-3">
             <div className="text-3xl md:text-4xl">🎧</div>
-            <p className="text-[10px] md:text-xs text-gray-500 font-light truncate w-full text-center">{asset.title || "Audio"}</p>
+            <p className="text-[11px] md:text-xs text-gray-500 font-light truncate w-full text-center">{asset.title || "Audio"}</p>
             <audio
               src={fileUrl || ""}
               controls
@@ -152,9 +152,9 @@ export default function CreatorAssetsPage() {
 
   if (!user || loading) {
     return (
-      <div className="min-h-screen bg-black text-white">
+      <div className="min-h-screen text-white">
         <div className="fixed inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-1/3 right-1/2 w-96 h-96 bg-red-500/5 rounded-full blur-3xl"></div>
+          <div className="absolute top-1/3 right-1/2 w-96 h-96 bg-[#121214] rounded-full blur-3xl"></div>
         </div>
 
         <div className="relative max-w-7xl mx-auto py-4 md:py-12 px-2 md:px-6">
@@ -196,15 +196,15 @@ export default function CreatorAssetsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/3 right-1/2 w-96 h-96 bg-red-500/5 rounded-full blur-3xl"></div>
+        <div className="absolute top-1/3 right-1/2 w-96 h-96 bg-[#121214] rounded-full blur-3xl"></div>
       </div>
 
       <div className="relative max-w-7xl mx-auto py-4 md:py-12 px-2 md:px-6">
         <div className="flex items-center justify-between mb-6 md:mb-12">
           <div>
-            <h1 className="text-xl md:text-4xl font-extralight tracking-tight mb-1 md:mb-2">
+            <h1 className="text-xl md:text-4xl tracking-tight mb-1 md:mb-2 font-semibold">
               Your Assets
             </h1>
             <p className="text-gray-600 text-xs md:text-sm font-light">
@@ -213,7 +213,7 @@ export default function CreatorAssetsPage() {
           </div>
           <button
             onClick={() => router.push("/creator/assets/create")}
-            className="group flex items-center space-x-2 px-3 md:px-6 py-2 md:py-3 bg-gradient-to-r from-red-600 to-red-700 text-xs md:text-sm font-light hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300"
+            className="group flex items-center space-x-2 px-3 md:px-6 py-2 md:py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-xs md:text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300"
           >
             <Plus className="w-4 h-4" />
             <span>Create Asset</span>
@@ -233,7 +233,7 @@ export default function CreatorAssetsPage() {
             </p>
             <button
               onClick={() => router.push("/creator/assets/create")}
-              className="flex items-center space-x-2 px-4 md:px-6 py-2 md:py-3 bg-gradient-to-r from-red-600 to-red-700 text-xs md:text-sm font-light hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300"
+              className="flex items-center space-x-2 px-4 md:px-6 py-2 md:py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-xs md:text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300"
             >
               <Plus className="w-4 h-4" />
               <span>Create Asset</span>
@@ -256,11 +256,11 @@ export default function CreatorAssetsPage() {
                     <h3 className="text-xs md:text-base font-light mb-1 md:mb-2 truncate group-hover:text-red-400 transition-colors duration-300">
                       {asset.title || "Untitled Asset"}
                     </h3>
-                    <p className="text-gray-600 text-[10px] md:text-sm font-light truncate mb-2 md:mb-4">
+                    <p className="text-gray-600 text-[11px] md:text-sm font-light truncate mb-2 md:mb-4">
                       {asset.description || "No description"}
                     </p>
 
-                    <div className="flex items-center justify-between text-[10px] md:text-xs font-light mb-2 md:mb-3">
+                    <div className="flex items-center justify-between text-[11px] md:text-xs font-light mb-2 md:mb-3">
                       <span className="px-1.5 md:px-2 py-0.5 bg-white/5 border border-white/10 text-gray-600">
                         {asset.content_type}
                       </span>
@@ -275,7 +275,7 @@ export default function CreatorAssetsPage() {
                         e.stopPropagation();
                         toggleVisibility(asset.id, asset.is_public);
                       }}
-                      className={`w-full flex items-center justify-center gap-1.5 md:gap-2 px-2 md:px-3 py-1.5 md:py-2 border transition-all text-[10px] md:text-xs font-light ${
+                      className={`w-full flex items-center justify-center gap-1.5 md:gap-2 px-2 md:px-3 py-1.5 md:py-2 border transition-all text-[11px] md:text-xs font-light ${
                         asset.is_public
                           ? "bg-green-500/10 border-green-500/30 text-green-400 hover:bg-green-500/20"
                           : "bg-white/5 border-white/10 text-gray-500 hover:bg-white/10"
@@ -302,7 +302,7 @@ export default function CreatorAssetsPage() {
               <div className="flex justify-center">
                 <button
                   onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                  className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-red-500/40 hover:bg-white/5 transition-all"
+                  className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
                 >
                   Load more
                 </button>

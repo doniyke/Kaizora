@@ -218,7 +218,7 @@ export function RemixAgentPanel({
                         // eslint-disable-next-line @next/next/no-img-element -- a signed storage link
                         <img src={element.thumbnail_url} alt="" className="h-full w-full object-cover" />
                       ) : null}
-                      <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-1 text-left text-[10px] text-white">
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-1 text-left text-[11px] text-white">
                         {element.name} <span className="text-gray-400">· {element.kind}</span>
                       </span>
                       {on && <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-sky-400" aria-hidden />}
@@ -256,7 +256,7 @@ export function RemixAgentPanel({
                     >
                       <AssetTile media={asset.media} title={asset.title} label={asset.title} />
                       {position >= 0 && (
-                        <span className="absolute left-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-sky-400 text-[10px] text-black">
+                        <span className="absolute left-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-sky-400 text-[11px] text-black">
                           {position + 1}
                         </span>
                       )}

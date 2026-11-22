@@ -152,32 +152,32 @@ export default function SubscriptionPlans({
   const fSavings = Math.max(0, fOriginal - fPrice);
 
   const formFields = (
-    <div className="border border-white/10 bg-white/[0.02] p-4 space-y-3 mb-3">
+    <div className="border border-white/10 bg-white/[0.02] p-4 space-y-3 mb-3 rounded-2xl">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-[10px] text-gray-500 mb-1 block">Name</label>
+          <label className="text-[11px] text-gray-500 mb-1 block">Name</label>
           <input
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder={isYear ? "Creator (Annual)" : "Creator"}
-            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50"
+            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
           />
         </div>
         <div>
-          <label className="text-[10px] text-gray-500 mb-1 block">
+          <label className="text-[11px] text-gray-500 mb-1 block">
             Description
           </label>
           <input
             value={form.description || ""}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50"
+            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-[10px] text-gray-500 mb-1 block">
+          <label className="text-[11px] text-gray-500 mb-1 block">
             Price ($ / {per})
           </label>
           <input
@@ -185,11 +185,11 @@ export default function SubscriptionPlans({
             value={form.price || ""}
             onChange={(e) => setForm({ ...form, price: e.target.value })}
             placeholder={isYear ? "240" : "25"}
-            className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50 ${NO_SPINNER}`}
+            className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 ${NO_SPINNER}`}
           />
         </div>
         <div>
-          <label className="text-[10px] text-gray-500 mb-1 block">
+          <label className="text-[11px] text-gray-500 mb-1 block">
             Credits (per month)
           </label>
           <input
@@ -197,14 +197,14 @@ export default function SubscriptionPlans({
             value={form.credits || ""}
             onChange={(e) => setForm({ ...form, credits: e.target.value })}
             placeholder={isYear ? "1200" : "100"}
-            className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50 ${NO_SPINNER}`}
+            className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 ${NO_SPINNER}`}
           />
         </div>
       </div>
 
       {isYear && (
         <div>
-          <label className="text-[10px] text-gray-500 mb-1 block">
+          <label className="text-[11px] text-gray-500 mb-1 block">
             Discount badge to show (%)
           </label>
           <input
@@ -214,9 +214,9 @@ export default function SubscriptionPlans({
               setForm({ ...form, discount_percent: e.target.value })
             }
             placeholder="20"
-            className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50 ${NO_SPINNER}`}
+            className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 ${NO_SPINNER}`}
           />
-          <p className="text-[10px] text-gray-600 mt-1">
+          <p className="text-[11px] text-gray-600 mt-1">
             Advertised savings shown on the plan (e.g. “Save{" "}
             {Number(form.discount_percent) || 0}%”). 0 = no badge.
           </p>
@@ -225,7 +225,7 @@ export default function SubscriptionPlans({
 
       {/* Live preview (annual only) */}
       {isYear && (
-        <div className="border border-white/10 bg-black/40 p-3 text-[11px] leading-relaxed">
+        <div className="border border-white/10 bg-black/40 p-3 text-[11px] leading-relaxed rounded-2xl">
           <p className="text-gray-300">
             Customer pays{" "}
             <span className="text-white font-semibold">
@@ -251,7 +251,7 @@ export default function SubscriptionPlans({
       )}
 
       <div>
-        <label className="text-[10px] text-gray-500 mb-1 block">
+        <label className="text-[11px] text-gray-500 mb-1 block">
           Features (one per line)
         </label>
         <textarea
@@ -259,7 +259,7 @@ export default function SubscriptionPlans({
           onChange={(e) => setFeaturesText(e.target.value)}
           rows={3}
           placeholder={"100 credits\nAll tools included"}
-          className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-red-500/50 resize-none"
+          className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20 resize-none"
         />
       </div>
 
@@ -281,12 +281,12 @@ export default function SubscriptionPlans({
           Active
         </label>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-gray-500">Order</span>
+          <span className="text-[11px] text-gray-500">Order</span>
           <input
             type="number"
             value={form.sort_order || 0}
             onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
-            className={`w-16 bg-white/[0.03] border border-white/10 px-2 py-1 text-xs text-white focus:outline-none focus:border-red-500/50 ${NO_SPINNER}`}
+            className={`w-16 bg-white/[0.03] border border-white/10 px-2 py-1 text-xs text-white focus:outline-none focus:border-white/20 ${NO_SPINNER}`}
           />
         </div>
       </div>
@@ -295,7 +295,7 @@ export default function SubscriptionPlans({
         <button
           onClick={submit}
           disabled={saving !== null}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-600 hover:bg-red-500 text-white cursor-pointer disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white cursor-pointer disabled:opacity-50 rounded-xl"
         >
           {saving ? (
             <CircleNotch size={12} className="animate-spin" />
@@ -306,7 +306,7 @@ export default function SubscriptionPlans({
         </button>
         <button
           onClick={cancel}
-          className="px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer"
+          className="px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer rounded-xl"
         >
           Cancel
         </button>
@@ -326,7 +326,7 @@ export default function SubscriptionPlans({
         {!showNew && !editing && (
           <button
             onClick={openNew}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-600 hover:bg-red-500 text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer rounded-xl"
           >
             <Plus size={12} weight="bold" />
             Add {isYear ? "Annual" : "Monthly"} Plan
@@ -354,7 +354,7 @@ export default function SubscriptionPlans({
         </div>
       ) : (
         <div className="border border-white/10 overflow-hidden">
-          <div className="grid grid-cols-[1fr_100px_70px_70px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500 font-medium">
+          <div className="grid grid-cols-[1fr_100px_70px_70px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-500 font-medium">
             <span>Plan</span>
             <span>Price</span>
             <span>Credits</span>
@@ -375,17 +375,17 @@ export default function SubscriptionPlans({
               <div className="min-w-0 flex items-center gap-1.5">
                 <span className="text-white truncate">{p.name}</span>
                 {p.discount_percent > 0 && (
-                  <span className="text-[8px] px-1 py-0.5 bg-emerald-500/10 text-emerald-400 uppercase whitespace-nowrap">
+                  <span className="text-[11px] px-1 py-0.5 bg-emerald-500/10 text-emerald-400 uppercase whitespace-nowrap">
                     Save {p.discount_percent}%
                   </span>
                 )}
                 {p.popular && (
-                  <span className="text-[8px] px-1 py-0.5 bg-red-500/10 text-red-400 uppercase">
+                  <span className="text-[11px] px-1 py-0.5 bg-red-500/10 text-red-400 uppercase">
                     Popular
                   </span>
                 )}
                 {!p.active && (
-                  <span className="text-[8px] px-1 py-0.5 bg-white/5 text-gray-500 uppercase">
+                  <span className="text-[11px] px-1 py-0.5 bg-white/5 text-gray-500 uppercase">
                     Off
                   </span>
                 )}

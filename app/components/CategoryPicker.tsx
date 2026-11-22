@@ -115,8 +115,8 @@ export default function CategoryPicker({
         onClick={toggleOpen}
         className={`w-full flex items-center gap-2 border outline-none text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed ${triggerClassName} ${
           invalid
-            ? "border-red-500/60"
-            : "border-white/10 focus:border-red-500/50"
+            ? "border-white/[0.08]"
+            : "border-white/10 focus:border-white/20"
         }`}
       >
         <span className="flex-1 min-w-0 truncate">
@@ -174,7 +174,7 @@ export default function CategoryPicker({
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder="Search categories..."
-                className="w-full pl-8 pr-2.5 py-1.5 bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-red-500/30"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
               />
             </div>
           </div>

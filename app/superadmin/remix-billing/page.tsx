@@ -120,8 +120,8 @@ export default function RemixBillingPage() {
   return (
     <div className="max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-light flex items-center gap-2">
-          <RefreshCcw className="w-5 h-5 text-red-500" />
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight flex items-center gap-2">
+          <RefreshCcw className="w-5 h-5 text-white" />
           Remix Retry Billing
         </h1>
         <p className="text-xs text-gray-500 mt-1">
@@ -140,7 +140,7 @@ export default function RemixBillingPage() {
             aria-pressed={draft.mode === mode}
             className={`text-left border p-5 transition-colors ${
               draft.mode === mode
-                ? "border-red-500/60 bg-red-500/[0.06]"
+                ? "border-white/[0.08] bg-[#121214]"
                 : "border-white/10 bg-white/[0.02] hover:border-white/25"
             }`}
           >
@@ -151,7 +151,7 @@ export default function RemixBillingPage() {
       </div>
 
       {/* Limits */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <div className="border border-white/10 bg-white/[0.02] p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 rounded-2xl">
         <label className="block">
           <span className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
             Max automatic retries per job
@@ -163,9 +163,9 @@ export default function RemixBillingPage() {
             step={1}
             value={draft.maxRetries}
             onChange={(e) => setDraft((d) => ({ ...d, maxRetries: Math.floor(Number(e.target.value)) }))}
-            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-red-500/50"
+            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
           />
-          <span className="text-[10px] text-gray-600 mt-1 block">0 disables automatic retries (max {MAX_AUTO_RETRIES_LIMIT}).</span>
+          <span className="text-[11px] text-gray-600 mt-1 block">0 disables automatic retries (max {MAX_AUTO_RETRIES_LIMIT}).</span>
         </label>
 
         <label className={`block ${draft.mode === "per_attempt" ? "" : "opacity-40"}`}>
@@ -180,29 +180,29 @@ export default function RemixBillingPage() {
             disabled={draft.mode !== "per_attempt"}
             value={draft.retryCostPercent}
             onChange={(e) => setDraft((d) => ({ ...d, retryCostPercent: Math.floor(Number(e.target.value)) }))}
-            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-red-500/50 disabled:cursor-not-allowed"
+            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20 disabled:cursor-not-allowed"
           />
-          <span className="text-[10px] text-gray-600 mt-1 block">Only used by “Pay per retry”.</span>
+          <span className="text-[11px] text-gray-600 mt-1 block">Only used by “Pay per retry”.</span>
         </label>
       </div>
 
       {/* Preview */}
-      <div className="border border-white/10 bg-white/[0.02] p-6">
+      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
         <p className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
           <Info className="w-3.5 h-3.5" /> What a creator sees for one image remix ({baseCredits} credits)
         </p>
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
             <p className="text-3xl font-light tabular-nums">{preview.minimumCredits}</p>
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-1">If first try passes</p>
+            <p className="text-[11px] text-gray-500 uppercase tracking-wider mt-1">If first try passes</p>
           </div>
           <div>
             <p className="text-3xl font-light tabular-nums">{preview.retryCredits}</p>
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-1">Per retry used</p>
+            <p className="text-[11px] text-gray-500 uppercase tracking-wider mt-1">Per retry used</p>
           </div>
           <div>
             <p className="text-3xl font-light tabular-nums">{preview.reservedCredits}</p>
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-1">Shown as “up to”</p>
+            <p className="text-[11px] text-gray-500 uppercase tracking-wider mt-1">Shown as “up to”</p>
           </div>
         </div>
       </div>
@@ -211,7 +211,7 @@ export default function RemixBillingPage() {
         <button
           onClick={handleSave}
           disabled={saving || !dirty}
-          className="flex items-center gap-2 px-5 py-3 bg-red-500 hover:bg-red-600 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors"
+          className="flex items-center gap-2 px-5 py-3 bg-rose-600 hover:bg-rose-500 disabled:bg-gray-800 disabled:text-gray-500 text-white text-sm transition-colors rounded-xl"
         >
           {saving ? (
             <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
@@ -222,12 +222,12 @@ export default function RemixBillingPage() {
           )}
         </button>
         {isDefault && (
-          <span className="text-[10px] px-2 py-0.5 border border-yellow-500/30 text-yellow-400 uppercase tracking-wider">
+          <span className="text-[11px] px-2 py-0.5 border border-yellow-500/30 text-yellow-400 uppercase tracking-wider">
             defaults in use
           </span>
         )}
         {updatedAt && (
-          <span className="text-[10px] text-gray-600">Last updated: {new Date(updatedAt).toLocaleString()}</span>
+          <span className="text-[11px] text-gray-600">Last updated: {new Date(updatedAt).toLocaleString()}</span>
         )}
       </div>
 

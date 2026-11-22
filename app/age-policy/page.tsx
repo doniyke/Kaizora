@@ -29,7 +29,7 @@ export default function AgePolicyPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
 
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
@@ -38,7 +38,7 @@ export default function AgePolicyPage() {
             <span className="w-8 h-px bg-white/10" />
             <span className="text-xs text-gray-600">Version 2026-05-01</span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-extralight mb-4 tracking-tight">Age Policy</h1>
+          <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">Age Policy</h1>
           <p className="text-sm text-gray-500 font-light leading-relaxed max-w-xl">
             KAIZORA is available to users aged 16 and above. This policy explains our age requirements and responsibilities.
           </p>

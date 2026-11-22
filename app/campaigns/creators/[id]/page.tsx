@@ -69,7 +69,7 @@ export default function CreatorProfilePage() {
         <Avatar name={card.display_name} url={card.avatar_url} size={72} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-light md:text-3xl">{card.display_name}</h1>
+            <h1 className="text-2xl md:text-3xl font-semibold">{card.display_name}</h1>
             {card.kind === "studio" && <Pill>Studio</Pill>}
             <LevelBadge level={level} label={card.level_label ?? level} />
           </div>
@@ -201,7 +201,7 @@ export default function CreatorProfilePage() {
               {LEVEL_ORDER.map((key) => {
                 const reached = LEVEL_ORDER.indexOf(key) <= LEVEL_ORDER.indexOf(level);
                 return (
-                  <li key={key} className={`rounded-lg border p-2.5 ${key === level ? "border-red-400/40 bg-red-500/5" : "border-white/5"}`}>
+                  <li key={key} className={`rounded-lg border p-2.5 ${key === level ? "border-white/[0.08] bg-[#121214]" : "border-white/5"}`}>
                     <div className="flex items-center justify-between gap-2">
                       <LevelBadge level={key} label={view.levels[key].label} />
                       {reached && <span className="text-[11px] text-emerald-300">{key === level ? "Current" : "✓"}</span>}

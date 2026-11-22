@@ -98,7 +98,7 @@ export default function CreatorBriefsPage() {
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-light">Briefs</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Briefs</h1>
         <p className="mt-1 max-w-2xl text-sm text-gray-400">
           Brands&apos; matching agents find you from your campaign profile, and your agent agrees a price from your own
           rates. You only ever work for what you said yes to.

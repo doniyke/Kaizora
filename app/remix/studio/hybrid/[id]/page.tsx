@@ -14,7 +14,7 @@ export default function HybridStudio() {
   }, [assetId, router]);
 
   return (
-    <div className="min-h-screen bg-black text-white flex items-center justify-center">
+    <div className="min-h-screen text-white flex items-center justify-center">
       <p className="text-xs font-light text-gray-400">Redirecting...</p>
     </div>
   );
