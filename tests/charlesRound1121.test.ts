@@ -145,14 +145,18 @@ test("a lip sync that outlives its request is picked up, never lost or charged t
   assert.match(read("../app/api/remix/projects/[id]/agent/route.ts"), /export const maxDuration = 300;/, "the agent's own request no longer stops at 120 s");
 });
 
-test("the fix plan gives the studio's time, and the lip sync first when the lips are off", () => {
+test("the fix plan gives the studio's time, and fixes the lips with everything else when they are off", () => {
   const plan = "🎬 REMIX PLAN\n\nSHOT 1: Cut\n- What: x\n- Time: 45 minutes\n\n🎵 AUDIO STRATEGY:\nKeep the voice.\n\n⏱️ TOTAL ESTIMATED TIME: 2 hours 15 minutes";
   const out = brief.withStudioTime(plan);
   assert.doesNotMatch(out, /45 minutes|2 hours/);
   assert.match(out, /⏱️ TIME IN THE REMIX STUDIO: about 6 minutes\./);
   assert.match(out, /- What: x\n\n🎵 AUDIO STRATEGY:/);
   assert.equal(brief.lipSyncPlanRule({ lipSync: { score: 90, weak: false } }), "");
-  assert.match(brief.lipSyncPlanRule({ lipSync: { score: 75, weak: true, reason: "The mouth keeps talking." } }), /^- The lips are out of sync with the voice \(75\/100\): The mouth keeps talking\. SHOT 1 MUST be "Fix the lip sync"/);
+  // 2026-11-22: one of the fixes, never the only one (Charles: "we have to fix the entire video").
+  const rule = brief.lipSyncPlanRule({ lipSync: { score: 75, weak: true, reason: "The mouth keeps talking." } });
+  assert.match(rule, /^- The lips are out of sync with the voice \(75\/100\): The mouth keeps talking\. Fix this as ONE of the shots/);
+  assert.match(rule, /still fix every other weakness the evaluation found: the plan fixes the whole video, never only the lips/);
+  assert.doesNotMatch(rule, /SHOT 1 MUST/);
   const route = read("../app/api/decision-layer/agent-chat/route.ts");
   assert.doesNotMatch(route, /TOTAL ESTIMATED TIME|- Time: \[Estimated time\]/);
   assert.match(route, /message: split \? withStudioTime\(split\.plan\) : cleanedMessage,/);

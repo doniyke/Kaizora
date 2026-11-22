@@ -48,6 +48,8 @@ export type PanelItem = {
   gated?: boolean;
   /** A count beside it (the creator's pending reports). */
   badge?: number;
+  /** Pages of its own, listed under it (the dashboard's Overview, Assets, Earnings …). */
+  children?: PanelItem[];
 };
 
 /** A group of cards; an untitled one sits under Create (the studio's own tools). */
@@ -71,8 +73,12 @@ const watchCollapsed = (onChange: () => void) => {
   };
 };
 
-/** The rest of the site, the same places the navbar lists (app/components/siteNav.ts), grouped. */
-function siteGroups(account: SiteAccount): Array<{ title: string; items: PanelItem[] }> {
+/**
+ * The rest of the site, the same places the navbar listed, grouped. On the dashboard's pages its own pages sit
+ * under Dashboard (Charles 2026-11-22: "When dashboard opens up there still is the other dashboard in business
+ * is that by design": one Dashboard, not two).
+ */
+function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[]): Array<{ title: string; items: PanelItem[] }> {
   return [
     {
       title: "Discover",
@@ -85,7 +91,7 @@ function siteGroups(account: SiteAccount): Array<{ title: string; items: PanelIt
     {
       title: "Business",
       items: [
-        { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/creator", gated: true },
+        { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/creator", gated: true, ...(dashboardItems ? { children: dashboardItems, active: false } : {}) },
         account.hasAgencyLibrary
           ? { key: "agency", label: "Agency Library", icon: Library, href: "/agency", gated: true }
           : { key: "enterprise", label: "Enterprise", icon: Building2, href: "/enterprise" },
@@ -127,6 +133,7 @@ export default function SidePanel({
   extraGroups = [],
   children,
   adminItems,
+  dashboardItems,
 }: {
   account: SiteAccount;
   createItems: PanelItem[];
@@ -136,6 +143,8 @@ export default function SidePanel({
   children?: ReactNode;
   /** On the admin pages: every admin page, in the Admin group (else one link to the admin dashboard). */
   adminItems?: PanelItem[];
+  /** On the dashboard's pages: its own pages, listed under Business › Dashboard. */
+  dashboardItems?: PanelItem[];
 }) {
   const pathname = usePathname();
   const welcome = useWelcomeCredits();
@@ -174,11 +183,11 @@ export default function SidePanel({
     ...(isAdmin ? [{ title: "Admin", items: adminItems ?? [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
     { title: "Create", items: createItems },
     ...extraGroups.map((g) => (Array.isArray(g) ? { title: "", items: g } : g)),
-    ...siteGroups(account),
+    ...siteGroups(account, dashboardItems),
   ];
   // The page shown is marked on every page (Charles 2026-11-21: the panel site-wide): the panel link that
   // stands for it, unless a group sets its own (the studio's tools).
-  const here = activeHref(pathname ?? "/", groups.flatMap((g) => g.items.map((it) => it.href)));
+  const here = activeHref(pathname ?? "/", groups.flatMap((g) => g.items.flatMap((it) => [it.href, ...(it.children ?? []).map((c) => c.href)])));
   const isOn = (it: PanelItem) => it.active ?? (Boolean(it.href) && here !== null && it.href!.replace(/[?#].*$/, "") === here);
 
   /** One panel, two places: the column on wide screens, the drawer on phones. */
@@ -247,7 +256,19 @@ export default function SidePanel({
           {groups.map((g, i) => (
             <div key={`${g.title}-${i}`}>
               {g.title && !collapsed && <p className="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-gray-400">{g.title}</p>}
-              <div className="space-y-0.5 rounded-xl bg-white/[0.02] border border-white/[0.04] p-1">{g.items.map(row)}</div>
+              <div className="space-y-0.5 rounded-xl bg-white/[0.02] border border-white/[0.04] p-1">
+                {g.items.map((it) =>
+                  it.children?.length ? (
+                    <div key={it.key}>
+                      {row(it)}
+                      {/* Its own pages, under it (a thin line marks them as its). */}
+                      <div className={`mt-0.5 space-y-0.5 ${collapsed ? "" : "ml-4 border-l border-white/[0.08] pl-1.5"}`}>{it.children.map(row)}</div>
+                    </div>
+                  ) : (
+                    row(it)
+                  ),
+                )}
+              </div>
             </div>
           ))}
         </div>

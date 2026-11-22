@@ -29,7 +29,6 @@ import type { Evaluation } from "@/lib/decisionLayerEvaluation";
 import QuickStart, { type QuickStartInput } from "./QuickStart";
 import DecisionResults, { DecisionFailed, DecisionProgress } from "./DecisionResults";
 import { briefMessage, mediaTypeFor } from "@/lib/decisionLayerIntakeRules";
-import { withCreatorLipSyncFix } from "@/lib/decisionLayerLipSyncRules";
 import { forgetKeptFiles, keepFiles, loadKeptFiles } from "./keptFiles";
 import { failedAnswer } from "@/lib/heartbeatResponse";
 import { VIDEO_ANALYSIS_LIMIT_MS } from "@/lib/decisionLayerTiming";
@@ -1389,7 +1388,7 @@ function DecisionLayerFlowContent() {
       }
       return;
     }
-    if (buttonId === "create_remix_plan" || buttonId === "fix_lip_sync") {
+    if (buttonId === "create_remix_plan") {
       // Without the file nothing can go to the studio: say so before a plan is written for nothing
       // (Charles 2026-11-21: "The button only creates the plan it doesn't send it to the remix studio").
       if (uploadedFiles.length === 0) {
@@ -1403,23 +1402,20 @@ function DecisionLayerFlowContent() {
         ]);
         return;
       }
-      // "Fix the lip sync": the creator saw the lips off on a clip the check passed. The studio repairs
-      // the clip's mouths as it arrives (no remake), so no plan is written for it.
-      const lipSyncOnly = buttonId === "fix_lip_sync";
-      const handEvaluation = lipSyncOnly ? withCreatorLipSyncFix(evaluation) : evaluation;
+      // One plan for the whole video, the lips included when they're off: the agent builds it and the studio
+      // fixes everything in it (Charles 2026-11-22: "we have to fix the entire video"; "Do we still need the
+      // fix lip sync button? … it's the agents job to catch these things and to build the best remix plan").
       setShowButtons(false);
       setButtons([]);
       setIsPreparingRemixStudio(true);
       const msg = {
         role: "user" as const,
-        content: lipSyncOnly ? "Fix the lip sync of my video" : "Create a remix plan for my content",
+        content: "Create a remix plan for my content",
       };
       setAgentMessages((prev) => [...prev, msg]);
       setIsAgentTyping(true);
       try {
-        const data: { success?: boolean; message?: string; remakeBrief?: unknown } = lipSyncOnly
-          ? { success: true, message: "Sending your video to the Remix Studio: it redraws the mouths to follow the video's own sound and keeps everything else." }
-          : await (
+        const data: { success?: boolean; message?: string; remakeBrief?: unknown } = await (
               await fetch("/api/decision-layer/agent-chat", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1441,13 +1437,13 @@ function DecisionLayerFlowContent() {
             ...prev,
             { role: "agent", content: plan },
           ]);
-          if (!lipSyncOnly) speakText("Your remix plan is ready. Opening the Remix Studio.");
+          speakText("Your remix plan is ready. Opening the Remix Studio.");
           setIsAgentTyping(false);
           const promptMatch =
             plan.match(/Prompt:\s*"([^"]+)"/i) ||
             plan.match(/Prompt:\s*"(.+?)"/i) ||
             plan.match(/Prompt:\s*(.+?)(?:\n|$)/i);
-          const firstPrompt = lipSyncOnly || !promptMatch ? "" : promptMatch[1].trim();
+          const firstPrompt = !promptMatch ? "" : promptMatch[1].trim();
           // Upload files to Supabase storage instead of base64
           const {
             data: { user },
@@ -1505,12 +1501,12 @@ function DecisionLayerFlowContent() {
           sessionStorage.setItem(
             "kaizora_remix_session",
             JSON.stringify({
-              remixPlan: lipSyncOnly ? "" : plan,
+              remixPlan: plan,
               // The detailed remake brief for the studio (written under the plan; null when missing).
-              remakeBrief: !lipSyncOnly && typeof data.remakeBrief === "string" ? data.remakeBrief : null,
+              remakeBrief: typeof data.remakeBrief === "string" ? data.remakeBrief : null,
               firstPrompt,
               uploadedAssets: validAssets,
-              evaluation: handEvaluation,
+              evaluation,
               creatorContext,
             }),
           );

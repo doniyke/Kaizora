@@ -88,10 +88,15 @@ test("the frame replaces the navbar, and the creator dashboard's sidebar is a pa
   assert.doesNotMatch(read("../app/superadmin/layout.tsx"), /<aside|fixed left-0 top-14/, "no second sidebar");
   assert.match(read("../app/components/Footer.tsx"), /if \(!inPanel && !outsideFrame\(pathname\)\) return null;/, "framed pages draw it beside the panel");
   const src = read("../app/components/SiteFrame.tsx");
-  assert.match(src, /<SidePanel account=\{account\} createItems=\{landingCreateItems\(\)\} extraGroups=\{groups\} adminItems=/);
+  assert.match(src, /<SidePanel\s+account=\{account\}\s+createItems=\{landingCreateItems\(\)\}\s+adminItems=/);
   assert.match(src, /<StudioBackdrop fixed \/>/, "the landing page's dots behind every page");
   assert.match(src, /<Footer inPanel \/>/);
-  assert.match(src, /\{ title: "Dashboard", items: dashboardItems\(reports\) \}/);
+  // 2026-11-22: under Business › Dashboard, not a second Dashboard group (Charles: "there still is the other
+  // dashboard in business is that by design").
+  assert.match(src, /dashboardItems=\{inDashboard \? dashboardItems\(reports\) : undefined\}/);
+  const panel2 = read("../app/components/kaizora/SidePanel.tsx");
+  assert.match(panel2, /\.\.\.\(dashboardItems \? \{ children: dashboardItems, active: false \} : \{\}\)/, "one Dashboard, its pages under it");
+  assert.doesNotMatch(src, /title: "Dashboard"/);
   for (const label of ["Overview", "Assets", "Commerce AI", "Briefs", "Jobs", "Earnings", "Reports", "Settings"]) assert.match(src, new RegExp(`label: "${label}"`));
   assert.match(src, /badge: pendingReports \|\| undefined/, "the pending reports count, as on the old sidebar");
   const creator = read("../app/creator/layout.tsx");
@@ -108,4 +113,17 @@ test("the pricing page in the landing page's look", () => {
   assert.match(src, /\{visitor && welcome && \(/, "the free credits for a visitor");
   assert.match(src, /Recycle\. Remix\. <span className="text-rose-400">Resell\.<\/span>/);
   assert.doesNotMatch(src, /text-\[(8|9|10)px\]/, "no tiny text");
+});
+
+// Charles 2026-11-22: "several pages are just laid over the new background not the cards of the page over the
+// new background".
+test("app pages sit on a card over the stage; landing-style pages stay on it", () => {
+  for (const p of ["/campaigns", "/campaigns/abc", "/credits", "/usage", "/profile", "/my-assets", "/superadmin/users", "/community/feed", "/remix"]) {
+    assert.equal(frame.onSurface(p), true, p);
+  }
+  for (const p of ["/", "/about", "/pricing", "/marketplace", "/terms", "/remix/studio/new", "/login", "/creator"]) {
+    assert.equal(frame.onSurface(p), false, p);
+  }
+  assert.match(src0(), /data-page-surface className="[^"]*rounded-2xl border border-white\/\[0\.06\] bg-\[#0c0c0e\]\/95/);
+  assert.match(read("../app/creator/layout.tsx"), /overflow-y-auto h-full rounded-2xl border border-white\/\[0\.06\] bg-\[#0c0c0e\]\/95/, "the dashboard's own card (it scrolls inside)");
 });
