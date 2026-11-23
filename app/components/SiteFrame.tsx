@@ -49,7 +49,8 @@ function Framed({ pathname, children }: { pathname: string; children: ReactNode 
         {/* The page on the landing page's stage, its content in cards (Charles 2026-11-22: "the correct background
             with cards on the background"). */}
         <div className="min-w-0 flex-1">{children}</div>
-        <Footer inPanel />
+        {/* The admin pages are the admin's alone (Charles 2026-11-23: "I shouldn't see any of the user pages in the admin"). */}
+        {!inAdmin(pathname) && <Footer inPanel />}
       </div>
     </div>
   );

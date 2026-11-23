@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { isSuperadminEmail, isSuperadminRole } from "@/lib/superadmin";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -161,7 +162,12 @@ export default function SidePanel({
   const setDrawer = (open: boolean) => setDrawerOn(open ? pathname : null);
   const { user, mounted } = account;
   const guest = mounted && !user;
-  const isAdmin = account.role === "superadmin";
+  // The admin: by role, or by the admin email the admin pages let in (Charles 2026-11-23, staging: the admin's
+  // profile role isn't "superadmin", so the panel showed him no Admin link at all).
+  const isAdmin = isSuperadminRole(account.role) || isSuperadminEmail(account.user?.email);
+  // On the admin pages: nothing of the user's side (Charles 2026-11-23: "I shouldn't see any of the user
+  // pages in the admin"): no credits, notifications, cart or music, and the account menu is Log out only.
+  const adminPages = Boolean(adminItems);
 
   useEffect(() => {
     if (!drawer) return;
@@ -261,7 +267,7 @@ export default function SidePanel({
 
     return (
       <>
-        <CreditsCard account={account} collapsed={collapsed} welcome={welcome?.credits ?? null} />
+        {!adminPages && <CreditsCard account={account} collapsed={collapsed} welcome={welcome?.credits ?? null} />}
         <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-3" data-lenis-prevent>
           {groups.map((g, i) => (
             <div key={`${g.title}-${i}`}>
@@ -296,13 +302,13 @@ export default function SidePanel({
             </div>
           ))}
         </div>
-        <AccountRow account={account} collapsed={collapsed} onNavigate={onNavigate} />
+        <AccountRow account={account} collapsed={collapsed} onNavigate={onNavigate} adminPages={adminPages} />
       </>
     );
   };
 
   const logo = (
-    <Link href="/" className="flex items-center gap-2 min-w-0" aria-label="Kaizora home">
+    <Link href={adminPages ? "/superadmin" : "/"} className="flex items-center gap-2 min-w-0" aria-label={adminPages ? "Admin overview" : "Kaizora home"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logo.png" alt="" className="w-7 h-7 object-contain flex-shrink-0" />
       <span className="text-[#ff3344] font-bold tracking-[0.2em] text-[13px]">KAIZORA</span>
@@ -357,13 +363,13 @@ export default function SidePanel({
               <Gift className="w-3.5 h-3.5" aria-hidden />
               {welcome ? `${welcome.credits.toLocaleString("en-US")} free credits` : "Sign up free"}
             </button>
-          ) : (
+          ) : adminPages ? null : (
             <>
               <Link href="/credits" className="flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white/10 text-[12px] text-gray-200 tabular-nums" aria-label={`${account.credits} credits. Top up`}>
                 <Zap className="w-3.5 h-3.5 text-red-400" aria-hidden />
                 {account.credits.toLocaleString("en-US")}
               </Link>
-              {!isAdmin && <NotificationBell />}
+              {!isSuperadminRole(account.role) && <NotificationBell />}
             </>
           )}
         </span>
@@ -424,7 +430,7 @@ function CreditsCard({ account, collapsed, welcome }: { account: SiteAccount; co
       </div>
     );
   }
-  if (account.role === "superadmin") return null;
+  if (isSuperadminRole(account.role)) return null;
   if (collapsed) {
     return (
       <Link href="/credits" title={`${account.credits} credits · top up`} aria-label={`${account.credits} credits. Top up`} className="mx-auto mb-3 grid place-items-center w-9 h-9 rounded-lg border border-white/10 text-red-400 hover:border-red-500/40">
@@ -450,7 +456,7 @@ function CreditsCard({ account, collapsed, welcome }: { account: SiteAccount; co
 }
 
 /** Who is signed in, their notifications and cart, at the bottom. */
-function AccountRow({ account, collapsed, onNavigate }: { account: SiteAccount; collapsed: boolean; onNavigate?: () => void }) {
+function AccountRow({ account, collapsed, onNavigate, adminPages = false }: { account: SiteAccount; collapsed: boolean; onNavigate?: () => void; adminPages?: boolean }) {
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -463,13 +469,13 @@ function AccountRow({ account, collapsed, onNavigate }: { account: SiteAccount; 
   }, [menu]);
 
   const { user, role } = account;
-  const isAdmin = role === "superadmin";
+  const isAdmin = isSuperadminRole(role);
   const name = account.displayName || user?.email?.split("@")[0] || "Account";
   const avatar = account.avatarUrl || (user?.user_metadata?.avatar_url as string | undefined) || (user ? `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(user.id)}` : "");
 
   return (
     <div className={`flex-shrink-0 border-t border-white/[0.06] p-2 ${collapsed ? "space-y-2" : ""}`}>
-      {!isAdmin && (
+      {!isAdmin && !adminPages && (
         <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "gap-2 px-1 pb-2"}`}>
           <MusicControl up />
           {user && <NotificationBell up />}
@@ -503,15 +509,19 @@ function AccountRow({ account, collapsed, onNavigate }: { account: SiteAccount; 
           </button>
           {menu && (
             <div className="kz-rise absolute bottom-full left-0 mb-2 w-48 rounded-xl border border-white/10 bg-[#141416] py-1 text-[12px] shadow-[0_16px_40px_rgba(0,0,0,0.55)] z-50">
-              <Link href="/profile" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
-                <UserRound className="w-3.5 h-3.5" aria-hidden /> Profile
-              </Link>
-              {account.hasAgencyLibrary && (
-                <Link href="/agency" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
-                  <Library className="w-3.5 h-3.5" aria-hidden /> Agency library
-                </Link>
+              {!adminPages && (
+                <>
+                  <Link href="/profile" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
+                    <UserRound className="w-3.5 h-3.5" aria-hidden /> Profile
+                  </Link>
+                  {account.hasAgencyLibrary && (
+                    <Link href="/agency" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
+                      <Library className="w-3.5 h-3.5" aria-hidden /> Agency library
+                    </Link>
+                  )}
+                  <div className="my-1 h-px bg-white/[0.06]" />
+                </>
               )}
-              <div className="my-1 h-px bg-white/[0.06]" />
               <button type="button" onClick={() => { setMenu(false); onNavigate?.(); void account.logout(); }} className="flex w-full items-center gap-2 px-3 py-2 text-gray-400 hover:text-red-300 hover:bg-red-400/[0.06]">
                 <LogOut className="w-3.5 h-3.5" aria-hidden /> Log out
               </button>

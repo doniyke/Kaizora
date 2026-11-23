@@ -135,9 +135,18 @@ test("Dashboard folds its pages away when clicked again, and shows where you are
   assert.match(panel, /if \(!it\.keepOpen\) onNavigate\?\.\(\);/, "folding doesn't close the phone menu");
 });
 
-test("admin pages: the panel shows the admin pages only (Charles 2026-11-23)", () => {
+test("admin pages: the admin pages only, nothing of the user's side (Charles 2026-11-23)", () => {
   const panel = read("../app/components/kaizora/SidePanel.tsx");
   assert.match(panel, /const groups: Array<\{ title: string; items: PanelItem\[\] \}> = adminItems\s+\? \[\{ title: "Admin", items: adminItems \}\]/, "on the admin pages: the Admin group alone");
   assert.match(panel, /\.\.\.\(isAdmin \? \[\{ title: "Admin", items: \[\{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "\/superadmin" \}\] \}\] : \[\]\)/, "elsewhere: one link to it");
+  // Staging: the admin's profile role isn't "superadmin"; the admin pages let him in by email, so the link does too.
+  assert.match(panel, /const isAdmin = isSuperadminRole\(account\.role\) \|\| isSuperadminEmail\(account\.user\?\.email\);/);
+  // No credits, notifications, cart, music, Profile or Agency library there; the logo goes to the admin overview.
+  assert.match(panel, /\{!adminPages && <CreditsCard /);
+  assert.match(panel, /\) : adminPages \? null : \(/, "the phone bar's credits and bell");
+  assert.match(panel, /\{!isAdmin && !adminPages && \(/, "music, notifications, cart");
+  assert.match(panel, /\{!adminPages && \(\s+<>\s+<Link href="\/profile"/);
+  assert.match(panel, /<Link href=\{adminPages \? "\/superadmin" : "\/"\}/);
+  assert.match(read("../app/components/SiteFrame.tsx"), /\{!inAdmin\(pathname\) && <Footer inPanel \/>\}/, "no site footer");
   assert.match(read("../app/components/adminNav.ts"), /key: "admin-home", label: "Overview"/);
 });
