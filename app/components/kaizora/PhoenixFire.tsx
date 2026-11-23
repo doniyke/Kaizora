@@ -12,7 +12,7 @@ import { PHOENIX_FIRE } from "@/lib/brandAssets";
 
 const QUERY = "(prefers-reduced-motion: reduce)";
 /** Solid in the middle, gone by the edge: the bird and its glow, never the clip's square. */
-const FADE = "radial-gradient(closest-side, #000 62%, transparent 100%)";
+const FADE = "radial-gradient(closest-side, #000 74%, transparent 100%)";
 const watch = (onChange: () => void) => {
   const m = window.matchMedia(QUERY);
   m.addEventListener("change", onChange);

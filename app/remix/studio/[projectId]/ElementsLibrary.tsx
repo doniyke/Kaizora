@@ -44,7 +44,7 @@ const KINDS: Record<Kind, { label: string; plural: string; icon: typeof User; bl
   product: {
     label: "Product", plural: "Products", icon: Package, blurb: "Something you sell, kept exactly the same",
     slots: labels("product"),
-    tip: "Sharp photos where the label and logo are readable. The agent keeps the shape, colours and text exact.",
+    tip: "Sharp photos where the label and logo are readable. The agent keeps the shape, colors and text exact.",
     placeholder: "e.g. Summit coffee bag",
     describe: "e.g. a matte black coffee bag with a gold mountain logo and the word SUMMIT",
   },
@@ -63,9 +63,9 @@ const KINDS: Record<Kind, { label: string; plural: string; icon: typeof User; bl
     describe: "e.g. a cosy café with wooden tables, plants and morning sun",
   },
   style: {
-    label: "Style", plural: "Styles", icon: Palette, blurb: "A look, colour grade or mood to copy",
+    label: "Style", plural: "Styles", icon: Palette, blurb: "A look, color grade or mood to copy",
     slots: labels("style"),
-    tip: "Pictures that share the look you want: colours, lighting and mood. They don't need the same subject.",
+    tip: "Pictures that share the look you want: colors, lighting and mood. They don't need the same subject.",
     placeholder: "e.g. Warm film look",
     describe: "e.g. warm 35mm film look, soft grain, golden tones",
   },
@@ -929,7 +929,7 @@ function CreateElement({ kind, projectId, userId, references, room, onChange, on
               );
             })}
           </ul>
-          <p className="text-[12px] text-gray-400">It learns the {kind === "character" ? "face, hair and build" : kind === "product" ? "shape, colours, label and logo" : kind === "clothing" ? "cut, fabric and details" : kind === "environment" ? "layout, light and objects" : "colours, light and mood"} from every photo so each shot keeps them the same.</p>
+          <p className="text-[12px] text-gray-400">It learns the {kind === "character" ? "face, hair and build" : kind === "product" ? "shape, colors, label and logo" : kind === "clothing" ? "cut, fabric and details" : kind === "environment" ? "layout, light and objects" : "colors, light and mood"} from every photo so each shot keeps them the same.</p>
           {phase === "review" && (
             <div className="flex items-center justify-end gap-3">
               {!everyRead && <span className="mr-auto text-[12px] text-gray-400">The agent is still studying the pictures…</span>}

@@ -98,7 +98,7 @@ export function buildEnhanceInstruction(o: { text: string; output?: { type?: str
     "SOURCES OF TRUTH: one line per element, by name, with what must stay identical.",
     "SHOTS: a timeline with seconds (0-2s, 2-5s…): framing, camera move, action. A strong hook in the first second.",
     "PERFORMANCE: expression, energy, gestures. If someone speaks, their exact words in quotes, natural and first-person, about 2.4 words a second, ending before the last half second.",
-    "LOOK: light, lens, colour grade, texture, realism.",
+    "LOOK: light, lens, color grade, texture, realism.",
     "SOUND: voice style, room sound, music or none.",
     "AVOID: extra people, text or watermarks, warped hands or faces, changed logos or labels, different clothes than the sources.",
     "",
