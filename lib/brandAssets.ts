@@ -8,7 +8,7 @@
  * the fire is left on the stage. Made by scripts/generate-phoenix.mts, which sets `ready`.
  */
 export const PHOENIX_FIRE = {
-  ready: false,
+  ready: true,
   video: "/brand/phoenix-fire.mp4",
   poster: "/brand/phoenix-fire.jpg",
 } as const;

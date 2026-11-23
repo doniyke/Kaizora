@@ -163,6 +163,14 @@ const MODEL_LABELS: Record<string, { name: string; provider: ProviderKey; color:
   "fal-ai/kling-video/ai-avatar/v2/pro": { name: "Kling AI Avatar v2 Pro (Remix talking video)", provider: "fal", color: "#b45309" },
   "fal-ai/elevenlabs/dubbing": { name: "ElevenLabs Dubbing (Remix)", provider: "fal", color: "#0e7490" },
   "fal-ai/elevenlabs/tts/eleven-v3": { name: "ElevenLabs v3 Narration (Remix)", provider: "fal", color: "#155e75" },
+  // Remix with no elements (Charles 2026-11-23): each model's text-only endpoint.
+  "google/nano-banana-2.1": { name: "Nano Banana 2.1 (Remix, no elements)", provider: "fal", color: "#ffedd5" },
+  "bytedance/seedance-2.5/us/text-to-video": { name: "SeedDance 2.5 Text to Video (Remix, no elements)", provider: "fal", color: "#15803d" },
+  "bytedance/seedance-2.0/us/text-to-video": { name: "SeedDance 2.0 Text to Video (Remix, no elements, backup)", provider: "fal", color: "#86efac" },
+  "kling/v4/text-to-video": { name: "Kling 4.0 Text to Video (Remix, no elements)", provider: "fal", color: "#ca8a04" },
+  "fal-ai/wan/v2.7/text-to-video": { name: "Wan 2.7 Text to Video (Remix Budget, no elements)", provider: "fal", color: "#65a30d" },
+  "alibaba/wan-3.0/text-to-video": { name: "Wan 3.0 Text to Video (Remix Budget, no elements)", provider: "fal", color: "#a3e635" },
+  "minimax/h3-max/text-to-video": { name: "MiniMax H3 Text to Video (Remix Budget, no elements)", provider: "fal", color: "#d9f99d" },
   "fal-ai/sync-lipsync/v2/pro": { name: "Sync Lipsync 2.0 Pro (Remix lip sync fix)", provider: "fal", color: "#9d174d" },
   // Replicate
   "meta/musicgen": { name: "MusicGen", provider: "replicate", color: "#3b82f6" },
@@ -263,6 +271,13 @@ const MODEL_PRICE_INFO: Record<string, ModelPriceInfo> = {
   "fal-ai/kling-video/ai-avatar/v2/pro": { price: "$0.115", unit: "per second of output" },
   "fal-ai/elevenlabs/dubbing": { price: "$0.60", unit: "per minute (rounded up)" },
   "fal-ai/elevenlabs/tts/eleven-v3": { price: "$0.10", unit: "per 1K characters" },
+  "google/nano-banana-2.1": { price: "$0.0593", unit: "per 2K image (billed per token)" },
+  "bytedance/seedance-2.5/us/text-to-video": { price: "$0.4730", unit: "per second (720p; logged at the reference rate)" },
+  "bytedance/seedance-2.0/us/text-to-video": { price: "$0.3024", unit: "per second (720p; logged at the reference rate)" },
+  "kling/v4/text-to-video": { price: "$0.157", unit: "per second (720p; logged at the reference rate)" },
+  "fal-ai/wan/v2.7/text-to-video": { price: "$0.10", unit: "per second (720p)" },
+  "alibaba/wan-3.0/text-to-video": { price: "$0.05", unit: "per second (480p)" },
+  "minimax/h3-max/text-to-video": { price: "$0.05", unit: "per second (480p)" },
   "fal-ai/sync-lipsync/v2/pro": { price: "$5.00", unit: "per minute of video" },
   // Replicate
   "meta/musicgen": { price: "$0.051", unit: "per run (~37s on A100)" },

@@ -4,7 +4,7 @@ import { logFalUsage } from "@/lib/ai/genUsage";
 import { PermanentRemixError } from "@/lib/remix/pipeline";
 import { buildRemixPrompt, type PromptStrategy } from "@/lib/remix/promptBuilder";
 import { directPrompt } from "@/lib/remix/promptDirector";
-import { routeImageModels, type ImageModel } from "@/lib/remix/modelCatalog";
+import { routeImageModels, routeTextImageModels, type ImageModel } from "@/lib/remix/modelCatalog";
 import { runWithFallback } from "@/lib/remix/orchestrationRules";
 import { classifyProviderError } from "@/lib/remix/providerErrors";
 import { describeRejection } from "@/lib/remix/failureRules";
@@ -38,13 +38,17 @@ export async function falImageGenerator(request: GenerationRequest): Promise<Gen
   if (output.type !== "image") throw new PermanentRemixError("This blueprint is not an image remix.");
   // Only pictures go to the image model: a video in the project is left out (blueprintRules says so).
   const pictures = request.references.filter((r) => r.media === "image");
-  if (pictures.length === 0) throw new PermanentRemixError("A picture is made from images, and this plan has none. Add an image, or switch the type to Video.");
-  const route = routeImageModels({
-    referenceCount: pictures.length,
-    aspectRatio: output.aspectRatio,
-    resolution: output.resolution,
-    quality: output.quality,
-  });
+  // No elements at all (Charles 2026-11-23): the picture is made from the words, on the same models' text endpoints.
+  const fromWords = request.references.length === 0;
+  if (pictures.length === 0 && !fromWords) throw new PermanentRemixError("A picture is made from images, and this plan has none. Add an image, or switch the type to Video.");
+  const route = fromWords
+    ? routeTextImageModels({ aspectRatio: output.aspectRatio, resolution: output.resolution, quality: output.quality })
+    : routeImageModels({
+        referenceCount: pictures.length,
+        aspectRatio: output.aspectRatio,
+        resolution: output.resolution,
+        quality: output.quality,
+      });
   if (!route.ok) throw new PermanentRemixError(route.reason);
 
   const references = [...pictures].sort((a, b) => a.position - b.position);
@@ -60,7 +64,7 @@ export async function falImageGenerator(request: GenerationRequest): Promise<Gen
       model.endpoint,
       {
         prompt,
-        image_urls: references.map((r) => r.url),
+        ...(fromWords ? {} : { image_urls: references.map((r) => r.url) }),
         num_images: 1,
         aspect_ratio: output.aspectRatio,
         resolution: output.resolution,

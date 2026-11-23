@@ -24,6 +24,7 @@ import { VARIANT_RATIOS, keyframeFile, stillPath } from "@/lib/remix/variantRule
 import { CHECKED_FRAME_FRACTIONS } from "@/lib/remix/checkRules";
 import { agentMakeStills, agentMakeVariant, agentRenameVersion } from "@/lib/remix/agentApi";
 import { PRICERS, runPaidTool, startPlannedJob } from "@/lib/remix/agentActions";
+import { JOB_LOCK_WINDOW_MS, UNFINISHED_JOB_STATUSES, runningJobNote } from "@/lib/remix/jobLockRules";
 import { recentMemory, rememberPlan } from "@/lib/remix/agentMemory";
 import { playbook, smallImage } from "@/lib/remix/agentContext";
 import { briefPlanArgs, isFullBrief } from "@/lib/remix/promptEnhanceRules";
@@ -522,6 +523,17 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
     const libraryLine = libraryContextLine(library, contextRefs.map((r) => elementName(r.dna)).filter((n): n is string => n !== null));
     parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, contextVersion, project.initial_plan ?? null, libraryLine) });
     if (leftOutCount) parts.push({ text: `The creator left ${leftOutCount} of the project's elements out of this generation on purpose: plan only with the references listed above, and don't ask about the others.` });
+    // One generation at a time (Charles 2026-11-23): while one is being made, the agent plans but never starts.
+    const { data: running } = await supabaseAdmin
+      .from("remix_jobs")
+      .select("status_detail")
+      .eq("project_id", project.id)
+      .in("status", [...UNFINISHED_JOB_STATUSES])
+      .gte("created_at", new Date(Date.now() - JOB_LOCK_WINDOW_MS).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (running) parts.push({ text: runningJobNote((running as { status_detail: string | null }).status_detail) });
     // What worked before for this creator (the agent learns from its own past work).
     const memory = await recentMemory(userId);
     if (memory) parts.push({ text: memory });

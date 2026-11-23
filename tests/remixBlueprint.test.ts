@@ -78,8 +78,9 @@ test("input schema rejects unknown elements and keys", () => {
 const codes = (i: Record<string, unknown>, refs: unknown[]) =>
   bp.detectConflicts(input(i), refs).map((c: { code: string }) => c.code);
 
-test("blocks when there are no references or DNA is not ready", () => {
-  assert.ok(codes({ instruction: "x" }, []).includes("no_references"));
+test("no elements is a note, not a block (Charles 2026-11-23); DNA not ready still blocks", () => {
+  const none = bp.detectConflicts(input({ instruction: "x" }), []);
+  assert.deepEqual(none.map((c: { code: string; severity: string }) => [c.code, c.severity]), [["no_elements", "warning"]]);
   assert.ok(codes({ instruction: "x" }, [{ ...person, dna_status: "pending" }]).includes("dna_not_ready"));
 });
 

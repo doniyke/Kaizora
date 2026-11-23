@@ -16,6 +16,8 @@ export type ImageModel = {
   costUsdByResolution: Record<string, number | null>;
   /** Where/when the facts above were verified. */
   verified: string;
+  /** The same model from words alone (a project with no elements): same inputs without image_urls. */
+  textEndpoint?: string;
 };
 
 // fal-ai/nano-banana-pro/edit — verified 2026-10-27 on fal.ai:
@@ -33,6 +35,8 @@ export const NANO_BANANA_PRO_EDIT: ImageModel = {
   supportsSeed: true,
   costUsdByResolution: { "1K": 0.15, "2K": null, "4K": 0.3 },
   verified: "fal.ai model page and API schema, 2026-10-27",
+  // fal-ai/nano-banana-pro (text-to-image): prompt, aspect_ratio, resolution, num_images, seed (fal client types, 2026-11-23).
+  textEndpoint: "fal-ai/nano-banana-pro",
 };
 
 // google/nano-banana-2.1/edit — verified 2026-11-03 on fal.ai (API schema):
@@ -52,6 +56,7 @@ export const NANO_BANANA_21_EDIT: ImageModel = {
   supportsSeed: true,
   costUsdByResolution: { "1K": null, "2K": 0.0593, "4K": 0.1335 },
   verified: "fal.ai API schema and fal comparison article, 2026-11-03",
+  textEndpoint: "google/nano-banana-2.1",
 };
 
 /** Best first: the router tries them in this order (orchestrationRules.ts). */
@@ -108,6 +113,17 @@ export function routeImageModels(req: RouteRequest): ImageRouteResult {
   return { ok: false, reason: `No image model supports ${req.aspectRatio} at ${req.resolution}.` };
 }
 
+/**
+ * A picture from words alone (a project with no elements; Charles 2026-11-23): the same models, in the same
+ * order, on their text-to-image endpoints. Projects with elements never come here (routeImageModels).
+ */
+export function routeTextImageModels(req: Omit<RouteRequest, "referenceCount">): ImageRouteResult {
+  const candidates = IMAGE_MODELS.filter((m) => m.textEndpoint && m.aspectRatios.includes(req.aspectRatio) && m.resolutions.includes(req.resolution));
+  if (!candidates.length) return { ok: false, reason: `No image model supports ${req.aspectRatio} at ${req.resolution}.` };
+  const ordered = cheapestFirst(candidates, [NANO_BANANA_21_EDIT], req.quality === "budget" ? "budget" : undefined);
+  return { ok: true, models: ordered.map((m) => ({ ...m, endpoint: m.textEndpoint!, maxReferences: 0 })) };
+}
+
 /** The first choice for the blueprint (see routeImageModels for the full order). */
 export function routeImageModel(req: RouteRequest): RouteResult {
   const route = routeImageModels(req);
@@ -138,6 +154,13 @@ export type VideoModel = {
   input?: "wan" | "minimax" | "kling" | "wan27";
   /** Only offered on Budget (cheaper, 480p models; Charles 2026-11-07 asked to try fal's Chinese models). */
   budgetOnly?: boolean;
+  /**
+   * The same model from words alone (a project with no elements; Charles 2026-11-23): its text-to-video
+   * endpoint, which takes the same fields without the reference lists (fal client types, 2026-11-23).
+   */
+  textEndpoint?: string;
+  /** Whether that text-to-video endpoint takes a seed. */
+  textSeed?: boolean;
 };
 
 // bytedance/seedance-2.0/reference-to-video — verified 2026-10-27 on fal.ai:
@@ -161,6 +184,7 @@ export const SEEDANCE_REFERENCE_TO_VIDEO: VideoModel = {
   maxReferenceSeconds: 15,
   costUsdPerSecond720p: { withoutVideoReference: 0.3024, withVideoReference: 0.1814 },
   verified: "fal.ai model page and API schema, 2026-10-27",
+  textEndpoint: "bytedance/seedance-2.0/us/text-to-video",
 };
 
 // bytedance/seedance-2.5/reference-to-video — verified 2026-11-03 on fal.ai:
@@ -186,6 +210,8 @@ export const SEEDANCE_25_REFERENCE_TO_VIDEO: VideoModel = {
   maxReferenceSeconds: 30.2,
   costUsdPerSecond720p: { withoutVideoReference: 0.473, withVideoReference: 0.2838 },
   verified: "fal.ai model page and API schema, 2026-11-03",
+  // The US-hosted text-to-video (the one fal's client types list; also used by scripts/generate-showcase.mts): 4–30 s, 1080p, no seed.
+  textEndpoint: "bytedance/seedance-2.5/us/text-to-video",
 };
 
 // alibaba/wan-3.0/reference-to-video — read 2026-11-07 on fal.ai:
@@ -211,6 +237,8 @@ export const WAN_3_REFERENCE_TO_VIDEO: VideoModel = {
   verified: "fal.ai model page (llms.txt), 2026-11-07",
   input: "wan",
   budgetOnly: true,
+  textEndpoint: "alibaba/wan-3.0/text-to-video",
+  textSeed: true,
 };
 
 // minimax/h3-max/reference-to-video (Hailuo) — read 2026-11-07 on fal.ai:
@@ -236,6 +264,8 @@ export const MINIMAX_H3_REFERENCE_TO_VIDEO: VideoModel = {
   verified: "fal.ai model page (llms.txt), 2026-11-07",
   input: "minimax",
   budgetOnly: true,
+  textEndpoint: "minimax/h3-max/text-to-video",
+  textSeed: true,
 };
 
 // kling/v4/reference-to-video — in use since 2026-11-05 (klingRules.ts, live-tested for people):
@@ -260,6 +290,7 @@ export const KLING_4_REFERENCE_TO_VIDEO: VideoModel = {
   costUsdPerSecond720p: { withoutVideoReference: 0.157, withVideoReference: 0.188 },
   verified: "fal model page as used in klingRules.ts, 2026-11-05",
   input: "kling",
+  textEndpoint: "kling/v4/text-to-video",
 };
 
 // fal-ai/wan/v2.7/reference-to-video — read 2026-11-07/14 on fal.ai: prompt (≤5000 chars),
@@ -286,6 +317,8 @@ export const WAN_27_REFERENCE_TO_VIDEO: VideoModel = {
   verified: "fal.ai model page (llms.txt), 2026-11-14",
   input: "wan27",
   budgetOnly: true,
+  textEndpoint: "fal-ai/wan/v2.7/text-to-video",
+  textSeed: true,
 };
 
 export const VIDEO_MODELS: readonly VideoModel[] = [
@@ -344,6 +377,24 @@ export function routeVideoModels(req: VideoRouteRequest): { ok: true; models: re
   const rate = (m: VideoModel) => m.costUsdPerSecond720p.withoutVideoReference;
   const others = VIDEO_MODELS.filter((m) => fits(m) && (!m.budgetOnly || tier === "budget")).sort((a, b) => rate(a) - rate(b));
   return others.length ? { ok: true, models: others } : { ok: false, reason: "No video model supports these references and output settings." };
+}
+
+/**
+ * A video from words alone (a project with no elements; Charles 2026-11-23): the tier's own models on their
+ * text-to-video endpoints, in the same order and with the same backups as routeVideoModels. Each comes back
+ * as that model with its text endpoint in place, so the caller runs it like any other. Projects with
+ * elements never come here.
+ */
+export function routeTextVideoModels(req: Pick<VideoRouteRequest, "aspectRatio" | "resolution" | "duration" | "quality">): { ok: true; models: readonly VideoModel[] } | { ok: false; reason: string } {
+  const tier: QualityTier = req.quality ?? "premium";
+  const fits = (m: VideoModel) =>
+    Boolean(m.textEndpoint) && m.durations.includes(req.duration) && m.resolutions.includes(req.resolution) && m.aspectRatios.includes(req.aspectRatio);
+  const asText = (m: VideoModel): VideoModel => ({ ...m, endpoint: m.textEndpoint!, supportsSeed: m.textSeed === true });
+  const own = VIDEO_TIER_ROUTES[tier].filter(fits);
+  if (own.length) return { ok: true, models: own.map(asText) };
+  const rate = (m: VideoModel) => m.costUsdPerSecond720p.withoutVideoReference;
+  const others = VIDEO_MODELS.filter((m) => fits(m) && (!m.budgetOnly || tier === "budget")).sort((a, b) => rate(a) - rate(b));
+  return others.length ? { ok: true, models: others.map(asText) } : { ok: false, reason: "No video model supports these output settings." };
 }
 
 /** The first choice for the request (see routeVideoModels for the full order). */

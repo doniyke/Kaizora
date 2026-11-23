@@ -185,12 +185,16 @@ export default function SidePanel({
     openAuth({ title: "Sign up free to continue", reason: `${it.label} needs a Kaizora account. Sign up free, or sign in.` });
   };
 
-  const groups: Array<{ title: string; items: PanelItem[] }> = [
-    ...(isAdmin ? [{ title: "Admin", items: adminItems ?? [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
-    { title: "Create", items: createItems },
-    ...extraGroups.map((g) => (Array.isArray(g) ? { title: "", items: g } : g)),
-    ...siteGroups(account, dashboardItems),
-  ];
+  // On the admin pages the panel is the admin's (Charles 2026-11-23: "I should only see Admin pages in the admin
+  // panel"): its 21 pages and nothing else. Elsewhere an admin gets one link to it, above the site's groups.
+  const groups: Array<{ title: string; items: PanelItem[] }> = adminItems
+    ? [{ title: "Admin", items: adminItems }]
+    : [
+        ...(isAdmin ? [{ title: "Admin", items: [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
+        { title: "Create", items: createItems },
+        ...extraGroups.map((g) => (Array.isArray(g) ? { title: "", items: g } : g)),
+        ...siteGroups(account, dashboardItems),
+      ];
   // The page shown is marked on every page (Charles 2026-11-21: the panel site-wide): the panel link that
   // stands for it, unless a group sets its own (the studio's tools).
   const here = activeHref(pathname ?? "/", groups.flatMap((g) => g.items.flatMap((it) => [it.href, ...(it.children ?? []).map((c) => c.href)])));

@@ -360,13 +360,25 @@ function hasPerson(ref: BlueprintReference): boolean {
   return Boolean(ref.dna?.identity?.face && ref.dna.identity.face.trim());
 }
 
+/** A plan made with no elements (Charles 2026-11-23): its sources list is there and empty. */
+export function planFromWords(plan: unknown): boolean {
+  const sources = (plan as { sources?: unknown } | null)?.sources;
+  return Array.isArray(sources) && sources.length === 0;
+}
+
+export const NO_ELEMENTS_CODE = "no_elements";
+export const NO_ELEMENTS_NOTE =
+  "No elements: this is made from your words alone. Add an element (a person, product or style) to keep it the same in every result.";
+
 /** Every conflict or gap the creator should know about before generating. */
 export function detectConflicts(input: BlueprintInput, refs: BlueprintReference[]): Conflict[] {
   const conflicts: Conflict[] = [];
   const keep = new Set(input.keep);
 
-  if (refs.length === 0) {
-    conflicts.push({ code: "no_references", severity: "blocking", message: "Add at least one reference." });
+  // No elements (Charles 2026-11-23: generation without elements): a picture or video is made from the words
+  // alone, and the plan says how to keep a person or product the same. An audio remix still needs its track.
+  if (refs.length === 0 && input.output.type !== "audio") {
+    conflicts.push({ code: NO_ELEMENTS_CODE, severity: "warning", message: NO_ELEMENTS_NOTE });
   }
 
   // DNA is analysed for image and audio references; video references guide motion and are used as-is.
@@ -631,8 +643,10 @@ export function buildBlueprint(input: BlueprintInput, refs: BlueprintReference[]
 
   const sorted = [...refs].sort((a, b) => a.position - b.position);
   const priorities = sourcePriorities(sorted);
+  // With no elements there is nothing to keep or check a result against (made from the words alone).
+  const keepList = sorted.length ? input.keep : [];
   const preserve: Partial<Record<KeepElement, number>> = {};
-  for (const element of input.keep) preserve[element] = 100;
+  for (const element of keepList) preserve[element] = 100;
 
   const styleRef = sorted.find((r) => r.role === "style");
   const limitations = [
@@ -680,7 +694,7 @@ export function buildBlueprint(input: BlueprintInput, refs: BlueprintReference[]
       workflow: workflowFor(sorted, input.output.type),
       ...(input.campaign ? { campaign: input.campaign } : {}),
       conflicts,
-      validationPlan: validationPlanFor(input, sorted),
+      validationPlan: validationPlanFor({ ...input, keep: keepList }, sorted),
       limitations,
     },
   };
