@@ -61,7 +61,7 @@ function AssetCard({ asset }: { asset: any }) {
             {asset.content_type === "video" && "🎥"}
             {asset.content_type === "audio" && "🎧"}
             {asset.content_type === "text" && "📄"}
-            {(!asset.content_type || asset.content_type === "image") && <ImageIcon className="w-8 h-8 text-gray-600" />}
+            {(!asset.content_type || asset.content_type === "image") && <ImageIcon className="w-8 h-8 text-gray-400" />}
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
@@ -111,7 +111,7 @@ function PaymentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+      <div className="bg-[#121214] border border-white/10 p-4 rounded-2xl">
         <PaymentElement />
       </div>
       {error && (
@@ -128,7 +128,7 @@ function PaymentForm({
           <><CreditCard className="w-4 h-4" /> Pay ${(total / 100).toFixed(2)}</>
         )}
       </button>
-      <p className="text-xs text-gray-600 flex items-center justify-center gap-1">
+      <p className="text-xs text-gray-400 flex items-center justify-center gap-1">
         <Lock className="w-3 h-3" /> Secure payment via Stripe
       </p>
     </form>
@@ -262,7 +262,7 @@ export default function BundlePage() {
             <p className="text-gray-400 text-sm font-light mb-4">
               All {unpurchasedAssets.length} assets are now in your library.
             </p>
-            <div className="bg-white/5 border border-white/10 p-4 mb-6 text-left space-y-2 rounded-2xl">
+            <div className="bg-[#121214] border border-white/10 p-4 mb-6 text-left space-y-2 rounded-2xl">
               {unpurchasedAssets.map(a => (
                 <div key={a.id} className="flex justify-between text-sm font-light">
                   <span className="text-gray-400 truncate mr-2">{a.title}</span>
@@ -276,7 +276,7 @@ export default function BundlePage() {
             </div>
             <button
               onClick={() => router.push("/library")}
-              className="w-full py-3 bg-white text-black hover:bg-gray-100 text-sm font-light transition-colors"
+              className="w-full py-3 bg-white text-black hover:bg-gray-100 text-sm font-light transition-colors rounded-xl"
             >
               Go to Library
             </button>
@@ -321,7 +321,7 @@ export default function BundlePage() {
                 <span className="text-xs px-2 py-0.5 border border-white/20 text-gray-400 uppercase tracking-wider">
                   {bundle.bundle_type?.replace("_", " ")}
                 </span>
-                <span className="text-xs text-gray-600">{allAssets.length} assets total</span>
+                <span className="text-xs text-gray-400">{allAssets.length} assets total</span>
                 {ownedAssetIds.size > 0 && !alreadyOwned && (
                   <span className="text-xs text-emerald-500">{ownedAssetIds.size} already owned</span>
                 )}
@@ -331,7 +331,7 @@ export default function BundlePage() {
                 <p className="text-sm text-gray-400 font-light">{bundle.description}</p>
               )}
               {creator?.username && (
-                <p className="text-xs text-gray-600 mt-2">
+                <p className="text-xs text-gray-400 mt-2">
                   by <span className="text-gray-400">{creator.username}</span>
                 </p>
               )}
@@ -344,13 +344,13 @@ export default function BundlePage() {
                 {alreadyOwned ? "Bundle Assets" : unpurchasedAssets.length < allAssets.length ? `${unpurchasedAssets.length} assets to unlock` : "Included Assets"}
               </p>
               {unpurchasedAssets.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 border border-white/10 bg-white/[0.02] text-center rounded-2xl">
+                <div className="flex flex-col items-center justify-center py-12 border border-white/10 bg-[#121214] text-center rounded-2xl">
                   <CheckCircle2 className="w-10 h-10 text-emerald-500 mb-3" />
                   <p className="text-sm text-white font-light mb-1">You already own all assets in this bundle</p>
                   <p className="text-xs text-gray-500">Check your library to access them</p>
                   <button
                     onClick={() => router.push("/library")}
-                    className="mt-4 px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs transition-colors"
+                    className="mt-4 px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs transition-colors rounded-xl"
                   >
                     Go to Library
                   </button>
@@ -389,7 +389,7 @@ export default function BundlePage() {
 
           {/* Right: purchase panel */}
           <div className="lg:col-span-1">
-            <div className="border border-white/10 bg-white/[0.02] p-5 sticky top-6 space-y-4 rounded-2xl">
+            <div className="border border-white/10 bg-[#121214] p-5 sticky top-6 space-y-4 rounded-2xl">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-red-400" />
                 <p className="text-xs text-gray-400 uppercase tracking-wider">
@@ -429,7 +429,7 @@ export default function BundlePage() {
                   </div>
                   <button
                     onClick={() => router.push("/library")}
-                    className="w-full py-3 bg-white/10 hover:bg-white/20 text-white text-sm font-light transition-colors"
+                    className="w-full py-3 bg-white/10 hover:bg-white/20 text-white text-sm font-light transition-colors rounded-xl"
                   >
                     Go to Library
                   </button>
@@ -448,7 +448,7 @@ export default function BundlePage() {
                 </button>
               )}
 
-              <p className="text-xs text-gray-600 text-center">
+              <p className="text-xs text-gray-400 text-center">
                 {unpurchasedAssets.length > 0
                   ? `Unlock ${unpurchasedAssets.length} asset${unpurchasedAssets.length > 1 ? "s" : ""} instantly`
                   : `All ${allAssets.length} assets in your library`}

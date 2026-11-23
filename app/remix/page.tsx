@@ -123,7 +123,7 @@ export default function RemixHub() {
     if (!url) {
       return (
         <div className="w-full h-full flex items-center justify-center bg-black">
-          <ImageIcon className="w-8 h-8 text-gray-600" aria-hidden />
+          <ImageIcon className="w-8 h-8 text-gray-400" aria-hidden />
         </div>
       );
     }
@@ -177,7 +177,7 @@ export default function RemixHub() {
     return (
       <div className="w-full h-full flex items-center justify-center bg-black">
         {icons[asset.content_type] || (
-          <ImageIcon className="w-8 h-8 text-gray-600" aria-hidden />
+          <ImageIcon className="w-8 h-8 text-gray-400" aria-hidden />
         )}
       </div>
     );
@@ -227,16 +227,16 @@ export default function RemixHub() {
 
         {/* Library assets that can be remixed (own, or licensed with remix rights) */}
         <div className="mb-8 md:mb-16">
-          <h2 className="text-xs uppercase tracking-wider text-gray-600 font-light mb-3 md:mb-6">
+          <h2 className="text-xs uppercase tracking-wider text-gray-400 font-light mb-3 md:mb-6">
             Ready to remix from your Library
           </h2>
 
           {recentRemixes.length === 0 ? (
             // Empty State
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-6">
-              <div className="aspect-square bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-2 md:gap-3">
-                <Clock className="w-6 h-6 md:w-8 md:h-8 text-gray-600" />
-                <span className="text-gray-600 text-xs md:text-sm font-light">
+              <div className="aspect-square bg-[#121214] border border-white/10 flex flex-col items-center justify-center gap-2 md:gap-3 rounded-2xl">
+                <Clock className="w-6 h-6 md:w-8 md:h-8 text-gray-400" />
+                <span className="text-gray-400 text-xs md:text-sm font-light">
                   Nothing to remix yet
                 </span>
               </div>
@@ -248,7 +248,7 @@ export default function RemixHub() {
                 <div
                   key={asset.id}
                   onClick={() => router.push(`/remix/studio/new?asset=${asset.id}`)}
-                  className="group aspect-square bg-white/5 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden relative cursor-pointer"
+                  className="group aspect-square bg-[#121214] border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden relative cursor-pointer rounded-2xl"
                 >
                   {/* Real content */}
                   <div className="w-full h-full">{renderThumbnail(asset)}</div>
@@ -278,23 +278,23 @@ export default function RemixHub() {
 
         {/* Start New Remix Section */}
         <div>
-          <h2 className="text-xs uppercase tracking-wider text-gray-600 font-light mb-3 md:mb-6">
+          <h2 className="text-xs uppercase tracking-wider text-gray-400 font-light mb-3 md:mb-6">
             Start New Remix
           </h2>
 
           <button
             onClick={() => router.push("/library?action=select-for-remix")}
-            className="group w-full max-w-md border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 transition-all duration-300 p-6 md:p-12 flex flex-col items-center justify-center gap-3 md:gap-4"
+            className="group w-full max-w-md border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 transition-all duration-300 p-6 md:p-12 flex flex-col items-center justify-center gap-3 md:gap-4 rounded-xl"
           >
-            <div className="w-12 h-12 md:w-16 md:h-16 border border-white/20 group-hover:border-white/20 transition-colors duration-300 flex items-center justify-center">
-              <Plus className="w-6 h-6 md:w-8 md:h-8 text-gray-600 group-hover:text-red-500 transition-colors duration-300" />
+            <div className="w-12 h-12 md:w-16 md:h-16 border border-white/20 group-hover:border-white/20 transition-colors duration-300 flex items-center justify-center bg-[#121214] rounded-2xl">
+              <Plus className="w-6 h-6 md:w-8 md:h-8 text-gray-400 group-hover:text-red-500 transition-colors duration-300" />
             </div>
 
             <div className="text-center">
               <div className="text-xs md:text-sm font-light mb-1 group-hover:text-white transition-colors duration-300">
                 Select Asset from Library
               </div>
-              <div className="text-[11px] md:text-xs text-gray-600 font-light">
+              <div className="text-[11px] md:text-xs text-gray-400 font-light">
                 Choose an asset you own to begin remixing
               </div>
             </div>

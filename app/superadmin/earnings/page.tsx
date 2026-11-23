@@ -179,7 +179,7 @@ export default function EarningsPage() {
   }
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24 text-gray-600 text-sm">
+      <div className="flex items-center justify-center py-24 text-gray-400 text-sm">
         <ArrowsClockwise size={16} className="animate-spin mr-2" /> Loading…
       </div>
     );
@@ -209,27 +209,27 @@ export default function EarningsPage() {
         <div className="border border-yellow-500/20 bg-yellow-500/5 p-4 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Earned (Paid)</p>
           <p className="text-2xl font-light text-yellow-400">${earnedFees.toFixed(2)}</p>
-          <p className="text-[11px] text-gray-600 mt-1">{paidTx.length} confirmed sales</p>
+          <p className="text-[11px] text-gray-400 mt-1">{paidTx.length} confirmed sales</p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Pending Fees</p>
           <p className="text-2xl font-light text-gray-400">${pendingFees.toFixed(2)}</p>
-          <p className="text-[11px] text-gray-600 mt-1">{pendingTx.length} unconfirmed</p>
+          <p className="text-[11px] text-gray-400 mt-1">{pendingTx.length} unconfirmed</p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Gross Revenue</p>
           <p className="text-2xl font-light text-white">${grossRevenue.toFixed(2)}</p>
-          <p className="text-[11px] text-gray-600 mt-1">total buyer payments</p>
+          <p className="text-[11px] text-gray-400 mt-1">total buyer payments</p>
         </div>
         <div className="border border-emerald-500/20 bg-emerald-500/5 p-4 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1 uppercase tracking-wider">Seller Payouts</p>
           <p className="text-2xl font-light text-emerald-400">${sellerPayouts.toFixed(2)}</p>
-          <p className="text-[11px] text-gray-600 mt-1">gross − platform fees</p>
+          <p className="text-[11px] text-gray-400 mt-1">gross − platform fees</p>
         </div>
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto border border-white/10">
+      <div className="overflow-x-auto border border-white/10 bg-[#121214] rounded-2xl">
         <table className="w-full text-sm">
           <thead className="bg-white/5 sticky top-0">
             <tr className="text-left text-gray-400">
@@ -274,7 +274,7 @@ export default function EarningsPage() {
                   <td className="p-3 text-sm text-emerald-400">${((tx.amount_cents - tx.platform_fee_cents) / 100).toFixed(2)}</td>
                   <td className="p-3 text-xs text-gray-500 whitespace-nowrap">
                     {new Date(tx.created_at).toLocaleDateString()}{" "}
-                    <span className="text-gray-700">{new Date(tx.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className="text-gray-500">{new Date(tx.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     <ArrowRight size={12} className="inline ml-2 opacity-0 group-hover:opacity-40 transition-opacity" />
                   </td>
                 </tr>
@@ -309,8 +309,8 @@ export default function EarningsPage() {
                   return previewUrl ? (
                     <img src={previewUrl} alt="" className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" />
                   ) : (
-                    <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                      <span className="text-[11px] text-gray-600 capitalize">{a.content_type?.slice(0, 3)}</span>
+                    <div className="w-10 h-10 rounded-xl bg-[#121214] border border-white/10 flex items-center justify-center shrink-0">
+                      <span className="text-[11px] text-gray-400 capitalize">{a.content_type?.slice(0, 3)}</span>
                     </div>
                   );
                 })()}
@@ -323,13 +323,13 @@ export default function EarningsPage() {
                   )}
                 </div>
               </div>
-              <button onClick={() => setDetail(null)} className="text-gray-600 hover:text-white transition-colors ml-3 shrink-0">
+              <button onClick={() => setDetail(null)} className="text-gray-400 hover:text-white transition-colors ml-3 shrink-0">
                 <X size={18} />
               </button>
             </div>
 
             {detailLoading ? (
-              <div className="flex items-center justify-center py-16 text-gray-600 text-sm">
+              <div className="flex items-center justify-center py-16 text-gray-400 text-sm">
                 <ArrowsClockwise size={16} className="animate-spin mr-2" /> Loading…
               </div>
             ) : detail && (() => {
@@ -363,8 +363,8 @@ export default function EarningsPage() {
 
                   {/* Participants */}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-white/[0.03] border border-white/[0.07] rounded-xl p-3">
-                      <p className="text-[11px] text-gray-600 uppercase tracking-wider mb-1.5">Buyer</p>
+                    <div className="bg-[#121214] border border-white/[0.07] rounded-xl p-3">
+                      <p className="text-[11px] text-gray-400 uppercase tracking-wider mb-1.5">Buyer</p>
                       <div className="flex items-center gap-2">
                         {usersMap[tx.buyer_id]?.avatar_url
                           ? <img src={usersMap[tx.buyer_id].avatar_url!} alt="" className="w-7 h-7 rounded-full object-cover" />
@@ -372,8 +372,8 @@ export default function EarningsPage() {
                         <p className="text-xs text-white">{usersMap[tx.buyer_id]?.display_name || "—"}</p>
                       </div>
                     </div>
-                    <div className="bg-white/[0.03] border border-white/[0.07] rounded-xl p-3">
-                      <p className="text-[11px] text-gray-600 uppercase tracking-wider mb-1.5">Seller</p>
+                    <div className="bg-[#121214] border border-white/[0.07] rounded-xl p-3">
+                      <p className="text-[11px] text-gray-400 uppercase tracking-wider mb-1.5">Seller</p>
                       <div className="flex items-center gap-2">
                         {usersMap[tx.creator_id]?.avatar_url
                           ? <img src={usersMap[tx.creator_id].avatar_url!} alt="" className="w-7 h-7 rounded-full object-cover" />
@@ -386,7 +386,7 @@ export default function EarningsPage() {
                   {/* License */}
                   {licenseType && (
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-gray-600 uppercase tracking-wider">License</span>
+                      <span className="text-[11px] text-gray-400 uppercase tracking-wider">License</span>
                       <span className="px-2 py-0.5 text-xs bg-white/5 border border-white/10 text-gray-300 rounded">
                         {licenseType.name}
                       </span>
@@ -394,9 +394,9 @@ export default function EarningsPage() {
                   )}
 
                   {/* Money flow */}
-                  <div className="bg-white/[0.02] border border-white/[0.07] rounded-xl overflow-hidden">
+                  <div className="bg-[#121214] border border-white/[0.07] rounded-xl overflow-hidden">
                     <div className="px-4 py-2 border-b border-white/[0.06]">
-                      <p className="text-[11px] text-gray-600 uppercase tracking-wider">Money Flow</p>
+                      <p className="text-[11px] text-gray-400 uppercase tracking-wider">Money Flow</p>
                     </div>
 
                     {/* Buyer paid */}
@@ -412,7 +412,7 @@ export default function EarningsPage() {
                     <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.04] bg-yellow-500/[0.03]">
                       <div className="flex items-center gap-2">
                         <div className="w-1.5 h-1.5 rounded-full bg-yellow-500" />
-                        <span className="text-sm text-gray-300">Platform fee <span className="text-gray-600">({feePercent}%)</span></span>
+                        <span className="text-sm text-gray-300">Platform fee <span className="text-gray-400">({feePercent}%)</span></span>
                       </div>
                       <span className="text-sm font-semibold text-yellow-400">−${(tx.platform_fee_cents / 100).toFixed(2)}</span>
                     </div>
@@ -424,7 +424,7 @@ export default function EarningsPage() {
                           <div className="w-1.5 h-1.5 rounded-full bg-purple-500" />
                           <span className="text-sm text-gray-300">
                             Royalty to <span className="text-purple-400">{detail.originalCreators[r.original_creator_id] || "original creator"}</span>
-                            {royaltyPercent && <span className="text-gray-600"> ({royaltyPercent}%)</span>}
+                            {royaltyPercent && <span className="text-gray-400"> ({royaltyPercent}%)</span>}
                           </span>
                           <span className={`text-[11px] px-1.5 py-0.5 rounded ${r.status === "paid" ? "bg-emerald-500/10 text-emerald-400" : "bg-gray-500/10 text-gray-500"}`}>
                             {r.status}
@@ -445,7 +445,7 @@ export default function EarningsPage() {
                   </div>
 
                   {/* Meta */}
-                  <div className="space-y-1.5 text-[11px] text-gray-600">
+                  <div className="space-y-1.5 text-[11px] text-gray-400">
                     <div className="flex justify-between">
                       <span>Transaction ID</span>
                       <span className="font-mono text-gray-500">{tx.id.slice(0, 16)}…</span>
@@ -463,7 +463,7 @@ export default function EarningsPage() {
                   </div>
 
                   {royalties.length === 0 && (
-                    <div className="flex items-start gap-2 text-[11px] text-gray-600">
+                    <div className="flex items-start gap-2 text-[11px] text-gray-400">
                       <Info size={12} className="mt-0.5 shrink-0" />
                       <span>No royalties on this sale — original purchase, not a Commercial remix resale.</span>
                     </div>

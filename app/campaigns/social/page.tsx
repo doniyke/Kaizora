@@ -69,7 +69,7 @@ function SocialAccounts() {
             const accounts = connections.filter((connection) => connection.platform === platform);
             const ready = available?.[platform] ?? false;
             return (
-              <div key={platform} className="flex flex-col rounded-2xl border border-white/10 p-4">
+              <div key={platform} className="flex flex-col rounded-2xl border border-white/10 p-4 bg-[#121214]">
                 <p className="text-sm text-white">{PLATFORMS[platform].label}</p>
                 <p className="mt-1 text-xs text-gray-400">{WHAT_POSTS[platform]}</p>
                 <ul className="mt-3 space-y-2">

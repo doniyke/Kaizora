@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   ShoppingCart,
+  ChevronDown,
   Store,
   Tag,
   UserRound,
@@ -50,6 +51,8 @@ export type PanelItem = {
   badge?: number;
   /** Pages of its own, listed under it (the dashboard's Overview, Assets, Earnings …). */
   children?: PanelItem[];
+  /** A toggle in the panel itself (folding a section): the phone menu stays open. */
+  keepOpen?: boolean;
 };
 
 /** A group of cards; an untitled one sits under Create (the studio's own tools). */
@@ -149,6 +152,9 @@ export default function SidePanel({
   const pathname = usePathname();
   const welcome = useWelcomeCredits();
   const collapsedSaved = useSyncExternalStore(watchCollapsed, readCollapsed, () => false);
+  // Sections with their own pages (Dashboard) fold away when clicked again (Charles 2026-11-22: "I should be able
+  // to collapse the dashboard by clicking on it again"); open until then.
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   // The drawer belongs to the page it was opened on: any navigation closes it.
   const [drawerOn, setDrawerOn] = useState<string | null>(null);
   const drawer = drawerOn !== null && drawerOn === pathname;
@@ -236,7 +242,7 @@ export default function SidePanel({
           onClick={() => {
             if (guest && it.gated) return askToSignIn(it);
             it.onClick?.();
-            onNavigate?.();
+            if (!it.keepOpen) onNavigate?.();
           }}
           className={`${cls} text-left`}
           aria-pressed={on}
@@ -257,17 +263,31 @@ export default function SidePanel({
             <div key={`${g.title}-${i}`}>
               {g.title && !collapsed && <p className="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-gray-400">{g.title}</p>}
               <div className="space-y-0.5 rounded-xl bg-white/[0.02] border border-white/[0.04] p-1">
-                {g.items.map((it) =>
-                  it.children?.length ? (
-                    <div key={it.key}>
-                      {row(it)}
+                {g.items.map((it) => {
+                  if (!it.children?.length) return row(it);
+                  const shut = Boolean(folded[it.key]);
+                  // Folded with one of its pages open: the section itself shows where you are.
+                  const childOn = it.children.some(isOn);
+                  const head: PanelItem = {
+                    ...it,
+                    href: undefined,
+                    active: shut && childOn,
+                    keepOpen: true,
+                    onClick: () => setFolded((f) => ({ ...f, [it.key]: !shut })),
+                  };
+                  return (
+                    <div key={it.key} data-section={it.key} data-folded={shut ? "true" : "false"}>
+                      <div className="relative">
+                        {row(head)}
+                        {!collapsed && (
+                          <ChevronDown aria-hidden className={`pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-gray-400 transition-transform duration-200 ${shut ? "-rotate-90" : ""}`} />
+                        )}
+                      </div>
                       {/* Its own pages, under it (a thin line marks them as its). */}
-                      <div className={`mt-0.5 space-y-0.5 ${collapsed ? "" : "ml-4 border-l border-white/[0.08] pl-1.5"}`}>{it.children.map(row)}</div>
+                      {!shut && <div className={`mt-0.5 space-y-0.5 ${collapsed ? "" : "ml-4 border-l border-white/[0.08] pl-1.5"}`}>{it.children.map(row)}</div>}
                     </div>
-                  ) : (
-                    row(it)
-                  ),
-                )}
+                  );
+                })}
               </div>
             </div>
           ))}

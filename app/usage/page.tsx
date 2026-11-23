@@ -326,7 +326,7 @@ export default function UsagePage() {
     return (
       <div className="min-h-screen text-white flex items-center justify-center">
         <div className="flex items-center gap-3">
-          <div className="w-5 h-5 border-2 border-white/[0.08] border-t-red-500 rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-white/[0.08] border-t-red-500 rounded-full animate-spin bg-[#121214]" />
           <span className="text-sm text-gray-400">Loading usage data...</span>
         </div>
       </div>
@@ -351,7 +351,7 @@ export default function UsagePage() {
           </div>
           <button
             onClick={() => router.push("/credits")}
-            className="flex items-center gap-1 px-2.5 py-1 text-[11px] md:text-xs border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-all cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 text-[11px] md:text-xs border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-all cursor-pointer rounded-xl"
           >
             <Zap className="w-2.5 h-2.5 text-red-500" />
             Top Up
@@ -360,7 +360,7 @@ export default function UsagePage() {
 
         {/* Balance Cards */}
         <div className="grid grid-cols-3 gap-2 md:gap-3 mb-4 md:mb-5">
-          <div className="border border-white/10 p-2.5 md:p-3.5 rounded-2xl">
+          <div className="border border-white/10 p-2.5 md:p-3.5 rounded-2xl bg-[#121214]">
             <div className="flex items-center gap-1 mb-0.5">
               <Zap className="h-2.5 w-2.5 text-red-500" />
               <p className="text-[11px] md:text-[11px] text-gray-500">Balance</p>
@@ -368,14 +368,14 @@ export default function UsagePage() {
             <p className="text-lg md:text-2xl font-bold">
               {balance.toLocaleString()}
             </p>
-            <p className="text-[11px] md:text-[11px] text-gray-600">credits</p>
+            <p className="text-[11px] md:text-[11px] text-gray-400">credits</p>
             <p className="text-[11px] md:text-[11px] text-gray-500 mt-0.5">
               Sub {subscriptionBalance.toLocaleString()} · Top-up{" "}
               {purchasedBalance.toLocaleString()}
               {bonusBalance > 0 && ` · Free ${bonusBalance.toLocaleString()}`}
             </p>
           </div>
-          <div className="border border-white/10 p-2.5 md:p-3.5 rounded-2xl">
+          <div className="border border-white/10 p-2.5 md:p-3.5 rounded-2xl bg-[#121214]">
             <div className="flex items-center gap-1 mb-0.5">
               <TrendingUp className="h-2.5 w-2.5 text-emerald-500" />
               <p className="text-[11px] md:text-[11px] text-gray-500">Purchased</p>
@@ -383,12 +383,12 @@ export default function UsagePage() {
             <p className="text-lg md:text-2xl font-bold">
               {purchasedBalance.toLocaleString()}
             </p>
-            <p className="text-[11px] md:text-[11px] text-gray-600">available</p>
+            <p className="text-[11px] md:text-[11px] text-gray-400">available</p>
             <p className="text-[11px] md:text-[11px] text-gray-500 mt-0.5">
               Lifetime bought: {totalPurchased.toLocaleString()}
             </p>
           </div>
-          <div className="border border-white/10 p-2.5 md:p-3.5 rounded-2xl">
+          <div className="border border-white/10 p-2.5 md:p-3.5 rounded-2xl bg-[#121214]">
             <div className="flex items-center gap-1 mb-0.5">
               <Calendar className="h-2.5 w-2.5 text-amber-500" />
               <p className="text-[11px] md:text-[11px] text-gray-500">Spent</p>
@@ -396,13 +396,13 @@ export default function UsagePage() {
             <p className="text-lg md:text-2xl font-bold">
               {totalSpent.toLocaleString()}
             </p>
-            <p className="text-[11px] md:text-[11px] text-gray-600">total</p>
+            <p className="text-[11px] md:text-[11px] text-gray-400">total</p>
           </div>
         </div>
 
         {/* Action Breakdown */}
         {actionSummary.length > 0 && (
-          <div className="border border-white/10 p-3 md:p-4 mb-3 md:mb-4 rounded-2xl">
+          <div className="border border-white/10 p-3 md:p-4 mb-3 md:mb-4 rounded-2xl bg-[#121214]">
             <h2 className="text-xs md:text-sm font-semibold mb-3">
               Usage by Action
             </h2>
@@ -432,7 +432,7 @@ export default function UsagePage() {
                           <p className="text-[11px] md:text-xs font-medium">
                             {label}
                           </p>
-                          <p className="text-[11px] md:text-[11px] text-gray-600">
+                          <p className="text-[11px] md:text-[11px] text-gray-400">
                             {item.count} usage{item.count !== 1 ? "s" : ""}
                           </p>
                         </div>
@@ -441,7 +441,7 @@ export default function UsagePage() {
                         <p className="text-[11px] md:text-xs font-semibold">
                           {item.total} cr
                         </p>
-                        <p className="text-[11px] md:text-[11px] text-gray-600">
+                        <p className="text-[11px] md:text-[11px] text-gray-400">
                           {pct}%
                         </p>
                       </div>
@@ -463,16 +463,16 @@ export default function UsagePage() {
         )}
 
         {/* Recent Credit Deductions */}
-        <div className="border border-white/10 p-3 md:p-4 mb-3 md:mb-4 rounded-2xl">
+        <div className="border border-white/10 p-3 md:p-4 mb-3 md:mb-4 rounded-2xl bg-[#121214]">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-xs md:text-sm font-semibold">Credits Used</h2>
-              <p className="text-[11px] md:text-[11px] text-gray-600">Recent deductions</p>
+              <p className="text-[11px] md:text-[11px] text-gray-400">Recent deductions</p>
             </div>
             {transactions.filter((tx) => tx.type === "deduction").length > 5 && (
               <button
                 onClick={() => setShowAllDeductions(true)}
-                className="flex items-center gap-1 px-2 py-0.5 text-[11px] md:text-[11px] border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2 py-0.5 text-[11px] md:text-[11px] border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-all cursor-pointer rounded-xl"
               >
                 See All
                 <ChevronRight className="w-2.5 h-2.5" />
@@ -484,7 +484,7 @@ export default function UsagePage() {
             const deductions = transactions.filter((tx) => tx.type === "deduction");
             if (deductions.length === 0) {
               return (
-                <p className="text-[11px] text-gray-600 text-center py-4">
+                <p className="text-[11px] text-gray-400 text-center py-4">
                   No credits used yet.
                 </p>
               );
@@ -518,13 +518,13 @@ export default function UsagePage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-[11px] md:text-xs font-medium truncate">{label}</p>
-                        <p className="text-[11px] md:text-[11px] text-gray-600 truncate">
+                        <p className="text-[11px] md:text-[11px] text-gray-400 truncate">
                           {tx.description || tx.action?.replace(/_/g, " ") || "-"}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
                         <p className="text-[11px] md:text-xs font-semibold text-red-400">-{Math.abs(tx.amount)} cr</p>
-                        <p className="text-[11px] md:text-[11px] text-gray-600">{timeAgo}</p>
+                        <p className="text-[11px] md:text-[11px] text-gray-400">{timeAgo}</p>
                       </div>
                     </div>
                   );
@@ -548,11 +548,11 @@ export default function UsagePage() {
           return (
             <>
               <div className="fixed inset-0 bg-black/60 z-50 backdrop-blur-sm" onClick={() => setShowAllDeductions(false)} />
-              <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[92vw] max-w-lg bg-black border border-white/10 shadow-2xl">
+              <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[92vw] max-w-lg bg-black border border-white/10 shadow-2xl rounded-2xl">
                 <div className="flex items-center justify-between p-3 border-b border-white/10">
                   <div>
                     <h3 className="text-xs md:text-sm font-semibold">All Credit Deductions</h3>
-                    <p className="text-[11px] md:text-[11px] text-gray-600">{deductions.length} total</p>
+                    <p className="text-[11px] md:text-[11px] text-gray-400">{deductions.length} total</p>
                   </div>
                   <button onClick={() => setShowAllDeductions(false)} className="p-1 hover:bg-white/10 transition-colors cursor-pointer">
                     <span className="text-gray-500 text-sm">✕</span>
@@ -586,13 +586,13 @@ export default function UsagePage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-[11px] md:text-xs font-medium truncate">{label}</p>
-                          <p className="text-[11px] md:text-[11px] text-gray-600 truncate">
+                          <p className="text-[11px] md:text-[11px] text-gray-400 truncate">
                             {tx.description || tx.action?.replace(/_/g, " ") || "-"}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-[11px] md:text-xs font-semibold text-red-400">-{Math.abs(tx.amount)} cr</p>
-                          <p className="text-[11px] md:text-[11px] text-gray-600">{timeAgo}</p>
+                          <p className="text-[11px] md:text-[11px] text-gray-400">{timeAgo}</p>
                         </div>
                       </div>
                     );
@@ -612,7 +612,7 @@ export default function UsagePage() {
         })()}
 
         {/* Transaction Log */}
-        <div className="border border-white/10 p-3 md:p-4 rounded-2xl">
+        <div className="border border-white/10 p-3 md:p-4 rounded-2xl bg-[#121214]">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xs md:text-sm font-semibold">
               Transaction History
@@ -639,7 +639,7 @@ export default function UsagePage() {
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                className="w-full bg-white/[0.03] border border-white/10 text-white text-[11px] md:text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:border-white/20 transition-colors"
+                className="w-full bg-white/[0.03] border border-white/10 text-white text-[11px] md:text-xs pl-7 pr-3 py-1.5 focus:outline-none focus:border-white/20 transition-colors rounded-lg"
               />
             </div>
 
@@ -650,7 +650,7 @@ export default function UsagePage() {
                 setFilterType(e.target.value);
                 setPage(1);
               }}
-              className="bg-white/[0.03] border border-white/10 text-gray-300 text-[11px] md:text-xs px-2 py-1.5 focus:outline-none focus:border-white/20 cursor-pointer"
+              className="bg-white/[0.03] border border-white/10 text-gray-300 text-[11px] md:text-xs px-2 py-1.5 focus:outline-none focus:border-white/20 cursor-pointer rounded-lg"
             >
               <option value="all">All Types</option>
               <option value="deduction">Deductions</option>
@@ -665,7 +665,7 @@ export default function UsagePage() {
                 setFilterAction(e.target.value);
                 setPage(1);
               }}
-              className="bg-white/[0.03] border border-white/10 text-gray-300 text-[11px] md:text-xs px-2 py-1.5 focus:outline-none focus:border-white/20 cursor-pointer"
+              className="bg-white/[0.03] border border-white/10 text-gray-300 text-[11px] md:text-xs px-2 py-1.5 focus:outline-none focus:border-white/20 cursor-pointer rounded-lg"
             >
               <option value="all">All Actions</option>
               {uniqueActions.map((a) => (
@@ -682,7 +682,7 @@ export default function UsagePage() {
                 setFilterRange(e.target.value);
                 setPage(1);
               }}
-              className="bg-white/[0.03] border border-white/10 text-gray-300 text-[11px] md:text-xs px-2 py-1.5 focus:outline-none focus:border-white/20 cursor-pointer"
+              className="bg-white/[0.03] border border-white/10 text-gray-300 text-[11px] md:text-xs px-2 py-1.5 focus:outline-none focus:border-white/20 cursor-pointer rounded-lg"
             >
               <option value="all">All Time</option>
               <option value="7d">Last 7 days</option>
@@ -718,7 +718,7 @@ export default function UsagePage() {
                   <tr>
                     <td
                       colSpan={5}
-                      className="text-center py-8 text-xs text-gray-600"
+                      className="text-center py-8 text-xs text-gray-400"
                     >
                       {transactions.length === 0
                         ? "No transactions yet"
@@ -737,7 +737,7 @@ export default function UsagePage() {
                       >
                         <td className="text-[11px] md:text-xs py-2.5 pr-4 text-gray-400 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
-                            <Clock className="w-3 h-3 text-gray-600 hidden md:block" />
+                            <Clock className="w-3 h-3 text-gray-400 hidden md:block" />
                             {new Date(tx.created_at).toLocaleDateString(
                               "en-US",
                               {
@@ -745,7 +745,7 @@ export default function UsagePage() {
                                 day: "numeric",
                               },
                             )}
-                            <span className="text-gray-600 hidden sm:inline">
+                            <span className="text-gray-400 hidden sm:inline">
                               {new Date(tx.created_at).toLocaleTimeString(
                                 "en-US",
                                 {
@@ -804,7 +804,7 @@ export default function UsagePage() {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/5">
-              <p className="text-[11px] md:text-xs text-gray-600">
+              <p className="text-[11px] md:text-xs text-gray-400">
                 {filtered.length} transaction{filtered.length !== 1 ? "s" : ""}
                 {filterType !== "all" || filterAction !== "all" || searchQuery
                   ? " (filtered)"
@@ -814,7 +814,7 @@ export default function UsagePage() {
                 <button
                   onClick={() => setPage(Math.max(1, page - 1))}
                   disabled={page === 1}
-                  className="p-1 border border-white/10 text-gray-400 hover:text-white hover:border-white/20 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="p-1 border border-white/10 text-gray-400 hover:text-white hover:border-white/20 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer rounded-xl"
                 >
                   <ChevronLeft className="w-3 h-3" />
                 </button>
@@ -824,7 +824,7 @@ export default function UsagePage() {
                 <button
                   onClick={() => setPage(Math.min(totalPages, page + 1))}
                   disabled={page === totalPages}
-                  className="p-1 border border-white/10 text-gray-400 hover:text-white hover:border-white/20 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="p-1 border border-white/10 text-gray-400 hover:text-white hover:border-white/20 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer rounded-xl"
                 >
                   <ChevronRight className="w-3 h-3" />
                 </button>
@@ -834,7 +834,7 @@ export default function UsagePage() {
         </div>
 
         {/* Current Action Costs Reference */}
-        <div className="border border-white/10 p-3 md:p-4 mt-3 md:mt-4 rounded-2xl">
+        <div className="border border-white/10 p-3 md:p-4 mt-3 md:mt-4 rounded-2xl bg-[#121214]">
           <h2 className="text-xs md:text-sm font-semibold mb-2">
             Current Credit Costs
           </h2>
@@ -846,7 +846,7 @@ export default function UsagePage() {
               return (
                 <div
                   key={item.id}
-                  className="flex items-center gap-1.5 p-2 bg-white/[0.02] border border-white/5 rounded-2xl"
+                  className="flex items-center gap-1.5 p-2 bg-[#121214] border border-white/5 rounded-2xl"
                 >
                   <div
                     className={`w-5 h-5 rounded flex items-center justify-center shrink-0 ${colorClass}`}

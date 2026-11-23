@@ -493,7 +493,7 @@ export default function EarningsPage() {
           {/* Stats Skeleton */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+              <div key={i} className="bg-[#121214] border border-white/10 p-4 rounded-2xl">
                 <Skeleton className="h-5 w-5 mb-2" />
                 <Skeleton className="h-3 w-20 mb-2" />
                 <Skeleton className="h-6 w-24" />
@@ -503,18 +503,18 @@ export default function EarningsPage() {
 
           {/* Charts Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 bg-white/5 border border-white/10 p-4 rounded-2xl">
+            <div className="lg:col-span-2 bg-[#121214] border border-white/10 p-4 rounded-2xl">
               <Skeleton className="h-4 w-32 mb-3" />
               <Skeleton className="h-48 w-full" />
             </div>
-            <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+            <div className="bg-[#121214] border border-white/10 p-4 rounded-2xl">
               <Skeleton className="h-4 w-24 mb-3" />
               <Skeleton className="h-48 w-full" />
             </div>
           </div>
 
           {/* Table Skeleton */}
-          <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-4 rounded-2xl">
             <Skeleton className="h-4 w-32 mb-3" />
             <div className="space-y-2">
               {[1, 2, 3, 4].map((i) => (
@@ -562,7 +562,7 @@ export default function EarningsPage() {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-center justify-between mb-2">
               <CurrencyDollar
                 className="w-5 h-5 text-green-500"
@@ -587,13 +587,13 @@ export default function EarningsPage() {
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <Package className="w-5 h-5 text-blue-500 mb-2" weight="bold" />
             <div className="text-[11px] md:text-xs text-gray-400">Total Sales</div>
             <div className="text-lg md:text-2xl font-light mt-1">{stats.totalSales}</div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <TrendUp className="w-5 h-5 text-purple-500 mb-2" weight="bold" />
             <div className="text-[11px] md:text-xs text-gray-400">This Month</div>
             <div className="text-lg md:text-2xl font-light mt-1">
@@ -601,7 +601,7 @@ export default function EarningsPage() {
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <Calendar className="w-5 h-5 text-orange-500 mb-2" weight="bold" />
             <div className="text-[11px] md:text-xs text-gray-400">Avg Order</div>
             <div className="text-lg md:text-2xl font-light mt-1">
@@ -609,7 +609,7 @@ export default function EarningsPage() {
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="flex items-center justify-between mb-2">
               <Coins className="w-5 h-5 text-amber-400" weight="bold" />
               {stats.royaltyPending > 0 && (
@@ -629,7 +629,7 @@ export default function EarningsPage() {
 
         {/* Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <div className="lg:col-span-2 bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="lg:col-span-2 bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="mb-3">
               <h2 className="text-xs md:text-sm font-light">Revenue Over Time</h2>
             </div>
@@ -645,7 +645,7 @@ export default function EarningsPage() {
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+          <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
             <div className="mb-3">
               <h2 className="text-xs md:text-sm font-light">Top Assets</h2>
             </div>
@@ -663,7 +663,7 @@ export default function EarningsPage() {
         </div>
 
         {/* Sales Bar Chart */}
-        <div className="bg-white/5 border border-white/10 p-3 md:p-4 rounded-2xl">
+        <div className="bg-[#121214] border border-white/10 p-3 md:p-4 rounded-2xl">
           <div className="mb-3">
             <h2 className="text-xs md:text-sm font-light">Sales Volume</h2>
           </div>
@@ -680,7 +680,7 @@ export default function EarningsPage() {
         </div>
 
         {/* Top Performing Assets Table */}
-        <div className="bg-white/5 border border-white/10">
+        <div className="bg-[#121214] border border-white/10 rounded-2xl">
           <div className="p-3 md:p-4 border-b border-white/10">
             <h2 className="text-xs md:text-sm font-light">Top Performing Assets</h2>
           </div>
@@ -717,7 +717,7 @@ export default function EarningsPage() {
                 onClick={() =>
                   setTopAssetsVisibleCount((count) => count + TOP_ASSETS_PAGE_SIZE)
                 }
-                className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-green-500/40 hover:bg-white/5 transition-all"
+                className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-green-500/40 hover:bg-white/5 transition-all rounded-xl"
               >
                 Load more
               </button>
@@ -726,7 +726,7 @@ export default function EarningsPage() {
         </div>
 
         {/* Royalty Earnings */}
-        <div className="bg-white/5 border border-white/10">
+        <div className="bg-[#121214] border border-white/10 rounded-2xl">
           <div className="p-3 md:p-4 border-b border-white/10 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Coins className="w-4 h-4 text-amber-400" weight="bold" />
@@ -741,11 +741,11 @@ export default function EarningsPage() {
           {royalties.length === 0 ? (
             <div className="p-6 md:p-8 text-center">
               <Coins
-                className="w-10 h-10 text-gray-600 mx-auto mb-2"
+                className="w-10 h-10 text-gray-400 mx-auto mb-2"
                 weight="duotone"
               />
               <p className="text-gray-400 text-sm">No royalty earnings yet</p>
-              <p className="text-xs text-gray-600 mt-1">
+              <p className="text-xs text-gray-400 mt-1">
                 You earn {royaltyPercent}% when someone resells an asset you
                 originally created
               </p>
@@ -816,7 +816,7 @@ export default function EarningsPage() {
                       (count) => count + ROYALTIES_PAGE_SIZE
                     )
                   }
-                  className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-amber-500/40 hover:bg-white/5 transition-all"
+                  className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-amber-500/40 hover:bg-white/5 transition-all rounded-xl"
                 >
                   Load more
                 </button>
@@ -827,7 +827,7 @@ export default function EarningsPage() {
         </div>
 
         {/* Transaction History */}
-        <div className="bg-white/5 border border-white/10">
+        <div className="bg-[#121214] border border-white/10 rounded-2xl">
           <div className="p-3 md:p-4 border-b border-white/10 flex items-center justify-between">
             <h2 className="text-xs md:text-sm font-light">Recent Transactions</h2>
             <button
@@ -860,7 +860,7 @@ export default function EarningsPage() {
                     onChange={(e) =>
                       setFilters({ ...filters, search: e.target.value })
                     }
-                    className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-8 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                    className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-8 py-1.5 md:py-2 focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
 
@@ -870,7 +870,7 @@ export default function EarningsPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, dateRange: e.target.value })
                   }
-                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20 rounded-lg"
                 >
                   <option value="all">All Time</option>
                   <option value="7">Last 7 Days</option>
@@ -886,7 +886,7 @@ export default function EarningsPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, minAmount: e.target.value })
                   }
-                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20 rounded-lg"
                 />
 
                 {/* Max Amount */}
@@ -897,7 +897,7 @@ export default function EarningsPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, maxAmount: e.target.value })
                   }
-                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20"
+                  className="w-full bg-black/50 border border-white/10 text-[11px] md:text-xs px-2 md:px-3 py-1.5 md:py-2 focus:outline-none focus:border-white/20 rounded-lg"
                 />
               </div>
 
@@ -928,7 +928,7 @@ export default function EarningsPage() {
           {filteredEarnings.length === 0 ? (
             <div className="p-6 md:p-8 text-center">
               <Package
-                className="w-10 h-10 text-gray-600 mx-auto mb-2"
+                className="w-10 h-10 text-gray-400 mx-auto mb-2"
                 weight="duotone"
               />
               <p className="text-gray-400 text-sm">
@@ -936,7 +936,7 @@ export default function EarningsPage() {
                   ? "No sales yet"
                   : "No transactions match your filters"}
               </p>
-              <p className="text-xs text-gray-600 mt-1">
+              <p className="text-xs text-gray-400 mt-1">
                 {earnings.length === 0
                   ? "Start selling to see transactions"
                   : "Try adjusting your filters"}
@@ -1003,7 +1003,7 @@ export default function EarningsPage() {
                       (count) => count + TRANSACTIONS_PAGE_SIZE
                     )
                   }
-                  className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-green-500/40 hover:bg-white/5 transition-all"
+                  className="px-4 py-2 border border-white/10 text-xs text-gray-300 hover:text-white hover:border-green-500/40 hover:bg-white/5 transition-all rounded-xl"
                 >
                   Load more
                 </button>

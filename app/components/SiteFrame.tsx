@@ -13,7 +13,7 @@ import StudioBackdrop from "@/app/remix/studio/[projectId]/StudioBackdrop";
 import Footer from "./Footer";
 import { useSiteAccount } from "./useSiteAccount";
 import { supabase } from "@/lib/supabaseClient";
-import { backTarget, inAdmin, inSiteFrame, onSurface } from "@/lib/siteFrameRules";
+import { backTarget, inAdmin, inSiteFrame } from "@/lib/siteFrameRules";
 import { ADMIN_NAV } from "./adminNav";
 
 /** Pages seen in this visit (the frame is always mounted): Back goes back only after a page of this site. */
@@ -46,16 +46,9 @@ function Framed({ pathname, children }: { pathname: string; children: ReactNode 
       />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pt-14 lg:pt-0">
         <BackButton pathname={pathname} />
-        <div className="min-w-0 flex-1">
-          {onSurface(pathname) ? (
-            // The page as a card over the stage, the dots around it (lib/siteFrameRules.ts onSurface).
-            <div data-page-surface className="mx-2 mb-2 mt-2 min-h-[calc(100dvh-4.5rem)] rounded-2xl border border-white/[0.06] bg-[#0c0c0e]/95 md:mx-3 md:mb-3 md:mt-3 lg:min-h-[calc(100vh-1.5rem)]">
-              {children}
-            </div>
-          ) : (
-            children
-          )}
-        </div>
+        {/* The page on the landing page's stage, its content in cards (Charles 2026-11-22: "the correct background
+            with cards on the background"). */}
+        <div className="min-w-0 flex-1">{children}</div>
         <Footer inPanel />
       </div>
     </div>

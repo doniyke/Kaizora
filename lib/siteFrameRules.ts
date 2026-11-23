@@ -114,15 +114,3 @@ export function activeHref(path: string, hrefs: Array<string | undefined>): stri
   }
   return best;
 }
-
-/**
- * App pages sit on one dark card over the stage (Charles 2026-11-22: "several pages are just laid over the new
- * background not the cards of the page over the new background"); the landing-style pages (About, Pricing, the
- * Marketplace, the legal pages …) keep their content on the stage, as the landing page does. The dashboard's
- * pages get theirs from its own layout (it scrolls inside), so it isn't listed here.
- */
-const SURFACE = ["/campaigns", "/agency", "/credits", "/usage", "/profile", "/my-assets", "/library", "/cart", "/checkout", "/purchase", "/remix", "/superadmin", "/community"];
-
-export function onSurface(path: string): boolean {
-  return inSiteFrame(path) && SURFACE.some((p) => under(path, p));
-}

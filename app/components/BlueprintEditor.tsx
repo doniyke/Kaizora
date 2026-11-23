@@ -146,7 +146,7 @@ export default function BlueprintEditor({
   }
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] overflow-hidden">
+    <div className="rounded-2xl border border-white/[0.07] bg-[#121214] overflow-hidden">
       {/* Header / toggle */}
       <div className="flex items-start gap-3 p-4">
         <div className="w-9 h-9 flex-shrink-0 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center">
@@ -270,7 +270,7 @@ export default function BlueprintEditor({
                         onClick={() =>
                           patch({ tools: value.tools.filter((t) => t !== tool) })
                         }
-                        className="text-gray-600 hover:text-gray-300"
+                        className="text-gray-400 hover:text-gray-300"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -283,7 +283,7 @@ export default function BlueprintEditor({
 
           {/* ── Pricing ──────────────────────────────────────────────── */}
           <div className="space-y-2">
-            <p className="text-[11px] uppercase tracking-wide text-gray-600 font-medium">
+            <p className="text-[11px] uppercase tracking-wide text-gray-400 font-medium">
               How it&apos;s sold
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -326,7 +326,7 @@ export default function BlueprintEditor({
           {/* ── Steps ────────────────────────────────────────────────── */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] uppercase tracking-wide text-gray-600 font-medium">
+              <p className="text-[11px] uppercase tracking-wide text-gray-400 font-medium">
                 Steps
               </p>
               <button
@@ -341,7 +341,7 @@ export default function BlueprintEditor({
             </div>
 
             {value.steps.length === 0 ? (
-              <p className="text-[11.5px] text-gray-600 leading-[1.6] py-2">
+              <p className="text-[11.5px] text-gray-400 leading-[1.6] py-2">
                 No steps yet. Add them one by one, or skip straight to attaching
                 a file below — a blueprint needs either.
               </p>
@@ -453,7 +453,7 @@ export default function BlueprintEditor({
                                 attachment_type: null,
                               })
                             }
-                            className="text-gray-600 hover:text-gray-300 flex-shrink-0"
+                            className="text-gray-400 hover:text-gray-300 flex-shrink-0"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -468,7 +468,7 @@ export default function BlueprintEditor({
 
           {/* ── Project file ─────────────────────────────────────────── */}
           <div className="space-y-2">
-            <p className="text-[11px] uppercase tracking-wide text-gray-600 font-medium">
+            <p className="text-[11px] uppercase tracking-wide text-gray-400 font-medium">
               Project file
             </p>
             {value.file_name ? (
@@ -478,7 +478,7 @@ export default function BlueprintEditor({
                   {value.file_name}
                 </span>
                 {value.file_size ? (
-                  <span className="text-[11px] text-gray-600 flex-shrink-0">
+                  <span className="text-[11px] text-gray-400 flex-shrink-0">
                     {(value.file_size / 1024 / 1024).toFixed(1)} MB
                   </span>
                 ) : null}
@@ -488,7 +488,7 @@ export default function BlueprintEditor({
                   onClick={() =>
                     patch({ file_path: null, file_name: null, file_size: null })
                   }
-                  className="text-gray-600 hover:text-red-400 flex-shrink-0"
+                  className="text-gray-400 hover:text-red-400 flex-shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -543,7 +543,7 @@ export default function BlueprintEditor({
 }
 
 const inputClass =
-  "w-full px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.09] text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-white/25 disabled:opacity-50";
+  "w-full px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.09] text-sm text-white placeholder:text-gray-400 focus:outline-none focus:border-white/25 disabled:opacity-50";
 
 function Field({
   label,

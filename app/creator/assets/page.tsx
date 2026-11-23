@@ -103,7 +103,7 @@ export default function CreatorAssetsPage() {
     const thumbUrl = thumbPath ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${thumbPath}` : null;
     const fileUrl = storagePath ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/assets/${storagePath}` : null;
     const fallback =
-      "w-full h-full flex items-center justify-center bg-white/5 text-gray-600 text-xs font-light";
+      "w-full h-full flex items-center justify-center bg-white/5 text-gray-400 text-xs font-light";
 
     switch (asset.content_type) {
       case "image":
@@ -172,7 +172,7 @@ export default function CreatorAssetsPage() {
             {[...Array(8)].map((_, i) => (
               <div
                 key={i}
-                className="bg-white/5 border border-white/10 overflow-hidden"
+                className="bg-[#121214] border border-white/10 overflow-hidden rounded-2xl"
               >
                 <Skeleton className="h-28 md:h-48 w-full bg-white/10" />
 
@@ -207,13 +207,13 @@ export default function CreatorAssetsPage() {
             <h1 className="text-xl md:text-4xl tracking-tight mb-1 md:mb-2 font-semibold">
               Your Assets
             </h1>
-            <p className="text-gray-600 text-xs md:text-sm font-light">
+            <p className="text-gray-400 text-xs md:text-sm font-light">
               {assets.length} {assets.length === 1 ? "asset" : "assets"}
             </p>
           </div>
           <button
             onClick={() => router.push("/creator/assets/create")}
-            className="group flex items-center space-x-2 px-3 md:px-6 py-2 md:py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-xs md:text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300"
+            className="group flex items-center space-x-2 px-3 md:px-6 py-2 md:py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-xs md:text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300 rounded-xl"
           >
             <Plus className="w-4 h-4" />
             <span>Create Asset</span>
@@ -224,16 +224,16 @@ export default function CreatorAssetsPage() {
 
         {assets.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 md:py-32">
-            <div className="w-12 h-12 md:w-16 md:h-16 bg-white/5 border border-white/10 flex items-center justify-center mb-4 md:mb-6">
-              <Folder className="w-6 h-6 md:w-8 md:h-8 text-gray-700" />
+            <div className="w-12 h-12 md:w-16 md:h-16 bg-[#121214] border border-white/10 flex items-center justify-center mb-4 md:mb-6 rounded-2xl">
+              <Folder className="w-6 h-6 md:w-8 md:h-8 text-gray-500" />
             </div>
             <h3 className="text-sm md:text-lg font-light mb-1 md:mb-2">No assets yet</h3>
-            <p className="text-gray-600 text-xs md:text-sm font-light mb-4 md:mb-8 text-center max-w-md">
+            <p className="text-gray-400 text-xs md:text-sm font-light mb-4 md:mb-8 text-center max-w-md">
               Upload your first asset to start building your portfolio
             </p>
             <button
               onClick={() => router.push("/creator/assets/create")}
-              className="flex items-center space-x-2 px-4 md:px-6 py-2 md:py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-xs md:text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300"
+              className="flex items-center space-x-2 px-4 md:px-6 py-2 md:py-3 bg-gradient-to-r from-white/[0.04] to-transparent text-xs md:text-sm font-light hover:shadow-lg hover:shadow-black/40 transition-all duration-300 rounded-xl"
             >
               <Plus className="w-4 h-4" />
               <span>Create Asset</span>
@@ -246,7 +246,7 @@ export default function CreatorAssetsPage() {
                 <div
                   key={asset.id}
                   onClick={() => router.push(`/creator/assets/${asset.id}`)}
-                  className="group relative bg-white/5 border border-white/10 hover:border-white/20 transition-all duration-300 cursor-pointer overflow-hidden"
+                  className="group relative bg-[#121214] border border-white/10 hover:border-white/20 transition-all duration-300 cursor-pointer overflow-hidden rounded-2xl"
                 >
                   <div className="h-28 md:h-48 bg-black overflow-hidden flex items-center justify-center">
                     {renderThumb(asset)}
@@ -256,15 +256,15 @@ export default function CreatorAssetsPage() {
                     <h3 className="text-xs md:text-base font-light mb-1 md:mb-2 truncate group-hover:text-red-400 transition-colors duration-300">
                       {asset.title || "Untitled Asset"}
                     </h3>
-                    <p className="text-gray-600 text-[11px] md:text-sm font-light truncate mb-2 md:mb-4">
+                    <p className="text-gray-400 text-[11px] md:text-sm font-light truncate mb-2 md:mb-4">
                       {asset.description || "No description"}
                     </p>
 
                     <div className="flex items-center justify-between text-[11px] md:text-xs font-light mb-2 md:mb-3">
-                      <span className="px-1.5 md:px-2 py-0.5 bg-white/5 border border-white/10 text-gray-600">
+                      <span className="px-1.5 md:px-2 py-0.5 bg-white/5 border border-white/10 text-gray-400">
                         {asset.content_type}
                       </span>
-                      <span className="text-gray-600 hidden md:inline">
+                      <span className="text-gray-400 hidden md:inline">
                         {new Date(asset.created_at).toLocaleDateString()}
                       </span>
                     </div>
@@ -302,7 +302,7 @@ export default function CreatorAssetsPage() {
               <div className="flex justify-center">
                 <button
                   onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                  className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                  className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
                 >
                   Load more
                 </button>

@@ -87,7 +87,7 @@ export default function AiModelsPage() {
         </p>
       </header>
 
-      <div className="flex gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-4 text-xs text-gray-400">
+      <div className="flex gap-2 rounded-xl border border-white/10 bg-[#121214] p-4 text-xs text-gray-400">
         <Info size={16} className="mt-0.5 shrink-0" />
         <p>
           Before saving, each model gets a real call with an image and audio through {provider || "the live Google API"}. If
@@ -110,7 +110,7 @@ export default function AiModelsPage() {
         const price = priceSummary(trimmed);
         const busy = testing !== null;
         return (
-          <section key={status.tier} className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+          <section key={status.tier} className="space-y-3 rounded-2xl border border-white/10 bg-[#121214] p-5">
             <div>
               <h2 className="text-base text-white">{status.label}</h2>
               <p className="mt-0.5 text-xs text-gray-500">{status.use}</p>

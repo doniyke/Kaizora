@@ -477,14 +477,14 @@ export default function SuperAdminPricingPage() {
           </div>
           <button
             onClick={() => setShowNewPack(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer rounded-xl"
           >
             <Plus size={12} weight="bold" />
             Add Pack
           </button>
         </div>
 
-        <div className="border border-white/10 overflow-hidden">
+        <div className="border border-white/10 overflow-hidden bg-[#121214] rounded-2xl">
           {/* Header */}
           <div className="grid grid-cols-[1fr_80px_80px_60px_60px_100px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-500 font-medium">
             <span>Name</span>
@@ -512,7 +512,7 @@ export default function SuperAdminPricingPage() {
                       onChange={(e) =>
                         setEditingPack({ ...editingPack, name: e.target.value })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                   <div>
@@ -527,7 +527,7 @@ export default function SuperAdminPricingPage() {
                           description: e.target.value,
                         })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                 </div>
@@ -545,7 +545,7 @@ export default function SuperAdminPricingPage() {
                           price: parseInt(e.target.value) || 0,
                         })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                   <div>
@@ -561,7 +561,7 @@ export default function SuperAdminPricingPage() {
                           credits: parseInt(e.target.value) || 0,
                         })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                   <div>
@@ -577,7 +577,7 @@ export default function SuperAdminPricingPage() {
                           sort_order: parseInt(e.target.value) || 0,
                         })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                   <div className="flex items-end gap-4 pb-1">
@@ -619,7 +619,7 @@ export default function SuperAdminPricingPage() {
                     value={editFeaturesText}
                     onChange={(e) => setEditFeaturesText(e.target.value)}
                     rows={4}
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 resize-none"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 resize-none rounded-lg"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -634,14 +634,14 @@ export default function SuperAdminPricingPage() {
                       })
                     }
                     disabled={saving === editingPack.id}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white cursor-pointer disabled:opacity-50 rounded-xl"
                   >
                     <FloppyDisk size={12} />
                     Save
                   </button>
                   <button
                     onClick={() => setEditingPack(null)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer rounded-xl"
                   >
                     <X size={12} />
                     Cancel
@@ -656,7 +656,7 @@ export default function SuperAdminPricingPage() {
               >
                 <div>
                   <p className="text-white font-medium text-xs">{pack.name}</p>
-                  <p className="text-gray-600 text-[11px] truncate">
+                  <p className="text-gray-400 text-[11px] truncate">
                     {pack.description}
                   </p>
                 </div>
@@ -665,12 +665,12 @@ export default function SuperAdminPricingPage() {
                   {pack.credits.toLocaleString()}
                 </span>
                 <span
-                  className={`text-[11px] ${pack.popular ? "text-red-400" : "text-gray-600"}`}
+                  className={`text-[11px] ${pack.popular ? "text-red-400" : "text-gray-400"}`}
                 >
                   {pack.popular ? "Yes" : "No"}
                 </span>
                 <span
-                  className={`text-[11px] ${pack.active ? "text-green-400" : "text-gray-600"}`}
+                  className={`text-[11px] ${pack.active ? "text-green-400" : "text-gray-400"}`}
                 >
                   {pack.active ? "Yes" : "No"}
                 </span>
@@ -714,7 +714,7 @@ export default function SuperAdminPricingPage() {
                       setNewPack({ ...newPack, name: e.target.value })
                     }
                     placeholder="e.g. Starter Pack"
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-400 focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -727,7 +727,7 @@ export default function SuperAdminPricingPage() {
                       setNewPack({ ...newPack, description: e.target.value })
                     }
                     placeholder="Short description"
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-400 focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
               </div>
@@ -745,7 +745,7 @@ export default function SuperAdminPricingPage() {
                         price: parseInt(e.target.value) || 0,
                       })
                     }
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -761,7 +761,7 @@ export default function SuperAdminPricingPage() {
                         credits: parseInt(e.target.value) || 0,
                       })
                     }
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -777,7 +777,7 @@ export default function SuperAdminPricingPage() {
                         sort_order: parseInt(e.target.value) || 0,
                       })
                     }
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div className="flex items-end gap-4 pb-1">
@@ -803,7 +803,7 @@ export default function SuperAdminPricingPage() {
                   onChange={(e) => setFeaturesText(e.target.value)}
                   rows={4}
                   placeholder="100 credits, valid for 30 days&#10;Full platform access&#10;..."
-                  className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20 resize-none"
+                  className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-400 focus:outline-none focus:border-white/20 resize-none rounded-lg"
                 />
               </div>
               <div className="flex gap-2">
@@ -817,7 +817,7 @@ export default function SuperAdminPricingPage() {
                 </button>
                 <button
                   onClick={() => setShowNewPack(false)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer rounded-xl"
                 >
                   Cancel
                 </button>
@@ -839,7 +839,7 @@ export default function SuperAdminPricingPage() {
           {!showNewDiscount && (
             <button
               onClick={() => setShowNewDiscount(true)}
-              className="flex items-center gap-1 px-2 py-1 text-[11px] bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 text-[11px] bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer rounded-xl"
             >
               <Plus size={10} weight="bold" />
               Add
@@ -858,7 +858,7 @@ export default function SuperAdminPricingPage() {
               transition={{ duration: 0.25, ease: "easeInOut" }}
               className="overflow-hidden"
             >
-              <div className="border border-white/10 bg-white/[0.02] p-3 space-y-2.5 mb-3 rounded-2xl">
+              <div className="border border-white/10 bg-[#121214] p-3 space-y-2.5 mb-3 rounded-2xl">
                 <div>
                   <label className="text-[11px] text-gray-500 mb-1 block">
                     Code
@@ -872,7 +872,7 @@ export default function SuperAdminPricingPage() {
                       })
                     }
                     placeholder="CREATOR2026"
-                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white font-mono uppercase placeholder:normal-case focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white font-mono uppercase placeholder:normal-case focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 {/* Value + type combined into one control */}
@@ -880,7 +880,7 @@ export default function SuperAdminPricingPage() {
                   <label className="text-[11px] text-gray-500 mb-1 block">
                     Discount
                   </label>
-                  <div className="flex items-stretch border border-white/10 focus-within:border-white/20 transition-colors">
+                  <div className="flex items-stretch border border-white/10 focus-within:border-white/20 transition-colors bg-[#121214] rounded-2xl">
                     <input
                       type="number"
                       value={newDiscount.value || ""}
@@ -897,7 +897,7 @@ export default function SuperAdminPricingPage() {
                       <button
                         type="button"
                         onClick={() => setTypeMenuOpen((o) => !o)}
-                        className="h-full flex items-center gap-1.5 bg-white/[0.05] border-l border-white/10 pl-2.5 pr-2 py-1.5 text-xs text-white cursor-pointer hover:bg-white/[0.08] transition-colors"
+                        className="h-full flex items-center gap-1.5 bg-white/[0.05] border-l border-white/10 pl-2.5 pr-2 py-1.5 text-xs text-white cursor-pointer hover:bg-white/[0.08] transition-colors rounded-xl"
                       >
                         {newDiscount.discountType === "percent"
                           ? "% off"
@@ -921,7 +921,7 @@ export default function SuperAdminPricingPage() {
                               animate={{ opacity: 1, y: 0, scale: 1 }}
                               exit={{ opacity: 0, y: -4, scale: 0.97 }}
                               transition={{ duration: 0.15, ease: "easeOut" }}
-                              className="absolute right-0 top-full mt-1 z-20 w-24 border border-white/10 bg-neutral-900 shadow-xl shadow-black/50 overflow-hidden"
+                              className="absolute right-0 top-full mt-1 z-20 w-24 border border-white/10 bg-neutral-900 shadow-xl shadow-black/50 overflow-hidden rounded-2xl"
                             >
                               {[
                                 { v: "percent" as const, label: "% off" },
@@ -983,7 +983,7 @@ export default function SuperAdminPricingPage() {
                         expiresAt: e.target.value,
                       })
                     }
-                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <label className="flex items-center gap-2 text-[11px] text-gray-300 cursor-pointer">
@@ -1014,7 +1014,7 @@ export default function SuperAdminPricingPage() {
                   </button>
                   <button
                     onClick={() => setShowNewDiscount(false)}
-                    className="px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer"
+                    className="px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer rounded-xl"
                   >
                     Cancel
                   </button>
@@ -1027,12 +1027,12 @@ export default function SuperAdminPricingPage() {
         {/* Compact card list */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           {discounts.length === 0 && !showNewDiscount && (
-            <div className="border border-white/10 px-3 py-6 text-center text-xs text-gray-600 xl:col-span-2 rounded-2xl">
+            <div className="border border-white/10 px-3 py-6 text-center text-xs text-gray-400 xl:col-span-2 rounded-2xl bg-[#121214]">
               No discount codes yet.
             </div>
           )}
           {discounts.map((d) => (
-            <div key={d.id} className="border border-white/10 p-3 rounded-2xl">
+            <div key={d.id} className="border border-white/10 p-3 rounded-2xl bg-[#121214]">
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="font-mono text-xs text-white truncate">
                   {d.code}
@@ -1119,7 +1119,7 @@ export default function SuperAdminPricingPage() {
               transition={{ duration: 0.25, ease: "easeInOut" }}
               className="overflow-hidden"
             >
-              <div className="border border-white/10 bg-white/[0.02] p-3 space-y-3 mb-3 rounded-2xl">
+              <div className="border border-white/10 bg-[#121214] p-3 space-y-3 mb-3 rounded-2xl">
                 <div>
                   <label className="text-[11px] text-gray-500 mb-1 block">
                     Question
@@ -1130,7 +1130,7 @@ export default function SuperAdminPricingPage() {
                       setFaqForm({ ...faqForm, question: e.target.value })
                     }
                     placeholder="How do credits work on subscriptions?"
-                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -1143,7 +1143,7 @@ export default function SuperAdminPricingPage() {
                       setFaqForm({ ...faqForm, answer: e.target.value })
                     }
                     rows={4}
-                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 resize-none"
+                    className="w-full bg-white/[0.03] border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 resize-none rounded-lg"
                   />
                 </div>
                 <div className="w-28">
@@ -1189,12 +1189,12 @@ export default function SuperAdminPricingPage() {
 
         <div className="space-y-3">
           {faqs.length === 0 && !showNewFaq && (
-            <div className="border border-white/10 px-3 py-6 text-center text-xs text-gray-600 rounded-2xl">
+            <div className="border border-white/10 px-3 py-6 text-center text-xs text-gray-400 rounded-2xl bg-[#121214]">
               No FAQs yet.
             </div>
           )}
           {faqs.map((faq) => (
-            <div key={faq.id} className="border border-white/10 p-3 rounded-2xl">
+            <div key={faq.id} className="border border-white/10 p-3 rounded-2xl bg-[#121214]">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-white">
@@ -1203,7 +1203,7 @@ export default function SuperAdminPricingPage() {
                   <p className="mt-1 text-[11px] leading-relaxed text-gray-400">
                     {faq.answer}
                   </p>
-                  <p className="mt-2 text-[11px] uppercase tracking-wider text-gray-600">
+                  <p className="mt-2 text-[11px] uppercase tracking-wider text-gray-400">
                     Order {faq.sort_order}
                   </p>
                 </div>
@@ -1245,14 +1245,14 @@ export default function SuperAdminPricingPage() {
           </div>
           <button
             onClick={() => setShowNewCost((prev) => !prev)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer rounded-xl"
           >
             <Plus size={12} weight="bold" />
             {showNewCost ? "Close" : "Add Action Cost"}
           </button>
         </div>
 
-        <div className="border border-white/10 overflow-hidden">
+        <div className="border border-white/10 overflow-hidden bg-[#121214] rounded-2xl">
           {showNewCost && (
             <div className="border-b border-white/10 bg-white/[0.02] p-4 space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
@@ -1269,7 +1269,7 @@ export default function SuperAdminPricingPage() {
                       })
                     }
                     placeholder="remix_video_5s"
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -1301,7 +1301,7 @@ export default function SuperAdminPricingPage() {
                       })
                     }
                     placeholder="Remix — Video Generation (5s)"
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -1317,7 +1317,7 @@ export default function SuperAdminPricingPage() {
                       })
                     }
                     placeholder="Video"
-                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                   />
                 </div>
                 <div>
@@ -1370,7 +1370,7 @@ export default function SuperAdminPricingPage() {
                       sort_order: 0,
                     });
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer rounded-xl"
                 >
                   <X size={12} />
                   Cancel
@@ -1413,7 +1413,7 @@ export default function SuperAdminPricingPage() {
                           credits: parseInt(e.target.value) || 0,
                         })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                   <div>
@@ -1428,7 +1428,7 @@ export default function SuperAdminPricingPage() {
                           note: e.target.value,
                         })
                       }
-                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+                      className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
                     />
                   </div>
                 </div>
@@ -1436,14 +1436,14 @@ export default function SuperAdminPricingPage() {
                   <button
                     onClick={() => saveCost(editingCost)}
                     disabled={saving === editingCost.id}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-500 text-white cursor-pointer disabled:opacity-50 rounded-xl"
                   >
                     <FloppyDisk size={12} />
                     Save
                   </button>
                   <button
                     onClick={() => setEditingCost(null)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-white/10 text-gray-400 hover:text-white cursor-pointer rounded-xl"
                   >
                     <X size={12} />
                     Cancel
@@ -1479,7 +1479,7 @@ export default function SuperAdminPricingPage() {
           )}
 
           {costs.length === 0 && (
-            <div className="px-4 py-6 text-center text-gray-600 text-xs">
+            <div className="px-4 py-6 text-center text-gray-400 text-xs">
               No action costs configured yet.
             </div>
           )}

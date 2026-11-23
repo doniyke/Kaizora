@@ -478,7 +478,7 @@ export default function CreatorSettingsPage() {
         <Skeleton className="h-4 w-96 bg-white/10 mb-8" />
 
         <div className="space-y-4">
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 transition-all duration-500 overflow-hidden rounded-2xl">
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 transition-all duration-500 overflow-hidden rounded-2xl bg-[#121214]">
             <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent" />
             <Skeleton className="h-6 w-48 bg-white/10 mb-2" />
             <Skeleton className="h-4 w-80 bg-white/10 mb-4" />
@@ -556,7 +556,7 @@ export default function CreatorSettingsPage() {
           onClick={cancelConfirmation}
         >
           <div
-            className="relative bg-gradient-to-br from-zinc-900/95 to-black/95 backdrop-blur-xl border border-white/[0.08] p-5 md:p-8 max-w-md mx-4 overflow-hidden rounded-2xl"
+            className="relative bg-gradient-to-br from-zinc-900/95 to-black/95 backdrop-blur-xl border border-white/[0.08] p-5 md:p-8 max-w-md mx-4 overflow-hidden rounded-2xl bg-[#121214]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-white/[0.04] to-transparent" />
@@ -590,7 +590,7 @@ export default function CreatorSettingsPage() {
       <div className="space-y-3 md:space-y-4">
         {/* Automation Tab */}
         {activeTab === "automation" && (
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]">
             <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
             <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -670,7 +670,7 @@ export default function CreatorSettingsPage() {
         {activeTab === "ai-agents" && (
           <>
             {/* AI Global Control Card */}
-            <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+            <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]">
               <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -822,7 +822,7 @@ export default function CreatorSettingsPage() {
         )}
         {/* Licenses Tab */}
         {activeTab === "licenses" && (
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]">
             <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
 
             <div className="relative z-10">
@@ -889,7 +889,7 @@ export default function CreatorSettingsPage() {
           </div>
         )}
         {activeTab === "payouts" && (
-          <div className="bg-gradient-to-br from-zinc-900/80 to-black/80 p-6 border border-white/10 rounded-2xl">
+          <div className="bg-gradient-to-br from-zinc-900/80 to-black/80 p-6 border border-white/10 rounded-2xl bg-[#121214]">
             <h2 className="text-lg font-light mb-2 text-white">
               Stripe Payout Setup
             </h2>
@@ -901,7 +901,7 @@ export default function CreatorSettingsPage() {
             ) : null}
 
             {stripeStatusLoading ? (
-              <div className="p-4 bg-white/5 border border-white/10 rounded-2xl">
+              <div className="p-4 bg-[#121214] border border-white/10 rounded-2xl">
                 <div className="flex items-center gap-3">
                   <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
                   <div>

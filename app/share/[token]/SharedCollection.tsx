@@ -174,7 +174,7 @@ export function SharedCollection({ token }: { token: string }) {
         {state.kind === "loading" && <p className="text-sm text-gray-400">Opening…</p>}
 
         {state.kind === "closed" && (
-          <div className="mx-auto max-w-md rounded-[24px] border border-white/10 bg-white/[0.03] p-8 text-center">
+          <div className="mx-auto max-w-md rounded-[24px] border border-white/10 bg-[#121214] p-8 text-center">
             <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">{CLOSED_COPY[state.reason].title}</h1>
             <p className="mt-2 text-sm text-gray-400">{CLOSED_COPY[state.reason].text}</p>
           </div>
@@ -252,7 +252,7 @@ export function SharedCollection({ token }: { token: string }) {
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {state.data.items.map((item) => (
-                  <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+                  <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#121214]">
                     <button
                       type="button"
                       onClick={() => setOpen(item)}
@@ -294,7 +294,7 @@ export function SharedCollection({ token }: { token: string }) {
               </div>
             )}
 
-            <p className="mt-10 text-center text-[11px] text-gray-600">
+            <p className="mt-10 text-center text-[11px] text-gray-400">
               Shared privately through KAIZORA. These files aren&apos;t on the public marketplace.
             </p>
           </>

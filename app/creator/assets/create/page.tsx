@@ -1407,11 +1407,11 @@ export default function CreateAssetPage() {
                   ) : (
                     // Default Upload UI
                     <div className="flex flex-col items-center justify-center h-full text-center py-12">
-                      <Upload className="w-8 h-8 text-gray-700 mb-3" />
+                      <Upload className="w-8 h-8 text-gray-500 mb-3" />
                       <p className="text-xs font-medium text-gray-400 mb-1">
                         Drop file or click
                       </p>
-                      <p className="text-[11px] text-gray-600">
+                      <p className="text-[11px] text-gray-400">
                         AI analyzes automatically
                       </p>
                     </div>
@@ -1481,12 +1481,12 @@ export default function CreateAssetPage() {
                         </div>
                       ) : (
                         <div className="text-center">
-                          <ImageIcon className="w-6 h-6 text-gray-600 mx-auto mb-2" />
+                          <ImageIcon className="w-6 h-6 text-gray-400 mx-auto mb-2" />
                           <p className="text-xs text-gray-500">
                             Add cover image for your {contentType}
                           </p>
                           {contentType === "video" && (
-                            <p className="text-[11px] text-gray-600 mt-1">
+                            <p className="text-[11px] text-gray-400 mt-1">
                               First video frame is used automatically if left
                               empty
                             </p>
@@ -1508,7 +1508,7 @@ export default function CreateAssetPage() {
                     <input
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm transition-all"
+                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm transition-all rounded-lg"
                       placeholder="Asset name"
                       required
                     />
@@ -1521,7 +1521,7 @@ export default function CreateAssetPage() {
                     <textarea
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm min-h-[80px] resize-none transition-all"
+                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm min-h-[80px] resize-none transition-all rounded-lg"
                       placeholder="Describe your asset..."
                     />
                   </div>
@@ -1536,7 +1536,7 @@ export default function CreateAssetPage() {
                     <select
                       value={contentType}
                       onChange={(e) => setContentType(e.target.value)}
-                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm appearance-none cursor-pointer transition-all"
+                      className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm appearance-none cursor-pointer transition-all rounded-lg"
                     >
                       {contentTypes.map((type) => (
                         <option
@@ -1564,7 +1564,7 @@ export default function CreateAssetPage() {
                         min="0"
                         value={price}
                         onChange={(e) => setPrice(e.target.value)}
-                        className="w-full pl-7 pr-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm transition-all"
+                        className="w-full pl-7 pr-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm transition-all rounded-lg"
                         placeholder="0.00"
                       />
                     </div>
@@ -1605,7 +1605,7 @@ export default function CreateAssetPage() {
                     value={aiModel}
                     onChange={(e) => setAiModel(e.target.value)}
                     placeholder="e.g. Midjourney v6.1, DALL-E 3, Suno v4"
-                    className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm transition-all"
+                    className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 focus:border-white/20 outline-none text-sm transition-all rounded-lg"
                   />
                 </div>
 
@@ -1614,7 +1614,7 @@ export default function CreateAssetPage() {
                   <label className="block text-[11px] font-medium text-gray-500 mb-1.5 uppercase tracking-wider">
                     Tags
                   </label>
-                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-white/[0.03] border border-white/10 focus-within:border-white/20 transition-all min-h-[38px] rounded-2xl">
+                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-[#121214] border border-white/10 focus-within:border-white/20 transition-all min-h-[38px] rounded-2xl">
                     {tags.map((tag) => (
                       <span
                         key={tag}
@@ -1732,7 +1732,7 @@ export default function CreateAssetPage() {
                                 <span className="text-xs font-medium">
                                   {license.name}
                                 </span>
-                                <span className="text-[11px] text-gray-600">
+                                <span className="text-[11px] text-gray-400">
                                   ×{license.price_multiplier}
                                 </span>
                                 {isDisabled && (
@@ -1766,7 +1766,7 @@ export default function CreateAssetPage() {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-20 px-2 py-1 bg-white/5 border border-white/10 text-[11px] text-right"
+                                  className="w-20 px-2 py-1 bg-white/5 border border-white/10 text-[11px] text-right rounded-lg"
                                 />
                                 <div className="flex gap-1 ml-auto">
                                   {(() => {

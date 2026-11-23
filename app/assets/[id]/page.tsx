@@ -308,7 +308,7 @@ export default function AssetDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8">
             {/* Left: Preview Skeleton */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="border border-white/10 bg-white/5 overflow-hidden">
+              <div className="border border-white/10 bg-[#121214] overflow-hidden rounded-2xl">
                 <Skeleton className="w-full h-[180px] md:h-[240px] bg-white/10" />
               </div>
 
@@ -317,7 +317,7 @@ export default function AssetDetailPage() {
                 {[...Array(4)].map((_, i) => (
                   <div
                     key={i}
-                    className="bg-white/5 border border-white/10 p-2 md:p-3 space-y-2 rounded-2xl"
+                    className="bg-[#121214] border border-white/10 p-2 md:p-3 space-y-2 rounded-2xl"
                   >
                     <Skeleton className="h-3 w-16 bg-white/10" />
                     <Skeleton className="h-4 w-20 bg-white/10" />
@@ -326,7 +326,7 @@ export default function AssetDetailPage() {
               </div>
 
               {/* Related Assets Skeleton */}
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] rounded-2xl">
                 <Skeleton className="h-4 w-48 bg-white/10 mb-2 md:mb-4" />
                 <div className="grid grid-cols-3 gap-1.5 md:gap-3">
                   {[...Array(6)].map((_, i) => (
@@ -339,7 +339,7 @@ export default function AssetDetailPage() {
             {/* Right: Sidebar Skeleton */}
             <aside className="space-y-4">
               {/* Description Skeleton */}
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 space-y-3 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] space-y-3 rounded-2xl">
                 <Skeleton className="h-4 w-32 bg-white/10" />
                 <Skeleton className="h-4 w-full bg-white/10" />
                 <Skeleton className="h-4 w-full bg-white/10" />
@@ -347,7 +347,7 @@ export default function AssetDetailPage() {
               </div>
 
               {/* Buy Box Skeleton */}
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 space-y-4 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] space-y-4 rounded-2xl">
                 <Skeleton className="h-8 w-32 bg-white/10" />
                 <Skeleton className="h-3 w-24 bg-white/10" />
                 <Skeleton className="h-11 w-full bg-white/10" />
@@ -355,7 +355,7 @@ export default function AssetDetailPage() {
               </div>
 
               {/* Additional Info Skeleton */}
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 space-y-4 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] space-y-4 rounded-2xl">
                 <Skeleton className="h-4 w-32 bg-white/10" />
                 <div className="space-y-3">
                   {[...Array(3)].map((_, i) => (
@@ -368,7 +368,7 @@ export default function AssetDetailPage() {
               </div>
 
               {/* Related Assets Skeleton */}
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 space-y-3 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] space-y-3 rounded-2xl">
                 <Skeleton className="h-4 w-24 bg-white/10" />
                 <Skeleton className="h-12 w-full bg-white/10" />
               </div>
@@ -690,7 +690,7 @@ export default function AssetDetailPage() {
       }
       return (
         <div className="relative w-full h-full bg-black flex items-center justify-center">
-          <Music className="w-20 h-20 text-gray-600" />
+          <Music className="w-20 h-20 text-gray-400" />
         </div>
       );
     }
@@ -848,7 +848,7 @@ export default function AssetDetailPage() {
             <div className="flex items-center gap-3 md:gap-6">
               <button
                 onClick={() => router.back()}
-                className="text-gray-600 hover:text-gray-400 flex items-center gap-2 cursor-pointer text-xs md:text-sm font-light transition-colors duration-300"
+                className="text-gray-400 hover:text-gray-400 flex items-center gap-2 cursor-pointer text-xs md:text-sm font-light transition-colors duration-300"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
@@ -859,7 +859,7 @@ export default function AssetDetailPage() {
               </h1>
             </div>
 
-            <div className="text-xs text-gray-600 font-light">
+            <div className="text-xs text-gray-400 font-light">
               <div className="uppercase tracking-wider">
                 {asset.content_type}
               </div>
@@ -873,7 +873,7 @@ export default function AssetDetailPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8">
           {/* Left: Preview */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="border border-white/10 bg-white/5 overflow-hidden">
+            <div className="border border-white/10 bg-[#121214] overflow-hidden rounded-2xl">
               <div className="w-full h-[280px] md:h-[460px] flex items-center justify-center bg-black">
                 {renderPreview()}
               </div>
@@ -885,7 +885,7 @@ export default function AssetDetailPage() {
                 {stats.map((s) => (
                   <div
                     key={s.label}
-                    className="bg-white/5 border border-white/10 p-2.5 md:p-3 rounded-2xl"
+                    className="bg-[#121214] border border-white/10 p-2.5 md:p-3 rounded-2xl"
                   >
                     <div className="text-[11px] md:text-xs text-gray-500 uppercase tracking-wider mb-1">
                       {s.label}
@@ -902,7 +902,7 @@ export default function AssetDetailPage() {
           {/* Right: Sidebar */}
           <aside className="space-y-4">
             {/* Description */}
-            <div className="border border-white/10 p-3 md:p-4 bg-white/5 rounded-2xl">
+            <div className="border border-white/10 p-3 md:p-4 bg-[#121214] rounded-2xl">
               <h4 className="text-xs md:text-sm font-light mb-2 uppercase tracking-wider text-gray-400">
                 Description
               </h4>
@@ -925,7 +925,7 @@ export default function AssetDetailPage() {
 
             {/* Seller / Creator */}
             {ownerProfile && (
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] rounded-2xl">
                 <h4 className="text-xs md:text-sm font-light mb-3 uppercase tracking-wider text-gray-400">
                   {isResale ? "Seller" : "Creator"}
                 </h4>
@@ -947,7 +947,7 @@ export default function AssetDetailPage() {
                         This is you{isResale ? " · Reseller" : ""}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-gray-600 font-light uppercase tracking-wider">
+                      <span className="text-[11px] text-gray-400 font-light uppercase tracking-wider">
                         {isResale ? "Reseller" : "Original Creator"}
                       </span>
                     )}
@@ -956,7 +956,7 @@ export default function AssetDetailPage() {
 
                 {isResale && (
                   <div className="mt-3 pt-3 border-t border-white/5">
-                    <div className="text-[11px] text-gray-600 font-light uppercase tracking-wider mb-2">
+                    <div className="text-[11px] text-gray-400 font-light uppercase tracking-wider mb-2">
                       Original Creator
                     </div>
                     {originCreatorProfile ? (
@@ -974,7 +974,7 @@ export default function AssetDetailPage() {
                             {originCreatorProfile.display_name ||
                               "KAIZORA Creator"}
                           </div>
-                          <span className="text-[11px] text-gray-600 font-light">
+                          <span className="text-[11px] text-gray-400 font-light">
                             {asset.origin_license === "commercial"
                               ? "Earns a royalty on every resale"
                               : "Original author"}
@@ -982,7 +982,7 @@ export default function AssetDetailPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="text-xs text-gray-600 font-light">
+                      <div className="text-xs text-gray-400 font-light">
                         Original author
                       </div>
                     )}
@@ -1048,7 +1048,7 @@ export default function AssetDetailPage() {
 
             {/* Lineage Section - Show if this is a remix */}
             {asset.is_remix && (
-              <div className="border border-white/10 p-3 md:p-4 bg-white/5 rounded-2xl">
+              <div className="border border-white/10 p-3 md:p-4 bg-[#121214] rounded-2xl">
                 <div className="flex items-center gap-2 mb-4">
                   <h4 className="text-sm font-light uppercase tracking-wider text-gray-400">
                     Remixed From
@@ -1095,7 +1095,7 @@ export default function AssetDetailPage() {
                     asset.remix_data.flipH ||
                     asset.remix_data.flipV) && (
                   <div className="mt-4 p-3 bg-black/20 border border-white/10 rounded-2xl">
-                    <div className="text-xs font-light text-gray-600 uppercase tracking-wider mb-2">
+                    <div className="text-xs font-light text-gray-400 uppercase tracking-wider mb-2">
                       Transform Details
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs font-light">
@@ -1134,7 +1134,7 @@ export default function AssetDetailPage() {
             )}
 
             {/* Buy Box with License Selection */}
-            <div className="border border-white/10 p-3 md:p-4 bg-white/5 space-y-4 rounded-2xl">
+            <div className="border border-white/10 p-3 md:p-4 bg-[#121214] space-y-4 rounded-2xl">
               {!isAvailable ? (
                 <div>
                   <div className="text-sm text-gray-500 font-light mb-3">
@@ -1152,7 +1152,7 @@ export default function AssetDetailPage() {
                             ? (selectedLicense.final_price / 100).toFixed(2)
                             : ((asset.price_cents ?? 0) / 100).toFixed(2)}`}
                     </div>
-                    <div className="text-xs text-gray-600 font-light">
+                    <div className="text-xs text-gray-400 font-light">
                       {isFreeAsset
                         ? "Free asset"
                         : selectedLicense?.license_type?.name ||
@@ -1347,7 +1347,7 @@ export default function AssetDetailPage() {
             {currentUserId && currentUserId !== asset.owner_id && (
               <button
                 onClick={() => setShowReportModal(true)}
-                className="w-full text-xs text-gray-600 hover:text-red-400 transition-colors py-2 border border-white/5 hover:border-white/20 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full text-xs text-gray-400 hover:text-red-400 transition-colors py-2 border border-white/5 hover:border-white/20 flex items-center justify-center gap-2 cursor-pointer rounded-xl"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                 Report / DMCA
@@ -1366,7 +1366,7 @@ export default function AssetDetailPage() {
             <div className="bg-[#0e0e0e] border border-white/10 w-full max-w-md p-6 rounded-2xl">
               <div className="flex items-center justify-between mb-5">
                 <h3 className="text-base font-light">Report / DMCA Takedown</h3>
-                <button onClick={() => setShowReportModal(false)} className="text-gray-600 hover:text-white transition-colors cursor-pointer">
+                <button onClick={() => setShowReportModal(false)} className="text-gray-400 hover:text-white transition-colors cursor-pointer">
                   <XCircle className="w-5 h-5" />
                 </button>
               </div>
@@ -1377,7 +1377,7 @@ export default function AssetDetailPage() {
                   <select
                     value={reportReason}
                     onChange={(e) => setReportReason(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 text-white text-sm py-2 px-3 focus:outline-none focus:border-white/20"
+                    className="w-full bg-white/5 border border-white/10 text-white text-sm py-2 px-3 focus:outline-none focus:border-white/20 rounded-lg"
                   >
                     <option value="" className="bg-black">Select a reason...</option>
                     <option value="copyright" className="bg-black">Copyright / DMCA Violation</option>
@@ -1396,11 +1396,11 @@ export default function AssetDetailPage() {
                     onChange={(e) => setReportDescription(e.target.value)}
                     rows={3}
                     placeholder="Provide additional details about your report..."
-                    className="w-full bg-white/5 border border-white/10 text-white text-sm py-2 px-3 focus:outline-none focus:border-white/20 resize-none placeholder-gray-700"
+                    className="w-full bg-white/5 border border-white/10 text-white text-sm py-2 px-3 focus:outline-none focus:border-white/20 resize-none placeholder-gray-700 rounded-lg"
                   />
                 </div>
 
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-gray-400">
                   False reports may result in account suspension. Our team reviews all reports within 48 hours.
                 </p>
 

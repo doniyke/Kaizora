@@ -179,7 +179,7 @@ export default function LicensesAdminPage() {
           <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold">
             License Types
           </h1>
-          <p className="text-xs text-gray-600 mt-1">
+          <p className="text-xs text-gray-400 mt-1">
             {licenses.length} total · {activeCount} active
           </p>
         </div>
@@ -194,11 +194,11 @@ export default function LicensesAdminPage() {
 
       {/* List */}
       {loading ? (
-        <div className="flex items-center justify-center py-24 text-gray-600">
+        <div className="flex items-center justify-center py-24 text-gray-400">
           <Loader2 className="w-6 h-6 animate-spin" />
         </div>
       ) : licenses.length === 0 ? (
-        <div className="border border-dashed border-white/10 rounded-xl py-20 text-center">
+        <div className="border border-dashed border-white/10 rounded-xl py-20 text-center bg-[#121214]">
           <p className="text-sm text-gray-500 font-light mb-3">
             No license types yet
           </p>
@@ -210,7 +210,7 @@ export default function LicensesAdminPage() {
           </button>
         </div>
       ) : (
-        <div className="border border-white/10 rounded-xl overflow-hidden divide-y divide-white/[0.06]">
+        <div className="border border-white/10 rounded-xl overflow-hidden divide-y divide-white/[0.06] bg-[#121214]">
           {licenses.map((l) => (
             <div
               key={l.id}
@@ -223,7 +223,7 @@ export default function LicensesAdminPage() {
                 <div className="flex items-center gap-4 mb-1">
                   <div className="min-w-0 w-48 shrink-0">
                     <div className="text-sm font-light truncate">{l.name}</div>
-                    <code className="text-[11px] text-gray-600">{l.slug}</code>
+                    <code className="text-[11px] text-gray-400">{l.slug}</code>
                   </div>
                   <div className="w-16 shrink-0 text-sm font-light text-red-400">
                     ×{Number(l.price_multiplier).toFixed(2)}
@@ -271,7 +271,7 @@ export default function LicensesAdminPage() {
               </h3>
               <button
                 onClick={() => !saving && setModalOpen(false)}
-                className="text-gray-600 hover:text-white transition-colors"
+                className="text-gray-400 hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

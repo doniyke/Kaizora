@@ -235,7 +235,7 @@ function QuoteCard({
 }) {
   const brief = quote.campaign.brief;
   return (
-    <div className="rounded-2xl border border-white/10 p-4">
+    <div className="rounded-2xl border border-white/10 p-4 bg-[#121214]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-red-300">{quote.brand?.name ?? "Brand"}</p>

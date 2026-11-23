@@ -151,7 +151,7 @@ export default function RemixBillingPage() {
       </div>
 
       {/* Limits */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 rounded-2xl">
         <label className="block">
           <span className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
             Max automatic retries per job
@@ -163,9 +163,9 @@ export default function RemixBillingPage() {
             step={1}
             value={draft.maxRetries}
             onChange={(e) => setDraft((d) => ({ ...d, maxRetries: Math.floor(Number(e.target.value)) }))}
-            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
+            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20 rounded-lg"
           />
-          <span className="text-[11px] text-gray-600 mt-1 block">0 disables automatic retries (max {MAX_AUTO_RETRIES_LIMIT}).</span>
+          <span className="text-[11px] text-gray-400 mt-1 block">0 disables automatic retries (max {MAX_AUTO_RETRIES_LIMIT}).</span>
         </label>
 
         <label className={`block ${draft.mode === "per_attempt" ? "" : "opacity-40"}`}>
@@ -180,14 +180,14 @@ export default function RemixBillingPage() {
             disabled={draft.mode !== "per_attempt"}
             value={draft.retryCostPercent}
             onChange={(e) => setDraft((d) => ({ ...d, retryCostPercent: Math.floor(Number(e.target.value)) }))}
-            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20 disabled:cursor-not-allowed"
+            className="w-full bg-black border border-white/15 px-4 py-3 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20 disabled:cursor-not-allowed rounded-lg"
           />
-          <span className="text-[11px] text-gray-600 mt-1 block">Only used by “Pay per retry”.</span>
+          <span className="text-[11px] text-gray-400 mt-1 block">Only used by “Pay per retry”.</span>
         </label>
       </div>
 
       {/* Preview */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 rounded-2xl">
         <p className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
           <Info className="w-3.5 h-3.5" /> What a creator sees for one image remix ({baseCredits} credits)
         </p>
@@ -227,7 +227,7 @@ export default function RemixBillingPage() {
           </span>
         )}
         {updatedAt && (
-          <span className="text-[11px] text-gray-600">Last updated: {new Date(updatedAt).toLocaleString()}</span>
+          <span className="text-[11px] text-gray-400">Last updated: {new Date(updatedAt).toLocaleString()}</span>
         )}
       </div>
 

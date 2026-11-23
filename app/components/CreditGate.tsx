@@ -36,7 +36,7 @@ export default function CreditGate() {
         <button
           type="button"
           onClick={() => router.push("/credits")}
-          className="mt-5 flex w-full items-center justify-center gap-1.5 bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
+          className="mt-5 flex w-full items-center justify-center gap-1.5 bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500 rounded-xl"
         >
           <Zap className="h-3.5 w-3.5" />
           Upgrade or Top Up
@@ -44,7 +44,7 @@ export default function CreditGate() {
         <button
           type="button"
           onClick={() => router.back()}
-          className="mt-2 flex w-full items-center justify-center gap-1.5 border border-white/10 px-4 py-2.5 text-xs font-medium text-gray-400 transition-colors hover:border-white/20 hover:text-white"
+          className="mt-2 flex w-full items-center justify-center gap-1.5 border border-white/10 px-4 py-2.5 text-xs font-medium text-gray-400 transition-colors hover:border-white/20 hover:text-white rounded-xl"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Go Back

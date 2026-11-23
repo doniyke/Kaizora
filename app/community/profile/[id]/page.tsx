@@ -719,9 +719,9 @@ reviewer:reviewer_id(id, display_name, avatar_url)
               </h3>
 
               {assets.length === 0 ? (
-                <div className="text-center py-6 md:py-12 bg-white/5 border border-white/10 rounded">
+                <div className="text-center py-6 md:py-12 bg-[#121214] border border-white/10 rounded">
                   <GridFour
-                    className="w-12 h-12 mx-auto mb-4 text-gray-600"
+                    className="w-12 h-12 mx-auto mb-4 text-gray-400"
                     weight="duotone"
                   />
                   <p className="text-gray-400 text-sm font-light">
@@ -733,7 +733,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                   {assets.map((asset) => (
                     <div
                       key={asset.id}
-                      className="bg-white/5 border border-white/10 rounded hover:border-white/20 transition-all cursor-pointer overflow-hidden"
+                      className="bg-[#121214] border border-white/10 rounded hover:border-white/20 transition-all cursor-pointer overflow-hidden"
                     >
                       {/* Thumbnail */}
                       <div className="aspect-video bg-gradient-to-br from-gray-900 to-black relative">
@@ -746,7 +746,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                         ) : (
                           <div className="w-full h-full flex items-center justify-center">
                             <GridFour
-                              className="w-12 h-12 text-gray-600"
+                              className="w-12 h-12 text-gray-400"
                               weight="duotone"
                             />
                           </div>
@@ -800,7 +800,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
               {connections.length === 0 ? (
                 <div className="text-center py-8 md:py-20">
                   <EnvelopeSimple
-                    className="w-12 h-12 mx-auto mb-4 text-gray-600"
+                    className="w-12 h-12 mx-auto mb-4 text-gray-400"
                     weight="duotone"
                   />
                   <p className="text-gray-400 text-sm font-light">
@@ -848,7 +848,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                 <div className="flex-1 flex items-center justify-center">
                   <div className="text-center">
                     <ChatCircle
-                      className="w-12 h-12 mx-auto mb-4 text-gray-600"
+                      className="w-12 h-12 mx-auto mb-4 text-gray-400"
                       weight="duotone"
                     />
                     <p className="text-gray-400 text-sm font-light">
@@ -894,7 +894,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                     {messages.length === 0 ? (
                       <div className="text-center py-8 md:py-20">
                         <ChatCircle
-                          className="w-12 h-12 mx-auto mb-4 text-gray-600"
+                          className="w-12 h-12 mx-auto mb-4 text-gray-400"
                           weight="duotone"
                         />
                         <p className="text-gray-400 text-sm font-light">
@@ -977,7 +977,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                   {pendingRequests.map((request) => (
                     <div
                       key={request.id}
-                      className="bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl border border-yellow-500/30 p-4 rounded"
+                      className="bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl border border-yellow-500/30 p-4 rounded bg-[#121214]"
                     >
                       <div
                         onClick={() =>
@@ -1038,7 +1038,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
               {displayConnections.length === 0 ? (
                 <div className="text-center py-8 md:py-20">
                   <Users
-                    className="w-12 h-12 mx-auto mb-4 text-gray-600"
+                    className="w-12 h-12 mx-auto mb-4 text-gray-400"
                     weight="duotone"
                   />
                   <p className="text-gray-400 text-sm font-light">
@@ -1058,7 +1058,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                     return (
                       <div
                         key={conn.id}
-                        className="bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl border border-white/10 p-6 hover:border-white/20 transition-all duration-300 rounded"
+                        className="bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl border border-white/10 p-6 hover:border-white/20 transition-all duration-300 rounded bg-[#121214]"
                       >
                         <div className="flex items-start gap-3">
                           <div
@@ -1140,7 +1140,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
         {activeTab === "reviews" && (
           <div className="h-full">
             {!isOwnProfile && (
-              <div className="bg-white/5 border border-white/10 rounded p-3 mb-4">
+              <div className="bg-[#121214] border border-white/10 rounded p-3 mb-4">
                 <div className="flex items-center gap-4 flex-wrap">
                   {/* Quick Rating */}
                   <div className="flex items-center gap-2">
@@ -1170,7 +1170,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
                     placeholder="Quick review (optional)..."
-                    className="flex-1 min-w-[200px] bg-white/5 border border-white/10 px-3 py-1.5 text-xs font-light focus:outline-none focus:border-white/20 transition-colors rounded placeholder:text-gray-600"
+                    className="flex-1 min-w-[200px] bg-white/5 border border-white/10 px-3 py-1.5 text-xs font-light focus:outline-none focus:border-white/20 transition-colors rounded placeholder:text-gray-400"
                     maxLength={500}
                   />
 
@@ -1182,7 +1182,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                   >
                     {submittingReview ? (
                       <span className="flex items-center gap-1.5">
-                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin bg-[#121214]" />
                         Posting...
                       </span>
                     ) : (
@@ -1193,7 +1193,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
 
                 {/* Character Count - Only show when typing */}
                 {reviewText.length > 0 && (
-                  <p className="text-xs text-gray-600 mt-2 font-light">
+                  <p className="text-xs text-gray-400 mt-2 font-light">
                     {reviewText.length}/500 characters
                   </p>
                 )}
@@ -1216,9 +1216,9 @@ reviewer:reviewer_id(id, display_name, avatar_url)
               </div>
 
               {reviews.length === 0 ? (
-                <div className="text-center py-6 md:py-12 bg-white/5 border border-white/10 rounded">
+                <div className="text-center py-6 md:py-12 bg-[#121214] border border-white/10 rounded">
                   <Star
-                    className="w-8 h-8 mx-auto mb-2 text-gray-600"
+                    className="w-8 h-8 mx-auto mb-2 text-gray-400"
                     weight="duotone"
                   />
                   <p className="text-gray-400 text-xs font-light">
@@ -1230,7 +1230,7 @@ reviewer:reviewer_id(id, display_name, avatar_url)
                   {reviews.map((review) => (
                     <div
                       key={review.id}
-                      className="bg-white/5 border border-white/10 rounded p-2.5 hover:border-white/20 transition-colors"
+                      className="bg-[#121214] border border-white/10 rounded p-2.5 hover:border-white/20 transition-colors"
                     >
                       {/* Reviewer Info - Compact */}
                       <div className="flex items-center gap-2 mb-1.5">

@@ -157,7 +157,7 @@ function AccountSettings() {
           </select>
         </label>
 
-        <div className="rounded-2xl border border-white/10 p-4">
+        <div className="rounded-2xl border border-white/10 p-4 bg-[#121214]">
           <p className="text-sm text-white">Delivery specs</p>
           <p className="mt-1 text-xs text-gray-400">
             The audit agent checks every file against these, and against what its folder and file names say it&apos;s

@@ -63,7 +63,7 @@ test("a hand-off whose lips are off carries the whole plan, the lips one of its 
   const req = rules.handOffRequest("Plan", "a prompt", "FORMAT: …", { score: 50, weak: true, reason: "the voice runs ahead of the lips" });
   assert.equal(rules.isLipSyncHandOff(req), false, "not a lip-sync-only repair any more");
   assert.match(req, /^Fix this following the Decision Layer plan below\./);
-  assert.match(req, /\n\nPlan\n\nLIP SYNC: the Decision Layer found the voice and the lips out of sync \(lip sync 50\/100\)\. the voice runs ahead of the lips\. In the fixed video every spoken word must match the mouth/);
+  assert.match(req, /\n\nPlan\n\nLIP SYNC: Fix the lip sync\. The Decision Layer found the voice and the lips out of sync \(lip sync 50\/100\)\. the voice runs ahead of the lips\. Every spoken word must match the mouth/);
   assert.doesNotMatch(rules.handOffRequest("Plan", null, null, { score: 95, weak: false, reason: "" }), /LIP SYNC/, "in sync: the plan as before");
   const chat = read("../lib/remix/agentChat.ts");
   assert.match(chat, /const syncFirst = isHandOffMessage\(project\.source, project\.initial_instruction, lastUser\) && isLipSyncHandOff\(lastUser\);/);

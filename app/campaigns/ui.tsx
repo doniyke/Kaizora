@@ -242,7 +242,7 @@ export function ReviewCard({ review, creatorName, children }: { review: ReviewDa
       : null,
   ].filter(Boolean);
   return (
-    <article className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+    <article className="rounded-xl border border-white/10 bg-[#121214] p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
@@ -354,7 +354,7 @@ export function CreatorCard({ card, children, profileLink = true }: { card: Crea
       {card.portfolio.length > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-1.5">
           {card.portfolio.slice(0, 3).map((item) => (
-            <div key={item.id} className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]" title={item.title}>
+            <div key={item.id} className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-[#121214]" title={item.title}>
               <AssetTile media={item.media} title={item.title} label={item.content_type} />
             </div>
           ))}
@@ -408,7 +408,7 @@ export function MediaPreview({
 }) {
   if (!url) {
     return (
-      <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-white/10 text-xs text-gray-500">
+      <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-white/10 text-xs text-gray-500 bg-[#121214]">
         No preview
       </div>
     );
@@ -480,7 +480,7 @@ export function ActivityFeed({ events, viewer }: { events: FeedEvent[]; viewer: 
           <li key={event.id} className="text-xs">
             <p className="text-gray-300">
               <span className={event.actor === "agent" ? "text-red-300" : "text-white"}>{who}</span>
-              <span className="text-gray-600"> · {relativeTime(event.created_at)}</span>
+              <span className="text-gray-400"> · {relativeTime(event.created_at)}</span>
             </p>
             <p className="mt-0.5 whitespace-pre-line text-gray-400">{event.message}</p>
           </li>
@@ -590,7 +590,7 @@ function PayForm({ amountCents, onPaid }: { amountCents: number; onPaid: () => P
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div className="rounded-xl border border-white/10 bg-[#121214] p-3">
         <PaymentElement />
       </div>
       {error && <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-200">{error}</p>}

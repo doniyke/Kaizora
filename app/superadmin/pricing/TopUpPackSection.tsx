@@ -139,7 +139,7 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
   };
 
   return (
-    <section className="border border-white/10 rounded-lg p-5">
+    <section className="border border-white/10 rounded-lg p-5 bg-[#121214]">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           {isAnnual ? (
@@ -194,7 +194,7 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
       )}
 
       {form && (
-        <div className="mb-5 border border-white/15 rounded-lg p-4 bg-white/[0.02]">
+        <div className="mb-5 border border-white/15 rounded-lg p-4 bg-[#121214]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] text-gray-400 mb-1">
@@ -322,7 +322,7 @@ export function TopUpPackSection({ tier }: { tier: "month" | "year" }) {
           {packs.map((pack) => (
             <div
               key={pack.id}
-              className="flex items-center justify-between border border-white/10 rounded-lg px-4 py-3"
+              className="flex items-center justify-between border border-white/10 rounded-lg px-4 py-3 bg-[#121214]"
             >
               <div>
                 <div className="flex items-center gap-2 flex-wrap">

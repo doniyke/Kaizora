@@ -164,7 +164,7 @@ export default function CompleteProfilePage() {
       </div>
 
       <div className="relative w-full max-w-md px-3 md:px-6">
-        <div className="bg-white/5 backdrop-blur-xl border border-white/10 p-5 md:p-10 rounded-2xl">
+        <div className="bg-[#121214] backdrop-blur-xl border border-white/10 p-5 md:p-10 rounded-2xl">
           <div className="text-center mb-5 md:mb-8">
             <h1 className="text-xl md:text-2xl font-extralight mb-2 tracking-tight">
               One Last Step
@@ -191,10 +191,10 @@ export default function CompleteProfilePage() {
                 onChange={(e) => { setDob(e.target.value); setError(""); }}
                 onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                 max={MAX_DOB}
-                className="w-full px-3 md:px-4 py-2 md:py-3 bg-white/5 border border-white/10 focus:outline-none focus:border-white/20 transition-colors duration-300 text-white placeholder-gray-600 text-xs md:text-sm font-light"
+                className="w-full px-3 md:px-4 py-2 md:py-3 bg-white/5 border border-white/10 focus:outline-none focus:border-white/20 transition-colors duration-300 text-white placeholder-gray-600 text-xs md:text-sm font-light rounded-lg"
                 disabled={isLoading}
               />
-              <p className="mt-2 text-xs text-gray-700 font-light">
+              <p className="mt-2 text-xs text-gray-500 font-light">
                 Must be 18 or older to use Kaizora
               </p>
             </div>

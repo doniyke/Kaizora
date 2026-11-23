@@ -73,7 +73,7 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
 
   if (loading) {
     return (
-      <div className="bg-white/5 border border-white/10 p-4 animate-pulse rounded-2xl">
+      <div className="bg-[#121214] border border-white/10 p-4 animate-pulse rounded-2xl">
         <div className="flex gap-4">
           <div className="w-24 h-24 bg-white/10"></div>
           <div className="flex-1 space-y-2">
@@ -87,8 +87,8 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
 
   if (!parentAsset) {
     return (
-      <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
-        <p className="text-xs text-gray-600 font-light">
+      <div className="bg-[#121214] border border-white/10 p-4 rounded-2xl">
+        <p className="text-xs text-gray-400 font-light">
           Original asset not found
         </p>
       </div>
@@ -101,13 +101,13 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
   const creator = parentAsset.profiles;
 
   return (
-    <div className="bg-white/5 border border-white/10 hover:border-white/20 transition-all duration-300 group">
+    <div className="bg-[#121214] border border-white/10 hover:border-white/20 transition-all duration-300 group rounded-2xl">
       <div className="p-4">
         <div className="flex gap-4">
           {/* Thumbnail */}
           <div
             onClick={() => router.push(`/assets/${parentAsset.id}`)}
-            className="w-24 h-24 bg-black border border-white/10 shrink-0 overflow-hidden cursor-pointer group-hover:border-white/20 transition-colors"
+            className="w-24 h-24 bg-black border border-white/10 shrink-0 overflow-hidden cursor-pointer group-hover:border-white/20 transition-colors rounded-2xl"
           >
             {parentAsset.content_type === "image" && thumbnail ? (
               <img
@@ -133,7 +133,7 @@ export default function ParentAssetCard({ assetId }: ParentAssetCardProps) {
             </h4>
 
             {creator && (
-              <div className="flex items-center gap-2 text-xs text-gray-600 font-light mb-3">
+              <div className="flex items-center gap-2 text-xs text-gray-400 font-light mb-3">
                 <User className="w-3 h-3" />
                 <span>
                   by {creator.full_name || creator.username || "Unknown"}

@@ -147,7 +147,7 @@ export default function EnterprisePage() {
           <h2 className="text-xl font-light md:text-3xl">What&apos;s included</h2>
           <div className="mt-6 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-5">
             {FEATURES.map((feature) => (
-              <div key={feature.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-6">
+              <div key={feature.title} className="rounded-2xl border border-white/10 bg-[#121214] p-5 md:p-6">
                 <h3 className="text-sm font-medium text-white md:text-base">{feature.title}</h3>
                 <p className="mt-2 text-xs font-light leading-relaxed text-gray-400 md:text-sm">{feature.body}</p>
               </div>
@@ -159,7 +159,7 @@ export default function EnterprisePage() {
       {/* Built for your stack */}
       <section className="px-3 pb-12 md:px-6 md:pb-24">
         <div className="mx-auto grid max-w-6xl gap-3 md:grid-cols-2 md:gap-5">
-          <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-white/[0.04] to-transparent p-6 md:p-8">
+          <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-white/[0.04] to-transparent p-6 md:p-8 bg-[#121214]">
             <p className="text-xs uppercase tracking-[0.2em] text-red-400">MCP</p>
             <h3 className="mt-2 text-lg font-light md:text-2xl">Your agents, connected to your library</h3>
             <p className="mt-3 text-xs font-light leading-relaxed text-gray-400 md:text-sm">
@@ -168,7 +168,7 @@ export default function EnterprisePage() {
               scoped API keys you control.
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 md:p-8">
+          <div className="rounded-2xl border border-white/10 bg-[#121214] p-6 md:p-8">
             <p className="text-xs uppercase tracking-[0.2em] text-red-400">Bring your own model</p>
             <h3 className="mt-2 text-lg font-light md:text-2xl">Your content, your AI provider</h3>
             <p className="mt-3 text-xs font-light leading-relaxed text-gray-400 md:text-sm">
@@ -186,7 +186,7 @@ export default function EnterprisePage() {
           <h2 className="text-xl font-light md:text-3xl">How it works</h2>
           <ol className="mt-6 grid gap-3 md:mt-10 md:grid-cols-4 md:gap-5">
             {STEPS.map((step, index) => (
-              <li key={step.title} className="rounded-2xl border border-white/10 p-5">
+              <li key={step.title} className="rounded-2xl border border-white/10 p-5 bg-[#121214]">
                 <p className="text-xs text-red-400">0{index + 1}</p>
                 <h3 className="mt-2 text-sm font-medium md:text-base">{step.title}</h3>
                 <p className="mt-1 text-xs font-light text-gray-400 md:text-sm">{step.body}</p>

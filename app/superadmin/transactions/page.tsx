@@ -315,7 +315,7 @@ export default function TransactionsPage() {
     return (
       <div>
         <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Transactions</h1>
-        <div className="border border-white/10 overflow-hidden">
+        <div className="border border-white/10 overflow-hidden bg-[#121214] rounded-2xl">
           {[1, 2, 3, 4, 5].map((i) => (
             <AssetsTableSkeleton key={i} />
           ))}
@@ -353,25 +353,25 @@ export default function TransactionsPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-3 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1">Credits Purchased</p>
           <p className="text-lg font-semibold text-green-400">
             {totalCreditsPurchased.toLocaleString()}
           </p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-3 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1">Credits Spent</p>
           <p className="text-lg font-semibold text-red-400">
             {totalCreditsSpent.toLocaleString()}
           </p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-3 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1">Marketplace Revenue</p>
           <p className="text-lg font-semibold text-white">
             ${totalMarketplaceRevenue.toFixed(2)}
           </p>
         </div>
-        <div className="border border-white/10 bg-white/5 p-3 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-3 rounded-2xl">
           <p className="text-[11px] text-gray-500 mb-1">Platform Fees (all)</p>
           <p className="text-lg font-semibold text-yellow-400">
             ${totalPlatformFees.toFixed(2)}
@@ -436,7 +436,7 @@ export default function TransactionsPage() {
             }
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+            className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20 rounded-lg"
           />
         </div>
 
@@ -444,7 +444,7 @@ export default function TransactionsPage() {
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 focus:outline-none cursor-pointer"
+          className="px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 focus:outline-none cursor-pointer rounded-lg"
         >
           <option value="all">All Types</option>
           {activeTab === "credits" ? (
@@ -463,7 +463,7 @@ export default function TransactionsPage() {
 
         <button
           onClick={() => setSortNewest(!sortNewest)}
-          className="flex items-center gap-1.5 px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 hover:bg-white/10 transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 hover:bg-white/10 transition-all cursor-pointer rounded-xl"
         >
           {sortNewest ? (
             <ArrowDown size={14} weight="bold" />
@@ -488,7 +488,7 @@ export default function TransactionsPage() {
 
       {/* Expandable Filters */}
       {showFilters && (
-        <div className="flex items-center gap-3 mb-4 p-3 border border-white/10 bg-white/[0.02] rounded-2xl">
+        <div className="flex items-center gap-3 mb-4 p-3 border border-white/10 bg-[#121214] rounded-2xl">
           <div>
             <label className="text-[11px] text-gray-500 block mb-1">
               From
@@ -497,7 +497,7 @@ export default function TransactionsPage() {
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none"
+              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none rounded-lg"
             />
           </div>
           <div>
@@ -506,7 +506,7 @@ export default function TransactionsPage() {
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none"
+              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none rounded-lg"
             />
           </div>
           <button
@@ -516,7 +516,7 @@ export default function TransactionsPage() {
               setTypeFilter("all");
               setSearchTerm("");
             }}
-            className="mt-4 px-3 py-1.5 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer"
+            className="mt-4 px-3 py-1.5 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer rounded-xl"
           >
             Clear All
           </button>
@@ -524,7 +524,7 @@ export default function TransactionsPage() {
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto border border-white/10">
+      <div className="overflow-x-auto border border-white/10 bg-[#121214] rounded-2xl">
         <table className="w-full text-sm">
           <thead className="bg-white/5 sticky top-0">
             {activeTab === "credits" ? (
@@ -580,7 +580,7 @@ export default function TransactionsPage() {
                         <p className="text-xs">
                           {usersMap[creditTx.user_id]?.display_name || "—"}
                         </p>
-                        <p className="text-[11px] text-gray-600 font-mono">
+                        <p className="text-[11px] text-gray-400 font-mono">
                           {creditTx.user_id.slice(0, 8)}...
                         </p>
                       </div>
@@ -626,18 +626,18 @@ export default function TransactionsPage() {
                   {/* Stripe Session */}
                   <td className="p-3">
                     {creditTx.stripe_session_id ? (
-                      <span className="text-[11px] text-gray-600 font-mono">
+                      <span className="text-[11px] text-gray-400 font-mono">
                         {creditTx.stripe_session_id.slice(0, 20)}...
                       </span>
                     ) : (
-                      <span className="text-gray-700">—</span>
+                      <span className="text-gray-500">—</span>
                     )}
                   </td>
 
                   {/* Date */}
                   <td className="p-3 text-xs text-gray-500 whitespace-nowrap">
                     {new Date(creditTx.created_at).toLocaleDateString()}{" "}
-                    <span className="text-gray-700">
+                    <span className="text-gray-500">
                       {new Date(creditTx.created_at).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -672,7 +672,7 @@ export default function TransactionsPage() {
                         <p className="text-xs">
                           {usersMap[marketplaceTransaction.buyer_id]?.display_name || "—"}
                         </p>
-                        <p className="text-[11px] text-gray-600 font-mono">
+                        <p className="text-[11px] text-gray-400 font-mono">
                           {marketplaceTransaction.buyer_id.slice(0, 8)}...
                         </p>
                       </div>
@@ -697,7 +697,7 @@ export default function TransactionsPage() {
                         <p className="text-xs">
                           {usersMap[marketplaceTransaction.creator_id]?.display_name || "—"}
                         </p>
-                        <p className="text-[11px] text-gray-600 font-mono">
+                        <p className="text-[11px] text-gray-400 font-mono">
                           {marketplaceTransaction.creator_id.slice(0, 8)}...
                         </p>
                       </div>
@@ -732,7 +732,7 @@ export default function TransactionsPage() {
                   {/* Date */}
                   <td className="p-3 text-xs text-gray-500 whitespace-nowrap">
                     {new Date(marketplaceTransaction.created_at).toLocaleDateString()}{" "}
-                    <span className="text-gray-700">
+                    <span className="text-gray-500">
                       {new Date(marketplaceTransaction.created_at).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",

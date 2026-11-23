@@ -125,7 +125,7 @@ export default function CategoryPicker({
               <span className="text-white">{catLabel}</span>
               {subLabel && (
                 <>
-                  <span className="text-gray-600"> / </span>
+                  <span className="text-gray-400"> / </span>
                   <span className="text-gray-300">{subLabel}</span>
                 </>
               )}
@@ -150,7 +150,7 @@ export default function CategoryPicker({
                 onChange({ category: "", subcategory: "" });
               }
             }}
-            className="flex-shrink-0 text-gray-600 hover:text-gray-300 transition-colors"
+            className="flex-shrink-0 text-gray-400 hover:text-gray-300 transition-colors"
           >
             <X className="w-3 h-3" />
           </span>
@@ -163,10 +163,10 @@ export default function CategoryPicker({
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 mt-1 bg-[#101010] border border-white/[0.12] shadow-2xl shadow-black/60 z-50 overflow-hidden">
+        <div className="absolute left-0 right-0 mt-1 bg-[#101010] border border-white/[0.12] shadow-2xl shadow-black/60 z-50 overflow-hidden rounded-2xl">
           <div className="p-2 border-b border-white/[0.07]">
             <div className="relative">
-              <MagnifyingGlass className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600 pointer-events-none" />
+              <MagnifyingGlass className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
               <input
                 type="text"
                 autoFocus
@@ -174,7 +174,7 @@ export default function CategoryPicker({
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder="Search categories..."
-                className="w-full pl-8 pr-2.5 py-1.5 bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-white/20"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-white/[0.04] border border-white/[0.08] text-[12px] text-white placeholder-gray-600 focus:outline-none focus:border-white/20 rounded-lg"
               />
             </div>
           </div>
@@ -185,7 +185,7 @@ export default function CategoryPicker({
             data-lenis-prevent
           >
             {results.length === 0 && (
-              <div className="px-3 py-3 text-[12px] text-gray-600">
+              <div className="px-3 py-3 text-[12px] text-gray-400">
                 No categories match “{query.trim()}”
               </div>
             )}
@@ -222,7 +222,7 @@ export default function CategoryPicker({
                     {entry.label}
                     {/* When searching, subcategory rows show their parent. */}
                     {entry.kind === "subcategory" && query.trim() && (
-                      <span className="text-gray-600">
+                      <span className="text-gray-400">
                         {" "}
                         · {entry.categoryLabel}
                       </span>

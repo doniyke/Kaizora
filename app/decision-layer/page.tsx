@@ -3976,7 +3976,7 @@ function DecisionLayerFlowContent() {
             {/* ═══════════════════════════════════════════════════════ */}
             <div
               id="agent-chat-panel"
-              className="border border-zinc-800 h-[60vh] md:h-[calc(100vh-140px)] flex flex-col bg-black"
+              className="border border-zinc-800 h-[60vh] md:h-[calc(100vh-140px)] flex flex-col bg-black rounded-2xl"
               style={{ width: `${leftWidth}%`, flexShrink: 0 }}
             >
               {/* Chat Header */}
@@ -4317,7 +4317,7 @@ function DecisionLayerFlowContent() {
                           e.key === "Enter" && sendInlineQuestion()
                         }
                         placeholder="Type your question..."
-                        className="flex-1 bg-black border border-zinc-700 text-white text-sm p-2 focus:border-white/20 focus:outline-none placeholder:text-zinc-700"
+                        className="flex-1 bg-black border border-zinc-700 text-white text-sm p-2 focus:border-white/20 focus:outline-none placeholder:text-zinc-700 rounded-lg"
                         disabled={isAgentTyping}
                       />
                       <button
@@ -4340,7 +4340,7 @@ function DecisionLayerFlowContent() {
                         return (
                           <div
                             key="other-inline"
-                            className="w-full border border-zinc-800 p-3 space-y-2 rounded-2xl"
+                            className="w-full border border-zinc-800 p-3 space-y-2 rounded-2xl bg-[#121214]"
                           >
                             <div className="flex items-center justify-between">
                               <p className="text-zinc-500 text-[11px] uppercase tracking-wider">
@@ -4383,7 +4383,7 @@ function DecisionLayerFlowContent() {
                                   sendInlineQuestion();
                                 }}
                                 disabled={!inlineInputValue.trim()}
-                                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 cursor-pointer text-white text-xs uppercase tracking-wider disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 cursor-pointer text-white text-xs uppercase tracking-wider disabled:opacity-30 disabled:cursor-not-allowed transition-all rounded-xl"
                               >
                                 Answer
                               </button>
@@ -4554,7 +4554,7 @@ function DecisionLayerFlowContent() {
                       e.key === "Enter" && sendToAgent(userMessage)
                     }
                     placeholder={animatedPlaceholder}
-                    className="flex-1 bg-zinc-900 border border-zinc-800 text-white text-sm p-3 focus:border-white/20 focus:outline-none placeholder:text-zinc-700"
+                    className="flex-1 bg-zinc-900 border border-zinc-800 text-white text-sm p-3 focus:border-white/20 focus:outline-none placeholder:text-zinc-700 rounded-lg"
                     disabled={isAgentTyping}
                   />
                   <button
@@ -4564,7 +4564,7 @@ function DecisionLayerFlowContent() {
                       !userMessage.trim() ||
                       creditsInsufficient
                     }
-                    className="px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white text-xs uppercase tracking-wider disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                    className="px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white text-xs uppercase tracking-wider disabled:opacity-30 disabled:cursor-not-allowed transition-all rounded-xl"
                   >
                     Send
                   </button>
@@ -4816,7 +4816,7 @@ function DecisionLayerFlowContent() {
                 </div>
               )}
               {uploadedFiles.length === 0 && !evaluation && showUploadArea && (
-                <div className="border border-zinc-800 p-5 rounded-2xl">
+                <div className="border border-zinc-800 p-5 rounded-2xl bg-[#121214]">
                   <h3 className="text-xs font-medium text-white mb-3 uppercase tracking-wider">
                     Upload Content
                   </h3>
@@ -4896,7 +4896,7 @@ function DecisionLayerFlowContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 md:gap-3 mb-4">
                       <button
                         onClick={() => setFileMode("image")}
-                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all"
+                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all rounded-xl"
                       >
                         <p className="text-white text-sm mb-1">Image</p>
                         <p className="text-zinc-600 text-xs">
@@ -4905,7 +4905,7 @@ function DecisionLayerFlowContent() {
                       </button>
                       <button
                         onClick={() => setFileMode("video")}
-                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all"
+                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all rounded-xl"
                       >
                         <p className="text-white text-sm mb-1">Video</p>
                         <p className="text-zinc-600 text-xs">
@@ -4914,7 +4914,7 @@ function DecisionLayerFlowContent() {
                       </button>
                       <button
                         onClick={() => setFileMode("audio")}
-                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all"
+                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all rounded-xl"
                       >
                         <p className="text-white text-sm mb-1">Audio</p>
                         <p className="text-zinc-600 text-xs">
@@ -4923,7 +4923,7 @@ function DecisionLayerFlowContent() {
                       </button>
                       <button
                         onClick={() => setFileMode("text")}
-                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all"
+                        className="border border-zinc-800 hover:border-white/20 p-4 text-left transition-all rounded-xl"
                       >
                         <p className="text-white text-sm mb-1">Text</p>
                         <p className="text-zinc-600 text-xs">
@@ -4966,7 +4966,7 @@ function DecisionLayerFlowContent() {
                         onChange={handleFileUpload}
                         className="hidden"
                       />
-                      <div className="border border-dashed border-zinc-800 hover:border-white/20 p-6 transition-all flex flex-col items-center justify-center gap-2 group-hover:bg-zinc-900/30 rounded-2xl">
+                      <div className="border border-dashed border-zinc-800 hover:border-white/20 p-6 transition-all flex flex-col items-center justify-center gap-2 group-hover:bg-zinc-900/30 rounded-2xl bg-[#121214]">
                         {fileMode === "video" ? (
                           <VideoCamera
                             size={20}
@@ -5006,7 +5006,7 @@ function DecisionLayerFlowContent() {
               )}
               {/* ─── Uploaded Files ─────────────────────────────── */}
               {uploadedFiles.length > 0 && (
-                <div className="border border-zinc-800 p-5 rounded-2xl">
+                <div className="border border-zinc-800 p-5 rounded-2xl bg-[#121214]">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-xs font-medium text-white uppercase tracking-wider">
                       Uploaded Files
@@ -5068,7 +5068,7 @@ function DecisionLayerFlowContent() {
                         }`}
                       >
                         {item.type === "audio" ? (
-                          <div className="border border-zinc-800 p-3 flex items-center gap-3 rounded-2xl">
+                          <div className="border border-zinc-800 p-3 flex items-center gap-3 rounded-2xl bg-[#121214]">
                             <span className="text-red-500 text-lg">🔊</span>
                             <div className="flex-1 min-w-0">
                               <p className="text-zinc-300 text-xs truncate">
@@ -5162,7 +5162,7 @@ function DecisionLayerFlowContent() {
 
               {/* ─── Client Signals (pre-evaluation) ────────── */}
               {clientSignals.length > 0 && !evaluation && (
-                <div className="border border-zinc-800 p-4 rounded-2xl">
+                <div className="border border-zinc-800 p-4 rounded-2xl bg-[#121214]">
                   <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
                     What I See (Pre-Analysis)
                   </p>

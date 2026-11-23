@@ -158,7 +158,7 @@ export default function CreditsExhaustedModal() {
             <div className="mt-5 space-y-2">
               <button
                 onClick={() => go("/credits")}
-                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer rounded-xl"
               >
                 <Zap className="h-4 w-4 text-red-400 shrink-0" />
                 <div>
@@ -171,7 +171,7 @@ export default function CreditsExhaustedModal() {
 
               <button
                 onClick={() => go("/credits?tab=auto")}
-                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer rounded-xl"
               >
                 <RefreshCw className="h-4 w-4 text-red-400 shrink-0" />
                 <div>
@@ -186,7 +186,7 @@ export default function CreditsExhaustedModal() {
 
               <button
                 onClick={() => go("/pricing")}
-                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 border border-white/10 hover:border-white/20 p-3 text-left transition-colors cursor-pointer rounded-xl"
               >
                 <Sparkles className="h-4 w-4 text-red-400 shrink-0" />
                 <div>

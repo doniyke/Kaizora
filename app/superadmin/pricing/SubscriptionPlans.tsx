@@ -152,7 +152,7 @@ export default function SubscriptionPlans({
   const fSavings = Math.max(0, fOriginal - fPrice);
 
   const formFields = (
-    <div className="border border-white/10 bg-white/[0.02] p-4 space-y-3 mb-3 rounded-2xl">
+    <div className="border border-white/10 bg-[#121214] p-4 space-y-3 mb-3 rounded-2xl">
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-[11px] text-gray-500 mb-1 block">Name</label>
@@ -160,7 +160,7 @@ export default function SubscriptionPlans({
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder={isYear ? "Creator (Annual)" : "Creator"}
-            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
           />
         </div>
         <div>
@@ -170,7 +170,7 @@ export default function SubscriptionPlans({
           <input
             value={form.description || ""}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20"
+            className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 rounded-lg"
           />
         </div>
       </div>
@@ -216,7 +216,7 @@ export default function SubscriptionPlans({
             placeholder="20"
             className={`w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-white/20 ${NO_SPINNER}`}
           />
-          <p className="text-[11px] text-gray-600 mt-1">
+          <p className="text-[11px] text-gray-400 mt-1">
             Advertised savings shown on the plan (e.g. “Save{" "}
             {Number(form.discount_percent) || 0}%”). 0 = no badge.
           </p>
@@ -259,7 +259,7 @@ export default function SubscriptionPlans({
           onChange={(e) => setFeaturesText(e.target.value)}
           rows={3}
           placeholder={"100 credits\nAll tools included"}
-          className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20 resize-none"
+          className="w-full bg-white/[0.03] border border-white/10 px-3 py-1.5 text-xs text-white placeholder:text-gray-400 focus:outline-none focus:border-white/20 resize-none rounded-lg"
         />
       </div>
 
@@ -353,7 +353,7 @@ export default function SubscriptionPlans({
           <CircleNotch size={20} className="animate-spin text-gray-500" />
         </div>
       ) : (
-        <div className="border border-white/10 overflow-hidden">
+        <div className="border border-white/10 overflow-hidden bg-[#121214] rounded-2xl">
           <div className="grid grid-cols-[1fr_100px_70px_70px] gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-500 font-medium">
             <span>Plan</span>
             <span>Price</span>
@@ -362,7 +362,7 @@ export default function SubscriptionPlans({
           </div>
 
           {plans.length === 0 && (
-            <div className="px-4 py-6 text-center text-xs text-gray-600">
+            <div className="px-4 py-6 text-center text-xs text-gray-400">
               No {isYear ? "annual" : "monthly"} plans yet.
             </div>
           )}

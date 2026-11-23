@@ -173,7 +173,7 @@ ON CONFLICT (key) DO NOTHING;`}
       )}
 
       {/* Current royalty card */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 rounded-2xl">
         <div className="flex items-baseline gap-3 mb-1">
           <span className="text-5xl font-light text-white tabular-nums">
             {currentRoyalty}
@@ -189,14 +189,14 @@ ON CONFLICT (key) DO NOTHING;`}
           Current royalty to the original creator on downstream sales
         </p>
         {updatedAt && (
-          <p className="text-[11px] text-gray-600 mt-2">
+          <p className="text-[11px] text-gray-400 mt-2">
             Last updated: {new Date(updatedAt).toLocaleString()}
           </p>
         )}
       </div>
 
       {/* Edit royalty */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 space-y-4 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 space-y-4 rounded-2xl">
         <div>
           <label className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
             Adjust Royalty Percentage
@@ -210,7 +210,7 @@ ON CONFLICT (key) DO NOTHING;`}
                 step="0.5"
                 value={inputRoyalty}
                 onChange={(e) => setInputRoyalty(e.target.value)}
-                className="w-full bg-black border border-white/15 px-4 py-3 pr-10 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
+                className="w-full bg-black border border-white/15 px-4 py-3 pr-10 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20 rounded-lg"
               />
               <Percent className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
             </div>
@@ -241,7 +241,7 @@ ON CONFLICT (key) DO NOTHING;`}
               <p className="text-xs text-gray-400 uppercase tracking-wider">
                 Pending Royalty Retry
               </p>
-              <p className="text-[11px] text-gray-600 mt-1">
+              <p className="text-[11px] text-gray-400 mt-1">
                 Use this after a creator finishes Stripe onboarding to retry any pending royalty payouts.
               </p>
             </div>
@@ -264,7 +264,7 @@ ON CONFLICT (key) DO NOTHING;`}
 
         {/* Quick presets */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-gray-600 uppercase tracking-wider">
+          <span className="text-[11px] text-gray-400 uppercase tracking-wider">
             Presets:
           </span>
           {[1, 3, 5, 7.5, 10, 15].map((p) => (
@@ -284,7 +284,7 @@ ON CONFLICT (key) DO NOTHING;`}
       </div>
 
       {/* Live preview */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 rounded-2xl">
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="w-4 h-4 text-emerald-400" />
           <p className="text-xs text-gray-400 uppercase tracking-wider">
@@ -309,7 +309,7 @@ ON CONFLICT (key) DO NOTHING;`}
                 return (
                   <tr key={dollarTotal} className="text-gray-300">
                     <td className="py-2.5 flex items-center gap-1.5">
-                      <DollarSign className="w-3 h-3 text-gray-600" />
+                      <DollarSign className="w-3 h-3 text-gray-400" />
                       <span className="tabular-nums">{dollarTotal}.00</span>
                     </td>
                     <td className="py-2.5 text-right text-emerald-400 tabular-nums">
@@ -324,7 +324,7 @@ ON CONFLICT (key) DO NOTHING;`}
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] text-gray-600 mt-4 leading-relaxed">
+        <p className="text-[11px] text-gray-400 mt-4 leading-relaxed">
           The royalty only applies to assets remixed/resold under a{" "}
           <span className="text-gray-400">Commercial</span> license. Royalty-Free assets
           owe no royalty — the buyer owns full rights.

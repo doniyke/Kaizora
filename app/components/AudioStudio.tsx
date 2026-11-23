@@ -147,7 +147,7 @@ export default function AudioStudio({
   return (
     <div className="w-full max-w-2xl mx-auto">
       {/* Main container */}
-      <div className="border border-white/10 bg-black/60">
+      <div className="border border-white/10 bg-black/60 rounded-2xl">
         {/* Top bar — mode + time */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
           <div className="flex items-center gap-2">
@@ -160,13 +160,13 @@ export default function AudioStudio({
   {isLoading ? (
     <>
       <div className="w-8 h-3 bg-white/10 animate-pulse" />
-      <span className="text-[11px] font-mono text-gray-600">/</span>
+      <span className="text-[11px] font-mono text-gray-400">/</span>
       <div className="w-8 h-3 bg-white/10 animate-pulse" />
     </>
   ) : (
     <>
       <span className="text-[11px] font-mono text-red-500">{currentTime}</span>
-      <span className="text-[11px] font-mono text-gray-600">/</span>
+      <span className="text-[11px] font-mono text-gray-400">/</span>
       <span className="text-[11px] font-mono text-gray-500">{duration}</span>
     </>
   )}

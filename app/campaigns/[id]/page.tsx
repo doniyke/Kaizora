@@ -552,7 +552,7 @@ function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | 
     >
       <div className="space-y-4">
         {redrafting && (
-          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+          <div className="rounded-xl border border-white/10 bg-[#121214] p-4">
             <label className="block text-sm">
               <span className="text-gray-300">What should change? (optional)</span>
               <textarea
@@ -624,7 +624,7 @@ function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | 
           <p className="text-sm text-gray-300">Deliverables</p>
           <ul className="mt-2 space-y-2">
             {draft.deliverables.map((piece, index) => (
-              <li key={piece.title} className="rounded-xl border border-white/10 p-3">
+              <li key={piece.title} className="rounded-xl border border-white/10 p-3 bg-[#121214]">
                 <p className="text-sm text-white">{piece.title}</p>
                 <textarea
                   className={`${inputClass} mt-2 min-h-16`}
@@ -639,7 +639,7 @@ function BriefSection({ view, busy, run }: { view: CampaignView; busy: string | 
             ))}
           </ul>
         </div>
-        <div className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-gray-400 md:grid-cols-3">
+        <div className="grid gap-2 rounded-xl border border-white/10 bg-[#121214] p-3 text-xs text-gray-400 md:grid-cols-3">
           <p><span className="text-gray-300">Timeline: </span>{draft.timeline}</p>
           <p><span className="text-gray-300">Rights: </span>{draft.usage}</p>
           <p><span className="text-gray-300">Disclosure: </span>{draft.disclosure}</p>
@@ -889,7 +889,7 @@ function DeliverableCard({
   const format = formatFor(deliverable.format);
 
   return (
-    <div className="rounded-2xl border border-white/10 p-4">
+    <div className="rounded-2xl border border-white/10 p-4 bg-[#121214]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm text-white">{deliverable.title}</p>
@@ -909,7 +909,7 @@ function DeliverableCard({
         <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
           <div>
             {current.status === "processing" ? (
-              <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 text-xs text-gray-400">
+              <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 text-xs text-gray-400 bg-[#121214]">
                 The check agent is looking at version {current.version}…
               </div>
             ) : (
@@ -942,7 +942,7 @@ function DeliverableCard({
               </div>
             )}
             {current.review && (
-              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
+              <div className="rounded-lg border border-white/10 bg-[#121214] p-2">
                 <p className="text-gray-400">
                   {current.review === "approved" ? "Approved" : current.review === "agent_changes_requested" ? "Sent back by the check agent" : "You asked for changes"}
                 </p>
@@ -1306,7 +1306,7 @@ function PostingSection({ view, busy, run }: { view: CampaignView; busy: string 
       )}
 
       {approved.length > 0 && (
-        <div className="mt-5 rounded-2xl border border-white/10 p-4">
+        <div className="mt-5 rounded-2xl border border-white/10 p-4 bg-[#121214]">
           <p className="text-sm text-white">Schedule a post</p>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <label className="text-sm">
@@ -1382,7 +1382,7 @@ function PostRow({
     run(`post:${post.id}`, () => postJson(`/api/campaigns/${campaignId}/posts/${post.id}`, body, "PATCH"), done);
 
   return (
-    <li className="rounded-2xl border border-white/10 p-3">
+    <li className="rounded-2xl border border-white/10 p-3 bg-[#121214]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-white">
           {title} <span className="text-gray-500">on {PLATFORMS[post.platform].label}</span>

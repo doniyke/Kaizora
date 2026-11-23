@@ -20,7 +20,7 @@ function SkeletonRow() {
 
 export default function AssetsTableSkeleton() {
   return (
-    <div className="border border-white/10 rounded-lg overflow-hidden">
+    <div className="border border-white/10 rounded-lg overflow-hidden bg-[#121214]">
       {[1, 2, 3, 4, 5].map((i) => (
         <SkeletonRow key={i} />
       ))}

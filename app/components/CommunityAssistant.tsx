@@ -21,7 +21,7 @@ interface CommunityAssistantProps {
 
 const TypingIndicator = () => (
   <div className="flex justify-start">
-    <div className="bg-white/5 border border-white/10 px-3 py-2.5 flex items-center gap-1.5 rounded-lg">
+    <div className="bg-[#121214] border border-white/10 px-3 py-2.5 flex items-center gap-1.5 rounded-lg">
       <div
         className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
         style={{ animationDelay: "0ms" }}
@@ -403,7 +403,7 @@ export default function CommunityAssistant({
             {/* Quick Prompts */}
             {showQuickPrompts && messages.length <= 1 && (
               <div className="space-y-2 pt-1">
-                <p className="text-[11px] text-gray-600 uppercase tracking-wider px-1">
+                <p className="text-[11px] text-gray-400 uppercase tracking-wider px-1">
                   Quick questions
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -425,7 +425,7 @@ export default function CommunityAssistant({
 
           {/* Input */}
           <div className="px-3 pb-3 pt-2 border-t border-white/[0.08] shrink-0">
-            <div className="flex gap-2 items-center bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 focus-within:border-white/20 transition-colors">
+            <div className="flex gap-2 items-center bg-[#121214] border border-white/[0.08] rounded-xl px-3 py-2 focus-within:border-white/20 transition-colors">
               <input
                 type="text"
                 value={input}

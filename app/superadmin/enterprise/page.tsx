@@ -129,7 +129,7 @@ export default function SuperadminEnterprisePage() {
         </div>
       )}
 
-      <section className="rounded-xl border border-white/10 p-5">
+      <section className="rounded-xl border border-white/10 p-5 bg-[#121214]">
         <h2 className="text-sm font-medium">Grant agency access</h2>
         <p className="mt-1 text-xs text-gray-500">The person must already have a KAIZORA account.</p>
         <form onSubmit={submitGrant} className="mt-4 flex flex-wrap gap-3">
@@ -163,7 +163,7 @@ export default function SuperadminEnterprisePage() {
 
       <section>
         <h2 className="mb-3 text-sm font-medium">Agency accounts ({accounts.length})</h2>
-        <div className="overflow-x-auto rounded-xl border border-white/10">
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#121214]">
           <table className="w-full text-left text-sm">
             <thead className="bg-white/5 text-xs text-gray-400">
               <tr>
@@ -232,7 +232,7 @@ export default function SuperadminEnterprisePage() {
 
       <section>
         <h2 className="mb-3 text-sm font-medium">Leads ({leads.length})</h2>
-        <div className="overflow-x-auto rounded-xl border border-white/10">
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#121214]">
           <table className="w-full text-left text-sm">
             <thead className="bg-white/5 text-xs text-gray-400">
               <tr>

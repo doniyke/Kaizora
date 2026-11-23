@@ -161,7 +161,7 @@ export default function ChatAssistantAssets({
             ))}
             {isLoading && (
               <div className="flex justify-start">
-                <div className="bg-white/5 border border-white/10 px-4 py-2 rounded-lg">
+                <div className="bg-[#121214] border border-white/10 px-4 py-2 rounded-lg">
                   <Loader2 className="w-4 h-4 text-gray-400 animate-spin" />
                 </div>
               </div>

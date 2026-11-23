@@ -63,7 +63,7 @@ export function CancellationPanel({ state, viewer, busy, send }: Props) {
 
   if (state.done && !state.open) {
     return (
-      <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-gray-300">
+      <div className="rounded-lg border border-white/10 bg-[#121214] p-3 text-xs text-gray-300">
         Cancelled: {money(state.done.payout_cents)} to the creator, {money(state.done.refund_cents)} back to the brand.
         {state.done.resolution_note ? <span className="block mt-1 text-gray-400">KAIZORA: {state.done.resolution_note}</span> : null}
       </div>
@@ -85,7 +85,7 @@ export function CancellationPanel({ state, viewer, busy, send }: Props) {
   const declined = !open ? state.declined : null;
   if (declined && declined.mine) {
     return (
-      <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-gray-200">
+      <div className="space-y-2 rounded-lg border border-white/10 bg-[#121214] p-3 text-xs text-gray-200">
         <p className="font-medium text-white">{otherSide.charAt(0).toUpperCase() + otherSide.slice(1)} declined to cancel</p>
         {declined.response_note && <p>“{declined.response_note}”</p>}
         <p>The campaign goes on. If you can&apos;t agree, KAIZORA can decide (until {when(declined.respond_by)}); the payment stays held until then.</p>
@@ -109,7 +109,7 @@ export function CancellationPanel({ state, viewer, busy, send }: Props) {
   }
   if (declined) {
     return (
-      <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-gray-300">
+      <div className="rounded-lg border border-white/10 bg-[#121214] p-3 text-xs text-gray-300">
         You declined to cancel; the campaign goes on. {otherSide.charAt(0).toUpperCase() + otherSide.slice(1)} can ask KAIZORA to decide until {when(declined.respond_by)}.
       </div>
     );
@@ -117,7 +117,7 @@ export function CancellationPanel({ state, viewer, busy, send }: Props) {
 
   if (open && open.mine) {
     return (
-      <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-gray-200">
+      <div className="space-y-2 rounded-lg border border-white/10 bg-[#121214] p-3 text-xs text-gray-200">
         <p className="font-medium text-white">You asked to cancel</p>
         <p>“{open.reason}”</p>
         <p>{open.sentence}</p>
@@ -200,7 +200,7 @@ export function CancellationPanel({ state, viewer, busy, send }: Props) {
     );
   }
   return (
-    <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-gray-200">
+    <div className="space-y-2 rounded-lg border border-white/10 bg-[#121214] p-3 text-xs text-gray-200">
       <p className="font-medium text-white">{viewer === "brand" ? "Ask to cancel" : "Ask to stop the job"}</p>
       <p>{preview.sentence}</p>
       <textarea className={`${inputClass} min-h-20`} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Why (both sides and KAIZORA see it)" />

@@ -724,7 +724,7 @@ export default function AiCostsPage() {
     return (
       <button onClick={() => setSortKey(isDesc ? asc : desc)} className="flex items-center gap-1 group">
         <span className={`text-[11px] font-light ${isAsc || isDesc ? "text-violet-300" : "text-gray-500 group-hover:text-gray-300"}`}>{label}</span>
-        {isDesc ? <ArrowDown className="w-2.5 h-2.5 text-violet-400" /> : isAsc ? <ArrowUp className="w-2.5 h-2.5 text-violet-400" /> : <ArrowsDownUp className="w-2.5 h-2.5 text-gray-600 group-hover:text-gray-400" />}
+        {isDesc ? <ArrowDown className="w-2.5 h-2.5 text-violet-400" /> : isAsc ? <ArrowUp className="w-2.5 h-2.5 text-violet-400" /> : <ArrowsDownUp className="w-2.5 h-2.5 text-gray-400 group-hover:text-gray-400" />}
       </button>
     );
   }
@@ -910,11 +910,11 @@ export default function AiCostsPage() {
                               <div key={m} className="flex items-start justify-between gap-3 px-2 py-1.5 rounded hover:bg-white/[0.03]">
                                 <div className="min-w-0">
                                   <p className="text-[12px] text-gray-200 truncate">{meta.name}</p>
-                                  <p className="text-[11px] text-gray-600 font-mono truncate">{m}</p>
+                                  <p className="text-[11px] text-gray-400 font-mono truncate">{m}</p>
                                 </div>
                                 <div className="text-right shrink-0">
                                   <p className="text-[12px] font-semibold" style={{ color: lbl.color }}>{info.price}</p>
-                                  <p className="text-[11px] text-gray-600">{info.unit}</p>
+                                  <p className="text-[11px] text-gray-400">{info.unit}</p>
                                 </div>
                               </div>
                             );
@@ -923,7 +923,7 @@ export default function AiCostsPage() {
                       </div>
                     );
                   })}
-                  <div className="px-4 py-2 border-t border-white/[0.06] text-[11px] text-gray-700">
+                  <div className="px-4 py-2 border-t border-white/[0.06] text-[11px] text-gray-500">
                     Prices reflect official rates at time of integration. Actual costs may vary slightly.
                   </div>
                 </div>
@@ -947,7 +947,7 @@ export default function AiCostsPage() {
                 <div className="absolute right-0 top-full mt-2 w-72 bg-[#0c0c0c] border border-white/10 rounded-xl shadow-2xl z-40 overflow-hidden">
                   <div className="px-4 py-3 border-b border-white/[0.06]">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500">Export as CSV</p>
-                    <p className="text-[11px] text-gray-600 mt-0.5">Uses current time range & filters</p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">Uses current time range & filters</p>
                   </div>
                   {[
                     { key: "raw", label: "Raw Logs", desc: `All ${fmt(filtered.length)} log entries`, run: () => exportRawLogs(filtered, profiles) },
@@ -963,7 +963,7 @@ export default function AiCostsPage() {
                       <Download className="w-3.5 h-3.5 text-violet-400 mt-0.5 shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs text-white font-medium">{opt.label}</p>
-                        <p className="text-[11px] text-gray-600">{opt.desc}</p>
+                        <p className="text-[11px] text-gray-400">{opt.desc}</p>
                       </div>
                     </button>
                   ))}
@@ -985,7 +985,7 @@ export default function AiCostsPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-32 text-gray-600 text-sm">Loading...</div>
+        <div className="flex items-center justify-center py-32 text-gray-400 text-sm">Loading...</div>
       ) : (
         <>
           {/* Active filters */}
@@ -1009,20 +1009,20 @@ export default function AiCostsPage() {
 
           {/* Summary cards — Overview only */}
           {viewTab === "overview" && <div className="grid grid-cols-3 gap-3 mb-6">
-            <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-4">
+            <div className="bg-[#121214] border border-white/8 rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-2"><Coins className="w-3.5 h-3.5 text-violet-400" weight="duotone" /><span className="text-[11px] text-gray-500">Total Cost</span></div>
               <div className="text-xl font-light text-white">{fmtCost(totalCost)}</div>
-              <div className="text-[11px] text-gray-600 mt-0.5">{fmtCostFull(totalCost)}</div>
+              <div className="text-[11px] text-gray-400 mt-0.5">{fmtCostFull(totalCost)}</div>
             </div>
-            <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-4">
+            <div className="bg-[#121214] border border-white/8 rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-2"><Sparkle className="w-3.5 h-3.5 text-sky-400" weight="duotone" /><span className="text-[11px] text-gray-500">Total Calls</span></div>
               <div className="text-xl font-light text-white">{fmt(filtered.length)}</div>
-              <div className="text-[11px] text-gray-600 mt-0.5">avg {filtered.length > 0 ? fmtCostFull(totalCost / filtered.length) : "$0"} / call</div>
+              <div className="text-[11px] text-gray-400 mt-0.5">avg {filtered.length > 0 ? fmtCostFull(totalCost / filtered.length) : "$0"} / call</div>
             </div>
-            <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-4">
+            <div className="bg-[#121214] border border-white/8 rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-2"><Lightning className="w-3.5 h-3.5 text-amber-400" weight="duotone" /><span className="text-[11px] text-gray-500">Total Tokens</span></div>
               <div className="text-xl font-light text-white">{fmt(totalTokens)}</div>
-              <div className="text-[11px] text-gray-600 mt-0.5">in + out combined</div>
+              <div className="text-[11px] text-gray-400 mt-0.5">in + out combined</div>
             </div>
           </div>}
 
@@ -1033,9 +1033,9 @@ export default function AiCostsPage() {
             const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
             const pagedUsers = filteredUsers.slice((userPage - 1) * PAGE_SIZE, userPage * PAGE_SIZE);
             return (
-            <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5 mb-6">
+            <div className="bg-[#121214] border border-white/8 rounded-2xl p-5 mb-6">
               <div className="flex items-center justify-between mb-4 gap-3">
-                <span className="text-xs text-gray-400 font-light">User Breakdown <span className="text-gray-600">({filteredUsers.length} of {userStats.length})</span></span>
+                <span className="text-xs text-gray-400 font-light">User Breakdown <span className="text-gray-400">({filteredUsers.length} of {userStats.length})</span></span>
                 <input
                   value={userSearch}
                   onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
@@ -1073,7 +1073,7 @@ export default function AiCostsPage() {
                               <div>
                                 <p className={`font-light ${isSystem ? "text-gray-400 italic" : "text-gray-200"}`}>{name}</p>
                                 {!isSystem && (
-                                  <p className="text-[11px] text-gray-600 font-mono">{u.uid.slice(0, 16)}…</p>
+                                  <p className="text-[11px] text-gray-400 font-mono">{u.uid.slice(0, 16)}…</p>
                                 )}
                               </div>
                             </div>
@@ -1088,18 +1088,18 @@ export default function AiCostsPage() {
                                   {FEATURE_LABELS[f] || f}
                                 </span>
                               ))}
-                              {u.features.length > 4 && <span className="text-[11px] text-gray-600">+{u.features.length - 4}</span>}
+                              {u.features.length > 4 && <span className="text-[11px] text-gray-400">+{u.features.length - 4}</span>}
                             </div>
                           </td>
-                          <td className="text-right py-2.5 text-gray-600">{timeAgo(u.lastSeen)}</td>
+                          <td className="text-right py-2.5 text-gray-400">{timeAgo(u.lastSeen)}</td>
                         </tr>
                       );
                     })}
-                  {filteredUsers.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-gray-600">No users match</td></tr>}
+                  {filteredUsers.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-gray-400">No users match</td></tr>}
                 </tbody>
               </table>
               <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
-                <span className="text-xs text-gray-600">Page {userPage} of {totalUserPages} · {fmt(filteredUsers.length)} total</span>
+                <span className="text-xs text-gray-400">Page {userPage} of {totalUserPages} · {fmt(filteredUsers.length)} total</span>
                 <div className="flex gap-2">
                   <button onClick={() => setUserPage(1)} disabled={userPage === 1} className="px-2 py-1 rounded-lg border border-white/10 text-[11px] text-gray-400 hover:text-white disabled:opacity-30">First</button>
                   <button onClick={() => setUserPage((p) => Math.max(1, p - 1))} disabled={userPage === 1} className="w-7 h-7 rounded-lg border border-white/10 flex items-center justify-center text-gray-400 hover:text-white disabled:opacity-30">
@@ -1160,9 +1160,9 @@ export default function AiCostsPage() {
                 </div>
 
                 {/* Per-model breakdown */}
-                <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5">
+                <div className="bg-[#121214] border border-white/8 rounded-2xl p-5">
                   <div className="flex items-center justify-between mb-4 gap-3">
-                    <span className="text-xs text-gray-400 font-light">Model Breakdown <span className="text-gray-600">({filteredModels.length} of {modelStats.length})</span></span>
+                    <span className="text-xs text-gray-400 font-light">Model Breakdown <span className="text-gray-400">({filteredModels.length} of {modelStats.length})</span></span>
                     <input
                       value={modelSearch}
                       onChange={(e) => { setModelSearch(e.target.value); setModelPage(1); }}
@@ -1191,7 +1191,7 @@ export default function AiCostsPage() {
                                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: meta.color }} />
                                 <div className="min-w-0">
                                   <p className="text-gray-200 font-light truncate">{meta.name}</p>
-                                  <p className="text-[11px] text-gray-700 font-mono truncate">{m}</p>
+                                  <p className="text-[11px] text-gray-500 font-mono truncate">{m}</p>
                                 </div>
                               </div>
                             </td>
@@ -1201,16 +1201,16 @@ export default function AiCostsPage() {
                               </span>
                             </td>
                             <td className="text-right py-2 pr-4 text-gray-400">{fmt(s.calls)}</td>
-                            <td className="text-right py-2 pr-4 text-gray-400">{s.tokens > 0 ? fmt(s.tokens) : <span className="text-gray-700">—</span>}</td>
+                            <td className="text-right py-2 pr-4 text-gray-400">{s.tokens > 0 ? fmt(s.tokens) : <span className="text-gray-500">—</span>}</td>
                             <td className="text-right py-2 text-violet-300 font-light">{fmtCostFull(s.cost)}</td>
                           </tr>
                         );
                       })}
-                      {filteredModels.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-gray-600">No models match this filter</td></tr>}
+                      {filteredModels.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-gray-400">No models match this filter</td></tr>}
                     </tbody>
                   </table>
                   <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
-                    <span className="text-xs text-gray-600">Page {modelPage} of {totalModelPages} · {fmt(filteredModels.length)} total</span>
+                    <span className="text-xs text-gray-400">Page {modelPage} of {totalModelPages} · {fmt(filteredModels.length)} total</span>
                     <div className="flex gap-2">
                       <button onClick={() => setModelPage(1)} disabled={modelPage === 1} className="px-2 py-1 rounded-lg border border-white/10 text-[11px] text-gray-400 hover:text-white disabled:opacity-30">First</button>
                       <button onClick={() => setModelPage((p) => Math.max(1, p - 1))} disabled={modelPage === 1} className="w-7 h-7 rounded-lg border border-white/10 flex items-center justify-center text-gray-400 hover:text-white disabled:opacity-30">
@@ -1261,14 +1261,14 @@ export default function AiCostsPage() {
                     );
                   })}
                   {pageStats.length === 0 && (
-                    <div className="col-span-4 bg-white/[0.02] border border-white/10 rounded-2xl p-8 text-center text-gray-600 text-sm">
+                    <div className="col-span-4 bg-[#121214] border border-white/10 rounded-2xl p-8 text-center text-gray-400 text-sm">
                       No usage data yet
                     </div>
                   )}
                 </div>
 
                 {/* Per-page detail breakdown */}
-                <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5">
+                <div className="bg-[#121214] border border-white/8 rounded-2xl p-5">
                   <div className="flex items-center justify-between mb-4 gap-3">
                     <span className="text-xs text-gray-400 font-light">
                       Page Detail
@@ -1313,7 +1313,7 @@ export default function AiCostsPage() {
                                     {FEATURE_LABELS[f] || f}
                                   </span>
                                 ))}
-                                {p.features.length > 4 && <span className="text-[11px] text-gray-600">+{p.features.length - 4}</span>}
+                                {p.features.length > 4 && <span className="text-[11px] text-gray-400">+{p.features.length - 4}</span>}
                               </div>
                             </td>
                             <td className="py-2.5 pr-4">
@@ -1326,7 +1326,7 @@ export default function AiCostsPage() {
                                     </span>
                                   );
                                 })}
-                                {p.models.length > 3 && <span className="text-[11px] text-gray-600">+{p.models.length - 3}</span>}
+                                {p.models.length > 3 && <span className="text-[11px] text-gray-400">+{p.models.length - 3}</span>}
                               </div>
                             </td>
                             <td className="text-right py-2.5 pr-4 text-gray-400">{fmt(p.calls)}</td>
@@ -1334,11 +1334,11 @@ export default function AiCostsPage() {
                           </tr>
                         );
                       })}
-                      {filteredPages.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-gray-600">No pages match this filter</td></tr>}
+                      {filteredPages.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-gray-400">No pages match this filter</td></tr>}
                     </tbody>
                   </table>
                   <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
-                    <span className="text-xs text-gray-600">Page {pagePage} of {totalPagePages} · {fmt(filteredPages.length)} total</span>
+                    <span className="text-xs text-gray-400">Page {pagePage} of {totalPagePages} · {fmt(filteredPages.length)} total</span>
                     <div className="flex gap-2">
                       <button onClick={() => setPagePage(1)} disabled={pagePage === 1} className="px-2 py-1 rounded-lg border border-white/10 text-[11px] text-gray-400 hover:text-white disabled:opacity-30">First</button>
                       <button onClick={() => setPagePage((p) => Math.max(1, p - 1))} disabled={pagePage === 1} className="w-7 h-7 rounded-lg border border-white/10 flex items-center justify-center text-gray-400 hover:text-white disabled:opacity-30">
@@ -1360,19 +1360,19 @@ export default function AiCostsPage() {
 
           {/* Charts */}
           <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5">
+            <div className="bg-[#121214] border border-white/8 rounded-2xl p-5">
               <div className="flex items-center gap-2 mb-4"><ChartBar className="w-4 h-4 text-violet-400" weight="duotone" /><span className="text-xs text-gray-400 font-light">Cost by Feature</span></div>
-              {costByFeature.length === 0 ? <div className="flex items-center justify-center h-48 text-xs text-gray-600">No data yet</div> : <ReactEChartsCore echarts={echarts} option={barOption} style={{ height: 320 }} />}
+              {costByFeature.length === 0 ? <div className="flex items-center justify-center h-48 text-xs text-gray-400">No data yet</div> : <ReactEChartsCore echarts={echarts} option={barOption} style={{ height: 320 }} />}
             </div>
-            <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5">
+            <div className="bg-[#121214] border border-white/8 rounded-2xl p-5">
               <div className="flex items-center gap-2 mb-4"><ChartBar className="w-4 h-4 text-violet-400" weight="duotone" /><span className="text-xs text-gray-400 font-light">Daily Cost Trend</span></div>
-              {dailyTrend.length === 0 ? <div className="flex items-center justify-center h-48 text-xs text-gray-600">No data yet</div> : <ReactEChartsCore echarts={echarts} option={lineOption} style={{ height: 320 }} />}
+              {dailyTrend.length === 0 ? <div className="flex items-center justify-center h-48 text-xs text-gray-400">No data yet</div> : <ReactEChartsCore echarts={echarts} option={lineOption} style={{ height: 320 }} />}
             </div>
           </div>
 
           {/* Feature breakdown */}
-          <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5 mb-6">
-            <div className="text-xs text-gray-400 font-light mb-4">Feature Breakdown <span className="text-gray-600">(click to filter)</span></div>
+          <div className="bg-[#121214] border border-white/8 rounded-2xl p-5 mb-6">
+            <div className="text-xs text-gray-400 font-light mb-4">Feature Breakdown <span className="text-gray-400">(click to filter)</span></div>
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-white/5">
@@ -1396,15 +1396,15 @@ export default function AiCostsPage() {
                     <td className="text-right py-2 text-violet-300 font-light">{fmtCostFull(s.cost)}</td>
                   </tr>
                 ))}
-                {featureStats.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-gray-600">No data yet</td></tr>}
+                {featureStats.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-gray-400">No data yet</td></tr>}
               </tbody>
             </table>
           </div>
 
           {/* Raw log */}
-          <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-5">
+          <div className="bg-[#121214] border border-white/8 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs text-gray-400 font-light">Raw Log <span className="text-gray-600">({fmt(filtered.length)} entries)</span></span>
+              <span className="text-xs text-gray-400 font-light">Raw Log <span className="text-gray-400">({fmt(filtered.length)} entries)</span></span>
               <div className="flex items-center gap-4">
                 <SortBtn label="Date" asc="date_asc" desc="date_desc" />
                 <SortBtn label="Cost" asc="cost_asc" desc="cost_desc" />
@@ -1427,7 +1427,7 @@ export default function AiCostsPage() {
                 </thead>
                 <tbody>
                   {paginated.length === 0 ? (
-                    <tr><td colSpan={8} className="py-12 text-center text-gray-600">No data</td></tr>
+                    <tr><td colSpan={8} className="py-12 text-center text-gray-400">No data</td></tr>
                   ) : paginated.map((l) => (
                     <tr key={l.id} className={`border-b border-white/[0.03] hover:bg-white/[0.02] cursor-pointer ${selectedUser === l.user_id ? "bg-sky-500/[0.04]" : ""}`}
                       onClick={() => l.user_id && setSelectedUser(selectedUser === l.user_id ? null : l.user_id)}>
@@ -1457,14 +1457,14 @@ export default function AiCostsPage() {
                       <td className="text-right py-2 pr-4 text-gray-500">{fmt(l.output_tokens)}</td>
                       <td className="text-right py-2 pr-4 text-gray-400">{fmt(l.total_tokens)}</td>
                       <td className="text-right py-2 pr-4 text-violet-300">{fmtCostFull(Number(l.cost_usd))}</td>
-                      <td className="text-right py-2 text-gray-600">{timeAgo(l.created_at)}</td>
+                      <td className="text-right py-2 text-gray-400">{timeAgo(l.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
-              <span className="text-xs text-gray-600">Page {currentPage} of {totalPages} · {fmt(filtered.length)} total</span>
+              <span className="text-xs text-gray-400">Page {currentPage} of {totalPages} · {fmt(filtered.length)} total</span>
               <div className="flex gap-2">
                 <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1} className="px-2 py-1 rounded-lg border border-white/10 text-[11px] text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed">First</button>
                 <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="w-7 h-7 rounded-lg border border-white/10 flex items-center justify-center text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed">
@@ -1524,7 +1524,7 @@ export default function AiCostsPage() {
                   </div>
                   <div>
                     <p className="text-white font-medium text-sm">{name}</p>
-                    <p className="text-[11px] text-gray-600 font-mono">{isSystem ? "Background & scheduled jobs · no user account" : uid}</p>
+                    <p className="text-[11px] text-gray-400 font-mono">{isSystem ? "Background & scheduled jobs · no user account" : uid}</p>
                   </div>
                 </div>
                 <button onClick={() => setUserModal(null)} className="p-1.5 text-gray-500 hover:text-white rounded-lg transition-colors cursor-pointer">
@@ -1534,7 +1534,7 @@ export default function AiCostsPage() {
 
               {/* Range filter (independent of the page range) */}
               <div className="flex items-center gap-1 px-5 py-2.5 border-b border-white/[0.06] shrink-0">
-                <span className="text-[11px] text-gray-600 mr-1">Range</span>
+                <span className="text-[11px] text-gray-400 mr-1">Range</span>
                 {(["24h", "7d", "30d", "90d", "all"] as const).map((r) => (
                   <button key={r} onClick={() => setModalRange(r)}
                     className={`px-2 py-0.5 rounded-md text-[11px] font-light transition-all cursor-pointer ${modalRange === r ? "bg-violet-500/20 text-violet-300 border border-violet-500/30" : "text-gray-500 hover:text-gray-300 border border-transparent hover:border-white/10"}`}>
@@ -1614,15 +1614,15 @@ export default function AiCostsPage() {
 
                 {/* Recent logs */}
                 <div>
-                  <p className="text-[11px] text-gray-500 uppercase tracking-widest mb-2">Recent calls <span className="text-gray-600 normal-case tracking-normal">({fmt(userLogs.length)})</span></p>
+                  <p className="text-[11px] text-gray-500 uppercase tracking-widest mb-2">Recent calls <span className="text-gray-400 normal-case tracking-normal">({fmt(userLogs.length)})</span></p>
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-white/5">
-                        <th className="text-left py-1.5 pr-3 text-gray-600 font-light">Feature</th>
-                        <th className="text-left py-1.5 pr-3 text-gray-600 font-light">Model</th>
-                        <th className="text-right py-1.5 pr-3 text-gray-600 font-light">Tokens</th>
-                        <th className="text-right py-1.5 pr-3 text-gray-600 font-light">Cost</th>
-                        <th className="text-right py-1.5 text-gray-600 font-light">When</th>
+                        <th className="text-left py-1.5 pr-3 text-gray-400 font-light">Feature</th>
+                        <th className="text-left py-1.5 pr-3 text-gray-400 font-light">Model</th>
+                        <th className="text-right py-1.5 pr-3 text-gray-400 font-light">Tokens</th>
+                        <th className="text-right py-1.5 pr-3 text-gray-400 font-light">Cost</th>
+                        <th className="text-right py-1.5 text-gray-400 font-light">When</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1647,14 +1647,14 @@ export default function AiCostsPage() {
                           </td>
                           <td className="text-right py-1.5 pr-3 text-gray-500">{fmt(l.total_tokens)}</td>
                           <td className="text-right py-1.5 pr-3 text-violet-300">{fmtCostFull(Number(l.cost_usd))}</td>
-                          <td className="text-right py-1.5 text-gray-600">{timeAgo(l.created_at)}</td>
+                          <td className="text-right py-1.5 text-gray-400">{timeAgo(l.created_at)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                   {totalModalLogPages > 1 && (
                     <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
-                      <span className="text-[11px] text-gray-600">Page {safeModalPage} of {totalModalLogPages}</span>
+                      <span className="text-[11px] text-gray-400">Page {safeModalPage} of {totalModalLogPages}</span>
                       <div className="flex gap-2">
                         <button onClick={() => setModalLogPage(1)} disabled={safeModalPage === 1} className="px-2 py-1 rounded-lg border border-white/10 text-[11px] text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer">First</button>
                         <button onClick={() => setModalLogPage((p) => Math.max(1, p - 1))} disabled={safeModalPage === 1} className="w-7 h-7 rounded-lg border border-white/10 flex items-center justify-center text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer">

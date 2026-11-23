@@ -66,9 +66,9 @@ export default function TermsPage() {
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center gap-3 mb-5">
-            <span className="text-xs text-gray-600 uppercase tracking-widest">Legal</span>
+            <span className="text-xs text-gray-400 uppercase tracking-widest">Legal</span>
             <span className="w-8 h-px bg-white/10" />
-            <span className="text-xs text-gray-600">Version 2026-05-01</span>
+            <span className="text-xs text-gray-400">Version 2026-05-01</span>
           </div>
           <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">
             Terms of Service
@@ -90,7 +90,7 @@ export default function TermsPage() {
             >
               {/* Section number */}
               <div className="shrink-0 w-8 text-right">
-                <span className="text-xs text-gray-700 font-mono">{section.number.padStart(2, "0")}</span>
+                <span className="text-xs text-gray-500 font-mono">{section.number.padStart(2, "0")}</span>
               </div>
 
               {/* Content */}

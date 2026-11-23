@@ -17,7 +17,7 @@ interface ChatAssistantProps {
 }
 
 const CardSkeleton = () => (
-  <div className="flex items-center gap-3 p-3 bg-white/5 border border-white/10 animate-pulse rounded-2xl">
+  <div className="flex items-center gap-3 p-3 bg-[#121214] border border-white/10 animate-pulse rounded-2xl">
     <div className="w-12 h-12 bg-white/10 flex-shrink-0" />
     <div className="flex-1 space-y-2">
       <div className="h-3 bg-white/10 w-3/4" />
@@ -28,7 +28,7 @@ const CardSkeleton = () => (
 
 const TypingIndicator = () => (
   <div className="flex justify-start">
-    <div className="bg-white/5 border border-white/10 px-4 py-3 flex items-center gap-1.5 rounded-2xl">
+    <div className="bg-[#121214] border border-white/10 px-4 py-3 flex items-center gap-1.5 rounded-2xl">
       <div
         className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
         style={{ animationDelay: "0ms" }}
@@ -224,7 +224,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
       )}
 
       {isOpen && (
-        <div className="fixed bottom-6 right-6 w-96 h-[520px] bg-black border border-white/15 shadow-2xl flex flex-col z-50">
+        <div className="fixed bottom-6 right-6 w-96 h-[520px] bg-black border border-white/15 shadow-2xl flex flex-col z-50 rounded-2xl">
           {/* Header */}
           <div className="flex items-center justify-between p-4 border-b border-white/10">
             <div className="flex items-center gap-2">
@@ -281,12 +281,12 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                           <div
                             key={id}
                             onClick={() => handleListingClick(id)}
-                            className="flex items-center gap-3 p-2.5 bg-white/[0.03] border border-white/10 hover:border-white/20 cursor-pointer transition-all group/card"
+                            className="flex items-center gap-3 p-2.5 bg-[#121214] border border-white/10 hover:border-white/20 cursor-pointer transition-all group/card rounded-2xl"
                             style={{
                               animation: `fadeIn 0.25s ease-out ${cardIndex * 0.1}s both`,
                             }}
                           >
-                            <div className="w-11 h-11 bg-zinc-900 overflow-hidden flex-shrink-0 border border-white/5">
+                            <div className="w-11 h-11 bg-zinc-900 overflow-hidden flex-shrink-0 border border-white/5 rounded-2xl">
                               {listing.assets?.thumbnail_path ||
                               listing.assets?.storage_path ? (
                                 <img
@@ -295,7 +295,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <div className="w-full h-full flex items-center justify-center text-gray-700 text-[11px]">
+                                <div className="w-full h-full flex items-center justify-center text-gray-500 text-[11px]">
                                   —
                                 </div>
                               )}
@@ -306,7 +306,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                                 {listing.title}
                               </p>
                               <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className="text-gray-600 text-[11px]">
+                                <span className="text-gray-400 text-[11px]">
                                   {listing.category || "—"}
                                 </span>
                                 <span className="text-gray-800 text-[11px]">
@@ -318,7 +318,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                               </div>
                             </div>
 
-                            <ExternalLink className="w-3 h-3 text-gray-700 group-hover/card:text-red-400 transition-colors flex-shrink-0" />
+                            <ExternalLink className="w-3 h-3 text-gray-500 group-hover/card:text-red-400 transition-colors flex-shrink-0" />
                           </div>
                         );
                       })}
@@ -341,7 +341,7 @@ export default function ChatAssistant({ listings }: ChatAssistantProps) {
                 onKeyDown={handleKeyPress}
                 placeholder="Ask me anything..."
                 disabled={isLoading || isTypingEffect}
-                className="flex-1 px-3 py-2 bg-white/5 border border-white/10 text-sm text-white placeholder-gray-600 focus:border-white/20 focus:outline-none disabled:opacity-40 transition-colors"
+                className="flex-1 px-3 py-2 bg-white/5 border border-white/10 text-sm text-white placeholder-gray-600 focus:border-white/20 focus:outline-none disabled:opacity-40 transition-colors rounded-lg"
               />
               <button
                 onClick={handleSend}

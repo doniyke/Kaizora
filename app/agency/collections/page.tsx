@@ -123,7 +123,7 @@ export default function AgencyCollectionsPage() {
                     ? `${collection.active_links} active ${collection.active_links === 1 ? "link" : "links"} · ${collection.total_views.toLocaleString("en-US")} views`
                     : "Not shared yet"}
                 </p>
-                <p className="mt-1 text-[11px] text-gray-600">Updated {relativeTime(collection.updated_at)}</p>
+                <p className="mt-1 text-[11px] text-gray-400">Updated {relativeTime(collection.updated_at)}</p>
               </div>
             </Link>
           ))}
