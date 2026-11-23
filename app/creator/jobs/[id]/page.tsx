@@ -33,6 +33,7 @@ import {
 import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 import { RemixAgentPanel, remixWorking, type RemixWork } from "@/app/campaigns/RemixAgent";
 import { CancellationPanel, type CancellationState } from "@/app/campaigns/CancellationPanel";
+import { REMIX_STUDIO_HREF } from "@/lib/remix/studioPaths";
 
 interface Version {
   id: string;
@@ -237,7 +238,7 @@ export default function CreatorJobPage() {
               yourself and deliver it with &ldquo;Use something I made&rdquo;. Work built on your own assets only — a remix of
               another creator&apos;s asset can&apos;t go to a brand.
             </p>
-            <Link href="/remix" className={`${secondaryButtonClass} mt-3`}>
+            <Link href={REMIX_STUDIO_HREF} className={`${secondaryButtonClass} mt-3`}>
               Open Remix Studio
             </Link>
           </Panel>
@@ -488,7 +489,7 @@ function DeliverableWork({
                 <Skeleton className="h-20 w-full bg-white/10" />
               ) : assets.length === 0 ? (
                 <p className="text-xs text-gray-500">
-                  Nothing of this kind yet. Make it in the <Link href="/remix" className="underline">Remix Studio</Link> or upload it to your assets.
+                  Nothing of this kind yet. Make it in the <Link href={REMIX_STUDIO_HREF} className="underline">Remix Studio</Link> or upload it to your assets.
                 </p>
               ) : (
                 <div className="grid grid-cols-3 gap-2 md:grid-cols-5">

@@ -17,3 +17,10 @@ export function isStudioCanvas(pathname: string | null | undefined): boolean {
 export function hasSidePanel(pathname: string | null | undefined): boolean {
   return pathname === "/" || isStudioCanvas(pathname);
 }
+
+/**
+ * Where "Remix Studio" opens, wherever it is named (the side panel and the pages that link to it): the
+ * creator's last empty project, else a new one. "/remix" is Projects (Charles 2026-11-23: "The pricing page
+ * and alot other pager point to the remix studio").
+ */
+export const REMIX_STUDIO_HREF = "/remix/studio/new?resume=1";

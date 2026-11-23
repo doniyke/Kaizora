@@ -49,6 +49,7 @@ import { CREATOR_POOLS, type CreatorPool } from "@/lib/campaigns/matching";
 import { TrustPills } from "../CreatorPicks";
 import { RemixAgentPanel, remixWorking, type RemixWork } from "../RemixAgent";
 import { CancellationPanel, type CancellationState } from "../CancellationPanel";
+import { REMIX_STUDIO_HREF } from "@/lib/remix/studioPaths";
 
 interface Version {
   id: string;
@@ -1107,7 +1108,7 @@ function DeliverySection({ view }: { view: CampaignView }) {
       </ul>
       <p className="mt-4 text-xs text-gray-500">
         Want more from this work? Make variations of your own in the{" "}
-        <Link href="/remix" className="text-gray-300 underline hover:text-white">
+        <Link href={REMIX_STUDIO_HREF} className="text-gray-300 underline hover:text-white">
           Remix Studio
         </Link>
         .

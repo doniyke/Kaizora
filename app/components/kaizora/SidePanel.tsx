@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isSuperadminEmail, isSuperadminRole } from "@/lib/superadmin";
+import { REMIX_STUDIO_HREF } from "@/lib/remix/studioPaths";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -112,7 +113,7 @@ function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[]): Array<{
  */
 export function landingCreateItems({ studioActive = false }: { studioActive?: boolean } = {}): PanelItem[] {
   return [
-    { key: "studio", label: "Remix Studio", icon: Clapperboard, href: "/remix/studio/new?resume=1", gated: true, ...(studioActive ? { active: true } : {}) },
+    { key: "studio", label: "Remix Studio", icon: Clapperboard, href: REMIX_STUDIO_HREF, gated: true, ...(studioActive ? { active: true } : {}) },
     { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix", gated: true },
     ...makeItems(),
   ];

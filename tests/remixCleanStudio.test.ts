@@ -33,7 +33,9 @@ test("the navbar becomes the side panel on the landing page and in the studio", 
   const panel = read("../app/components/kaizora/SidePanel.tsx");
   for (const href of ["/marketplace", "/my-assets", "/community", "/decision-layer", "/pricing", "/enterprise", "/creator", "/remix/studio/new?resume=1", "/campaigns", "/agency"]) {
     assert.ok(site.includes(`"${href}"`) || href === "/decision-layer", `navbar: ${href}`);
-    assert.ok(panel.includes(`href: "${href}"`), `side panel: ${href}`);
+    // The studio's address is one shared constant since 2026-11-23 (lib/remix/studioPaths.ts REMIX_STUDIO_HREF).
+    const viaConstant = href === "/remix/studio/new?resume=1" && panel.includes("href: REMIX_STUDIO_HREF");
+    assert.ok(panel.includes(`href: "${href}"`) || viaConstant, `side panel: ${href}`);
   }
   // Who is signed in, the proxy's cookie, suspended accounts: one hook for both.
   assert.match(read("../app/components/SiteFrame.tsx"), /useSiteAccount\(\)/, "the frame keeps the account (the old navbar did)");
