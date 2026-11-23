@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Home, FolderOpen, Image as ImageIcon, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Clapperboard, FolderOpen, Image as ImageIcon, SlidersHorizontal, Sparkles } from "lucide-react";
 import SidePanel, { makeItems, type PanelItem } from "@/app/components/kaizora/SidePanel";
 import { useSiteAccount } from "@/app/components/useSiteAccount";
 import AgentStylePanel from "./AgentStylePanel";
@@ -15,13 +15,11 @@ import AgentStylePanel from "./AgentStylePanel";
  */
 export default function StudioNav({
   onHome,
-  homeActive,
   panelOpen,
   onVault,
   onAdvanced,
 }: {
   onHome: () => void;
-  homeActive: boolean;
   panelOpen: boolean;
   onVault: () => void;
   onAdvanced: () => void;
@@ -31,8 +29,9 @@ export default function StudioNav({
   const [styleOpen, setStyleOpen] = useState(false);
 
   const createItems: PanelItem[] = [
-    { key: "create", label: "Create", icon: Home, active: homeActive, onClick: onHome },
-    // The studio is under /remix, but it is the Create page here: Projects stays unmarked.
+    // The studio by name, as on every other page (Charles 2026-11-23); a click starts a new one. The studio is
+    // under /remix, but it is the Remix Studio here: Projects stays unmarked.
+    { key: "studio", label: "Remix Studio", icon: Clapperboard, active: true, onClick: onHome },
     { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix", active: false },
     { key: "vault", label: "My Vault", icon: ImageIcon, onClick: onVault },
     ...makeItems(),

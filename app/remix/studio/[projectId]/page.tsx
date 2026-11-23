@@ -586,7 +586,6 @@ function RemixCanvasPage() {
         </div>
       )}
       <StudioNav
-        homeActive={emptyStage}
         onHome={() => (emptyStage ? undefined : router.push("/remix/studio/new"))}
         panelOpen={panelOpen}
         onVault={() => window.dispatchEvent(new CustomEvent(OPEN_VAULT_EVENT))}

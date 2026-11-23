@@ -158,7 +158,7 @@ export default function HomePage() {
   return (
     <div className="relative min-h-screen text-white lg:flex">
       <StudioBackdrop fixed />
-      <SidePanel account={account} createItems={landingCreateItems()} />
+      <SidePanel account={account} createItems={landingCreateItems({ studioActive: true })} />
       <main className="relative z-10 min-w-0 flex-1 pt-14 lg:pt-0">
         <div className="px-4 sm:px-6 lg:px-10 pt-8 sm:pt-10 lg:pt-[7vh] pb-6">
           <AgentPrompt

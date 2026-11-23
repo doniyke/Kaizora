@@ -55,7 +55,7 @@ test("a prompt or the elements go to the studio; otherwise the page asked for", 
 test("the landing page is the studio's start screen, gated behind sign-up", () => {
   const page = read("../app/page.tsx");
   assert.match(page, /<AgentPrompt[\s\S]*frontDoor=\{\{/, "the studio's own prompt box");
-  assert.match(page, /<SidePanel account=\{account\} createItems=\{landingCreateItems\(\)\} \/>/, "the navbar as a side panel");
+  assert.match(page, /<SidePanel account=\{account\} createItems=\{landingCreateItems\(\{ studioActive: true \}\)\} \/>/, "the navbar as a side panel, the Remix Studio marked");
   assert.match(page, /<StudioBackdrop fixed \/>/);
   assert.match(page, /openAuth\(\{ mode: "signup"/, "Generate asks a visitor to sign up");
   assert.match(page, /router\.push\("\/remix\/studio\/new"\)/, "a member goes straight into the studio with it");
