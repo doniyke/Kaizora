@@ -78,10 +78,11 @@ test("the landing page's icon is a fire phoenix clip once it is made, the logo m
   assert.match(fire, /mix-blend-screen/, "the black falls away on the stage");
   assert.match(fire, /autoPlay\s+loop\s+muted\s+playsInline/);
   assert.match(fire, /\(prefers-reduced-motion: reduce\)/, "the still frame for less motion");
-  assert.match(read("../app/page.tsx"), /<PhoenixFire size=\{190\} fallbackSize=\{76\} \/>/);
+  // 2026-11-23: Charles's text-to-video clip, padded for its wings, so shown larger (tests/phoenixLoop.test.ts).
+  assert.match(read("../app/page.tsx"), /<PhoenixFire size=\{260\} fallbackSize=\{76\} \/>/);
   const script = read("../scripts/generate-phoenix.mts");
   assert.match(script, /bytedance\/seedance-2\.5\/us\/text-to-video/);
-  assert.match(script, /split\[a\]\[b\];\[b\]reverse\[r\];\[a\]\[r\]concat=n=2/, "forward then back: no jump in the loop");
+  assert.match(script, /split\[a\]\[b\];\[b\]reverse\[r\];\[a\]\[r\]concat=n=2/, "forward then back only when no two moments match (tests/phoenixLoop.test.ts)");
   assert.match(script, /replace\("ready: false,", "ready: true,"\)/);
   assert.match(script, /--from/, "a clip made in the Remix Studio can be used instead");
 });

@@ -176,7 +176,7 @@ export default function HomePage() {
               top: (
                 <div className="flex flex-col items-center gap-5">
                   {/* The fire phoenix (Charles 2026-11-21); the logo mark until its clip is made. */}
-                  <PhoenixFire size={190} fallbackSize={76} />
+                  <PhoenixFire size={260} fallbackSize={76} />
                   <AgentBadge />
                   {/* Kaizora's own line, back in the hero (Charles 2026-11-21: "We kind of lost the Recycle, Remix, Resell messaging"). */}
                   <p data-tagline className="text-[12px] sm:text-[13px] font-semibold uppercase tracking-[0.32em] text-gray-300">

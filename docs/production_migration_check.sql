@@ -1,4 +1,4 @@
--- Which Remix Studio / campaign migrations does this database have? (2026-11-17)
+-- Which Remix Studio / campaign migrations does this database have? (2026-11-17; through 20261127 on 2026-11-23)
 --
 -- Supabase → SQL Editor → paste → Run, on PRODUCTION (or staging). Read only: it changes nothing.
 -- One row per migration; ok = false means it hasn't been run. Run the missing ones from
@@ -42,6 +42,10 @@ from (values
   ('20261121_remix_reference_video_prices', exists (select 1 from k where id = 'remix_reference_video_second')),
   ('20261122_remix_margin_prices', exists (select 1 from k where id = 'remix_project_video_480p_5s' and credits = 35)),
   ('20261123_campaign_cancellations', to_regclass('public.campaign_cancellations') is not null and exists (select 1 from c where table_name = 'campaign_payments' and column_name = 'payout_cents')),
-  ('20261124_campaign_piece_payouts', to_regclass('public.campaign_piece_payouts') is not null and exists (select 1 from c where table_name = 'campaign_cancellations' and column_name = 'escalation_note'))
+  ('20261124_campaign_piece_payouts', to_regclass('public.campaign_piece_payouts') is not null and exists (select 1 from c where table_name = 'campaign_cancellations' and column_name = 'escalation_note')),
+  ('20261125_campaign_creator_network', to_regclass('public.campaign_team_members') is not null and exists (select 1 from c where table_name = 'campaigns' and column_name = 'invited_creator_ids')),
+  -- A data fix: ok once no studio voice is logged at the inflated (1,000×) cost.
+  ('20261126_studio_voice_cost_fix', not exists (select 1 from public.ai_usage_logs where feature = 'remix_studio_voice' and model = 'fal-ai/elevenlabs/tts/eleven-v3' and cost_usd >= 1)),
+  ('20261127_remix_lipsync_price', exists (select 1 from k where id = 'remix_project_lipsync'))
 ) as m(migration, ok)
 order by migration;

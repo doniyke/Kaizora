@@ -28,14 +28,14 @@ export function studioBriefInstructions(): string {
     `Start it with this line on its own: ${STUDIO_BRIEF_MARKER}`,
     "Then these labelled sections, each starting a new line, in this order:",
     "FORMAT: the length in seconds (the original's length, or 5, 10 or 15), the shape (9:16, 16:9, 1:1 or 4:5), the kind of piece (e.g. luxury product ad, UGC testimonial) and how it is filmed (handheld phone, locked-off tripod, gimbal, slider). For a still, say image instead of a length.",
-    "SOURCES OF TRUTH: one line per thing that must stay identical, from the uploaded files: each person (face, hair, skin tone, build, the exact clothes and accessories), each product (shape, materials, colours, logo, lettering, parts), the place. Call them by what they are (\"the woman in the black t-shirt\", \"the silver-and-gold helmet\") or \"the uploaded video\" / \"the uploaded image\"; never by a number.",
+    "SOURCES OF TRUTH: one line per thing that must stay identical, from the uploaded files: each person (face, hair, skin tone, build, the exact clothes and accessories), each product (shape, materials, colors, logo, lettering, parts), the place. Call them by what they are (\"the woman in the black t-shirt\", \"the silver-and-gold helmet\") or \"the uploaded video\" / \"the uploaded image\"; never by a number.",
     "SHOTS: a timeline covering the whole length, one line per beat with its seconds (0-2s, 2-5s…): framing, lens, camera move, action, and how the beat fixes what the evaluation found at that moment (e.g. \"medium shot, her eyes stay in frame, no push-in\"). Keep what already works.",
     "PERFORMANCE: expression, energy, gestures, eye line. If anyone speaks or there is a voiceover, the exact words in quotes (keep the original's words when they work), about 2.4 words a second, ending before the last half second.",
-    "LOOK: light (direction, colour temperature), lens and depth of field, colour grade, texture, realism.",
+    "LOOK: light (direction, color temperature), lens and depth of field, color grade, texture, realism.",
     "SOUND: voice style, room sound, effects with their timing, music or none, and levels (speech clear over the music).",
     "AVOID: the weaknesses the evaluation found, by name, plus extra people, on-screen text or watermarks, warped hands or faces, changed logos or labels, different clothes.",
     "",
-    `Rules for the brief: plain text, no markdown symbols or emoji; everything is made in the studio, so name no other app or tool; never invent product facts, prices or claims; be concrete (colours, materials, positions, timings); up to ${STUDIO_BRIEF_TARGET.toLocaleString("en-US")} characters.`,
+    `Rules for the brief: plain text, no markdown symbols or emoji; everything is made in the studio, so name no other app or tool; never invent product facts, prices or claims; be concrete (colors, materials, positions, timings); up to ${STUDIO_BRIEF_TARGET.toLocaleString("en-US")} characters.`,
   ].join("\n");
 }
 
