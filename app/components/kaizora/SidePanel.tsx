@@ -11,7 +11,6 @@ import {
   Clapperboard,
   FolderOpen,
   Gift,
-  Home,
   Images,
   LayoutDashboard,
   Library,
@@ -105,11 +104,15 @@ function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[]): Array<{
   ];
 }
 
-/** The create group on the landing page and every other page; the studio passes its own (Create, Projects, My Vault…). */
-export function landingCreateItems(): PanelItem[] {
+/**
+ * The create group on the landing page and every other page; the studio passes its own (Remix Studio,
+ * Projects, My Vault…). Its studios by name, no "Create" item (Charles 2026-11-23: "The title of the card is
+ * Create so it may be better to have the Remix Studio also we'll be adding the cinema studio as well"); the
+ * landing page, the studio's front door, marks the Remix Studio.
+ */
+export function landingCreateItems({ studioActive = false }: { studioActive?: boolean } = {}): PanelItem[] {
   return [
-    { key: "create", label: "Create", icon: Home, href: "/" },
-    { key: "studio", label: "Remix Studio", icon: Clapperboard, href: "/remix/studio/new?resume=1", gated: true },
+    { key: "studio", label: "Remix Studio", icon: Clapperboard, href: "/remix/studio/new?resume=1", gated: true, ...(studioActive ? { active: true } : {}) },
     { key: "projects", label: "Projects", icon: FolderOpen, href: "/remix", gated: true },
     ...makeItems(),
   ];
