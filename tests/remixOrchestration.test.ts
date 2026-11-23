@@ -93,7 +93,8 @@ test("plans up to 15 s can run on the backup model; 20–30 s run on Seedance 2.
 test("generators run the whole route; empty answers count as the provider's fault; the switch is recorded", () => {
   for (const [file, route] of [["../lib/remix/falVideoGenerator.ts", "routeVideoModels"], ["../lib/remix/falImageGenerator.ts", "routeImageModels"]]) {
     const s = read(file);
-    assert.match(s, new RegExp(`const route = ${route}\\(`), file);
+    // With no elements the text route comes first (Charles 2026-11-23); with elements, this route as before.
+    assert.match(s, new RegExp(`const route = (fromWords\\s+\\?[\\s\\S]{0,240}?:\\s+)?${route}\\(`), file);
     assert.match(s, /runWithFallback\((route\.models|models), callModel\)/, file);
     assert.match(s, /throw Object\.assign\(new Error\(`\$\{model\.endpoint\} returned no (video|image)\.`\), \{ status: 502 \}\)/, file);
     assert.match(s, /\.\.\.\(run\.fallbackFrom\.length \? \{ fallbackFrom: run\.fallbackFrom \} : \{\}\)/, file);

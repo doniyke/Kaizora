@@ -10,7 +10,8 @@ import { AUTO_SPEND_DEFAULT } from "@/lib/remix/agentChatRules";
 import type { ActionCard } from "@/lib/remix/studioAgentRules";
 import { toolOutputFor, type ToolCanvasOutput } from "@/lib/remix/toolOutputRules";
 import { openToolResult } from "./ToolKit";
-import type { Job } from "./types";
+import { TERMINAL_JOB_STATUSES, type Job } from "./types";
+import { ONE_AT_A_TIME_MESSAGE, WAITS_FOR_RUNNING } from "@/lib/remix/jobLockRules";
 import Hint from "./Hint";
 import { readLeftOut } from "./referenceSelection";
 
@@ -101,6 +102,8 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
   const [messages, setMessages] = useState<Message[]>([]);
   const [cards, setCards] = useState<Record<string, CardState>>({});
   const [busy, setBusy] = useState(false);
+  // One generation at a time (Charles 2026-11-23): a plan's card waits while one is being made.
+  const generating = Boolean(job && !TERMINAL_JOB_STATUSES.has(job.status));
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (!busy) return;
@@ -394,12 +397,16 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
                       {/* Why it waits (Charles 2026-11-21: "I was confused about the additional confirm credits
                           button and flow"): this button is the one approval, not a second step. */}
                       <p className="text-[11px] leading-relaxed text-gray-400">
-                        More than the {AUTO_SPEND_DEFAULT} credits the agent spends on its own, so it waits for you. Press to start: you&apos;re charged {price}, nothing else.
+                        {card.kind === "generate" && generating
+                          ? WAITS_FOR_RUNNING
+                          : card.auto?.status === "failed"
+                            ? <>Press to start: you&apos;re charged {price}, nothing else.</>
+                            : <>More than the {AUTO_SPEND_DEFAULT} credits the agent spends on its own, so it waits for you. Press to start: you&apos;re charged {price}, nothing else.</>}
                       </p>
                       <button
                         type="button"
                         onClick={() => void confirm(card)}
-                        disabled={state.busy}
+                        disabled={state.busy || (card.kind === "generate" && generating)}
                         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 transition-colors duration-200"
                       >
                         {state.busy && <Dots />}
@@ -420,7 +427,8 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
                       </button>
                     ) : null;
                   })()}
-                  {card.auto?.status === "failed" && !state.done && <p className="text-[11px] text-yellow-300">{card.auto.note}</p>}
+                  {/* Held back only because one was being made: the line above says so while it is, and after it's done there is nothing to warn about. */}
+                  {card.auto?.status === "failed" && card.auto.note !== ONE_AT_A_TIME_MESSAGE && !state.done && <p className="text-[11px] text-yellow-300">{card.auto.note}</p>}
                   {state.error && <p role="alert" className="text-[11px] text-red-300">{state.error}</p>}
                 </div>
               );

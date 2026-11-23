@@ -134,3 +134,10 @@ test("Dashboard folds its pages away when clicked again, and shows where you are
   assert.match(panel, /active: shut && childOn,/, "folded: the section marks the page you're on");
   assert.match(panel, /if \(!it\.keepOpen\) onNavigate\?\.\(\);/, "folding doesn't close the phone menu");
 });
+
+test("admin pages: the panel shows the admin pages only (Charles 2026-11-23)", () => {
+  const panel = read("../app/components/kaizora/SidePanel.tsx");
+  assert.match(panel, /const groups: Array<\{ title: string; items: PanelItem\[\] \}> = adminItems\s+\? \[\{ title: "Admin", items: adminItems \}\]/, "on the admin pages: the Admin group alone");
+  assert.match(panel, /\.\.\.\(isAdmin \? \[\{ title: "Admin", items: \[\{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "\/superadmin" \}\] \}\] : \[\]\)/, "elsewhere: one link to it");
+  assert.match(read("../app/components/adminNav.ts"), /key: "admin-home", label: "Overview"/);
+});

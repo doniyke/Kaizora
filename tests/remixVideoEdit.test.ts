@@ -56,7 +56,7 @@ test("the edit changes only what was asked and keeps the rest of the original", 
 test("wiring: a source video is edited first; a content refusal is final; the original sound is kept", () => {
   const g = read("../lib/remix/falVideoGenerator.ts");
   const at = g.indexOf("const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);");
-  assert.ok(at > 0 && at < g.indexOf("const route = routeVideoModels({"), "edit before generating");
+  assert.ok(at > 0 && at < g.indexOf(": routeVideoModels({"), "edit before generating");
   // A refusal is final, and so is lost contact (the edit may still be billed): no new video is made instead.
   assert.match(g, /const isFinal = \(error: unknown\) => error instanceof PermanentRemixError \|\| error instanceof FalLostContactError;/);
   assert.match(g, /if \(isFinal\(error\)\) throw error;/);

@@ -222,12 +222,17 @@ export function buildRemixPrompt(
   const refs = [...references].sort((a, b) => a.position - b.position);
   const label = (i: number) => referenceLabel(refs, i, target);
   const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  const opening = target === "video" ? "Create one video using the references." : "Create one new image using the reference images.";
+  // No elements (Charles 2026-11-23: generation without elements): made from the words alone, so the
+  // prompt never mentions references it doesn't have. With elements, nothing here changes.
+  const fromWords = refs.length === 0;
+  const opening = fromWords
+    ? target === "video" ? "Create one video from this description." : "Create one new image from this description."
+    : target === "video" ? "Create one video using the references." : "Create one new image using the reference images.";
 
   // Three parts by priority: `rules` are never cut (references, what to keep,
   // sound roles, the closing rules); the creator's own words (`plan`) are
   // shortened if needed; the director's brief is shortened first.
-  const head: string[] = ["References:"];
+  const head: string[] = fromWords ? [] : ["References:"];
   const plan: string[] = [];
   const tail: string[] = [];
 
@@ -338,7 +343,7 @@ export function buildRemixPrompt(
     if (otherSound) tail.push(`Use the sound from ${otherSound}.`);
   }
 
-  tail.push("", fidelityLine(blueprint.fidelity), craftLine(blueprint, refs, target));
+  tail.push("", ...(fromWords ? [] : [fidelityLine(blueprint.fidelity)]), craftLine(blueprint, refs, target));
   if (needsSceneCheck(blueprint.output.type, keep, Object.keys(blueprint.modify || {}))) {
     tail.push(
       "Integrate the kept subject into the new scene: re-light it to match the scene's light direction and colour, with matching shadows, reflections, perspective and scale. It must look photographed there, never a cut-out pasted onto a new background.",
@@ -355,7 +360,9 @@ export function buildRemixPrompt(
     );
   }
 
-  if (!keep.includes("logo")) {
+  if (fromWords) {
+    tail.push("Do not add text, watermarks or logos unless the Direction asks for them.");
+  } else if (!keep.includes("logo")) {
     tail.push("Do not add text, watermarks or logos that are not in the references.");
   }
 

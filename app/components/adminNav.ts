@@ -24,7 +24,7 @@ import {
 import type { PanelItem } from "./kaizora/SidePanel";
 
 export const ADMIN_NAV: PanelItem[] = [
-  { key: "admin-home", label: "Dashboard", icon: Gauge, href: "/superadmin" },
+  { key: "admin-home", label: "Overview", icon: Gauge, href: "/superadmin" },
   { key: "admin-users", label: "Users", icon: Users, href: "/superadmin/users" },
   { key: "admin-marketplace", label: "Marketplace", icon: ShoppingBag, href: "/superadmin/marketplace" },
   { key: "admin-pricing", label: "Pricing", icon: Tag, href: "/superadmin/pricing" },

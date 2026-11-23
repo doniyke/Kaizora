@@ -15,7 +15,7 @@ import { creditsToKeep, fallbackCreditsToKeep, type RemixEstimate } from "@/lib/
 import { KLING_LIKENESS_FALLBACK, KLING_REFERENCE_ENDPOINT } from "@/lib/remix/klingRules";
 import { remixOutputActionKey } from "@/lib/remix/pricing";
 import { referenceVideoActionKey } from "@/lib/remix/referenceVideoPricing";
-import type { Blueprint } from "@/lib/remix/blueprintRules";
+import { planFromWords, type Blueprint } from "@/lib/remix/blueprintRules";
 import { getGenerator } from "@/lib/remix/generation";
 import { storeRemixOutput } from "@/lib/remix/outputStorage";
 import { validateRemixOutput } from "@/lib/remix/consistency";
@@ -211,7 +211,8 @@ async function processJob(job: RemixJobRow): Promise<void> {
     if (refsError) throw new Error(refsError.message);
     // Only the references the plan was made from (its sources): the creator may have left some out.
     const planned = new Set((blueprint.sources ?? []).map((s) => s.referenceId));
-    const used = planned.size ? (refs || []).filter((r) => planned.has(r.id)) : refs || [];
+    // A plan made with no elements is made from the words alone, even if elements were added since.
+    const used = planFromWords(blueprint) ? [] : planned.size ? (refs || []).filter((r) => planned.has(r.id)) : refs || [];
     // An element with a sheet is sent as its sheet and first picture (sheetRules.ts).
     const references = await Promise.all(
       modelReferences(used).map(async (r) => ({

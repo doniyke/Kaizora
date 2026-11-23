@@ -4,7 +4,7 @@ import { logFalUsage } from "@/lib/ai/genUsage";
 import { PermanentRemixError } from "@/lib/remix/pipeline";
 import { buildRemixPrompt, type PromptStrategy } from "@/lib/remix/promptBuilder";
 import { directPrompt } from "@/lib/remix/promptDirector";
-import { estimateVideoCostUsd, routeVideoModels, type VideoModel } from "@/lib/remix/modelCatalog";
+import { estimateVideoCostUsd, routeTextVideoModels, routeVideoModels, type VideoModel } from "@/lib/remix/modelCatalog";
 import { runWithFallback } from "@/lib/remix/orchestrationRules";
 import { classifyProviderError } from "@/lib/remix/providerErrors";
 import { describeRejection } from "@/lib/remix/failureRules";
@@ -139,9 +139,12 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
 
   async function generateWithSeedance(): Promise<GenerationResult> {
   const output = videoOutput;
+  // No elements at all (Charles 2026-11-23): made from the words, on the same models' text-to-video endpoints.
+  // Those take no sound file, so the model voices any speech itself (no studio voice to lay over the lips).
+  const fromWords = references.length === 0;
   // A studio voice, made first (voiceRules.ts): the model animates the mouth to it and it is the sound.
   const lines = request.blueprint.texts?.find((t) => t.label === SPEECH_LABEL)?.content ?? null;
-  const studio = shouldUseStudioVoice({ audio: output.audio, sound: output.sound, voice: output.voice, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
+  const studio = !fromWords && shouldUseStudioVoice({ audio: output.audio, sound: output.sound, voice: output.voice, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
     ? await makeStudioVoice({
         userId: request.userId,
         lines,
@@ -155,7 +158,9 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   const sources = voiceRef ? [...references, voiceRef] : references;
   const withVoiceCost = (r: GenerationResult): GenerationResult =>
     studio && r.costUsd != null ? { ...r, costUsd: Math.round((r.costUsd + studio.costUsd) * 10000) / 10000 } : r;
-  const route = routeVideoModels({
+  const route = fromWords
+    ? routeTextVideoModels({ aspectRatio: output.aspectRatio, resolution: output.resolution, duration: output.duration, quality: output.quality })
+    : routeVideoModels({
     imageCount: images.length,
     videoCount: videos.length,
     audioCount: sounds.length,

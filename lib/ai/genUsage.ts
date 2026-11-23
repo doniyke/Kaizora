@@ -58,6 +58,15 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   // Remix Budget (always 480p), read on fal.ai 2026-11-07: $0.05/s at 480p for both.
   "minimax/h3-max/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "MiniMax H3 Reference (Remix Budget, 480p)" },
   "alibaba/wan-3.0/reference-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "Wan 3.0 Reference (Remix Budget, 480p)" },
+  // Remix with no elements (Charles 2026-11-23): each family's text-only endpoint, logged at its reference
+  // rate (fal prices a family's text and reference versions alike; re-check on fal when updating).
+  "google/nano-banana-2.1": { provider: "fal", unit: "image", amount_usd: 0.0593, label: "Nano Banana 2.1 (Remix, no elements)" },
+  "bytedance/seedance-2.5/us/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.473, label: "SeedDance 2.5 Text to Video (Remix, no elements)" },
+  "bytedance/seedance-2.0/us/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.3024, label: "SeedDance 2.0 Text to Video (Remix, no elements, backup)" },
+  "kling/v4/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.157, label: "Kling 4.0 Text to Video (Remix, no elements, 720p)" },
+  "fal-ai/wan/v2.7/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.1, label: "Wan 2.7 Text to Video (Remix Budget, no elements)" },
+  "alibaba/wan-3.0/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "Wan 3.0 Text to Video (Remix Budget, no elements, 480p)" },
+  "minimax/h3-max/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "MiniMax H3 Text to Video (Remix Budget, no elements, 480p)" },
   "fal-ai/minimax-music": { provider: "fal", unit: "run", amount_usd: 0.035, label: "MiniMax Music" },
   "fal-ai/stable-audio": { provider: "fal", unit: "compute_second", amount_usd: 0.000575, label: "Stable Audio (fal)" },
   "fal-ai/demucs": { provider: "fal", unit: "second", amount_usd: 0.0007, label: "Demucs" },

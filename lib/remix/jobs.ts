@@ -3,6 +3,8 @@ import { refundCreditReservation, reserveCredits } from "@/lib/credits";
 import { ProjectError, assertUuid } from "@/lib/remix/projects";
 import { lookupRemixRights } from "@/lib/remix/rights";
 import type { RemixEstimate } from "@/lib/remix/billingRules";
+import { planFromWords } from "@/lib/remix/blueprintRules";
+import { JOB_LOCK_WINDOW_MS, ONE_AT_A_TIME_MESSAGE, UNFINISHED_JOB_STATUSES, mustWait, type RunningJob } from "@/lib/remix/jobLockRules";
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,100}$/;
 
@@ -10,13 +12,17 @@ const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,100}$/;
 const PUBLIC_JOB_COLUMNS =
   "id, project_id, blueprint_id, parent_version_id, status, status_detail, attempts, auto_retries_used, reserved_credits, charged_credits, error, created_at, finished_at";
 
-/** Re-checks rights on every reference right before money is reserved. */
-async function assertReferencesUsable(userId: string, projectId: string) {
+/**
+ * Re-checks rights on every reference right before money is reserved. A plan made with no elements
+ * (`fromWords`) needs none; a plan made with elements still needs them all there.
+ */
+async function assertReferencesUsable(userId: string, projectId: string, fromWords = false) {
   const { data: refs, error } = await supabaseAdmin
     .from("remix_references")
     .select("id, source_asset_id, ownership, rights_confirmed, dna_status")
     .eq("project_id", projectId);
   if (error) throw new Error(error.message);
+  if (fromWords) return;
   if (!refs || refs.length === 0) throw new ProjectError(422, "Add at least one reference.");
 
   for (const ref of refs) {
@@ -30,6 +36,23 @@ async function assertReferencesUsable(userId: string, projectId: string) {
       }
     }
   }
+}
+
+/** The jobs still being made in a project, recent enough to hold it (lib/remix/jobLockRules.ts). */
+async function runningJobs(projectId: string): Promise<RunningJob[]> {
+  const { data, error } = await supabaseAdmin
+    .from("remix_jobs")
+    .select("idempotency_key, created_at")
+    .eq("project_id", projectId)
+    .in("status", [...UNFINISHED_JOB_STATUSES])
+    .gte("created_at", new Date(Date.now() - JOB_LOCK_WINDOW_MS).toISOString());
+  if (error) throw new Error(error.message);
+  return (data ?? []) as RunningJob[];
+}
+
+/** Refuses a new job while another is being made in the project: one generation at a time. */
+export async function assertNothingRunning(projectId: string, idempotencyKey: string) {
+  if (mustWait(await runningJobs(projectId), idempotencyKey, Date.now())) throw new ProjectError(409, ONE_AT_A_TIME_MESSAGE);
 }
 
 /**
@@ -58,7 +81,7 @@ export async function createJob(
 
   const { data: blueprint, error: bpError } = await supabaseAdmin
     .from("remix_blueprints")
-    .select("id, project_id, owner_id, estimated_credits, billing_snapshot")
+    .select("id, project_id, owner_id, estimated_credits, billing_snapshot, blueprint")
     .eq("id", blueprintId)
     .maybeSingle();
   if (bpError) throw new Error(bpError.message);
@@ -77,7 +100,9 @@ export async function createJob(
     }
   }
 
-  await assertReferencesUsable(userId, pid);
+  // One generation at a time (Charles 2026-11-23), checked before any credits are held.
+  await assertNothingRunning(pid, idempotencyKey);
+  await assertReferencesUsable(userId, pid, planFromWords(blueprint.blueprint));
 
   const snapshot = blueprint.billing_snapshot as RemixEstimate & { actionKey?: string };
   const reservation = await reserveCredits(
@@ -152,7 +177,7 @@ export async function getJob(userId: string, jobId: string) {
 }
 
 /** A job that is still queued or running. */
-const UNFINISHED = ["queued", "running", "checking", "correcting"] as const;
+const UNFINISHED = UNFINISHED_JOB_STATUSES;
 
 /**
  * Stops a job the creator no longer wants (Charles 2026-11-12: "This has been building nonstop for
