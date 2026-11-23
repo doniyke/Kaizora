@@ -264,7 +264,7 @@ export default function NotificationBell({ up = false }: { up?: boolean } = {}) 
                       n.read ? "hover:bg-white/[0.03]" : "bg-white/[0.02] hover:bg-white/[0.05]"
                     }`}
                   >
-                    <div className="mt-0.5 shrink-0 w-7 h-7 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
+                    <div className="mt-0.5 shrink-0 w-7 h-7 rounded-full bg-[#121214] border border-white/10 flex items-center justify-center">
                       <IconFor type={n.type} />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -285,7 +285,7 @@ export default function NotificationBell({ up = false }: { up?: boolean } = {}) 
                           {n.body}
                         </p>
                       )}
-                      <span className="block text-[11px] text-gray-600 mt-1 font-light">
+                      <span className="block text-[11px] text-gray-400 mt-1 font-light">
                         {timeAgo(n.created_at)}
                       </span>
                     </div>

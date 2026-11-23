@@ -155,7 +155,7 @@ export default function DmcaAdminPage() {
         <h1 className="text-3xl md:text-4xl font-semibold tracking-tight font-semibold">
           DMCA Takedown Notices
         </h1>
-        <p className="text-xs text-gray-600 mt-1">
+        <p className="text-xs text-gray-400 mt-1">
           {notices.length} total · {counts.pending} pending · {counts.actioned} actioned ·{" "}
           {counts.dismissed} dismissed
         </p>
@@ -163,11 +163,11 @@ export default function DmcaAdminPage() {
 
       {/* List */}
       {loading ? (
-        <div className="flex items-center justify-center py-24 text-gray-600">
+        <div className="flex items-center justify-center py-24 text-gray-400">
           <Loader2 className="w-6 h-6 animate-spin" />
         </div>
       ) : notices.length === 0 ? (
-        <div className="border border-dashed border-white/10 rounded-xl py-20 text-center">
+        <div className="border border-dashed border-white/10 rounded-xl py-20 text-center bg-[#121214]">
           <p className="text-sm text-gray-500 font-light">
             No DMCA notices received
           </p>
@@ -180,7 +180,7 @@ export default function DmcaAdminPage() {
             return (
               <div
                 key={n.id}
-                className="border border-white/10 rounded-xl overflow-hidden bg-white/[0.02]"
+                className="border border-white/10 rounded-xl overflow-hidden bg-[#121214]"
               >
                 {/* Summary row */}
                 <button
@@ -191,11 +191,11 @@ export default function DmcaAdminPage() {
                     <div className="text-sm font-light truncate">
                       {n.complainant_name}
                     </div>
-                    <div className="text-[11px] text-gray-600 truncate">
+                    <div className="text-[11px] text-gray-400 truncate">
                       {n.infringing_url}
                     </div>
                   </div>
-                  <span className="text-[11px] text-gray-600 shrink-0 hidden sm:block">
+                  <span className="text-[11px] text-gray-400 shrink-0 hidden sm:block">
                     {new Date(n.created_at).toLocaleDateString()}
                   </span>
                   <span
@@ -204,7 +204,7 @@ export default function DmcaAdminPage() {
                     {n.status}
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 text-gray-600 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+                    className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
                   />
                 </button>
 
@@ -226,7 +226,7 @@ export default function DmcaAdminPage() {
 
                     {/* Infringing URL */}
                     <div>
-                      <p className="text-[11px] uppercase tracking-widest text-gray-600 mb-1">
+                      <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">
                         Infringing URL
                       </p>
                       <a
@@ -242,7 +242,7 @@ export default function DmcaAdminPage() {
 
                     {/* Copyrighted work */}
                     <div>
-                      <p className="text-[11px] uppercase tracking-widest text-gray-600 mb-1">
+                      <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">
                         Copyrighted Work Claimed
                       </p>
                       <p className="text-sm text-gray-300 font-light whitespace-pre-wrap">
@@ -252,11 +252,11 @@ export default function DmcaAdminPage() {
 
                     {/* Signature */}
                     <div>
-                      <p className="text-[11px] uppercase tracking-widest text-gray-600 mb-1">
+                      <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">
                         Electronic Signature
                       </p>
                       <p className="text-sm text-gray-300 font-light">{n.signature}</p>
-                      <p className="text-[11px] text-gray-600 mt-1">
+                      <p className="text-[11px] text-gray-400 mt-1">
                         Good-faith &amp; accuracy statements confirmed under penalty of perjury.
                       </p>
                     </div>
@@ -358,9 +358,9 @@ function Detail({
 }) {
   return (
     <div className="flex items-start gap-2">
-      <Icon className="w-3.5 h-3.5 text-gray-600 mt-0.5 shrink-0" />
+      <Icon className="w-3.5 h-3.5 text-gray-400 mt-0.5 shrink-0" />
       <div className="min-w-0">
-        <p className="text-[11px] uppercase tracking-widest text-gray-600">
+        <p className="text-[11px] uppercase tracking-widest text-gray-400">
           {label}
         </p>
         <p className="text-sm text-gray-300 font-light break-words">{value}</p>

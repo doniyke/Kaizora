@@ -615,7 +615,7 @@ export default function CreditsUsagePage() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="border border-white/10 bg-white/5 p-4 animate-pulse rounded-2xl"
+              className="border border-white/10 bg-[#121214] p-4 animate-pulse rounded-2xl"
             >
               <div className="h-3 w-20 bg-white/10 rounded mb-3" />
               <div className="h-6 w-16 bg-white/10 rounded" />
@@ -626,7 +626,7 @@ export default function CreditsUsagePage() {
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="border border-white/10 bg-white/5 p-4 h-64 animate-pulse rounded-2xl"
+              className="border border-white/10 bg-[#121214] p-4 h-64 animate-pulse rounded-2xl"
             />
           ))}
         </div>
@@ -663,7 +663,7 @@ export default function CreditsUsagePage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <div className="border border-white/10 bg-white/[0.03] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-2">
             <TrendDown size={14} className="text-red-400" />
             <p className="text-[11px] text-gray-500 uppercase tracking-wider">
@@ -673,11 +673,11 @@ export default function CreditsUsagePage() {
           <p className="text-2xl font-bold text-red-400">
             {totalCreditsSpent.toLocaleString()}
           </p>
-          <p className="text-[11px] text-gray-600 mt-1">
+          <p className="text-[11px] text-gray-400 mt-1">
             across {totalDeductions} deductions
           </p>
         </div>
-        <div className="border border-white/10 bg-white/[0.03] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-2">
             <TrendUp size={14} className="text-green-400" />
             <p className="text-[11px] text-gray-500 uppercase tracking-wider">
@@ -687,11 +687,11 @@ export default function CreditsUsagePage() {
           <p className="text-2xl font-bold text-green-400">
             {totalCreditsPurchased.toLocaleString()}
           </p>
-          <p className="text-[11px] text-gray-600 mt-1">
+          <p className="text-[11px] text-gray-400 mt-1">
             {purchases.length} purchases
           </p>
         </div>
-        <div className="border border-white/10 bg-white/[0.03] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-2">
             <Lightning size={14} className="text-yellow-400" />
             <p className="text-[11px] text-gray-500 uppercase tracking-wider">
@@ -701,11 +701,11 @@ export default function CreditsUsagePage() {
           <p className="text-2xl font-bold text-white">
             {(totalCreditsPurchased - totalCreditsSpent).toLocaleString()}
           </p>
-          <p className="text-[11px] text-gray-600 mt-1">
+          <p className="text-[11px] text-gray-400 mt-1">
             platform-wide remaining
           </p>
         </div>
-        <div className="border border-white/10 bg-white/[0.03] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-2">
             <User size={14} className="text-blue-400" />
             <p className="text-[11px] text-gray-500 uppercase tracking-wider">
@@ -713,7 +713,7 @@ export default function CreditsUsagePage() {
             </p>
           </div>
           <p className="text-2xl font-bold text-blue-400">{uniqueUsers}</p>
-          <p className="text-[11px] text-gray-600 mt-1">
+          <p className="text-[11px] text-gray-400 mt-1">
             users with deductions
           </p>
         </div>
@@ -727,7 +727,7 @@ export default function CreditsUsagePage() {
           return (
             <div
               key={ac.id}
-              className="border border-white/10 bg-white/[0.02] p-3 hover:bg-white/[0.04] transition-all rounded-2xl"
+              className="border border-white/10 bg-[#121214] p-3 hover:bg-white/[0.04] transition-all rounded-2xl"
             >
               <div className="flex items-center gap-1.5 mb-2">
                 <Icon
@@ -742,7 +742,7 @@ export default function CreditsUsagePage() {
               <p className="text-lg font-bold" style={{ color: ACTION_COLORS[ac.action] || "#fff" }}>
                 {data?.count || 0}
               </p>
-              <p className="text-[11px] text-gray-600">
+              <p className="text-[11px] text-gray-400">
                 {data?.total || 0} credits
               </p>
             </div>
@@ -772,7 +772,7 @@ export default function CreditsUsagePage() {
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
         {/* Daily Usage Trend */}
-        <div className="border border-white/10 bg-white/[0.02] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-3">
             <ChartLine size={16} className="text-red-400" />
             <h3 className="text-sm font-medium">Daily Usage Trend</h3>
@@ -787,7 +787,7 @@ export default function CreditsUsagePage() {
         </div>
 
         {/* Action Distribution */}
-        <div className="border border-white/10 bg-white/[0.02] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-3">
             <Waves size={16} className="text-red-400" />
             <h3 className="text-sm font-medium">Credits by Action Type</h3>
@@ -802,7 +802,7 @@ export default function CreditsUsagePage() {
         </div>
 
         {/* Top Users */}
-        <div className="border border-white/10 bg-white/[0.02] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-3">
             <User size={16} className="text-red-400" />
             <h3 className="text-sm font-medium">Top Users by Spend</h3>
@@ -817,7 +817,7 @@ export default function CreditsUsagePage() {
         </div>
 
         {/* Hourly Distribution */}
-        <div className="border border-white/10 bg-white/[0.02] p-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 rounded-2xl">
           <div className="flex items-center gap-2 mb-3">
             <Calendar size={16} className="text-red-400" />
             <h3 className="text-sm font-medium">Usage by Hour of Day</h3>
@@ -853,7 +853,7 @@ export default function CreditsUsagePage() {
             placeholder="Search by user, action, description..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+            className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20 rounded-lg"
           />
         </div>
 
@@ -861,7 +861,7 @@ export default function CreditsUsagePage() {
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 focus:outline-none cursor-pointer"
+          className="px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 focus:outline-none cursor-pointer rounded-lg"
         >
           <option value="all">All Types</option>
           <option value="deduction">Deductions</option>
@@ -872,7 +872,7 @@ export default function CreditsUsagePage() {
         <select
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
-          className="px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 focus:outline-none cursor-pointer"
+          className="px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 focus:outline-none cursor-pointer rounded-lg"
         >
           <option value="all">All Actions</option>
           {actionCosts.map((ac) => (
@@ -884,7 +884,7 @@ export default function CreditsUsagePage() {
 
         <button
           onClick={() => setSortNewest(!sortNewest)}
-          className="flex items-center gap-1.5 px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 hover:bg-white/10 transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-2 bg-white/5 border border-white/10 text-sm text-gray-300 hover:bg-white/10 transition-all cursor-pointer rounded-xl"
         >
           {sortNewest ? (
             <ArrowDown size={14} weight="bold" />
@@ -909,14 +909,14 @@ export default function CreditsUsagePage() {
 
       {/* Expandable date filters */}
       {showFilters && (
-        <div className="flex items-center gap-3 mb-4 p-3 border border-white/10 bg-white/[0.02] rounded-2xl">
+        <div className="flex items-center gap-3 mb-4 p-3 border border-white/10 bg-[#121214] rounded-2xl">
           <div>
             <label className="text-[11px] text-gray-500 block mb-1">From</label>
             <input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none"
+              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none rounded-lg"
             />
           </div>
           <div>
@@ -925,7 +925,7 @@ export default function CreditsUsagePage() {
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none"
+              className="px-2 py-1.5 bg-white/5 border border-white/10 text-xs text-gray-300 focus:outline-none rounded-lg"
             />
           </div>
           <button
@@ -936,7 +936,7 @@ export default function CreditsUsagePage() {
               setActionFilter("all");
               setSearchTerm("");
             }}
-            className="mt-4 px-3 py-1.5 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer"
+            className="mt-4 px-3 py-1.5 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer rounded-xl"
           >
             Clear All
           </button>
@@ -944,7 +944,7 @@ export default function CreditsUsagePage() {
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto border border-white/10">
+      <div className="overflow-x-auto border border-white/10 bg-[#121214] rounded-2xl">
         <table className="w-full text-sm">
           <thead className="bg-white/5 sticky top-0">
             <tr className="text-left text-gray-400">
@@ -989,7 +989,7 @@ export default function CreditsUsagePage() {
                           <p className="text-xs">
                             {usersMap[tx.user_id]?.display_name || "—"}
                           </p>
-                          <p className="text-[11px] text-gray-600 font-mono">
+                          <p className="text-[11px] text-gray-400 font-mono">
                             {tx.user_id.slice(0, 8)}...
                           </p>
                         </div>
@@ -1030,7 +1030,7 @@ export default function CreditsUsagePage() {
                           </span>
                         </div>
                       ) : (
-                        <span className="text-gray-700">—</span>
+                        <span className="text-gray-500">—</span>
                       )}
                     </td>
 
@@ -1058,7 +1058,7 @@ export default function CreditsUsagePage() {
                     {/* Date */}
                     <td className="p-3 text-xs text-gray-500 whitespace-nowrap">
                       {new Date(tx.created_at).toLocaleDateString()}{" "}
-                      <span className="text-gray-700">
+                      <span className="text-gray-500">
                         {new Date(tx.created_at).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -1082,7 +1082,7 @@ export default function CreditsUsagePage() {
       />
 
       {/* Action Costs Reference */}
-      <div className="mt-8 border border-white/10 bg-white/[0.02] p-4 rounded-2xl">
+      <div className="mt-8 border border-white/10 bg-[#121214] p-4 rounded-2xl">
         <h3 className="text-sm font-medium mb-3 text-gray-300">
           Current Action Costs
         </h3>
@@ -1090,7 +1090,7 @@ export default function CreditsUsagePage() {
           {actionCosts.map((ac) => (
             <div
               key={ac.id}
-              className="flex items-center justify-between p-2 border border-white/5 rounded-2xl"
+              className="flex items-center justify-between p-2 border border-white/5 rounded-2xl bg-[#121214]"
             >
               <span className="text-[11px] text-gray-400 truncate mr-2">
                 {ac.note.replace("Decision Layer", "DL").replace("Remix", "RX")}

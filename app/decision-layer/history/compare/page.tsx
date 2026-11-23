@@ -66,7 +66,7 @@ const EntryColumn = ({
   entry: DecisionLayerHistoryDetail;
   role: string;
 }) => (
-  <div className="border border-zinc-800 p-4 rounded-2xl">
+  <div className="border border-zinc-800 p-4 rounded-2xl bg-[#121214]">
     <p className="text-zinc-600 text-[11px] uppercase tracking-wider mb-1">
       {role}
     </p>
@@ -177,7 +177,7 @@ function CompareContent() {
         )}
 
         {loading && (
-          <div className="border border-zinc-900 h-64 animate-pulse bg-zinc-950" />
+          <div className="border border-zinc-900 h-64 animate-pulse bg-zinc-950 rounded-2xl" />
         )}
 
         {comparison && !loading && (
@@ -196,7 +196,7 @@ function CompareContent() {
             </p>
 
             {/* Headline movement */}
-            <div className="border border-zinc-800 p-5 rounded-2xl">
+            <div className="border border-zinc-800 p-5 rounded-2xl bg-[#121214]">
               <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
                 Movement
               </p>
@@ -206,7 +206,7 @@ function CompareContent() {
             </div>
 
             {(comparison.decisionChange || comparison.pricing) && (
-              <div className="border border-zinc-800 p-5 space-y-2 rounded-2xl">
+              <div className="border border-zinc-800 p-5 space-y-2 rounded-2xl bg-[#121214]">
                 <p className="text-xs text-zinc-600 uppercase tracking-wider mb-1">
                   What changed
                 </p>
@@ -236,7 +236,7 @@ function CompareContent() {
             )}
 
             {comparison.axes.length > 0 && (
-              <div className="border border-zinc-800 p-5 rounded-2xl">
+              <div className="border border-zinc-800 p-5 rounded-2xl bg-[#121214]">
                 <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
                   Axis by axis
                 </p>
@@ -246,7 +246,7 @@ function CompareContent() {
               </div>
             )}
 
-            <div className="border border-zinc-800 p-5 space-y-4 rounded-2xl">
+            <div className="border border-zinc-800 p-5 space-y-4 rounded-2xl bg-[#121214]">
               <p className="text-xs text-zinc-600 uppercase tracking-wider">
                 Recommendations
               </p>
@@ -276,7 +276,7 @@ function CompareContent() {
 
             <button
               onClick={() => setShowFull((previous) => !previous)}
-              className="w-full border border-zinc-800 text-zinc-400 hover:text-white text-[11px] uppercase tracking-wider py-3"
+              className="w-full border border-zinc-800 text-zinc-400 hover:text-white text-[11px] uppercase tracking-wider py-3 rounded-xl"
             >
               {showFull ? "Hide full evaluations" : "Show both full evaluations"}
             </button>
@@ -310,7 +310,7 @@ export default function DecisionLayerComparePage() {
       fallback={
         <div className="min-h-screen">
           <div className="max-w-4xl mx-auto px-4 md:px-6 py-8">
-            <div className="border border-zinc-900 h-64 animate-pulse bg-zinc-950" />
+            <div className="border border-zinc-900 h-64 animate-pulse bg-zinc-950 rounded-2xl" />
           </div>
         </div>
       }

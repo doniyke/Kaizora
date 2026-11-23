@@ -454,7 +454,7 @@ export default function AgencyCollectionPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {detail.items.map((item) => (
-                <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+                <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#121214]">
                   <div className="relative flex aspect-square items-center justify-center bg-black/50">
                     {item.thumbnail_url ? (
                       // eslint-disable-next-line @next/next/no-img-element

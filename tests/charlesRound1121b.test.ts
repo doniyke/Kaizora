@@ -85,3 +85,26 @@ test("the landing page's icon is a fire phoenix clip once it is made, the logo m
   assert.match(script, /replace\("ready: false,", "ready: true,"\)/);
   assert.match(script, /--from/, "a clip made in the Remix Studio can be used instead");
 });
+
+// Charles 2026-11-22: "Lip sync fix still does not work. The correct fix plan came over but I guess the prompt wasn't
+// strong enough. The prompt needs to add the fix lip sync in the to do section … and also add it in the what not to
+// section"; "Maybe fix lip sync needs its own section after Sound"; "the lip sync was fixed with the fix lip sync button".
+test("a remake whose lips were off: its own LIP SYNC section after SOUND, the lips in AVOID, and the lip sync tool after", async () => {
+  const rules = await import(new URL("../lib/remix/agentChatRules.ts", import.meta.url).href);
+  const brief = "FORMAT:\n10 seconds\n\nSOURCES OF TRUTH:\nThe woman\n\nSHOTS:\n0-4s: x\n\nPERFORMANCE:\nDirect.\n\nLOOK:\nSoft.\n\nSOUND:\nCrisp.\n\nAVOID:\nVisor vanishing, distorted fingers.";
+  const req = rules.handOffRequest("plan", null, brief, { score: 75, weak: true, reason: "The mouth keeps talking after the voice stops (7.9–8.4 s)" });
+  const sound = req.indexOf("SOUND:");
+  const lips = req.indexOf("LIP SYNC: Fix the lip sync.");
+  const avoid = req.indexOf("AVOID:");
+  assert.ok(sound > 0 && lips > sound && avoid > lips, "SOUND, then LIP SYNC, then AVOID");
+  assert.match(req, /AVOID:\nVisor vanishing, distorted fingers, lips out of sync with the voice, the mouth moving after the voice stops\.$/);
+  assert.match(req, /the mouth closes and stays still the moment the voice stops/);
+  assert.doesNotMatch(rules.handOffRequest("plan", null, brief, { score: 95, weak: false, reason: "" }), /LIP SYNC/, "in sync: the brief as written");
+
+  const chat = read("../app/remix/studio/[projectId]/AgentChat.tsx");
+  assert.match(chat, /export const LIP_SYNC_AFTER_REMAKE =\s+"Fix the lip sync of the new video: the lips must follow the voice\. Redraw the mouths to follow the video's own sound and keep everything else\.";/);
+  assert.match(chat, /if \(job\.status === "done" && syncAfterRemake\) \{/);
+  assert.match(chat, /void send\(LIP_SYNC_AFTER_REMAKE\);/, "the request that fixed his clip");
+  assert.match(chat, /kaizora_remix_synced_\$\{projectId\}/, "once a project");
+  assert.match(read("../app/remix/studio/[projectId]/page.tsx"), /syncAfterRemake=\{project\.source === "decision_layer" && \/LIP SYNC: Fix the lip sync\/\.test\(project\.initial_instruction \?\? ""\)\}/);
+});

@@ -35,7 +35,7 @@ export default function AIDisclosurePage() {
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center gap-3 mb-5">
-            <span className="text-xs text-gray-600 uppercase tracking-widest">Transparency</span>
+            <span className="text-xs text-gray-400 uppercase tracking-widest">Transparency</span>
           </div>
           <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">AI Disclosure</h1>
           <p className="text-sm text-gray-500 font-light leading-relaxed max-w-xl">
@@ -52,7 +52,7 @@ export default function AIDisclosurePage() {
             <h2 className="text-xs text-gray-500 uppercase tracking-widest mb-6">Capability Tiers</h2>
             <div className="space-y-3">
               {tiers.map((tier) => (
-                <div key={tier.name} className="flex items-start gap-4 bg-white/[0.03] border border-white/10 rounded-xl p-4 md:p-5">
+                <div key={tier.name} className="flex items-start gap-4 bg-[#121214] border border-white/10 rounded-xl p-4 md:p-5">
                   <div className="text-2xl shrink-0 mt-0.5">{tier.icon}</div>
                   <div>
                     <div className="text-sm font-light text-white mb-1">{tier.name}</div>
@@ -92,8 +92,8 @@ export default function AIDisclosurePage() {
 
       <section className="py-10 px-4 md:px-6 border-t border-white/[0.06]">
         <div className="max-w-3xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <p className="text-xs text-gray-600 font-light">© {new Date().getFullYear()} KAIZORA. All rights reserved.</p>
-          <div className="flex items-center gap-4 text-xs text-gray-600">
+          <p className="text-xs text-gray-400 font-light">© {new Date().getFullYear()} KAIZORA. All rights reserved.</p>
+          <div className="flex items-center gap-4 text-xs text-gray-400">
             <a href="/privacy" className="hover:text-gray-400 transition-colors">Privacy Policy</a>
             <a href="/ai-content-license" className="hover:text-gray-400 transition-colors">AI Content License</a>
             <a href="/terms" className="hover:text-gray-400 transition-colors">Terms of Service</a>

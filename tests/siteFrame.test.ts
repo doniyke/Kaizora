@@ -116,14 +116,21 @@ test("the pricing page in the landing page's look", () => {
 });
 
 // Charles 2026-11-22: "several pages are just laid over the new background not the cards of the page over the
-// new background".
-test("app pages sit on a card over the stage; landing-style pages stay on it", () => {
-  for (const p of ["/campaigns", "/campaigns/abc", "/credits", "/usage", "/profile", "/my-assets", "/superadmin/users", "/community/feed", "/remix"]) {
-    assert.equal(frame.onSurface(p), true, p);
-  }
-  for (const p of ["/", "/about", "/pricing", "/marketplace", "/terms", "/remix/studio/new", "/login", "/creator"]) {
-    assert.equal(frame.onSurface(p), false, p);
-  }
-  assert.match(src0(), /data-page-surface className="[^"]*rounded-2xl border border-white\/\[0\.06\] bg-\[#0c0c0e\]\/95/);
-  assert.match(read("../app/creator/layout.tsx"), /overflow-y-auto h-full rounded-2xl border border-white\/\[0\.06\] bg-\[#0c0c0e\]\/95/, "the dashboard's own card (it scrolls inside)");
+// new background", then "The others just need the correct background with cards on the background": no sheet over
+// the stage; the dots show and each box on a page is a solid card.
+test("pages on the landing page's stage, their boxes solid cards", () => {
+  assert.doesNotMatch(src0(), /data-page-surface/, "no sheet over the dots");
+  assert.doesNotMatch(read("../app/creator/layout.tsx"), /bg-\[#0c0c0e\]/);
+  const assets = read("../app/creator/assets/page.tsx");
+  assert.match(assets, /className="group relative bg-\[#121214\] border border-white\/10 hover:border-white\/20 transition-all duration-300 cursor-pointer overflow-hidden rounded-2xl"/, "an asset is a rounded solid card");
+  assert.doesNotMatch(assets, /text-gray-600/, "secondary text readable");
+});
+
+// Charles 2026-11-22: "I should be able to collapse the dashboard by clicking on it again."
+test("Dashboard folds its pages away when clicked again, and shows where you are while folded", () => {
+  const panel = read("../app/components/kaizora/SidePanel.tsx");
+  assert.match(panel, /onClick: \(\) => setFolded\(\(f\) => \(\{ \.\.\.f, \[it\.key\]: !shut \}\)\),/);
+  assert.match(panel, /\{!shut && <div className=\{`mt-0\.5 space-y-0\.5/, "its pages only while open");
+  assert.match(panel, /active: shut && childOn,/, "folded: the section marks the page you're on");
+  assert.match(panel, /if \(!it\.keepOpen\) onNavigate\?\.\(\);/, "folding doesn't close the phone menu");
 });

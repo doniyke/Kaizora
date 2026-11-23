@@ -1201,7 +1201,7 @@ export default function RegenerateStudio() {
 
                   {/* Preloaded asset *\/}
                   {asset && !clearedAsset && (
-                    <div className="relative border border-white/[0.08] rounded-none overflow-hidden bg-white/5">
+                    <div className="relative border border-white/[0.08] rounded-none overflow-hidden bg-[#121214]">
                       <div className="aspect-video relative">
                         {asset.content_type === "image" && imageUrl ? (
                           <img
@@ -1286,7 +1286,7 @@ export default function RegenerateStudio() {
                         <p className="text-[11px] text-gray-500 group-hover:text-gray-300 transition-colors text-center">
                           Click to upload or drag & drop
                         </p>
-                        <p className="text-[11px] text-gray-600">
+                        <p className="text-[11px] text-gray-400">
                           image/*, video/* · max 50MB
                         </p>
                       </button>
@@ -1311,7 +1311,7 @@ export default function RegenerateStudio() {
                         return (
                           <div
                             key={idx}
-                            className="relative border border-white/10 rounded-none overflow-hidden bg-white/5 transition-all duration-300"
+                            className="relative border border-white/10 rounded-none overflow-hidden bg-[#121214] transition-all duration-300"
                             style={
                               removingIdx === idx
                                 ? {
@@ -1395,13 +1395,13 @@ export default function RegenerateStudio() {
                                           setRemovingIdx(null);
                                         }, 300);
                                       }}
-                                      className="px-2.5 py-1 text-[11px] bg-rose-600 hover:bg-rose-500 text-white transition-all duration-200 hover:scale-105"
+                                      className="px-2.5 py-1 text-[11px] bg-rose-600 hover:bg-rose-500 text-white transition-all duration-200 hover:scale-105 rounded-xl"
                                     >
                                       Yes, remove
                                     </button>
                                     <button
                                       onClick={() => setPendingDeleteIdx(null)}
-                                      className="px-2.5 py-1 text-[11px] bg-white/10 hover:bg-white/20 text-gray-300 transition-all duration-200 hover:scale-105"
+                                      className="px-2.5 py-1 text-[11px] bg-white/10 hover:bg-white/20 text-gray-300 transition-all duration-200 hover:scale-105 rounded-xl"
                                     >
                                       Keep
                                     </button>
@@ -1421,7 +1421,7 @@ export default function RegenerateStudio() {
                                   </p>
                                   <button
                                     onClick={() => setPendingDeleteIdx(idx)}
-                                    className="p-1 hover:text-red-400 text-gray-600 flex-shrink-0 transition-all duration-200 hover:scale-110 hover:rotate-90"
+                                    className="p-1 hover:text-red-400 text-gray-400 flex-shrink-0 transition-all duration-200 hover:scale-110 hover:rotate-90"
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -1474,7 +1474,7 @@ export default function RegenerateStudio() {
                   >
                     <RotateCcw className="w-3 h-3" /> AI Reverse
                   </button>
-                  <span className="ml-auto text-[11px] text-gray-600">
+                  <span className="ml-auto text-[11px] text-gray-400">
                     {customPrompt.length}/2000
                   </span>
                 </div>
@@ -1575,7 +1575,7 @@ export default function RegenerateStudio() {
               >
                 {generating ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-none animate-spin" />
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-none animate-spin bg-[#121214]" />
                     Generating...
                   </>
                 ) : (
@@ -1588,7 +1588,7 @@ export default function RegenerateStudio() {
             </div>
           </div>
           <div
-            className="md:col-span-2 relative flex flex-col bg-white/[0.02] border border-white/10 rounded-none overflow-hidden"
+            className="md:col-span-2 relative flex flex-col bg-[#121214] border border-white/10 rounded-none overflow-hidden"
             style={{ minHeight: "280px" }}
           >
             {/* ── Canvas Area ── *\/}
@@ -1701,12 +1701,12 @@ export default function RegenerateStudio() {
               {!generating && !generatedUrl && (
                 <div className="flex flex-col items-center gap-3 text-center">
                   <div className="w-24 h-24 rounded-none flex items-center justify-center">
-                    <Sparkles className="w-10 h-10 text-gray-600" />
+                    <Sparkles className="w-10 h-10 text-gray-400" />
                   </div>
                   <p className="text-sm font-medium text-gray-400">
                     Your creation will appear here
                   </p>
-                  <p className="text-xs text-gray-600">
+                  <p className="text-xs text-gray-400">
                     Configure your settings and click Create
                   </p>
                 </div>
@@ -1745,7 +1745,7 @@ export default function RegenerateStudio() {
                   className={`p-1.5 rounded-none transition-colors ${
                     quickPrompt.trim() && !generating
                       ? "text-red-500 cursor-pointer hover:bg-red-600/10"
-                      : "text-gray-600 cursor-not-allowed"
+                      : "text-gray-400 cursor-not-allowed"
                   }`}
                 >
                   <Sparkles className="w-4 h-4" />
@@ -1754,7 +1754,7 @@ export default function RegenerateStudio() {
             </div>
           </div>
           <div
-            className="md:col-span-1 flex flex-col bg-white/[0.02] border border-white/10 rounded-none overflow-hidden md:h-full"
+            className="md:col-span-1 flex flex-col bg-[#121214] border border-white/10 rounded-none overflow-hidden md:h-full"
             style={{ height: "660px" }}
           >
             {/* Header *\/}
@@ -1824,7 +1824,7 @@ export default function RegenerateStudio() {
                   <div className="w-6 h-6 rounded-none bg-red-600/20 flex items-center justify-center flex-shrink-0">
                     <Sparkles className="w-3 h-3 text-red-500" />
                   </div>
-                  <div className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-none flex items-center gap-1">
+                  <div className="px-3 py-2.5 bg-[#121214] border border-white/10 rounded-none flex items-center gap-1">
                     {[0, 150, 300].map((delay) => (
                       <span
                         key={delay}

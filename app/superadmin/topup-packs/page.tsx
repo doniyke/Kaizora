@@ -17,7 +17,7 @@ export default function TopUpPacksAdminPage() {
         </p>
       </div>
 
-      <div className="mb-6 border border-white/10 rounded-lg p-4 bg-white/[0.02] text-xs text-gray-300 leading-relaxed">
+      <div className="mb-6 border border-white/10 rounded-lg p-4 bg-[#121214] text-xs text-gray-300 leading-relaxed">
         <p className="font-semibold text-white mb-2">How this works</p>
         <ul className="space-y-1.5 list-disc pl-4">
           <li>

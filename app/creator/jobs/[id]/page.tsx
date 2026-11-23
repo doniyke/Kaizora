@@ -406,7 +406,7 @@ function DeliverableWork({
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 p-4">
+    <div className="rounded-2xl border border-white/10 p-4 bg-[#121214]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm text-white">{deliverable.title}</p>
@@ -425,7 +425,7 @@ function DeliverableWork({
       {latest && (
         <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
           {latest.status === "processing" ? (
-            <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 text-xs text-gray-400">
+            <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 text-xs text-gray-400 bg-[#121214]">
               The check agent is looking at version {latest.version}…
             </div>
           ) : (
@@ -457,7 +457,7 @@ function DeliverableWork({
       )}
 
       {canSend && (
-        <div className="mt-4 space-y-3 rounded-xl border border-white/10 bg-white/[0.02] p-3">
+        <div className="mt-4 space-y-3 rounded-xl border border-white/10 bg-[#121214] p-3">
           <p className="text-xs text-gray-400">{latest ? "Send a new version" : "Send your work"}</p>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -477,7 +477,7 @@ function DeliverableWork({
             </button>
           )}
           {picking && (
-            <div className="rounded-xl border border-white/10 p-3">
+            <div className="rounded-xl border border-white/10 p-3 bg-[#121214]">
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-xs text-gray-300">Your {deliverable.modality === "image" ? "photos" : deliverable.modality === "video" ? "videos" : "audio"} on KAIZORA</p>
                 <button className="text-xs text-gray-500 hover:text-white" onClick={() => setPicking(false)}>
@@ -581,7 +581,7 @@ function StorefrontDraftRow({
   const path = `/api/creator/jobs/${campaignId}/storefront/${draft.id}`;
 
   return (
-    <div className="rounded-xl border border-white/10 p-3 text-sm">
+    <div className="rounded-xl border border-white/10 p-3 text-sm bg-[#121214]">
       <p className="text-white">{title}</p>
       {draft.status === "blocked" && <p className="mt-1 text-xs text-gray-400">Not listed: {draft.reason}</p>}
       {draft.status === "failed" && <p className="mt-1 text-xs text-gray-400">The storefront agent couldn&apos;t draft this one.</p>}

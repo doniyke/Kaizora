@@ -77,7 +77,7 @@ export default function FeaturesPage() {
         <div className="max-w-7xl mx-auto">
           <div className="grid md:grid-cols-2 gap-6">
             {/* AI-Guided Content Creation */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl bg-[#121214]">
               <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -98,7 +98,7 @@ export default function FeaturesPage() {
             </div>
 
             {/* Autonomous Publishing System */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl bg-[#121214]">
               <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -119,7 +119,7 @@ export default function FeaturesPage() {
             </div>
 
             {/* Intelligent Discovery Engine */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl bg-[#121214]">
               <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -140,7 +140,7 @@ export default function FeaturesPage() {
             </div>
 
             {/* Smart Transaction Processing */}
-            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl">
+            <div className="group relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-4 md:p-8 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden rounded-2xl bg-[#121214]">
               <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -363,7 +363,7 @@ export default function FeaturesPage() {
       {/* The AI Difference - CTA */}
       <section className="py-10 md:py-20 px-3 md:px-6">
         <div className="max-w-5xl mx-auto">
-          <div className="relative border border-white/10 p-6 md:p-16 text-center overflow-hidden group rounded-2xl">
+          <div className="relative border border-white/10 p-6 md:p-16 text-center overflow-hidden group rounded-2xl bg-[#121214]">
             <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
 
             <div className="relative z-10">

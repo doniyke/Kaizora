@@ -178,7 +178,7 @@ export default function TransformStudio() {
             <div className="flex items-center gap-4">
               <button
                 onClick={() => router.push(`/remix/select-mode/${assetId}`)}
-                className="text-gray-600 hover:text-white transition-colors text-xs font-light"
+                className="text-gray-400 hover:text-white transition-colors text-xs font-light"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -186,7 +186,7 @@ export default function TransformStudio() {
                 <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">
                   {asset.title || "Untitled"}
                 </h1>
-                <p className="text-[11px] text-gray-600 uppercase tracking-wider">
+                <p className="text-[11px] text-gray-400 uppercase tracking-wider">
                   Transform
                 </p>
               </div>
@@ -271,7 +271,7 @@ export default function TransformStudio() {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={() => setRotation((prev) => (prev + 90) % 360)}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1 rounded-xl"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span className="text-[11px] uppercase tracking-wider text-gray-500">
@@ -281,7 +281,7 @@ export default function TransformStudio() {
 
               <button
                 onClick={() => setFlipH(!flipH)}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1 rounded-xl"
               >
                 <FlipHorizontal className="w-3.5 h-3.5" />
                 <span className="text-[11px] uppercase tracking-wider text-gray-500">
@@ -291,7 +291,7 @@ export default function TransformStudio() {
 
               <button
                 onClick={() => setFlipV(!flipV)}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1 rounded-xl"
               >
                 <FlipVertical className="w-3.5 h-3.5" />
                 <span className="text-[11px] uppercase tracking-wider text-gray-500">
@@ -306,7 +306,7 @@ export default function TransformStudio() {
                   setFlipV(false);
                   setScale(100);
                 }}
-                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1"
+                className="p-2 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all flex flex-col items-center gap-1 rounded-xl"
               >
                 <span className="text-xs">↻</span>
                 <span className="text-[11px] uppercase tracking-wider text-gray-500">
@@ -317,14 +317,14 @@ export default function TransformStudio() {
 
             {/* Zoom */}
             <div className="pt-2 border-t border-white/10">
-              <div className="text-[11px] uppercase tracking-wider text-gray-600 mb-1.5 text-center">
+              <div className="text-[11px] uppercase tracking-wider text-gray-400 mb-1.5 text-center">
                 Output size {scale}%
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => setScale((prev) => Math.max(prev - 10, 50))}
                   disabled={scale <= 50}
-                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all disabled:opacity-30 flex items-center justify-center gap-1"
+                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all disabled:opacity-30 flex items-center justify-center gap-1 rounded-xl"
                 >
                   <ZoomOut className="w-3 h-3" />
                   <span className="text-[11px]">Out</span>
@@ -332,7 +332,7 @@ export default function TransformStudio() {
                 <button
                   onClick={() => setScale((prev) => Math.min(prev + 10, 200))}
                   disabled={scale >= 200}
-                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all disabled:opacity-30 flex items-center justify-center gap-1"
+                  className="p-1.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all disabled:opacity-30 flex items-center justify-center gap-1 rounded-xl"
                 >
                   <ZoomIn className="w-3 h-3" />
                   <span className="text-[11px]">In</span>

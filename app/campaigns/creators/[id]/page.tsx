@@ -132,7 +132,7 @@ export default function CreatorProfilePage() {
               </EmptyState>
             ) : (
               <div className="space-y-4">
-                <div className="grid gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-2">
+                <div className="grid gap-4 rounded-xl border border-white/10 bg-[#121214] p-4 sm:grid-cols-2">
                   <div className="space-y-1">
                     {stars.map(({ value, count }) => (
                       <div key={value} className="flex items-center gap-2 text-xs">
@@ -227,7 +227,7 @@ export default function CreatorProfilePage() {
             <Panel title="Portfolio">
               <div className="grid grid-cols-3 gap-1.5">
                 {card.portfolio.map((item) => (
-                  <div key={item.id} className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]" title={item.title}>
+                  <div key={item.id} className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-[#121214]" title={item.title}>
                     <AssetTile media={item.media} title={item.title} label={item.content_type} />
                   </div>
                 ))}

@@ -45,6 +45,14 @@ type SavedChat = { messages: Message[]; cards?: Record<string, CardState>; start
 
 /** Asks the agent from anywhere on the page (the studio's main box sends here). */
 export const AGENT_ASK_EVENT = "kaizora-agent-ask";
+/**
+ * Sent by itself once the remake of a Decision Layer clip whose lips were off is made: the request that fixed
+ * Charles's clip (2026-11-22: "the lip sync was fixed with the fix lip sync button … Fix the lip sync of my
+ * video: … Redraw the mouths to follow the video's own sound and keep everything else"). A remake has its own
+ * timing, so the lips are redrawn on the new video with the lip sync tool.
+ */
+export const LIP_SYNC_AFTER_REMAKE =
+  "Fix the lip sync of the new video: the lips must follow the voice. Redraw the mouths to follow the video's own sound and keep everything else.";
 /** Folds the agent's thread down to its one-line bar, so the canvas shows (a click on the canvas sends it). */
 export const AGENT_HIDE_EVENT = "kaizora-agent-hide";
 /** A message that could not be sent goes back into the prompt bar, so nothing is lost. */
@@ -62,6 +70,8 @@ type Props = {
   onChanged: () => void;
   /** A paid tool is still running on the server (a lip sync takes minutes): the canvas looks for its version. */
   onToolRunning?: () => void;
+  /** A Decision Layer hand-off whose lips were off: once its remake is made, the lip sync tool runs on it. */
+  syncAfterRemake?: boolean;
   /** The panel opened or closed, so the studio can make room for it. */
   onOpenChange?: (open: boolean) => void;
   /** The Budget / Standard / Premium switch next to the prompt. */
@@ -76,7 +86,7 @@ type Props = {
  * itself, and prices paid tools on cards too. The creator's click on a card
  * is the only thing that spends, at the exact price shown.
  */
-export default function AgentChat({ projectId, versionId, job, onJobStarted, onChanged, onToolRunning, onOpenChange, quality, prefs }: Props) {
+export default function AgentChat({ projectId, versionId, job, onJobStarted, onChanged, onToolRunning, syncAfterRemake, onOpenChange, quality, prefs }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     onOpenChange?.(open);
@@ -146,6 +156,8 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     onJobStarted(j);
   }
 
+  // A remake whose lips will be redrawn once its version is open (syncAfterRemake).
+  const syncPending = useRef<string | null>(null);
   // The agent finishes the job: when a generation it started ends, it says what came out.
   useEffect(() => {
     if (!job || !started.current.has(job.id) || reported.current.has(job.id)) return;
@@ -161,7 +173,27 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     // A finished result is shown, not covered: the thread folds to its one-line bar ("Done — it's on the canvas…").
     setOpen(job.status !== "done");
     window.dispatchEvent(new Event("credits-updated"));
-  }, [job]);
+    // The remake of a clip whose lips were off: its lips are redrawn next, once (the new version opens first).
+    if (job.status === "done" && syncAfterRemake) {
+      try {
+        if (!window.localStorage.getItem(`kaizora_remix_synced_${projectId}`)) syncPending.current = job.id;
+      } catch {
+        syncPending.current = job.id;
+      }
+    }
+  }, [job]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The new version is open on the canvas: ask for its lip sync.
+  useEffect(() => {
+    if (!syncPending.current || !versionId || busy) return;
+    try {
+      window.localStorage.setItem(`kaizora_remix_synced_${projectId}`, syncPending.current);
+    } catch {
+      /* asked once this visit */
+    }
+    syncPending.current = null;
+    void send(LIP_SYNC_AFTER_REMAKE);
+  }, [versionId, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // Automatic, no setting: the server runs each request by itself up to AUTO_SPEND_DEFAULT credits;
   // a bigger one (a set of ads) or one above the balance waits for a click on its card.
 

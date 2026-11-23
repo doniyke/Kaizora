@@ -272,7 +272,7 @@ function LibraryPageContent() {
               key={stat.label}
               className="rounded-2xl border border-white/[0.06] bg-[#0f0f0f] p-5"
             >
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">
                 {stat.label}
               </p>
               <p className="text-3xl font-bold tracking-tight text-white">
@@ -376,7 +376,7 @@ function LibraryPageContent() {
                       />
                     ) : asset.content_type === "audio" && previewUrl ? (
                       <div className="flex h-full flex-col items-center justify-center gap-4 px-5">
-                        <div className="flex h-14 w-14 items-center justify-center rounded-3xl border border-white/[0.08] bg-white/[0.03]">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-3xl border border-white/[0.08] bg-[#121214]">
                           <Music4 className="h-6 w-6 text-red-400" />
                         </div>
                         <p className="max-w-[220px] truncate text-sm font-medium text-gray-200">
@@ -391,7 +391,7 @@ function LibraryPageContent() {
                       </div>
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center gap-3">
-                        <div className="flex h-14 w-14 items-center justify-center rounded-3xl border border-white/[0.08] bg-white/[0.03]">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-3xl border border-white/[0.08] bg-[#121214]">
                           <TypeIcon className="h-6 w-6 text-gray-500" />
                         </div>
                         <p className="text-sm text-gray-500">

@@ -141,9 +141,9 @@ export function handOffRequest(
   // (Charles 2026-11-17: "a more detailed remix remake prompt ... The more detailed the better").
   const studioBrief = (brief ?? "").trim();
   if (studioBrief && isFullBrief(studioBrief)) {
-    const room = INSTRUCTION_MAX - (sync ? sync.length + 1 : 0);
+    const room = INSTRUCTION_MAX - (sync ? sync.length + LIP_SYNC_AVOID.length + 4 : 0);
     const kept = studioBrief.length <= room ? studioBrief : studioBrief.slice(0, room).replace(/\n[^\n]*$/, "").trim();
-    return sync ? `${kept}\n${sync}` : kept;
+    return sync ? withLipSyncSection(kept, sync) : kept;
   }
   const steps = (plan ?? "").trim();
   if (!steps) {
@@ -156,10 +156,31 @@ export function handOffRequest(
   return `${intro}\n\n${fit(steps, room)}${sync ? `\n\n${sync}` : ""}`;
 }
 
-/** The lips, as one line of the request: what was found, and that the new video's must follow its words. */
+/**
+ * The lips, as their own section of the request (Charles 2026-11-22: "The prompt needs to add the fix lip sync in
+ * the to do section of the prompt and also add it in the what not to section"; "Maybe fix lip sync needs its own
+ * section after Sound"): what to do, and what was found. After the video is made, the studio also runs the lip
+ * sync tool on it (AgentChat: the same request that fixed his clip).
+ */
 export function lipSyncLine(f: { score: number; reason: string }): string {
   const why = f.reason ? ` ${f.reason.replace(/\s+/g, " ").trim().replace(/([^.!?])$/, "$1.")}` : "";
-  return `LIP SYNC: the Decision Layer found the voice and the lips out of sync (lip sync ${Math.round(f.score)}/100).${why} In the fixed video every spoken word must match the mouth; if the lips still slip, repair them with the lip sync tool.`;
+  return `LIP SYNC: Fix the lip sync. The Decision Layer found the voice and the lips out of sync (lip sync ${Math.round(f.score)}/100).${why} Every spoken word must match the mouth, and the mouth closes and stays still the moment the voice stops. Once the video is made, the lip sync tool redraws the mouths to follow its own sound.`;
+}
+
+/** What the AVOID section gains when the lips were off. */
+export const LIP_SYNC_AVOID = "lips out of sync with the voice, the mouth moving after the voice stops";
+
+/** The brief with its LIP SYNC section after SOUND (before AVOID), and the lips named in AVOID. */
+export function withLipSyncSection(brief: string, section: string): string {
+  const lines = brief.split("\n");
+  const avoid = lines.findIndex((l) => /^\s*AVOID:/i.test(l));
+  if (avoid < 0) return `${brief}\n${section}\nAVOID: ${LIP_SYNC_AVOID}.`;
+  // AVOID's own text may run on over the following lines (until the next section); the lips go at its end.
+  let end = avoid;
+  while (end + 1 < lines.length && !/^\s*[A-Z][A-Z ]{2,}:/.test(lines[end + 1])) end += 1;
+  lines[end] = `${lines[end].replace(/[.\s]+$/, "")}, ${LIP_SYNC_AVOID}.`;
+  lines.splice(avoid, 0, section, "");
+  return lines.join("\n");
 }
 /** How much of the hand-off plan the agent reads. */
 export const HAND_OFF_PLAN_CHARS = 3000;

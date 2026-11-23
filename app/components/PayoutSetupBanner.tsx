@@ -111,7 +111,7 @@ export default function PayoutSetupBanner({
             }
           }}
           disabled={connecting}
-          className="inline-flex items-center justify-center gap-2 border border-white/15 bg-white/5 px-4 py-2 text-sm text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 border border-white/15 bg-white/5 px-4 py-2 text-sm text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 rounded-xl"
         >
           {connecting ? (
             <Loader2 className="h-4 w-4 animate-spin" />

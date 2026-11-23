@@ -257,7 +257,7 @@ export default function ProfilePage() {
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingAvatar}
-                className="w-full border border-dashed border-white/20 hover:border-white/40 py-6 flex flex-col items-center gap-2 transition-colors duration-200 disabled:opacity-50"
+                className="w-full border border-dashed border-white/20 hover:border-white/40 py-6 flex flex-col items-center gap-2 transition-colors duration-200 disabled:opacity-50 rounded-xl"
               >
                 {uploadingAvatar ? (
                   <Loader2 className="w-5 h-5 text-gray-400 animate-spin" />
@@ -340,7 +340,7 @@ export default function ProfilePage() {
                 readOnly
                 className="w-full mt-1 md:mt-1.5 bg-white/[0.03] border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light text-gray-400 cursor-not-allowed select-none focus:outline-none rounded-lg"
               />
-              <p className="text-[11px] text-gray-600 mt-1 font-light">
+              <p className="text-[11px] text-gray-400 mt-1 font-light">
                 Email cannot be changed here
               </p>
             </div>
@@ -384,11 +384,11 @@ export default function ProfilePage() {
                 }`}
               />
               {dobIsLocked ? (
-                <p className="text-[11px] text-gray-600 mt-1 font-light">
+                <p className="text-[11px] text-gray-400 mt-1 font-light">
                   Date of birth cannot be changed once set · Age updates automatically each year
                 </p>
               ) : (
-                <p className="text-[11px] text-gray-600 mt-1 font-light">
+                <p className="text-[11px] text-gray-400 mt-1 font-light">
                   Cannot be changed after saving
                 </p>
               )}
@@ -447,7 +447,7 @@ export default function ProfilePage() {
                   setDeleteConfirm("");
                   setDeleteModalOpen(true);
                 }}
-                className="mt-3 px-4 py-2 border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[11px] md:text-xs font-light transition-colors duration-300 flex items-center gap-2 cursor-pointer"
+                className="mt-3 px-4 py-2 border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[11px] md:text-xs font-light transition-colors duration-300 flex items-center gap-2 cursor-pointer rounded-xl"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete my account
@@ -487,7 +487,7 @@ export default function ProfilePage() {
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder="DELETE"
-                className="w-full mt-1.5 bg-transparent border border-white/10 px-3 py-2 text-sm font-light focus:outline-none focus:border-white/20 transition-colors"
+                className="w-full mt-1.5 bg-transparent border border-white/10 px-3 py-2 text-sm font-light focus:outline-none focus:border-white/20 transition-colors rounded-lg"
               />
             </div>
             <div className="flex items-center gap-2 pt-1">
@@ -506,7 +506,7 @@ export default function ProfilePage() {
               <button
                 onClick={() => setDeleteModalOpen(false)}
                 disabled={deleting}
-                className="px-4 py-2 border border-white/10 hover:bg-white/5 text-xs font-light transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 border border-white/10 hover:bg-white/5 text-xs font-light transition-colors disabled:opacity-50 cursor-pointer rounded-xl"
               >
                 Cancel
               </button>
@@ -533,7 +533,7 @@ function InputField({ label, value, onChange }: InputFieldProps) {
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-white/20 group-hover:border-white/20 transition-all duration-300"
+        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-white/20 group-hover:border-white/20 transition-all duration-300 rounded-lg"
       />
     </div>
   );
@@ -555,7 +555,7 @@ function TextAreaField({ label, value, onChange }: TextAreaFieldProps) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={3}
-        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-white/20 group-hover:border-white/20 transition-all duration-300 resize-none"
+        className="w-full mt-1 md:mt-1.5 bg-transparent border border-white/10 px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm font-light focus:outline-none focus:border-white/20 group-hover:border-white/20 transition-all duration-300 resize-none rounded-lg"
       />
     </div>
   );

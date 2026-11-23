@@ -206,7 +206,7 @@ export default function BlueprintViewer({
       {/* Steps */}
       <div className="p-4 space-y-2">
         {blueprint.steps.length === 0 ? (
-          <p className="text-[11.5px] text-gray-600">
+          <p className="text-[11.5px] text-gray-400">
             This blueprint is delivered as a file.
           </p>
         ) : (
@@ -267,7 +267,7 @@ export default function BlueprintViewer({
               {blueprint.file_name || "Project file"}
             </span>
             {blueprint.file_size ? (
-              <span className="text-[11px] text-gray-600 flex-shrink-0">
+              <span className="text-[11px] text-gray-400 flex-shrink-0">
                 {(blueprint.file_size / 1024 / 1024).toFixed(1)} MB
               </span>
             ) : null}
@@ -388,7 +388,7 @@ function BlueprintPaymentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div className="rounded-xl border border-white/10 bg-[#121214] p-3">
         <PaymentElement />
       </div>
       {error && (

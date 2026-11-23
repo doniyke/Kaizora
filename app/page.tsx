@@ -27,7 +27,6 @@ import ExampleWall from "./components/kaizora/landing/ExampleWall";
 import MarketplacePreview from "./components/kaizora/landing/MarketplacePreview";
 import MoreFromKaizora from "./components/kaizora/landing/MoreFromKaizora";
 import { usePublicWork } from "./components/kaizora/landing/usePublicWork";
-import { VisitorPhotoChips, useVisitorPhotos } from "./components/kaizora/landing/VisitorPhotos";
 import { roughCredits } from "@/lib/landingIdeas";
 
 const ASKS: Record<Parameters<FrontDoor["gate"]>[0], { title: string; reason: (credits: number | null, photos: number) => string }> = {
@@ -52,9 +51,9 @@ export default function HomePage() {
   const welcome = useWelcomeCredits();
   const { items: work, loading: workLoading } = usePublicWork();
   const signedIn = Boolean(account.user);
-  // Visitors try it before signing up: their own photos go in the box (kept on this device), and the box
-  // says what it would cost against their free credits (Davis 2026-11-21).
-  const visitorPhotos = useVisitorPhotos();
+  // Visitors try it before signing up: ready examples, and what it would cost against their free credits (Davis
+  // 2026-11-21). Elements stay behind sign-up (Charles 2026-11-22: free photo adding "might give the user the
+  // impression that our elements and characters are simple as just to download").
   const prices = useQualityPrices(!signedIn);
 
   // The studio's own settings, shared with it (studioChoices.ts). The server draws the defaults; the
@@ -83,20 +82,14 @@ export default function HomePage() {
 
   const gate: FrontDoor["gate"] = (action, text) => {
     if (!account.mounted) return;
-    // A visitor adds their own photos here, before any account: a person, a product, an outfit, a style.
-    if (action === "elements" && !account.user) {
-      visitorPhotos.pick();
-      return;
-    }
-    const photos = visitorPhotos.photos.length;
-    savePending(window.localStorage, { text, send: action === "generate", enhance: action === "enhance", library: action === "elements", photos });
+    savePending(window.localStorage, { text, send: action === "generate", enhance: action === "enhance", library: action === "elements" });
     // Signed in: straight on into the studio with it.
     if (account.user) {
       router.push("/remix/studio/new");
       return;
     }
     const ask = ASKS[action];
-    openAuth({ mode: "signup", title: ask.title, reason: ask.reason(welcome?.credits ?? null, photos) });
+    openAuth({ mode: "signup", title: ask.title, reason: ask.reason(welcome?.credits ?? null, 0) });
   };
 
   // About what the box would cost as set, against the free credits or the balance.
@@ -165,7 +158,6 @@ export default function HomePage() {
   return (
     <div className="relative min-h-screen text-white lg:flex">
       <StudioBackdrop fixed />
-      {visitorPhotos.picker}
       <SidePanel account={account} createItems={landingCreateItems()} />
       <main className="relative z-10 min-w-0 flex-1 pt-14 lg:pt-0">
         <div className="px-4 sm:px-6 lg:px-10 pt-8 sm:pt-10 lg:pt-[7vh] pb-6">
@@ -194,7 +186,6 @@ export default function HomePage() {
               ),
               subtitle,
               credits: creditsChip,
-              extras: <VisitorPhotoChips photos={visitorPhotos.photos} onRemove={visitorPhotos.remove} />,
               after: (
                 <>
                   <ExampleWall items={work} />

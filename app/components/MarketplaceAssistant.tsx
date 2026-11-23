@@ -322,7 +322,7 @@ export default function MarketplaceAssistant({
           {/* Header */}
           <div className="relative flex shrink-0 items-center justify-between border-b border-white/[0.06] bg-[linear-gradient(180deg,rgba(19,19,22,0.96),rgba(13,13,15,0.92))] px-4 py-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-gradient-to-br from-white/[0.04] to-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-gradient-to-br from-white/[0.04] to-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] bg-[#121214]">
                 <Sparkles className="w-3.5 h-3.5 text-red-400" />
               </div>
               <div>
@@ -375,7 +375,7 @@ export default function MarketplaceAssistant({
                   msg.isTyping &&
                   msg.content.length > 30 && (
                     <div className="mt-2 space-y-1.5">
-                      <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] p-2.5 animate-pulse">
+                      <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-[#121214] p-2.5 animate-pulse">
                         <div className="w-10 h-10 bg-white/[0.05] rounded-md flex-shrink-0" />
                         <div className="flex-1 space-y-1.5">
                           <div className="h-2.5 bg-white/[0.05] rounded w-3/4" />
@@ -389,12 +389,12 @@ export default function MarketplaceAssistant({
                 {msg.recommendedAssets &&
                   msg.recommendedAssets.length > 0 &&
                   !msg.isTyping && (
-                    <div className="mt-2 rounded-[18px] border border-white/[0.05] bg-white/[0.02] p-2">
+                    <div className="mt-2 rounded-[18px] border border-white/[0.05] bg-[#121214] p-2">
                       <div className="mb-2 flex items-center justify-between px-1">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">
                           Recommended Picks
                         </span>
-                        <span className="text-[11px] text-gray-600">
+                        <span className="text-[11px] text-gray-400">
                           {msg.recommendedAssets.length} result{msg.recommendedAssets.length === 1 ? "" : "s"}
                         </span>
                       </div>
@@ -462,7 +462,7 @@ export default function MarketplaceAssistant({
                                   </span>
                                 </div>
                               </div>
-                              <ExternalLink className="h-3 w-3 flex-shrink-0 text-gray-600 transition-colors group-hover/card:text-red-300" />
+                              <ExternalLink className="h-3 w-3 flex-shrink-0 text-gray-400 transition-colors group-hover/card:text-red-300" />
                             </div>
                           );
                         })}
@@ -475,7 +475,7 @@ export default function MarketplaceAssistant({
             {/* Loading dots */}
             {isLoading && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.045] px-4 py-3">
+                <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#121214] px-4 py-3">
                   <div
                     className="w-1.5 h-1.5 bg-red-400/60 rounded-full animate-bounce"
                     style={{ animationDelay: "0ms" }}
@@ -502,7 +502,7 @@ export default function MarketplaceAssistant({
                 <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">
                   Quick Starters
                 </span>
-                <span className="text-[11px] text-gray-600">Tap to ask</span>
+                <span className="text-[11px] text-gray-400">Tap to ask</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(currentListing ? QUICK_PROMPTS_ASSET : activeTab === "commerce" && isLoggedIn ? QUICK_PROMPTS_COMMERCE : QUICK_PROMPTS_BROWSE).map((q) => (
@@ -520,7 +520,7 @@ export default function MarketplaceAssistant({
 
           {/* Input */}
           <div className="shrink-0 border-t border-white/[0.06] bg-[linear-gradient(180deg,rgba(14,14,16,0.88),rgba(10,10,12,0.96))] px-3.5 py-3">
-            <div className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.16em] text-gray-600">
+            <div className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.16em] text-gray-400">
               Ask anything about this marketplace
             </div>
             <div className="flex gap-2">

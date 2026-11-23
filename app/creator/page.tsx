@@ -491,7 +491,7 @@ export default function CreatorDashboardPage() {
           </div>
 
           {/* Tabs Skeleton */}
-          <div className="mb-4 flex gap-3 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-2 md:mb-8">
+          <div className="mb-4 flex gap-3 overflow-x-auto rounded-full border border-white/10 bg-[#121214] p-2 md:mb-8">
             {[...Array(5)].map((_, i) => (
               <Skeleton
                 key={i}
@@ -590,7 +590,7 @@ export default function CreatorDashboardPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 md:min-w-[260px]">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="rounded-2xl border border-white/10 bg-[#121214] p-3">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-white/40">
                   Earnings
                 </p>
@@ -598,7 +598,7 @@ export default function CreatorDashboardPage() {
                   ${stats.totalEarnings.toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="rounded-2xl border border-white/10 bg-[#121214] p-3">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-white/40">
                   Public Assets
                 </p>
@@ -620,7 +620,7 @@ export default function CreatorDashboardPage() {
         </div>
 
         {/* Tabs */}
-        <div className="mb-4 flex gap-2 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-2 md:mb-8">
+        <div className="mb-4 flex gap-2 overflow-x-auto rounded-full border border-white/10 bg-[#121214] p-2 md:mb-8">
           {["overview", "analytics", "payments"].map((tab) => (
             <button
               key={tab}
@@ -646,14 +646,14 @@ export default function CreatorDashboardPage() {
                     Total Earnings
                   </p>
                   <CurrencyDollar
-                    className="w-4 h-4 md:w-5 md:h-5 text-gray-600"
+                    className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
                     weight="light"
                   />
                 </div>
                 <p className="text-lg md:text-2xl font-light mb-1">
                   ${stats.totalEarnings.toFixed(2)}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   {stats.totalTransactions} paid
                 </p>
               </div>
@@ -664,14 +664,14 @@ export default function CreatorDashboardPage() {
                     Total Views
                   </p>
                   <Eye
-                    className="w-4 h-4 md:w-5 md:h-5 text-gray-600"
+                    className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
                     weight="light"
                   />
                 </div>
                 <p className="text-lg md:text-2xl font-light mb-1">
                   {stats.totalViews.toLocaleString()}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   {stats.totalPublic} public
                 </p>
               </div>
@@ -682,14 +682,14 @@ export default function CreatorDashboardPage() {
                     Assets
                   </p>
                   <Package
-                    className="w-4 h-4 md:w-5 md:h-5 text-gray-600"
+                    className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
                     weight="light"
                   />
                 </div>
                 <p className="text-lg md:text-2xl font-light mb-1">
                   {stats.totalAssets}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   {stats.remixes} remixes
                 </p>
               </div>
@@ -935,7 +935,7 @@ export default function CreatorDashboardPage() {
                             {medal ? (
                               <span className="text-base md:text-lg leading-none">{medal}</span>
                             ) : (
-                              <span className="text-[11px] md:text-xs text-gray-600 font-mono">#{idx + 1}</span>
+                              <span className="text-[11px] md:text-xs text-gray-400 font-mono">#{idx + 1}</span>
                             )}
                           </div>
 
@@ -946,7 +946,7 @@ export default function CreatorDashboardPage() {
                               <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
                             </div>
                           ) : (
-                            <div className="w-10 h-10 md:w-12 md:h-12 rounded-md bg-white/5 flex-shrink-0 flex items-center justify-center text-[11px] text-gray-600 uppercase">
+                            <div className="w-10 h-10 md:w-12 md:h-12 rounded-md bg-white/5 flex-shrink-0 flex items-center justify-center text-[11px] text-gray-400 uppercase">
                               {content.content_type?.slice(0, 3) || "—"}
                             </div>
                           )}
@@ -990,7 +990,7 @@ export default function CreatorDashboardPage() {
               ) : (
                 <div className="p-12 text-center text-gray-500">
                   <p className="text-sm">No content with activity yet</p>
-                  <p className="text-[11px] text-gray-600 mt-1">Top earners will appear here once you have views or sales</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Top earners will appear here once you have views or sales</p>
                 </div>
               )}
               {topContentVisibleCount < topContent.length && (
@@ -1001,7 +1001,7 @@ export default function CreatorDashboardPage() {
                         (count) => count + TOP_CONTENT_PAGE_SIZE
                       )
                     }
-                    className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                    className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
                   >
                     Load more
                   </button>
@@ -1022,7 +1022,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-lg md:text-3xl font-light mb-1 md:mb-2">
                   {stats.totalViews + stats.totalTransactions}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   All interactions
                 </p>
               </div>
@@ -1033,7 +1033,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-lg md:text-3xl font-light mb-1 md:mb-2">
                   {stats.remixes}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   Derivatives
                 </p>
               </div>
@@ -1044,7 +1044,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-lg md:text-3xl font-light mb-1 md:mb-2">
                   {stats.reports}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   Content flags
                 </p>
               </div>
@@ -1092,7 +1092,7 @@ export default function CreatorDashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <span className="text-[11px] md:text-xs text-gray-600">
+                        <span className="text-[11px] md:text-xs text-gray-400">
                           {new Date(tx.created_at).toLocaleDateString()}
                         </span>
                       </div>
@@ -1112,7 +1112,7 @@ export default function CreatorDashboardPage() {
                         (count) => count + ANALYTICS_TRANSACTIONS_PAGE_SIZE
                       )
                     }
-                    className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                    className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
                   >
                     Load more
                   </button>
@@ -1145,7 +1145,7 @@ export default function CreatorDashboardPage() {
                             {report.status}
                           </p>
                         </div>
-                        <span className="text-[11px] md:text-xs text-gray-600 flex-shrink-0">
+                        <span className="text-[11px] md:text-xs text-gray-400 flex-shrink-0">
                           {new Date(report.created_at).toLocaleDateString()}
                         </span>
                       </div>
@@ -1160,7 +1160,7 @@ export default function CreatorDashboardPage() {
                           (count) => count + REPORTS_PAGE_SIZE
                         )
                       }
-                      className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                      className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
                     >
                       Load more
                     </button>
@@ -1182,7 +1182,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-lg md:text-3xl font-light mb-1 md:mb-2">
                   ${stats.totalEarnings.toFixed(2)}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">All time</p>
+                <p className="text-[11px] md:text-xs text-gray-400">All time</p>
               </div>
               <div className={statCardClass}>
                 <p className="text-[11px] md:text-xs uppercase tracking-wider text-gray-500 mb-2 md:mb-3">
@@ -1195,7 +1195,7 @@ export default function CreatorDashboardPage() {
                       ? "Pending"
                       : "Not Setup"}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">
+                <p className="text-[11px] md:text-xs text-gray-400">
                   {payoutAccount?.stripe_onboarding_status === "completed"
                     ? "Stripe Express"
                     : payoutAccount?.stripe_account_id
@@ -1210,7 +1210,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-lg md:text-3xl font-light mb-1 md:mb-2">
                   {stats.totalTransactions}
                 </p>
-                <p className="text-[11px] md:text-xs text-gray-600">Paid</p>
+                <p className="text-[11px] md:text-xs text-gray-400">Paid</p>
               </div>
             </div>
 
@@ -1264,7 +1264,7 @@ export default function CreatorDashboardPage() {
                                 $
                                 {(getSellerTransactionAmount(tx) / 100).toFixed(2)}
                               </p>
-                              <span className="text-[11px] md:text-xs text-gray-600 hidden md:inline">
+                              <span className="text-[11px] md:text-xs text-gray-400 hidden md:inline">
                                 (Fee: $
                                 {(tx.platform_fee_cents / 100).toFixed(2)})
                               </span>
@@ -1279,7 +1279,7 @@ export default function CreatorDashboardPage() {
                           </div>
                         </div>
                         <CaretRight
-                          className="w-4 h-4 text-gray-600 group-hover:text-white transition-colors"
+                          className="w-4 h-4 text-gray-400 group-hover:text-white transition-colors"
                           weight="light"
                         />
                       </div>
@@ -1299,7 +1299,7 @@ export default function CreatorDashboardPage() {
                         (count) => count + PAYMENTS_TRANSACTIONS_PAGE_SIZE
                       )
                     }
-                    className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                    className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
                   >
                     Load more
                   </button>
@@ -1338,13 +1338,13 @@ export default function CreatorDashboardPage() {
                             <p className="text-xs md:text-sm font-light mb-1 group-hover:text-white transition-colors truncate">
                               {notif.type}
                             </p>
-                            <p className="text-[11px] md:text-xs text-gray-600">
+                            <p className="text-[11px] md:text-xs text-gray-400">
                               {new Date(notif.created_at).toLocaleDateString()}
                             </p>
                           </div>
                         </div>
                         <CaretRight
-                          className="w-4 h-4 text-gray-600 group-hover:text-white transition-colors"
+                          className="w-4 h-4 text-gray-400 group-hover:text-white transition-colors"
                           weight="light"
                         />
                       </div>
@@ -1359,7 +1359,7 @@ export default function CreatorDashboardPage() {
                           (count) => count + NOTIFICATIONS_PAGE_SIZE
                         )
                       }
-                      className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                      className="px-4 py-2 border border-white/10 text-xs md:text-sm text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
                     >
                       Load more
                     </button>
@@ -1403,7 +1403,7 @@ export default function CreatorDashboardPage() {
                         type="text"
                         value={editingItem.title || ""}
                         onChange={(e) => updateField("title", e.target.value)}
-                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30"
+                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30 rounded-lg"
                       />
                     </div>
 
@@ -1417,7 +1417,7 @@ export default function CreatorDashboardPage() {
                           updateField("description", e.target.value)
                         }
                         rows={4}
-                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30"
+                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30 rounded-lg"
                       />
                     </div>
 
@@ -1430,7 +1430,7 @@ export default function CreatorDashboardPage() {
                         onChange={(e) =>
                           updateField("content_type", e.target.value)
                         }
-                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30"
+                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30 rounded-lg"
                       >
                         <option value="text">Text</option>
                         <option value="image">Image</option>
@@ -1457,7 +1457,7 @@ export default function CreatorDashboardPage() {
                         }
                         step="0.01"
                         min="0"
-                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30"
+                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30 rounded-lg"
                       />
                     </div>
 
@@ -1470,7 +1470,7 @@ export default function CreatorDashboardPage() {
                         onChange={(e) =>
                           updateField("agent_mode", e.target.value)
                         }
-                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30"
+                        className="w-full bg-white/5 border border-white/10 px-3 py-2 text-sm focus:outline-none focus:border-white/30 rounded-lg"
                       >
                         <option value="AUTO">Auto</option>
                         <option value="SUGGEST">Suggest</option>

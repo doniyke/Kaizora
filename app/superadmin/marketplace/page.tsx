@@ -370,21 +370,21 @@ export default function MarketplacePage() {
               <button
                 onClick={() => setCurrentPage(1)}
                 disabled={currentPage === 1}
-                className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
               >
                 First
               </button>
               <button
                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                 disabled={currentPage === 1}
-                className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
               >
                 <CaretLeft size={14} />
               </button>
 
               {getPageNumbers().map((page, i) =>
                 typeof page === "string" ? (
-                  <span key={`dot-${i}`} className="px-1 text-xs text-gray-600">
+                  <span key={`dot-${i}`} className="px-1 text-xs text-gray-400">
                     ...
                   </span>
                 ) : (
@@ -407,14 +407,14 @@ export default function MarketplacePage() {
                   setCurrentPage(Math.min(totalPages, currentPage + 1))
                 }
                 disabled={currentPage === totalPages}
-                className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
               >
                 <CaretRight size={14} />
               </button>
               <button
                 onClick={() => setCurrentPage(totalPages)}
                 disabled={currentPage === totalPages}
-                className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
               >
                 Last
               </button>
@@ -477,7 +477,7 @@ export default function MarketplacePage() {
     <div>
       <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Marketplace</h1>
 
-      <div className="border border-white/10 rounded-lg overflow-hidden">
+      <div className="border border-white/10 rounded-lg overflow-hidden bg-[#121214]">
         {[1, 2, 3, 4, 5].map((i) => (
           // <SkeletonRow key={i} />
           <AssetsTableSkeleton key={i} />
@@ -564,7 +564,7 @@ export default function MarketplacePage() {
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-white/10 rounded-lg">
+          <div className="overflow-x-auto border border-white/10 rounded-lg bg-[#121214]">
             <table className="w-full text-sm">
               <thead className="bg-white/5 sticky top-0">
                 <tr className="text-left text-gray-400">
@@ -756,7 +756,7 @@ export default function MarketplacePage() {
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-white/10 rounded-lg">
+          <div className="overflow-x-auto border border-white/10 rounded-lg bg-[#121214]">
             <table className="w-full text-sm">
               <thead className="bg-white/5">
                 <tr className="text-left text-gray-400">
@@ -852,7 +852,7 @@ export default function MarketplacePage() {
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-white/10 rounded-lg">
+          <div className="overflow-x-auto border border-white/10 rounded-lg bg-[#121214]">
             <table className="w-full text-sm">
               <thead className="bg-white/5">
                 <tr className="text-left text-gray-400">

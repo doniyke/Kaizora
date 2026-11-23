@@ -286,7 +286,7 @@ export function AssetDrawer({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <ScoreBadge score={asset.score} />
               {asset.score_verdict && <span className="text-gray-300">{VERDICT_LABELS[asset.score_verdict] ?? asset.score_verdict}</span>}
-              <span className="text-gray-600">·</span>
+              <span className="text-gray-400">·</span>
               <HealthBadge health={asset.health} />
             </div>
 

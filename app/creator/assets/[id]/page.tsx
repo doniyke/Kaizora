@@ -266,7 +266,7 @@ export default function AssetDetailPage() {
       case "audio":
         return (
           <div className="w-full h-full flex flex-col items-center justify-center bg-white/5 p-4">
-            <Music className="w-8 h-8 text-gray-600 mb-2" />
+            <Music className="w-8 h-8 text-gray-400 mb-2" />
             <audio src={actualFileURL} controls className="w-full mt-2" />
           </div>
         );
@@ -275,7 +275,7 @@ export default function AssetDetailPage() {
       case "prompt":
       case "code":
         return (
-          <div className="w-full h-full flex items-center justify-center bg-white/5 p-4 text-gray-600 text-xs font-light">
+          <div className="w-full h-full flex items-center justify-center bg-white/5 p-4 text-gray-400 text-xs font-light">
             Text File
           </div>
         );
@@ -283,7 +283,7 @@ export default function AssetDetailPage() {
       default:
         return (
           <div className="w-full h-full flex items-center justify-center bg-white/5">
-            <FileIcon className="w-8 h-8 text-gray-600" />
+            <FileIcon className="w-8 h-8 text-gray-400" />
           </div>
         );
     }
@@ -562,7 +562,7 @@ export default function AssetDetailPage() {
         <div className="flex flex-col md:flex-row gap-4 md:gap-6">
           {/* Left: Preview */}
           <div className="w-full md:w-72">
-            <div className="w-full h-[200px] md:h-[280px] bg-black border border-white/10 overflow-hidden mb-3">
+            <div className="w-full h-[200px] md:h-[280px] bg-black border border-white/10 overflow-hidden mb-3 rounded-2xl">
               {renderPreview()}
             </div>
 
@@ -577,7 +577,7 @@ export default function AssetDetailPage() {
                   </p>
                 )}
                 {newContentType === "video" && !newThumbnail && (
-                  <p className="text-[11px] text-gray-600 mb-2">
+                  <p className="text-[11px] text-gray-400 mb-2">
                     If empty, first frame of the video is used on save
                   </p>
                 )}
@@ -654,8 +654,8 @@ export default function AssetDetailPage() {
               <h3 className="text-xs font-light text-gray-500 uppercase tracking-wider mb-3">
                 Technical Info
               </h3>
-              <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
-                <div className="text-xs text-gray-600">File Size</div>
+              <div className="p-2 bg-[#121214] border border-white/10 rounded-2xl">
+                <div className="text-xs text-gray-400">File Size</div>
                 <div className="text-sm font-light">
                   {metadata?.file_size
                     ? (metadata.file_size / 1024).toFixed(2) + " KB"
@@ -664,8 +664,8 @@ export default function AssetDetailPage() {
               </div>
 
               {metadata?.width && metadata?.height && (
-                <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
-                  <div className="text-xs text-gray-600">Dimensions</div>
+                <div className="p-2 bg-[#121214] border border-white/10 rounded-2xl">
+                  <div className="text-xs text-gray-400">Dimensions</div>
                   <div className="text-sm font-light">
                     {metadata.width} × {metadata.height}
                   </div>
@@ -673,16 +673,16 @@ export default function AssetDetailPage() {
               )}
 
               {metadata?.word_count && (
-                <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
-                  <div className="text-xs text-gray-600">Word Count</div>
+                <div className="p-2 bg-[#121214] border border-white/10 rounded-2xl">
+                  <div className="text-xs text-gray-400">Word Count</div>
                   <div className="text-sm font-light">
                     {metadata.word_count}
                   </div>
                 </div>
               )}
 
-              <div className="p-2 bg-white/5 border border-white/10 rounded-2xl">
-                <div className="text-xs text-gray-600">Created</div>
+              <div className="p-2 bg-[#121214] border border-white/10 rounded-2xl">
+                <div className="text-xs text-gray-400">Created</div>
                 <div className="text-sm font-light">
                   {new Date(asset.created_at).toLocaleDateString()}
                 </div>
@@ -699,7 +699,7 @@ export default function AssetDetailPage() {
               <input
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                className="w-full px-4 py-2 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm"
+                className="w-full px-4 py-2 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm rounded-lg"
                 placeholder="Asset title"
               />
             </div>
@@ -711,7 +711,7 @@ export default function AssetDetailPage() {
               <textarea
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
-                className="w-full px-4 py-2 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm min-h-20 resize-none"
+                className="w-full px-4 py-2 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm min-h-20 resize-none rounded-lg"
                 placeholder="Describe your asset..."
               />
             </div>
@@ -725,7 +725,7 @@ export default function AssetDetailPage() {
                   <select
                     value={newContentType}
                     onChange={(e) => setNewContentType(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm appearance-none cursor-pointer"
+                    className="w-full px-4 py-2.5 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm appearance-none cursor-pointer rounded-lg"
                   >
                     {contentTypes.map((type) => (
                       <option
@@ -744,7 +744,7 @@ export default function AssetDetailPage() {
                         const Icon = contentTypes.find(
                           (t) => t.value === newContentType,
                         )!.icon;
-                        return <Icon className="w-4 h-4 text-gray-600" />;
+                        return <Icon className="w-4 h-4 text-gray-400" />;
                       })()}
                   </div>
                 </div>
@@ -764,7 +764,7 @@ export default function AssetDetailPage() {
                     min="0"
                     value={newPrice}
                     onChange={(e) => setNewPrice(e.target.value)}
-                    className="w-full pl-8 pr-4 py-2.5 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm"
+                    className="w-full pl-8 pr-4 py-2.5 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm rounded-lg"
                     placeholder="0.00"
                   />
                 </div>
@@ -804,7 +804,7 @@ export default function AssetDetailPage() {
                   value={newAiModel}
                   onChange={(e) => setNewAiModel(e.target.value)}
                   placeholder="e.g. Midjourney v6.1, DALL-E 3, Suno v4"
-                  className="w-full px-4 py-2 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm"
+                  className="w-full px-4 py-2 bg-white/5 border border-white/10 focus:border-white/20 outline-none text-sm rounded-lg"
                 />
               </div>
 
@@ -813,7 +813,7 @@ export default function AssetDetailPage() {
                 <label className="block text-xs font-light text-gray-500 mb-2 uppercase tracking-wider">
                   Tags
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-white/5 border border-white/10 focus-within:border-white/20 transition-all min-h-[40px] rounded-2xl">
+                <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-[#121214] border border-white/10 focus-within:border-white/20 transition-all min-h-[40px] rounded-2xl">
                   {newTags.map((tag) => (
                     <span
                       key={tag}
@@ -975,7 +975,7 @@ export default function AssetDetailPage() {
                                   const youGet = calculatedPrice - fee;
                                   return (
                                     <div className="mt-2 space-y-0.5 border-t border-white/10 pt-2">
-                                      <div className="text-[11px] text-gray-600">
+                                      <div className="text-[11px] text-gray-400">
                                         Fee ({feePercent}%): <span className="text-yellow-500/70">−${fee.toFixed(2)}</span>
                                       </div>
                                       <div className="text-[11px] text-gray-500">

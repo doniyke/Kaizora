@@ -55,9 +55,9 @@ export default function AIContentLicensePage() {
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center gap-3 mb-5">
-            <span className="text-xs text-gray-600 uppercase tracking-widest">Legal</span>
+            <span className="text-xs text-gray-400 uppercase tracking-widest">Legal</span>
             <span className="w-8 h-px bg-white/10" />
-            <span className="text-xs text-gray-600">Version 2026-05-01</span>
+            <span className="text-xs text-gray-400">Version 2026-05-01</span>
           </div>
           <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">AI Content License</h1>
           <p className="text-sm text-gray-500 font-light leading-relaxed max-w-xl">
@@ -74,7 +74,7 @@ export default function AIContentLicensePage() {
             { icon: "✅", label: "Commercial use", desc: "Use in paid projects & products" },
             { icon: "✅", label: "Modify freely", desc: "Adapt, remix, create derivatives" },
           ].map((item) => (
-            <div key={item.label} className="bg-white/[0.03] border border-white/10 rounded-xl p-4">
+            <div key={item.label} className="bg-[#121214] border border-white/10 rounded-xl p-4">
               <div className="text-2xl mb-2">{item.icon}</div>
               <div className="text-sm font-light text-white mb-1">{item.label}</div>
               <div className="text-xs text-gray-500">{item.desc}</div>
@@ -88,7 +88,7 @@ export default function AIContentLicensePage() {
           {sections.map((section) => (
             <div key={section.number} className="flex gap-6 md:gap-10 py-8 md:py-10 border-b border-white/[0.06] last:border-b-0">
               <div className="shrink-0 w-8 text-right">
-                <span className="text-xs text-gray-700 font-mono">{section.number.padStart(2, "0")}</span>
+                <span className="text-xs text-gray-500 font-mono">{section.number.padStart(2, "0")}</span>
               </div>
               <div className="flex-1">
                 <h2 className="text-base md:text-lg font-light text-white mb-3">{section.title}</h2>
@@ -102,7 +102,7 @@ export default function AIContentLicensePage() {
                   <ul className="space-y-2 mt-3">
                     {section.bullets.map((b, i) => (
                       <li key={i} className="flex items-start gap-2 text-sm text-gray-400 font-light leading-relaxed">
-                        <span className="text-gray-700 mt-1.5 shrink-0">—</span>
+                        <span className="text-gray-500 mt-1.5 shrink-0">—</span>
                         {b}
                       </li>
                     ))}

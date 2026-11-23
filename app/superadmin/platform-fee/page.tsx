@@ -150,7 +150,7 @@ ON CONFLICT (key) DO NOTHING;`}
       )}
 
       {/* Current fee card */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 rounded-2xl">
         <div className="flex items-baseline gap-3 mb-1">
           <span className="text-5xl font-light text-white tabular-nums">{currentFee}</span>
           <span className="text-xl text-gray-500">%</span>
@@ -162,14 +162,14 @@ ON CONFLICT (key) DO NOTHING;`}
         </div>
         <p className="text-xs text-gray-500">Current platform fee on every sale</p>
         {updatedAt && (
-          <p className="text-[11px] text-gray-600 mt-2">
+          <p className="text-[11px] text-gray-400 mt-2">
             Last updated: {new Date(updatedAt).toLocaleString()}
           </p>
         )}
       </div>
 
       {/* Edit fee */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 space-y-4 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 space-y-4 rounded-2xl">
         <div>
           <label className="text-xs text-gray-400 uppercase tracking-wider mb-2 block">
             Adjust Fee Percentage
@@ -183,7 +183,7 @@ ON CONFLICT (key) DO NOTHING;`}
                 step="0.5"
                 value={inputFee}
                 onChange={(e) => setInputFee(e.target.value)}
-                className="w-full bg-black border border-white/15 px-4 py-3 pr-10 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20"
+                className="w-full bg-black border border-white/15 px-4 py-3 pr-10 text-2xl font-light tabular-nums focus:outline-none focus:border-white/20 rounded-lg"
               />
               <Percent className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
             </div>
@@ -210,7 +210,7 @@ ON CONFLICT (key) DO NOTHING;`}
 
         {/* Quick preset buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-gray-600 uppercase tracking-wider">Presets:</span>
+          <span className="text-[11px] text-gray-400 uppercase tracking-wider">Presets:</span>
           {[5, 10, 15, 20, 25, 30].map((p) => (
             <button
               key={p}
@@ -228,7 +228,7 @@ ON CONFLICT (key) DO NOTHING;`}
       </div>
 
       {/* Live preview */}
-      <div className="border border-white/10 bg-white/[0.02] p-6 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-6 rounded-2xl">
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="w-4 h-4 text-emerald-400" />
           <p className="text-xs text-gray-400 uppercase tracking-wider">
@@ -251,7 +251,7 @@ ON CONFLICT (key) DO NOTHING;`}
                 return (
                   <tr key={dollarTotal} className="text-gray-300">
                     <td className="py-2.5 flex items-center gap-1.5">
-                      <DollarSign className="w-3 h-3 text-gray-600" />
+                      <DollarSign className="w-3 h-3 text-gray-400" />
                       <span className="tabular-nums">{dollarTotal}.00</span>
                     </td>
                     <td className="py-2.5 text-right text-yellow-400 tabular-nums">
@@ -269,18 +269,18 @@ ON CONFLICT (key) DO NOTHING;`}
       </div>
 
       {/* Info card */}
-      <div className="border border-white/10 bg-white/[0.02] p-5 text-xs text-gray-400 space-y-2 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-5 text-xs text-gray-400 space-y-2 rounded-2xl">
         <div className="flex items-center gap-2 mb-1">
           <Info className="w-3.5 h-3.5 text-blue-400" />
           <span className="text-gray-300 uppercase tracking-wider text-[11px]">Where this applies</span>
         </div>
         <ul className="space-y-1.5 list-none pl-5">
-          <li className="flex gap-2"><span className="text-gray-600">·</span> Individual asset purchases (`/api/create-payment-intent`)</li>
-          <li className="flex gap-2"><span className="text-gray-600">·</span> Bundle purchases (`/api/bundles/[id]/complete`)</li>
-          <li className="flex gap-2"><span className="text-gray-600">·</span> Transaction records (logged in `transactions.platform_fee_cents`)</li>
-          <li className="flex gap-2"><span className="text-gray-600">·</span> Stripe transfer to seller (seller gets `total - fee`)</li>
+          <li className="flex gap-2"><span className="text-gray-400">·</span> Individual asset purchases (`/api/create-payment-intent`)</li>
+          <li className="flex gap-2"><span className="text-gray-400">·</span> Bundle purchases (`/api/bundles/[id]/complete`)</li>
+          <li className="flex gap-2"><span className="text-gray-400">·</span> Transaction records (logged in `transactions.platform_fee_cents`)</li>
+          <li className="flex gap-2"><span className="text-gray-400">·</span> Stripe transfer to seller (seller gets `total - fee`)</li>
         </ul>
-        <p className="text-gray-600 pt-2 border-t border-white/5 mt-3">
+        <p className="text-gray-400 pt-2 border-t border-white/5 mt-3">
           Changes apply to all <strong className="text-gray-400">future</strong> transactions — past transactions keep their original fee.
         </p>
       </div>

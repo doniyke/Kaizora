@@ -63,8 +63,8 @@ function StripePaymentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="bg-white/5 border border-white/10 p-4 space-y-2 rounded-2xl">
-        <div className="text-xs uppercase text-gray-600 font-light tracking-wider">
+      <div className="bg-[#121214] border border-white/10 p-4 space-y-2 rounded-2xl">
+        <div className="text-xs uppercase text-gray-400 font-light tracking-wider">
           Payment Summary
         </div>
         {items.map((item) => (
@@ -86,7 +86,7 @@ function StripePaymentForm({
           <span>Platform fee ({feePercent}%)</span>
           <span className="text-gray-500">Paid by seller</span>
         </div>
-        <div className="flex justify-between text-xs font-light text-gray-600">
+        <div className="flex justify-between text-xs font-light text-gray-400">
           <span>Stripe processing fee</span>
           <span>Paid by seller</span>
         </div>
@@ -97,10 +97,10 @@ function StripePaymentForm({
       </div>
 
       <div>
-        <h3 className="text-xs uppercase text-gray-600 font-light tracking-wider mb-3">
+        <h3 className="text-xs uppercase text-gray-400 font-light tracking-wider mb-3">
           Payment Information
         </h3>
-        <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
+        <div className="bg-[#121214] border border-white/10 p-4 rounded-2xl">
           <PaymentElement />
         </div>
       </div>
@@ -126,7 +126,7 @@ function StripePaymentForm({
         )}
       </button>
 
-      <p className="text-xs text-gray-600 font-light flex items-center gap-2 justify-center">
+      <p className="text-xs text-gray-400 font-light flex items-center gap-2 justify-center">
         <Lock className="w-3 h-3" />
         Secure Payment Powered by Stripe
       </p>
@@ -151,7 +151,7 @@ function CheckoutSkeleton() {
             <Skeleton className="h-4 w-40 mb-4 bg-white/10" />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-6">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="bg-white/5 border border-white/10">
+                <div key={i} className="bg-[#121214] border border-white/10 rounded-2xl">
                   <Skeleton className="h-20 w-full bg-white/10" />
                   <div className="p-2 md:p-5 space-y-3">
                     <Skeleton className="h-4 w-full bg-white/10" />
@@ -164,7 +164,7 @@ function CheckoutSkeleton() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="bg-white/5 border border-white/10 p-3 md:p-6 space-y-4 rounded-2xl">
+            <div className="bg-[#121214] border border-white/10 p-3 md:p-6 space-y-4 rounded-2xl">
               <Skeleton className="h-4 w-20 bg-white/10" />
               <Skeleton className="h-20 w-full bg-white/10" />
               <Skeleton className="h-12 w-full bg-white/10" />
@@ -200,8 +200,8 @@ function SuccessScreen({
           Your order has been confirmed
         </p>
 
-        <div className="bg-white/5 border border-white/10 p-4 mb-6 text-left rounded-2xl">
-          <div className="text-xs uppercase text-gray-600 font-light tracking-wider mb-3">
+        <div className="bg-[#121214] border border-white/10 p-4 mb-6 text-left rounded-2xl">
+          <div className="text-xs uppercase text-gray-400 font-light tracking-wider mb-3">
             Order Summary
           </div>
           <div className="space-y-2">
@@ -226,7 +226,7 @@ function SuccessScreen({
               <span>Platform fee</span>
               <span className="text-gray-500">Paid by seller</span>
             </div>
-            <div className="flex justify-between text-xs font-light text-gray-600">
+            <div className="flex justify-between text-xs font-light text-gray-400">
               <span>Stripe processing fee</span>
               <span>Paid by seller</span>
             </div>
@@ -237,7 +237,7 @@ function SuccessScreen({
           </div>
         </div>
 
-        <p className="text-xs text-gray-600 font-light mb-6">
+        <p className="text-xs text-gray-400 font-light mb-6">
           A confirmation email has been sent to your email address
         </p>
 
@@ -283,7 +283,7 @@ export default function CheckoutPage() {
     }
 
     return (
-      <div className="w-full h-full flex items-center justify-center text-gray-600 text-3xl">
+      <div className="w-full h-full flex items-center justify-center text-gray-400 text-3xl">
         {contentType === "video" && "🎥"}
         {contentType === "audio" && "🎧"}
         {contentType === "code" && "💻"}
@@ -571,7 +571,7 @@ export default function CheckoutPage() {
         <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4">
           <button
             onClick={() => router.back()}
-            className="flex items-center gap-2 text-gray-600 cursor-pointer hover:text-gray-400 text-xs font-light mb-3 md:mb-4 transition-colors"
+            className="flex items-center gap-2 text-gray-400 cursor-pointer hover:text-gray-400 text-xs font-light mb-3 md:mb-4 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Cart
           </button>
@@ -583,7 +583,7 @@ export default function CheckoutPage() {
       <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4">
         <div className="grid lg:grid-cols-3 gap-4 md:gap-8">
           <div className="lg:col-span-2">
-            <h2 className="text-xs uppercase text-gray-600 font-light tracking-wider mb-2 md:mb-4">
+            <h2 className="text-xs uppercase text-gray-400 font-light tracking-wider mb-2 md:mb-4">
               Order Summary ({items.length}{" "}
               {items.length === 1 ? "item" : "items"})
             </h2>
@@ -592,7 +592,7 @@ export default function CheckoutPage() {
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white/5 border border-white/5 overflow-hidden transition-all duration-300 flex flex-col"
+                  className="bg-[#121214] border border-white/5 overflow-hidden transition-all duration-300 flex flex-col rounded-2xl"
                 >
                   <div className="h-14 md:h-20 bg-black flex items-center justify-center overflow-hidden shrink-0">
                     {renderThumb(item)}
@@ -605,7 +605,7 @@ export default function CheckoutPage() {
 
                     <div className="space-y-1 mt-2">
                       {item.content_type && (
-                        <div className="text-xs text-gray-600 font-light uppercase tracking-wider">
+                        <div className="text-xs text-gray-400 font-light uppercase tracking-wider">
                           {item.content_type}
                         </div>
                       )}
@@ -627,8 +627,8 @@ export default function CheckoutPage() {
 
           <div className="lg:col-span-1">
             <div className="sticky top-6 space-y-3 md:space-y-6">
-              <div className="bg-white/5 border border-white/10 p-3 md:p-6 rounded-2xl">
-                <h2 className="text-xs uppercase text-gray-600 font-light tracking-wider mb-2 md:mb-4">
+              <div className="bg-[#121214] border border-white/10 p-3 md:p-6 rounded-2xl">
+                <h2 className="text-xs uppercase text-gray-400 font-light tracking-wider mb-2 md:mb-4">
                   Order Summary
                 </h2>
 
@@ -660,7 +660,7 @@ export default function CheckoutPage() {
                         <span>Platform fee ({feePercent}%)</span>
                         <span className="text-gray-500">Paid by seller</span>
                       </div>
-                      <div className="flex justify-between text-xs font-light text-gray-600">
+                      <div className="flex justify-between text-xs font-light text-gray-400">
                         <span>Stripe processing fee</span>
                         <span>Paid by seller</span>
                       </div>
@@ -688,12 +688,12 @@ export default function CheckoutPage() {
 
       {showPaymentModal && clientSecret && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-black border border-white/10 max-w-md w-full max-h-[90vh] overflow-y-auto" data-lenis-prevent>
+          <div className="bg-black border border-white/10 max-w-md w-full max-h-[90vh] overflow-y-auto rounded-2xl" data-lenis-prevent>
             <div className="sticky top-0 bg-black border-b border-white/10 p-3 md:p-6 flex items-center justify-between">
               <h2 className="text-base md:text-xl font-light">Complete Payment</h2>
               <button
                 onClick={() => setShowPaymentModal(false)}
-                className="text-gray-600 hover:text-white cursor-pointer transition-colors"
+                className="text-gray-400 hover:text-white cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

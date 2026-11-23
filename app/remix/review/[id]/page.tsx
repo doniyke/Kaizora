@@ -547,16 +547,16 @@ export default function ReviewPage() {
         {/* LEFT PANEL — Original */}
         <div className="md:flex-1 border-b md:border-b-0 md:border-r border-white/10 flex flex-col">
           <div className="px-3 md:px-4 py-2 md:py-3 border-b border-white/10">
-            <p className="text-[11px] uppercase tracking-widest text-gray-600">
+            <p className="text-[11px] uppercase tracking-widest text-gray-400">
               Original
             </p>
             <p className="text-xs text-white font-medium mt-0.5 truncate">
               {asset.title}
             </p>
-            <p className="text-[11px] text-gray-600">{asset.content_type}</p>
+            <p className="text-[11px] text-gray-400">{asset.content_type}</p>
           </div>
           <div className="flex items-center justify-center p-3 md:p-4 bg-white/[0.02]">
-            <div className="w-full max-w-xs aspect-square bg-white/5 border border-white/10 overflow-hidden mx-auto">
+            <div className="w-full max-w-xs aspect-square bg-[#121214] border border-white/10 overflow-hidden mx-auto rounded-2xl">
               {asset.content_type === "image" && imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage links, not optimisable by next/image
                 <img
@@ -575,7 +575,7 @@ export default function ReviewPage() {
                 />
               ) : asset.content_type === "audio" && imageUrl ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-4 p-6">
-                  <div className="w-16 h-16 bg-white/5 border border-white/10 flex items-center justify-center">
+                  <div className="w-16 h-16 bg-[#121214] border border-white/10 flex items-center justify-center rounded-2xl">
                     <Music className="w-8 h-8 text-red-500" />
                   </div>
                   <p className="text-[11px] text-gray-400 truncate max-w-full">
@@ -600,7 +600,7 @@ export default function ReviewPage() {
         {/* MIDDLE PANEL — Result */}
         <div className="md:flex-1 border-b md:border-b-0 md:border-r border-white/10 flex flex-col">
           <div className="px-3 md:px-4 py-2 md:py-3 border-b border-white/10 flex items-center gap-2">
-            <p className="text-[11px] uppercase tracking-widest text-gray-600 flex-1">
+            <p className="text-[11px] uppercase tracking-widest text-gray-400 flex-1">
               AI Result
             </p>
             {remixData?.modelLabel && (
@@ -610,7 +610,7 @@ export default function ReviewPage() {
               </div>
             )}
             {remixData?.modeLabel && (
-              <div className="px-2 py-1 bg-white/5 border border-white/10 text-[11px] text-gray-400 uppercase tracking-wider rounded-2xl">
+              <div className="px-2 py-1 bg-[#121214] border border-white/10 text-[11px] text-gray-400 uppercase tracking-wider rounded-2xl">
                 {remixData.modeLabel}
               </div>
             )}
@@ -626,7 +626,7 @@ export default function ReviewPage() {
                 />
               ) : contentType === "audio" ? (
                 <div className="w-full max-w-md flex flex-col gap-4">
-                  <div className="border border-white/10 bg-black/60">
+                  <div className="border border-white/10 bg-black/60 rounded-2xl">
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 bg-red-600" />
@@ -636,7 +636,7 @@ export default function ReviewPage() {
                       </div>
                     </div>
                     <div className="p-4 flex flex-col items-center gap-4">
-                      <div className="w-14 h-14 bg-white/5 border border-white/10 flex items-center justify-center">
+                      <div className="w-14 h-14 bg-[#121214] border border-white/10 flex items-center justify-center rounded-2xl">
                         <Music className="w-7 h-7 text-red-500" />
                       </div>
                       <audio
@@ -667,10 +667,10 @@ export default function ReviewPage() {
                 />
               )
             ) : (
-              <div className="text-gray-600 text-xs">No result</div>
+              <div className="text-gray-400 text-xs">No result</div>
             )}
           </div>
-          <div className="px-4 py-3 border-t border-white/10 text-[11px] text-gray-600">
+          <div className="px-4 py-3 border-t border-white/10 text-[11px] text-gray-400">
             {contentType} · AI Generated
           </div>
         </div>
@@ -678,7 +678,7 @@ export default function ReviewPage() {
         {/* RIGHT PANEL — Details + Actions */}
         <div className="md:flex-1 flex flex-col overflow-y-auto" data-lenis-prevent>
           <div className="px-3 md:px-4 py-2 md:py-3 border-b border-white/10">
-            <p className="text-[11px] uppercase tracking-widest text-gray-600">
+            <p className="text-[11px] uppercase tracking-widest text-gray-400">
               Details & Actions
             </p>
           </div>
@@ -749,7 +749,7 @@ export default function ReviewPage() {
 
             {/* Actions */}
             <div className="px-4 py-4 space-y-2">
-              <p className="text-[11px] uppercase tracking-widest text-gray-600 mb-3">
+              <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-3">
                 Save Options
               </p>
 
@@ -800,7 +800,7 @@ export default function ReviewPage() {
           </div>
 
           <div className="px-4 py-3 border-t border-white/10">
-            <p className="text-[11px] text-gray-600 leading-relaxed">
+            <p className="text-[11px] text-gray-400 leading-relaxed">
               Original asset remains unchanged. New asset created with lineage
               tracking.
             </p>

@@ -78,9 +78,9 @@ export default function DMCAPage() {
       <section className="pt-16 md:pt-28 pb-8 md:pb-12 px-4 md:px-6 border-b border-white/[0.06]">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center gap-3 mb-5">
-            <span className="text-xs text-gray-600 uppercase tracking-widest">Legal</span>
+            <span className="text-xs text-gray-400 uppercase tracking-widest">Legal</span>
             <span className="w-8 h-px bg-white/10" />
-            <span className="text-xs text-gray-600">17 U.S.C. § 512</span>
+            <span className="text-xs text-gray-400">17 U.S.C. § 512</span>
           </div>
           <h1 className="text-3xl md:text-5xl mb-4 tracking-tight font-semibold">DMCA Policy</h1>
           <p className="text-sm text-gray-500 font-light leading-relaxed max-w-xl">
@@ -184,20 +184,20 @@ export default function DMCAPage() {
           {/* Designated Agent */}
           <div className="flex gap-6 md:gap-10 py-8 md:py-10 border-b border-white/[0.06]">
             <div className="shrink-0 w-8 text-right">
-              <span className="text-xs text-gray-700 font-mono">01</span>
+              <span className="text-xs text-gray-500 font-mono">01</span>
             </div>
             <div className="flex-1">
               <h2 className="text-base md:text-lg font-light text-white mb-3">Designated DMCA Agent</h2>
               <p className="text-sm text-gray-400 font-light leading-relaxed mb-4">
                 Per 17 U.S.C. § 512(c)(2), copyright owners must direct notices to our designated agent:
               </p>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-2 text-sm">
+              <div className="bg-[#121214] border border-white/10 rounded-xl p-4 space-y-2 text-sm">
                 <div className="flex gap-3">
-                  <span className="text-gray-600 w-20 shrink-0">Email</span>
+                  <span className="text-gray-400 w-20 shrink-0">Email</span>
                   <a href="mailto:dmca@kaizora.app" className="text-red-400 hover:text-red-300 transition-colors">dmca@kaizora.app</a>
                 </div>
                 <div className="flex gap-3">
-                  <span className="text-gray-600 w-20 shrink-0">Response</span>
+                  <span className="text-gray-400 w-20 shrink-0">Response</span>
                   <span className="text-gray-400">Within 48 hours</span>
                 </div>
               </div>
@@ -207,7 +207,7 @@ export default function DMCAPage() {
           {/* File a Notice — FUNCTIONAL FORM */}
           <div className="flex gap-6 md:gap-10 py-8 md:py-10 border-b border-white/[0.06]">
             <div className="shrink-0 w-8 text-right">
-              <span className="text-xs text-gray-700 font-mono">02</span>
+              <span className="text-xs text-gray-500 font-mono">02</span>
             </div>
             <div className="flex-1">
               <h2 className="text-base md:text-lg font-light text-white mb-3">File a DMCA Takedown Notice</h2>
@@ -356,7 +356,7 @@ export default function DMCAPage() {
           {/* Counter Notice */}
           <div className="flex gap-6 md:gap-10 py-8 md:py-10 border-b border-white/[0.06]">
             <div className="shrink-0 w-8 text-right">
-              <span className="text-xs text-gray-700 font-mono">03</span>
+              <span className="text-xs text-gray-500 font-mono">03</span>
             </div>
             <div className="flex-1">
               <h2 className="text-base md:text-lg font-light text-white mb-3">Counter-Notification</h2>
@@ -371,7 +371,7 @@ export default function DMCAPage() {
           {/* Repeat Infringer */}
           <div className="flex gap-6 md:gap-10 py-8 md:py-10">
             <div className="shrink-0 w-8 text-right">
-              <span className="text-xs text-gray-700 font-mono">04</span>
+              <span className="text-xs text-gray-500 font-mono">04</span>
             </div>
             <div className="flex-1">
               <h2 className="text-base md:text-lg font-light text-white mb-3">Repeat Infringer Policy</h2>

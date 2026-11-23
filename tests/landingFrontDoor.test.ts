@@ -163,7 +163,7 @@ test("the box says what it would cost against the free credits", () => {
   assert.match(read(`${D}AgentPrompt.tsx`), /const priceLists = new Map<string, Promise<Prices \| null>>\(\);/, "one price list per page");
 });
 
-test("a visitor's own photos go in the box and into the studio after sign-up", () => {
+test("photos kept from a visit go into the studio after sign-up; Elements is behind sign-up", () => {
   const img = (name: string, size = 1000, type = "image/jpeg") => ({ name, size, type }) as unknown as File;
   const { kept, skipped } = photosLib.mergeVisitorPhotos([img("a")], [img("b"), img("doc", 10, "application/pdf"), img("big", 20 * 1024 * 1024), img("c"), img("d"), img("e")]);
   assert.deepEqual(kept.map((f: File) => f.name), ["a", "b", "c", "d"], "four at most: a person, a product, an outfit, a style");
@@ -176,10 +176,12 @@ test("a visitor's own photos go in the box and into the studio after sign-up", (
   pending.savePending(store, { photos: 2, next: "/campaigns" }, 1);
   assert.equal(pending.readPending(store, 2).next, undefined, "photos go to the studio, not another page");
 
+  // 2026-11-22: visitors don't add photos any more (Charles: free photo adding "might give the user the impression
+  // that our elements and characters are simple as just to download"); Elements asks them to sign up. The studio
+  // still takes photos kept from before.
   const page = read("../app/page.tsx");
-  assert.match(page, /if \(action === "elements" && !account\.user\) \{\n      visitorPhotos\.pick\(\);/, "no sign-up wall to add photos");
-  assert.match(page, /library: action === "elements", photos \}\);/);
-  assert.match(page, /extras: <VisitorPhotoChips photos=\{visitorPhotos\.photos\} onRemove=\{visitorPhotos\.remove\} \/>/);
+  assert.doesNotMatch(page, /visitorPhotos|VisitorPhotoChips/);
+  assert.match(page, /library: action === "elements" \}\);/);
   const studio = read(`${D}page.tsx`);
   assert.match(studio, /window\.dispatchEvent\(new CustomEvent\(ADD_ELEMENTS_EVENT, \{ detail: files \}\)\);/, "added as elements, with the usual rights question");
   assert.match(studio, /if \(wait && references\.length >= wait\.want\) \{\n      photoWait\.current = null;\n      wait\.carryOut\(true\);/, "the prompt goes once they're in");

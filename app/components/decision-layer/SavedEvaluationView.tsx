@@ -27,7 +27,7 @@ const Section = ({
   title: string;
   children: React.ReactNode;
 }) => (
-  <div className="border border-zinc-800 p-5 rounded-2xl">
+  <div className="border border-zinc-800 p-5 rounded-2xl bg-[#121214]">
     <p className="text-xs text-zinc-600 uppercase tracking-wider mb-3">
       {title}
     </p>

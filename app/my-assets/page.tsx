@@ -440,7 +440,7 @@ export default function MyAssetsPage() {
     // Fallback — icon + type label (audio w/o art, text, code, prompt)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3">
-        <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-white/[0.08] bg-white/[0.03]">
+        <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-white/[0.08] bg-[#121214]">
           <TypeIcon className="h-7 w-7 text-gray-500" />
         </div>
         <p className="text-sm text-gray-500">
@@ -538,7 +538,7 @@ export default function MyAssetsPage() {
               key={stat.label}
               className="rounded-2xl border border-white/[0.06] bg-[#0f0f0f] p-5"
             >
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">
                 {stat.label}
               </p>
               <p className="text-3xl font-bold tracking-tight text-white">
@@ -729,8 +729,8 @@ export default function MyAssetsPage() {
                         <div className="overflow-hidden">
                           <div className="rounded-3xl border border-white/[0.06] bg-black/20 p-4">
                             <div className="mb-4 grid gap-4 md:grid-cols-2">
-                              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-600">
+                              <div className="rounded-2xl border border-white/[0.06] bg-[#121214] p-4">
+                                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">
                                   License
                                 </p>
                                 <div className="space-y-3 text-xs text-gray-300">
@@ -755,8 +755,8 @@ export default function MyAssetsPage() {
                                 </div>
                               </div>
 
-                              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-600">
+                              <div className="rounded-2xl border border-white/[0.06] bg-[#121214] p-4">
+                                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">
                                   Permissions
                                 </p>
                                 <div className="flex flex-wrap gap-2">
@@ -821,7 +821,7 @@ export default function MyAssetsPage() {
             >
               Load More
             </button>
-            <p className="text-[12px] text-gray-600">
+            <p className="text-[12px] text-gray-400">
               Showing {visiblePurchases.length} of {filteredPurchases.length}
             </p>
           </div>
@@ -842,7 +842,7 @@ export default function MyAssetsPage() {
               </h3>
               <button
                 onClick={() => !resellSubmitting && setResellTarget(null)}
-                className="text-gray-600 hover:text-white transition-colors"
+                className="text-gray-400 hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -894,7 +894,7 @@ export default function MyAssetsPage() {
                     License
                   </label>
                   {resellLocked ? (
-                    <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm font-light text-gray-400">
+                    <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#121214] px-3 py-2 text-sm font-light text-gray-400">
                       <Lock className="w-3.5 h-3.5 text-gray-500" />
                       Commercial — locked
                     </div>
@@ -911,7 +911,7 @@ export default function MyAssetsPage() {
                       ))}
                     </select>
                   )}
-                  <p className="text-[11px] text-gray-600 mt-1.5 leading-relaxed">
+                  <p className="text-[11px] text-gray-400 mt-1.5 leading-relaxed">
                     {resellLocked
                       ? "You bought this under a Commercial license — it must be resold as Commercial, and 3% of every sale goes to the original creator."
                       : "You hold full rights — choose any license. No royalty is owed to the original creator."}

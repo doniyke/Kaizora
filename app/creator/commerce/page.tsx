@@ -196,7 +196,7 @@ export default function CommerceIntelligencePage() {
         {activeAgent && (
           <div className="space-y-4">
             {/* Agent header card */}
-            <div className="border border-white/10 bg-white/[0.02] p-5 rounded-2xl">
+            <div className="border border-white/10 bg-[#121214] p-5 rounded-2xl">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1.5">
@@ -205,7 +205,7 @@ export default function CommerceIntelligencePage() {
                   </div>
                   <p className="text-xs text-gray-400 leading-relaxed">{activeAgent.description}</p>
                   <div className="flex items-center gap-3 mt-2 text-[11px]">
-                    <span className="text-gray-600">
+                    <span className="text-gray-400">
                       {tabDecisions.length} action{tabDecisions.length !== 1 ? "s" : ""} in last 30 days
                     </span>
                     {lastRunByAgent[activeAgent.key] ? (
@@ -214,7 +214,7 @@ export default function CommerceIntelligencePage() {
                         last run {timeAgo(lastRunByAgent[activeAgent.key])}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 text-gray-700">
+                      <span className="flex items-center gap-1 text-gray-500">
                         <Clock className="w-3 h-3" />
                         never run for you
                       </span>
@@ -297,7 +297,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Empty({ msg }: { msg: string }) {
   return (
-    <div className="p-8 border border-white/10 bg-white/[0.02] text-center text-xs text-gray-500 rounded-2xl">
+    <div className="p-8 border border-white/10 bg-[#121214] text-center text-xs text-gray-500 rounded-2xl">
       {msg}
     </div>
   );
@@ -306,7 +306,7 @@ function Empty({ msg }: { msg: string }) {
 function FilterBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="relative mb-3">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600 pointer-events-none" />
+      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
       <input
         type="text"
         placeholder="Filter reports — search by asset title, keyword, action…"
@@ -336,7 +336,7 @@ function DecisionList({
   onLoadMore: () => void;
 }) {
   return (
-    <div className="border border-white/10 bg-white/[0.02]">
+    <div className="border border-white/10 bg-[#121214] rounded-2xl">
       {items.slice(0, visibleCount).map((d) => (
         <DecisionRow key={d.id} d={d} />
       ))}
@@ -402,9 +402,9 @@ function DecisionRow({ d }: { d: any }) {
             </span>
           )}
         </div>
-        {d.explanation && <p className="text-xs text-gray-600 mt-0.5">{d.explanation}</p>}
+        {d.explanation && <p className="text-xs text-gray-400 mt-0.5">{d.explanation}</p>}
       </div>
-      <span className="text-[11px] text-gray-600 flex-shrink-0">{timeAgo(d.created_at)}</span>
+      <span className="text-[11px] text-gray-400 flex-shrink-0">{timeAgo(d.created_at)}</span>
     </div>
   );
 }

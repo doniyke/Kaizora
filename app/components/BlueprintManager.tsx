@@ -153,7 +153,7 @@ export default function BlueprintManager({
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 flex items-center gap-2 text-[12px] text-gray-500">
+      <div className="rounded-2xl border border-white/[0.07] bg-[#121214] p-4 flex items-center gap-2 text-[12px] text-gray-500">
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
         Loading blueprint…
       </div>

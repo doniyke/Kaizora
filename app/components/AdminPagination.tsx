@@ -64,21 +64,21 @@ export default function AdminPagination({
           <button
             onClick={() => onPageChange(1)}
             disabled={currentPage === 1}
-            className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
           >
             First
           </button>
           <button
             onClick={() => onPageChange(Math.max(1, currentPage - 1))}
             disabled={currentPage === 1}
-            className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
           >
             <CaretLeft size={14} />
           </button>
 
           {getPageNumbers(Math.min(currentPage, safeTotalPages), safeTotalPages).map((page, i) =>
             typeof page === "string" ? (
-              <span key={`dot-${i}`} className="px-1 text-xs text-gray-600">
+              <span key={`dot-${i}`} className="px-1 text-xs text-gray-400">
                 ...
               </span>
             ) : (
@@ -99,14 +99,14 @@ export default function AdminPagination({
           <button
             onClick={() => onPageChange(Math.min(safeTotalPages, currentPage + 1))}
             disabled={currentPage === safeTotalPages}
-            className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-1 text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
           >
             <CaretRight size={14} />
           </button>
           <button
             onClick={() => onPageChange(safeTotalPages)}
             disabled={currentPage === safeTotalPages}
-            className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-2 py-1 text-xs text-gray-400 hover:text-white border border-white/10 hover:bg-white/5 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
           >
             Last
           </button>

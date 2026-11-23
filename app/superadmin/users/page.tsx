@@ -505,7 +505,7 @@ export default function SuperAdminUsersPage() {
     return (
       <div>
         <h1 className="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Users</h1>
-        <div className="border border-white/10 overflow-hidden">
+        <div className="border border-white/10 overflow-hidden bg-[#121214] rounded-2xl">
           {[1, 2, 3, 4, 5].map((i) => (
             <AssetsTableSkeleton key={i} />
           ))}
@@ -531,7 +531,7 @@ export default function SuperAdminUsersPage() {
               setLoading(true);
               loadProfiles();
             }}
-            className="p-2 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer text-gray-400 hover:text-white"
+            className="p-2 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer text-gray-400 hover:text-white rounded-xl"
             title="Refresh"
           >
             <ArrowsClockwise size={18} weight="bold" />
@@ -569,12 +569,12 @@ export default function SuperAdminUsersPage() {
             placeholder="Search by name, ID, or bio..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+            className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20 rounded-lg"
           />
         </div>
       </div>
 
-      <div className="border border-white/10 bg-white/[0.02] p-4 mb-4 rounded-2xl">
+      <div className="border border-white/10 bg-[#121214] p-4 mb-4 rounded-2xl">
         <div className="flex items-start justify-between gap-4 mb-4 flex-wrap">
           <div>
             <h2 className="text-sm uppercase tracking-[0.18em] text-gray-400 mb-1">
@@ -616,7 +616,7 @@ export default function SuperAdminUsersPage() {
               step="1"
               value={grantCredits}
               onChange={(e) => setGrantCredits(e.target.value)}
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20 rounded-lg"
             />
           </div>
 
@@ -629,7 +629,7 @@ export default function SuperAdminUsersPage() {
               placeholder="Optional note for transaction history"
               value={grantNote}
               onChange={(e) => setGrantNote(e.target.value)}
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20"
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-white/20 rounded-lg"
             />
           </div>
 
@@ -660,7 +660,7 @@ export default function SuperAdminUsersPage() {
 
       {/* Filters Panel */}
       {showFilters && (
-        <div className="border border-white/10 bg-white/[0.02] p-4 mb-4 space-y-4 rounded-2xl">
+        <div className="border border-white/10 bg-[#121214] p-4 mb-4 space-y-4 rounded-2xl">
           {/* Row 1: Credit & Joined & Community Role */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div>
@@ -797,7 +797,7 @@ export default function SuperAdminUsersPage() {
                 onClick={() =>
                   setSortOrder(sortOrder === "asc" ? "desc" : "asc")
                 }
-                className="p-1.5 hover:bg-white/10 transition-colors cursor-pointer text-gray-400 border border-white/10"
+                className="p-1.5 hover:bg-white/10 transition-colors cursor-pointer text-gray-400 border border-white/10 rounded-xl"
                 title={sortOrder === "asc" ? "Ascending" : "Descending"}
               >
                 {sortOrder === "asc" ? (
@@ -900,7 +900,7 @@ export default function SuperAdminUsersPage() {
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto border border-white/10">
+      <div className="overflow-x-auto border border-white/10 bg-[#121214] rounded-2xl">
         <table className="w-full text-sm">
           <thead className="bg-white/5 sticky top-0">
             <tr className="text-left text-gray-400">
@@ -978,7 +978,7 @@ export default function SuperAdminUsersPage() {
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-gray-600 font-mono">
+                        <div className="text-xs text-gray-400 font-mono">
                           {profile.id.slice(0, 8)}...
                         </div>
                       </div>
@@ -997,7 +997,7 @@ export default function SuperAdminUsersPage() {
                         className={`text-sm font-semibold ${
                           (profile.credit_balance ?? 0) > 0
                             ? "text-white"
-                            : "text-gray-600"
+                            : "text-gray-400"
                         }`}
                       >
                         {(profile.credit_balance ?? 0).toLocaleString()}
@@ -1026,7 +1026,7 @@ export default function SuperAdminUsersPage() {
                         Pending
                       </span>
                     ) : (
-                      <span className="text-xs text-gray-600">—</span>
+                      <span className="text-xs text-gray-400">—</span>
                     )}
                   </td>
 
@@ -1096,7 +1096,7 @@ export default function SuperAdminUsersPage() {
 
             {getPageNumbers().map((page, i) =>
               typeof page === "string" ? (
-                <span key={`dots-${i}`} className="px-2 text-gray-600">
+                <span key={`dots-${i}`} className="px-2 text-gray-400">
                   ...
                 </span>
               ) : (

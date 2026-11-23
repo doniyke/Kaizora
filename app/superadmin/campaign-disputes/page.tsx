@@ -92,7 +92,7 @@ export default function CampaignDisputesPage() {
       </section>
 
       {settings && (
-        <section className="space-y-3 rounded-xl border border-white/10 p-4">
+        <section className="space-y-3 rounded-xl border border-white/10 p-4 bg-[#121214]">
           <h2 className="text-lg font-medium">Cancellation rules</h2>
           {(Object.keys(SETTING_LABELS) as Array<keyof Settings>).map((key) => (
             <label key={key} className="flex items-center justify-between gap-4 text-sm">
@@ -128,7 +128,7 @@ function DisputeCard({ item, busy, onResolve }: { item: Item; busy: boolean; onR
   const paidPieces = item.payment?.paid_pieces_cents ?? 0;
   const valid = Number.isFinite(cents) && cents >= paidPieces && cents <= creatorPart;
   return (
-    <article className="space-y-2 rounded-xl border border-white/10 p-4 text-sm">
+    <article className="space-y-2 rounded-xl border border-white/10 p-4 text-sm bg-[#121214]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium">{item.campaign?.name ?? item.id}</h2>
         <span className={`rounded-full px-2 py-0.5 text-xs ${item.status === "disputed" ? "bg-amber-400/15 text-amber-200" : "bg-white/10 text-gray-300"}`}>

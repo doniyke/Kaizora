@@ -251,7 +251,7 @@ export default function AISuggestionsPage() {
           {[...Array(3)].map((_, i) => (
             <div
               key={i}
-              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl"
+              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl bg-[#121214]"
             >
               <Skeleton className="h-5 w-48 bg-white/10 mb-3" />
               <Skeleton className="h-3 w-full bg-white/10 mb-2" />
@@ -291,7 +291,7 @@ export default function AISuggestionsPage() {
       </button>
 
       {suggestions.length === 0 ? (
-        <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-8 md:p-12 border border-white/10 text-center rounded-2xl">
+        <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-8 md:p-12 border border-white/10 text-center rounded-2xl bg-[#121214]">
           <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-white/[0.04] to-transparent opacity-50" />
           <p className="text-gray-400 text-xs md:text-base font-light">
             No pending suggestions at the moment.
@@ -346,7 +346,7 @@ export default function AISuggestionsPage() {
             return (
               <div
                 key={s.id}
-                className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl"
+                className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]"
               >
                 {/* Top accent line */}
                 <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
@@ -464,7 +464,7 @@ export default function AISuggestionsPage() {
                     <button
                       disabled={updatingId === s.id}
                       onClick={() => approveSuggestion(s)}
-                      className="px-3 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-green-600 to-green-700 text-white text-[11px] md:text-xs font-light hover:shadow-lg hover:shadow-green-500/30 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-green-600 to-green-700 text-white text-[11px] md:text-xs font-light hover:shadow-lg hover:shadow-green-500/30 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl"
                     >
                       {updatingId === s.id ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -477,7 +477,7 @@ export default function AISuggestionsPage() {
                     <button
                       disabled={updatingId === s.id}
                       onClick={() => rejectSuggestion(s.id)}
-                      className="px-3 md:px-4 py-1.5 md:py-2 border border-red-500/50 text-red-400 text-[11px] md:text-xs font-light hover:bg-red-500/10 hover:border-white/20 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 md:px-4 py-1.5 md:py-2 border border-red-500/50 text-red-400 text-[11px] md:text-xs font-light hover:bg-red-500/10 hover:border-white/20 transition-all duration-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl"
                     >
                       <X className="w-3 h-3" />
                       Reject
@@ -492,7 +492,7 @@ export default function AISuggestionsPage() {
             <div className="pt-2 flex justify-center">
               <button
                 onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
               >
                 Load more
               </button>
@@ -561,7 +561,7 @@ function DecisionHistory() {
         {history.slice(0, visibleCount).map((h) => (
           <div
             key={h.id}
-            className="relative bg-gradient-to-br from-zinc-900/60 to-black/60 backdrop-blur-xl p-3 md:p-4 border border-white/5 hover:border-white/10 transition-all duration-300 rounded-2xl"
+            className="relative bg-gradient-to-br from-zinc-900/60 to-black/60 backdrop-blur-xl p-3 md:p-4 border border-white/5 hover:border-white/10 transition-all duration-300 rounded-2xl bg-[#121214]"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -601,7 +601,7 @@ function DecisionHistory() {
           <div className="pt-2 flex justify-center">
             <button
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-              className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+              className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
             >
               Load more
             </button>

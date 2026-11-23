@@ -2847,7 +2847,7 @@ export default function MarketplacePage() {
               className={`px-2.5 py-1 text-[11px] font-medium rounded-full border transition-all duration-150 ${
                 selectedType === t
                   ? "bg-red-500/15 border-red-500/30 text-red-300"
-                  : "border-white/[0.07] text-gray-600 hover:border-white/[0.16] hover:text-gray-300 hover:bg-white/[0.04]"
+                  : "border-white/[0.07] text-gray-400 hover:border-white/[0.16] hover:text-gray-300 hover:bg-white/[0.04]"
               }`}
             >
               {t}
@@ -2929,7 +2929,7 @@ export default function MarketplacePage() {
                     className={`px-2.5 py-1 text-[11px] font-medium rounded-full border transition-all duration-150 ${
                       active
                         ? "bg-red-500/15 border-red-500/30 text-red-300"
-                        : "border-white/[0.07] text-gray-600 hover:border-white/[0.16] hover:text-gray-300 hover:bg-white/[0.04]"
+                        : "border-white/[0.07] text-gray-400 hover:border-white/[0.16] hover:text-gray-300 hover:bg-white/[0.04]"
                     }`}
                   >
                     {tag}
@@ -2981,7 +2981,7 @@ export default function MarketplacePage() {
           </p>
 
           {/* ── Tab bar ── */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] w-fit mb-6">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#121214] border border-white/[0.07] w-fit mb-6">
             <TabBtn
               active={activeTab === "browse"}
               onClick={() => setActiveTab("browse")}
@@ -3021,7 +3021,7 @@ export default function MarketplacePage() {
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="flex items-center gap-2">
                   <Icon className="w-3.5 h-3.5 text-red-500/50" />
-                  <span className="text-xs text-gray-600">
+                  <span className="text-xs text-gray-400">
                     <span className="text-gray-300 font-semibold tabular-nums">
                       {value.toLocaleString()}
                     </span>{" "}
@@ -3045,7 +3045,7 @@ export default function MarketplacePage() {
             <div className="sticky top-14 lg:top-0 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-3 pb-3 bg-[#070707]/95 backdrop-blur-md border-b border-white/[0.06] mb-5">
               {/* Search */}
               <div className="relative mb-2.5">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-gray-600 pointer-events-none" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-gray-400 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search content, creators, AI models..."
@@ -3226,7 +3226,7 @@ export default function MarketplacePage() {
                 </div>
               )}
 
-              <p className="text-[12px] text-gray-600 mb-5">
+              <p className="text-[12px] text-gray-400 mb-5">
                 {loading ? (
                   ""
                 ) : (
@@ -3343,10 +3343,10 @@ export default function MarketplacePage() {
                             </div>
                           ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center gap-2">
-                              <div className="w-11 h-11 rounded-xl border border-white/[0.07] bg-white/[0.02] flex items-center justify-center">
-                                <ImageIcon className="w-5 h-5 text-gray-700" />
+                              <div className="w-11 h-11 rounded-xl border border-white/[0.07] bg-[#121214] flex items-center justify-center">
+                                <ImageIcon className="w-5 h-5 text-gray-500" />
                               </div>
-                              <span className="text-[11px] text-gray-700">No preview</span>
+                              <span className="text-[11px] text-gray-500">No preview</span>
                             </div>
                           )}
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent" />
@@ -3380,7 +3380,7 @@ export default function MarketplacePage() {
                         {/* Body */}
                         <div className="p-4 flex flex-col flex-1">
                           <h3 className="text-[13.5px] font-semibold text-white/90 line-clamp-1 mb-1.5 group-hover:text-red-400 transition-colors duration-200">{listing.title}</h3>
-                          <p className="text-[11.5px] text-gray-600 line-clamp-2 leading-[1.6] mb-4 flex-1">{listing.description || listing.category || "No description provided."}</p>
+                          <p className="text-[11.5px] text-gray-400 line-clamp-2 leading-[1.6] mb-4 flex-1">{listing.description || listing.category || "No description provided."}</p>
                           <div className="flex flex-wrap items-center gap-1.5 mb-3">
                             <span className="px-2 py-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[11px] text-gray-500">
                               {createdAtLabel}
@@ -3392,10 +3392,10 @@ export default function MarketplacePage() {
                             )}
                           </div>
                           <div className="flex items-center gap-2 mb-3.5">
-                            <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center">
+                            <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center bg-[#121214]">
                               <span className="text-[11px] font-bold text-red-300/90">{initials}</span>
                             </div>
-                            <p className="text-[11px] text-gray-600 truncate min-w-0">
+                            <p className="text-[11px] text-gray-400 truncate min-w-0">
                               {aiModel && <span>via <span className="text-gray-500">{aiModel}</span> · </span>}
                               {originCreatorName ? (
                                 <>
@@ -3428,7 +3428,7 @@ export default function MarketplacePage() {
                   >
                     Load More
                   </button>
-                  <p className="text-[12px] text-gray-600">
+                  <p className="text-[12px] text-gray-400">
                     Showing {pagedItems.length} of {gridItems.length}
                   </p>
                 </div>
@@ -3443,13 +3443,13 @@ export default function MarketplacePage() {
             {!user ? (
               /* Not logged in */
               <div className="flex flex-col items-center justify-center py-32 text-center">
-                <div className="w-14 h-14 rounded-2xl border border-white/[0.07] bg-white/[0.02] flex items-center justify-center mb-4">
-                  <ShoppingBag className="w-6 h-6 text-gray-700" />
+                <div className="w-14 h-14 rounded-2xl border border-white/[0.07] bg-[#121214] flex items-center justify-center mb-4">
+                  <ShoppingBag className="w-6 h-6 text-gray-500" />
                 </div>
                 <p className="text-gray-300 text-sm font-semibold mb-1.5">
                   Sign in to access My Commerce
                 </p>
-                <p className="text-gray-600 text-xs mb-5 max-w-xs">
+                <p className="text-gray-400 text-xs mb-5 max-w-xs">
                   Track your assets, publish to the marketplace, and earn from
                   your AI creations.
                 </p>
@@ -3488,7 +3488,7 @@ export default function MarketplacePage() {
                           <p className="text-2xl font-bold text-white tabular-nums mb-0.5">
                             {value}
                           </p>
-                          <p className="text-[11px] text-gray-600">{label}</p>
+                          <p className="text-[11px] text-gray-400">{label}</p>
                         </div>
                       ))}
                 </div>
@@ -3539,14 +3539,14 @@ export default function MarketplacePage() {
                     ))}
                   </div>
                 ) : myAssets.length === 0 && tempAssets.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-24 text-center rounded-2xl border border-white/[0.05] border-dashed">
-                    <div className="w-12 h-12 rounded-2xl border border-white/[0.07] bg-white/[0.02] flex items-center justify-center mb-4">
-                      <Upload className="w-5 h-5 text-gray-700" />
+                  <div className="flex flex-col items-center justify-center py-24 text-center rounded-2xl border border-white/[0.05] border-dashed bg-[#121214]">
+                    <div className="w-12 h-12 rounded-2xl border border-white/[0.07] bg-[#121214] flex items-center justify-center mb-4">
+                      <Upload className="w-5 h-5 text-gray-500" />
                     </div>
                     <p className="text-gray-400 text-sm font-semibold mb-1">
                       No assets yet
                     </p>
-                    <p className="text-gray-600 text-xs mb-5">
+                    <p className="text-gray-400 text-xs mb-5">
                       Upload your first AI-generated asset to get started
                     </p>
                     <button
@@ -3821,7 +3821,7 @@ export default function MarketplacePage() {
                 <p className="text-[15px] font-bold text-white">
                   Upload Content
                 </p>
-                <p className="text-[11px] text-gray-600 mt-0.5">
+                <p className="text-[11px] text-gray-400 mt-0.5">
                   Share your AI-generated content with the KAIZORA community
                 </p>
               </div>
@@ -3868,7 +3868,7 @@ export default function MarketplacePage() {
                           rows={5}
                           className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[13px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500/30 focus:border-white/20 transition-all resize-none"
                         />
-                        <span className="absolute bottom-2.5 right-3 text-[11px] text-gray-700">
+                        <span className="absolute bottom-2.5 right-3 text-[11px] text-gray-500">
                           {uploadDesc.length}/1000
                         </span>
                       </div>
@@ -3885,7 +3885,7 @@ export default function MarketplacePage() {
                         }`}
                       >
                         <Upload
-                          className={`w-4 h-4 flex-shrink-0 ${uploadFile ? "text-red-400" : "text-gray-600"}`}
+                          className={`w-4 h-4 flex-shrink-0 ${uploadFile ? "text-red-400" : "text-gray-400"}`}
                         />
                         <div className="min-w-0 flex-1">
                           <p
@@ -3893,7 +3893,7 @@ export default function MarketplacePage() {
                           >
                             {uploadFile ? uploadFile.name : "Choose file"}
                           </p>
-                          <p className="text-[11px] text-gray-700 mt-0.5">
+                          <p className="text-[11px] text-gray-500 mt-0.5">
                             Max size: 20 MB · Images: min {IMAGE_UPLOAD_RULES.minWidth}x{IMAGE_UPLOAD_RULES.minHeight}
                           </p>
                         </div>
@@ -4028,7 +4028,7 @@ export default function MarketplacePage() {
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600 pointer-events-none" />
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
                       </div>
                     </FieldGroup>
 
@@ -4061,7 +4061,7 @@ export default function MarketplacePage() {
                               </option>
                             ))}
                           </select>
-                          <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-600 pointer-events-none" />
+                          <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
                         </div>
                       </FieldGroup>
 
@@ -4082,7 +4082,7 @@ export default function MarketplacePage() {
                           </label>
                           {!uploadFree && (
                             <div className="relative">
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 text-[13px]">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">
                                 $
                               </span>
                               <input
@@ -4100,13 +4100,13 @@ export default function MarketplacePage() {
                       </FieldGroup>
                     </div>
 
-                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-3">
+                    <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-3.5 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-[11px] font-semibold text-gray-300">
                             Stripe payout status
                           </p>
-                          <p className="text-[11px] text-gray-600 mt-1">
+                          <p className="text-[11px] text-gray-400 mt-1">
                             {uploadNeedsPayoutSetup
                               ? "Connect Stripe in order to receive payouts."
                               : "Free uploads can continue without Stripe. Connect it if you plan to sell paid content."}
@@ -4202,11 +4202,11 @@ export default function MarketplacePage() {
                       />
                     </FieldGroup>
 
-                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+                    <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-3.5">
                       <p className="text-[11px] font-semibold text-gray-300 mb-1">
                         Upload checklist
                       </p>
-                      <p className="text-[11px] text-gray-600">
+                      <p className="text-[11px] text-gray-400">
                         Set an AI model, choose a license, and add clear tags for
                         better marketplace discovery.
                       </p>
@@ -4332,7 +4332,7 @@ export default function MarketplacePage() {
                   </span>
                 )}
                 {marketContext && marketContext.sample_count > 0 && (
-                  <p className="text-[11px] text-gray-600 leading-snug">
+                  <p className="text-[11px] text-gray-400 leading-snug">
                     Based on {marketContext.sample_count} similar assets
                     {marketContext.proven_sample_count > 0
                       ? ` · ${marketContext.proven_sample_count} confirmed sales`
@@ -4396,11 +4396,11 @@ export default function MarketplacePage() {
           }) => (
             <div className="grid grid-cols-2 gap-3 py-3 border-b border-white/[0.05]">
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-gray-600 mb-1">
+                <p className="text-[11px] uppercase tracking-wider text-gray-400 mb-1">
                   {label}
                 </p>
                 <div className="text-[11.5px] text-gray-200 break-words">
-                  {my || <span className="text-gray-600">—</span>}
+                  {my || <span className="text-gray-400">—</span>}
                 </div>
               </div>
               <div>
@@ -4408,7 +4408,7 @@ export default function MarketplacePage() {
                   {label}
                 </p>
                 <div className="text-[11.5px] text-gray-200 break-words">
-                  {ai || <span className="text-gray-600">—</span>}
+                  {ai || <span className="text-gray-400">—</span>}
                 </div>
               </div>
             </div>
@@ -4451,7 +4451,7 @@ export default function MarketplacePage() {
                   <div className="flex items-center gap-3">
                     {/* Asset thumbnail mini */}
                     {resolvedModalImage && isImageType ? (
-                      <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 border border-white/[0.08] bg-white/[0.03]">
+                      <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 border border-white/[0.08] bg-[#121214]">
                         <img
                           src={resolvedModalImage}
                           alt={myTitle || "Asset"}
@@ -4459,8 +4459,8 @@ export default function MarketplacePage() {
                         />
                       </div>
                     ) : (
-                      <div className="w-10 h-10 rounded-lg border border-white/[0.08] bg-white/[0.03] flex items-center justify-center flex-shrink-0">
-                        <ImageIcon className="w-4 h-4 text-gray-700" />
+                      <div className="w-10 h-10 rounded-lg border border-white/[0.08] bg-[#121214] flex items-center justify-center flex-shrink-0">
+                        <ImageIcon className="w-4 h-4 text-gray-500" />
                       </div>
                     )}
                     <div>
@@ -4527,10 +4527,10 @@ export default function MarketplacePage() {
                   </div>
                   {/* Fields */}
                   <div className="px-5 pb-4">
-                    <Field label="Title" my={myTitle || <span className="italic text-gray-600">empty</span>} ai={aiTitle} />
+                    <Field label="Title" my={myTitle || <span className="italic text-gray-400">empty</span>} ai={aiTitle} />
                     <Field
                       label="Description"
-                      my={myDesc || <span className="italic text-gray-600">empty — AI will fill</span>}
+                      my={myDesc || <span className="italic text-gray-400">empty — AI will fill</span>}
                       ai={aiDesc}
                     />
                     <Field
@@ -4547,7 +4547,7 @@ export default function MarketplacePage() {
                               </span>
                             ))}
                           </div>
-                        ) : <span className="italic text-gray-600">none — AI will fill</span>
+                        ) : <span className="italic text-gray-400">none — AI will fill</span>
                       }
                       ai={
                         profile?.suggested_tags?.length ? (
@@ -4576,7 +4576,7 @@ export default function MarketplacePage() {
                             categoryLabel(meta.category)
                           )
                         ) : (
-                          <span className="italic text-gray-600">
+                          <span className="italic text-gray-400">
                             none — AI will fill
                           </span>
                         )
@@ -4589,7 +4589,7 @@ export default function MarketplacePage() {
                       my={myLicenseLabel || meta.license}
                       ai={aiLicenseLabel}
                     />
-                    <Field label="AI model" my={meta.aiModel || <span className="italic text-gray-600">not set</span>} ai={meta.aiModel || <span className="italic text-gray-600">not set</span>} />
+                    <Field label="AI model" my={meta.aiModel || <span className="italic text-gray-400">not set</span>} ai={meta.aiModel || <span className="italic text-gray-400">not set</span>} />
                   </div>
                 </div>
 
@@ -4669,7 +4669,7 @@ export default function MarketplacePage() {
             <div className="bg-[#0e0e0e] border border-white/10 rounded-2xl w-full max-w-md p-6">
               <div className="flex items-center justify-between mb-5">
                 <h3 className="text-base font-light">Report / DMCA</h3>
-                <button onClick={() => setReportingAssetId(null)} className="text-gray-600 hover:text-white transition-colors cursor-pointer">✕</button>
+                <button onClick={() => setReportingAssetId(null)} className="text-gray-400 hover:text-white transition-colors cursor-pointer">✕</button>
               </div>
               <div className="space-y-4">
                 <div>
@@ -4698,7 +4698,7 @@ export default function MarketplacePage() {
                     className="w-full bg-white/5 border border-white/10 rounded-lg text-white text-sm py-2.5 px-3 focus:outline-none focus:border-white/20 resize-none placeholder-gray-700"
                   />
                 </div>
-                <p className="text-xs text-gray-600">False reports may result in account suspension. Our team reviews all reports within 48 hours.</p>
+                <p className="text-xs text-gray-400">False reports may result in account suspension. Our team reviews all reports within 48 hours.</p>
                 <button
                   onClick={handleReport}
                   disabled={!reportReason || reportLoading}
@@ -4753,7 +4753,7 @@ function BundleCollage({ items }: { items: AssetMedia[] }) {
   if (items.length === 0) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-[#0b0b0b]">
-        <ShoppingBag className="w-8 h-8 text-gray-700" />
+        <ShoppingBag className="w-8 h-8 text-gray-500" />
       </div>
     );
   }
@@ -4819,14 +4819,14 @@ function BundleCard({ bundle }: { bundle: any }) {
         <h3 className="text-[13.5px] font-semibold text-white/90 line-clamp-1 mb-1.5 group-hover:text-red-400 transition-colors duration-200">
           {bundle.name}
         </h3>
-        <p className="text-[11.5px] text-gray-600 line-clamp-2 leading-[1.6] mb-4 flex-1">
+        <p className="text-[11.5px] text-gray-400 line-clamp-2 leading-[1.6] mb-4 flex-1">
           {bundle.description || `${assetCount} assets · ${bundle.bundle_type?.replace(/_/g, " ") || "bundle"}`}
         </p>
         <div className="flex items-center gap-2 mb-3.5">
-          <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center">
+          <div className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-gradient-to-br from-white/[0.04] to-transparent border border-white/[0.1] flex items-center justify-center bg-[#121214]">
             <ShoppingBag className="w-2.5 h-2.5 text-red-300/90" />
           </div>
-          <p className="text-[11px] text-gray-600 truncate min-w-0">
+          <p className="text-[11px] text-gray-400 truncate min-w-0">
             <span className="text-gray-500">{assetCount} assets</span> · curated bundle
           </p>
         </div>
@@ -4884,7 +4884,7 @@ function FilterGroup({
 }) {
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-gray-600 mb-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-gray-400 mb-2">
         {label}
       </p>
       {children}
@@ -4914,7 +4914,7 @@ function SelectInput({
           </option>
         ))}
       </select>
-      <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-600 pointer-events-none" />
+      <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
     </div>
   );
 }
@@ -5057,7 +5057,7 @@ function MultiSelectDropdown({
           </div>
           <div className="max-h-72 overflow-y-auto py-1" data-lenis-prevent>
             {filtered.length === 0 && (
-              <div className="px-3 py-3 text-[12px] text-gray-600">
+              <div className="px-3 py-3 text-[12px] text-gray-400">
                 No tags match
               </div>
             )}
@@ -5157,7 +5157,7 @@ function CategoryFilterDropdown({
               {!category && <Check className="w-3.5 h-3.5" />}
             </button>
             {results.length === 0 && (
-              <div className="px-3 py-3 text-[12px] text-gray-600">
+              <div className="px-3 py-3 text-[12px] text-gray-400">
                 No categories match
               </div>
             )}
@@ -5192,7 +5192,7 @@ function CategoryFilterDropdown({
                   <span className="truncate">
                     {entry.label}
                     {entry.kind === "subcategory" && query.trim() && (
-                      <span className="text-gray-600">
+                      <span className="text-gray-400">
                         {" "}
                         · {entry.categoryLabel}
                       </span>
@@ -5376,7 +5376,7 @@ function ComboBox({
         className="absolute right-0 top-0 h-full px-3 flex items-center"
       >
         <ChevronDown
-          className={`w-3.5 h-3.5 text-gray-600 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -5394,7 +5394,7 @@ function ComboBox({
             data-lenis-prevent
           >
             {rows.length === 0 && (
-              <div className="px-3 py-3 text-[12px] text-gray-600">
+              <div className="px-3 py-3 text-[12px] text-gray-400">
                 Type a model name to add it
               </div>
             )}
@@ -5434,7 +5434,7 @@ function ComboBox({
             })}
           </div>
           {custom && matches.length > 0 && (
-            <div className="px-3 py-1.5 text-[10.5px] text-gray-600 border-t border-white/[0.07]">
+            <div className="px-3 py-1.5 text-[10.5px] text-gray-400 border-t border-white/[0.07]">
               Not listed? Pick &ldquo;Use {custom}&rdquo; to add your own.
             </div>
           )}
@@ -5473,13 +5473,13 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-28 text-center">
-      <div className="w-14 h-14 rounded-2xl border border-white/[0.07] bg-white/[0.02] flex items-center justify-center mb-4">
-        <Search className="w-6 h-6 text-gray-700" />
+      <div className="w-14 h-14 rounded-2xl border border-white/[0.07] bg-[#121214] flex items-center justify-center mb-4">
+        <Search className="w-6 h-6 text-gray-500" />
       </div>
       <p className="text-gray-300 text-sm font-semibold mb-1">
         No assets found
       </p>
-      <p className="text-gray-600 text-xs mb-5 max-w-xs">
+      <p className="text-gray-400 text-xs mb-5 max-w-xs">
         Try adjusting your filters or search with different keywords.
       </p>
       {activeFilterCount > 0 && (
@@ -5648,7 +5648,7 @@ function CommerceAnalysisCard({
           />
         ) : effectiveContentType === "audio" ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-4">
-            <div className="w-12 h-12 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-full bg-[#121214] border border-white/[0.08] flex items-center justify-center flex-shrink-0">
               <svg
                 className="w-6 h-6 text-gray-500"
                 fill="currentColor"
@@ -5671,9 +5671,9 @@ function CommerceAnalysisCard({
         ) : effectiveContentType === "text" ||
           effectiveContentType === "pdf" ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
-            <div className="w-10 h-10 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-[#121214] border border-white/[0.08] flex items-center justify-center">
               <svg
-                className="w-5 h-5 text-gray-600"
+                className="w-5 h-5 text-gray-400"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={1.5}
@@ -5686,7 +5686,7 @@ function CommerceAnalysisCard({
                 />
               </svg>
             </div>
-            <span className="text-[11px] text-gray-700">{meta.title}</span>
+            <span className="text-[11px] text-gray-500">{meta.title}</span>
           </div>
         ) : imageUrl ? (
           <img
@@ -5777,7 +5777,7 @@ function CommerceAnalysisCard({
         {analyzing && (
           <div className="space-y-2 mt-1">
             {elapsedLabel && (
-              <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/70">
+              <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-[#121214] px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/70">
                 Time elapsed: {elapsedLabel}
               </div>
             )}
@@ -5918,7 +5918,7 @@ function CommerceAssetCard({
           />
         ) : asset.content_type === "audio" ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-4">
-            <div className="w-12 h-12 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-full bg-[#121214] border border-white/[0.08] flex items-center justify-center flex-shrink-0">
               <svg
                 className="w-6 h-6 text-gray-500"
                 fill="currentColor"
@@ -5940,9 +5940,9 @@ function CommerceAssetCard({
           </div>
         ) : asset.content_type === "text" || asset.content_type === "pdf" ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
-            <div className="w-10 h-10 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-[#121214] border border-white/[0.08] flex items-center justify-center">
               <svg
-                className="w-5 h-5 text-gray-600"
+                className="w-5 h-5 text-gray-400"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={1.5}
@@ -5955,7 +5955,7 @@ function CommerceAssetCard({
                 />
               </svg>
             </div>
-            <span className="text-[11px] text-gray-700">{asset.title}</span>
+            <span className="text-[11px] text-gray-500">{asset.title}</span>
           </div>
         ) : imageUrl ? (
           <img
@@ -5982,7 +5982,7 @@ function CommerceAssetCard({
         >
           {asset.title || "Untitled"}
         </p>
-        <p className="text-[11px] text-gray-600 mt-0.5 capitalize">
+        <p className="text-[11px] text-gray-400 mt-0.5 capitalize">
           {asset.content_type || "asset"}
         </p>
         {actionLabel && onAction && (

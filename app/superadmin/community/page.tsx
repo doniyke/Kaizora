@@ -335,22 +335,22 @@ function PostsTab({
           onChange={(e) => setSearch(e.target.value)}
           className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-white/20 w-72"
         />
-        <span className="text-gray-600 text-xs">
+        <span className="text-gray-400 text-xs">
           {filtered.length} post{filtered.length !== 1 ? "s" : ""}
         </span>
       </div>
 
       {loading ? (
-        <div className="text-gray-600 text-sm py-8 text-center">
+        <div className="text-gray-400 text-sm py-8 text-center">
           Loading posts…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-gray-600 text-sm py-8 text-center">
+        <div className="text-gray-400 text-sm py-8 text-center">
           No posts found.
         </div>
       ) : (
         <>
-          <div className="rounded-xl border border-white/[0.08] overflow-hidden">
+          <div className="rounded-xl border border-white/[0.08] overflow-hidden bg-[#121214]">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-white/[0.03] border-b border-white/[0.08]">
@@ -386,12 +386,12 @@ function PostsTab({
                     </td>
                     <td className="px-4 py-3 text-white max-w-[240px] truncate">
                       {post.title || (
-                        <span className="text-gray-600">Untitled</span>
+                        <span className="text-gray-400">Untitled</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-gray-400">
                       {post.profiles?.display_name || (
-                        <span className="text-gray-600">Unknown</span>
+                        <span className="text-gray-400">Unknown</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -406,14 +406,14 @@ function PostsTab({
                         {post.is_public ? "Public" : "Private"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-gray-600 text-xs whitespace-nowrap">
+                    <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
                       {new Date(post.created_at).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3">
                       <button
                         onClick={() => deletePost(post)}
                         disabled={deleting === post.id}
-                        className="p-1.5 text-gray-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
+                        className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
                       >
                         <Trash size={15} />
                       </button>
@@ -559,7 +559,7 @@ function PreviewModal({ post, onClose, bucket = "posts" }: { post: Post; onClose
               Open file ↗
             </a>
           ) : (
-            <p className="text-sm text-gray-600 p-6">No content to preview.</p>
+            <p className="text-sm text-gray-400 p-6">No content to preview.</p>
           )}
         </div>
 
@@ -726,7 +726,7 @@ function ChallengesTab({
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
-        <span className="text-gray-600 text-xs">
+        <span className="text-gray-400 text-xs">
           {challenges.length} challenge{challenges.length !== 1 ? "s" : ""}
         </span>
         <button
@@ -739,11 +739,11 @@ function ChallengesTab({
       </div>
 
       {loading ? (
-        <div className="text-gray-600 text-sm py-8 text-center">
+        <div className="text-gray-400 text-sm py-8 text-center">
           Loading challenges…
         </div>
       ) : challenges.length === 0 ? (
-        <div className="text-gray-600 text-sm py-8 text-center">
+        <div className="text-gray-400 text-sm py-8 text-center">
           No challenges yet.
         </div>
       ) : (
@@ -752,7 +752,7 @@ function ChallengesTab({
             {(paginatedItems as Challenge[]).map((c) => (
               <div
                 key={c.id}
-                className="flex items-start justify-between gap-4 bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-4 hover:border-white/[0.14] transition-colors"
+                className="flex items-start justify-between gap-4 bg-[#121214] border border-white/[0.08] rounded-xl px-4 py-4 hover:border-white/[0.14] transition-colors"
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -771,7 +771,7 @@ function ChallengesTab({
                       {c.status}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-gray-600">
+                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-gray-400">
                     <span className="capitalize">
                       Content: {c.content_type || "any"}
                     </span>
@@ -804,7 +804,7 @@ function ChallengesTab({
                   <button
                     onClick={() => deleteChallenge(c)}
                     disabled={deleting === c.id}
-                    className="p-1.5 text-gray-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
+                    className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
                   >
                     <Trash size={15} />
                   </button>
@@ -882,7 +882,7 @@ function StarRating({
             onMouseEnter={() => setHover(n)}
             onClick={() => onRate(n)}
             className={`text-base leading-none transition-colors disabled:opacity-40 ${
-              filled ? "text-amber-400" : "text-gray-600 hover:text-amber-400/60"
+              filled ? "text-amber-400" : "text-gray-400 hover:text-amber-400/60"
             }`}
             title={`${n} star${n > 1 ? "s" : ""}`}
           >
@@ -1109,11 +1109,11 @@ function ParticipantsModal({
 
         <div className="p-3 overflow-y-auto flex-1 min-h-0" data-lenis-prevent>
           {loading ? (
-            <div className="text-gray-600 text-sm py-8 text-center">
+            <div className="text-gray-400 text-sm py-8 text-center">
               Loading…
             </div>
           ) : entries.length === 0 ? (
-            <div className="text-gray-600 text-sm py-8 text-center">
+            <div className="text-gray-400 text-sm py-8 text-center">
               No entries submitted yet.
             </div>
           ) : (
@@ -1150,7 +1150,7 @@ function ParticipantsModal({
                       {/* Info + controls */}
                       <div className="px-3 py-2.5">
                         <p className="text-[12.5px] font-semibold text-white truncate">
-                          {e.post.title || <span className="text-gray-600">Untitled</span>}
+                          {e.post.title || <span className="text-gray-400">Untitled</span>}
                         </p>
                         <p className="text-[10.5px] text-gray-500 truncate mb-2">
                           {e.display_name || "Unknown"} · {fmtDMY(e.joined_at)}
@@ -1187,7 +1187,7 @@ function ParticipantsModal({
           )}
         </div>
 
-        <div className="px-5 py-3 border-t border-white/[0.08] text-[11px] text-gray-600 shrink-0">
+        <div className="px-5 py-3 border-t border-white/[0.08] text-[11px] text-gray-400 shrink-0">
           {entries.length} entr{entries.length !== 1 ? "ies" : "y"}
         </div>
       </div>
@@ -1364,7 +1364,7 @@ function ChallengeFormModal({
             <div className="space-y-2">
               {(form.rules || []).map((rule, i) => (
                 <div key={i} className="flex items-start gap-2">
-                  <span className="text-[11px] text-gray-600 pt-2.5 w-5 shrink-0">
+                  <span className="text-[11px] text-gray-400 pt-2.5 w-5 shrink-0">
                     {i + 1}.
                   </span>
                   <input
@@ -1418,7 +1418,7 @@ function ChallengeFormModal({
                       );
                       setForm((prev) => ({ ...prev, rules: updated }));
                     }}
-                    className="mt-1 p-1.5 text-gray-700 hover:text-red-400 transition-colors"
+                    className="mt-1 p-1.5 text-gray-500 hover:text-red-400 transition-colors"
                   >
                     <X size={14} />
                   </button>
@@ -1604,7 +1604,7 @@ function SignalsTab({
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
-        <span className="text-gray-600 text-xs">
+        <span className="text-gray-400 text-xs">
           {signals.length} signal{signals.length !== 1 ? "s" : ""}
         </span>
         <button
@@ -1617,11 +1617,11 @@ function SignalsTab({
       </div>
 
       {loading ? (
-        <div className="text-gray-600 text-sm py-8 text-center">
+        <div className="text-gray-400 text-sm py-8 text-center">
           Loading signals…
         </div>
       ) : signals.length === 0 ? (
-        <div className="text-gray-600 text-sm py-8 text-center">
+        <div className="text-gray-400 text-sm py-8 text-center">
           No signals yet.
         </div>
       ) : (
@@ -1630,7 +1630,7 @@ function SignalsTab({
             {(paginatedItems as Signal[]).map((s) => (
               <div
                 key={s.id}
-                className="flex items-start justify-between gap-4 bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-4 hover:border-white/[0.14] transition-colors"
+                className="flex items-start justify-between gap-4 bg-[#121214] border border-white/[0.08] rounded-xl px-4 py-4 hover:border-white/[0.14] transition-colors"
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -1651,7 +1651,7 @@ function SignalsTab({
                   {s.subtitle && (
                     <p className="text-xs text-gray-500 truncate">{s.subtitle}</p>
                   )}
-                  <div className="flex flex-wrap gap-x-4 text-xs text-gray-600 mt-0.5">
+                  <div className="flex flex-wrap gap-x-4 text-xs text-gray-400 mt-0.5">
                     {s.published_at && (
                       <span>
                         Published: {new Date(s.published_at).toLocaleDateString()}
@@ -1669,7 +1669,7 @@ function SignalsTab({
                   <button
                     onClick={() => deleteSignal(s)}
                     disabled={deleting === s.id}
-                    className="p-1.5 text-gray-600 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
+                    className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
                   >
                     <Trash size={15} />
                   </button>

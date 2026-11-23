@@ -798,6 +798,7 @@ function RemixCanvasPage() {
                 void loadProject();
               }}
               onToolRunning={watchForToolVersion}
+              syncAfterRemake={project.source === "decision_layer" && /LIP SYNC: Fix the lip sync/.test(project.initial_instruction ?? "")}
             />
             <AgentPrompt
               // Compact as soon as the agent is working: the home sections must never sit over the progress card (Charles 2026-11-11).

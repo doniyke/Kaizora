@@ -138,7 +138,7 @@ export default function AIActivityPage() {
           {[...Array(3)].map((_, i) => (
             <div
               key={i}
-              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl"
+              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl bg-[#121214]"
             >
               <Skeleton className="h-3 w-20 md:w-32 bg-white/10 mb-2 md:mb-3" />
               <Skeleton className="h-6 md:h-8 w-12 md:w-16 bg-white/10" />
@@ -150,7 +150,7 @@ export default function AIActivityPage() {
           {[...Array(5)].map((_, i) => (
             <div
               key={i}
-              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl"
+              className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 rounded-2xl bg-[#121214]"
             >
               <Skeleton className="h-4 md:h-5 w-36 md:w-48 bg-white/10 mb-2 md:mb-3" />
               <Skeleton className="h-3 w-full bg-white/10" />
@@ -183,7 +183,7 @@ export default function AIActivityPage() {
       {stats && (
         <div className="grid grid-cols-3 gap-2 md:gap-4 mb-4 md:mb-8">
           {/* Suggestions Today */}
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl">
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]">
             <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
             <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -201,7 +201,7 @@ export default function AIActivityPage() {
           </div>
 
           {/* Auto Actions */}
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-green-500/50 transition-all duration-500 overflow-hidden group rounded-2xl">
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-green-500/50 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]">
             <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-green-500 to-green-600 group-hover:w-full transition-all duration-700" />
             <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -219,7 +219,7 @@ export default function AIActivityPage() {
           </div>
 
           {/* Paused Assets */}
-          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-yellow-500/50 transition-all duration-500 overflow-hidden group rounded-2xl">
+          <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-yellow-500/50 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]">
             <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-yellow-500 to-yellow-600 group-hover:w-full transition-all duration-700" />
             <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -240,9 +240,9 @@ export default function AIActivityPage() {
 
       {/* Activity Feed */}
       {activity.length === 0 ? (
-        <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-8 md:p-12 border border-white/10 text-center rounded-2xl">
+        <div className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-8 md:p-12 border border-white/10 text-center rounded-2xl bg-[#121214]">
           <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-white/[0.04] to-transparent opacity-50" />
-          <Activity className="w-8 h-8 md:w-12 md:h-12 text-gray-600 mx-auto mb-3 md:mb-4" />
+          <Activity className="w-8 h-8 md:w-12 md:h-12 text-gray-400 mx-auto mb-3 md:mb-4" />
           <p className="text-gray-400 text-xs md:text-base font-light">
             No AI activity recorded yet.
           </p>
@@ -317,7 +317,7 @@ export default function AIActivityPage() {
             return (
               <div
                 key={row.id}
-                className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl"
+                className="relative bg-gradient-to-br from-zinc-900/80 to-black/80 backdrop-blur-xl p-3 md:p-6 border border-white/10 hover:border-white/20 transition-all duration-500 overflow-hidden group rounded-2xl bg-[#121214]"
               >
                 <div className="absolute top-0 left-0 w-0 h-px bg-gradient-to-r from-white/[0.04] to-transparent group-hover:w-full transition-all duration-700" />
                 <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
@@ -334,13 +334,13 @@ export default function AIActivityPage() {
                       <span className="text-[11px] md:text-xs text-gray-400 font-light">
                         {row.agent_type.toUpperCase()}
                       </span>
-                      <span className="text-gray-600">→</span>
+                      <span className="text-gray-400">→</span>
                       <span className="text-[11px] md:text-xs text-white font-medium">
                         {row.output.action}
                       </span>
                       {row.output.confidence && (
                         <>
-                          <span className="text-gray-600">·</span>
+                          <span className="text-gray-400">·</span>
                           <span
                             className={`text-xs font-light ${getConfidenceColor(
                               row.output.confidence
@@ -380,7 +380,7 @@ export default function AIActivityPage() {
             <div className="pt-2 md:pt-3 flex justify-center">
               <button
                 onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all"
+                className="px-4 md:px-5 py-2 border border-white/10 text-xs md:text-sm font-light text-gray-300 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all rounded-xl"
               >
                 Load more
               </button>
