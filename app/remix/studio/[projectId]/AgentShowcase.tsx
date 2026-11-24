@@ -31,7 +31,7 @@ const STEPS = [
   { icon: ScanFace, title: "Reads your files", text: "Learns each face, product, logo and voice from your elements & characters." },
   { icon: ClipboardList, title: "Plans every shot", text: "Writes the shots and picks the shape, length and model that fit your budget." },
   { icon: Clapperboard, title: "Builds it", text: "Makes every shot with your characters and products kept the same." },
-  { icon: ShieldCheck, title: "Checks and fixes", text: "Scores the result against your files and redoes weak parts before you see it." },
+  { icon: ShieldCheck, title: "Checks and fixes", text: "Scores the result against your files and remakes weak parts before you see it." },
 ] as const;
 
 function useAgentStats(active: boolean): AgentStats | null {
@@ -59,7 +59,7 @@ export function AgentPipeline({ active }: { active: boolean }) {
     ? [
         { value: String(stats.made), label: stats.made === 1 ? "version made" : "versions made" },
         stats.averageMatch !== null ? { value: `${stats.averageMatch}/100`, label: "average match to your files" } : null,
-        { value: String(stats.autoFixes), label: stats.autoFixes === 1 ? "redo done on its own" : "redos done on its own" },
+        { value: String(stats.autoFixes), label: stats.autoFixes === 1 ? "fix made on its own" : "fixes made on its own" },
         stats.medianMinutes !== null ? { value: `~${stats.medianMinutes} min`, label: "typical build time" } : null,
       ].filter((x): x is { value: string; label: string } => x !== null)
     : [];
