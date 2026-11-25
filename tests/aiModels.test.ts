@@ -57,8 +57,22 @@ test("each tier has its own setting", () => {
 test("every default and suggested model has a price", () => {
   for (const tier of TIER_ORDER) {
     assert.equal(hasPrice(MODEL_TIERS[tier].defaultModel), true);
-    assert.equal(hasPrice(MODEL_TIERS[tier].suggested), true);
+    assert.ok(MODEL_TIERS[tier].suggested.length > 0);
+    for (const model of MODEL_TIERS[tier].suggested) assert.equal(hasPrice(model), true, model);
   }
+});
+
+test("the Gemini 4 models of November 2026 are suggested and priced (Carbon doubles on Dec 1)", () => {
+  assert.deepEqual(MODEL_TIERS.pro.suggested, ["gemini-4-carbon", "gemini-4-neon"]);
+  assert.deepEqual(MODEL_TIERS.flash.suggested, ["gemini-4-hydrogen"]);
+  const at = (model: string, day: string) => {
+    const p = priceFor(model, new Date(`${day}T12:00:00Z`));
+    return [p.inputText, p.output];
+  };
+  assert.deepEqual(at("gemini-4-carbon", "2026-11-30"), [2, 10]);
+  assert.deepEqual(at("gemini-4-carbon", "2026-12-01"), [4, 20]);
+  assert.deepEqual(at("gemini-4-neon", "2027-01-01"), [3, 15]);
+  assert.deepEqual(at("gemini-4-hydrogen", "2027-01-01"), [1.5, 7.5]);
 });
 
 test("Flash-Lite and 3 Flash are priced as themselves", () => {

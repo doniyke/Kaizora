@@ -34,6 +34,8 @@ Credit prices that users pay are set separately and don't follow model cost.
 
 1. Superadmin → AI Models shows the three tiers, the current model for each and the API in use.
 2. Enter a made-up ID such as `gemini-9-nothing`: the test fails, Google's error shows, "Running now" doesn't change.
-3. Choose **Use gemini-3.8-flash** on Flash and press **Test and save**. Then run an Agency Library upload and check AI Costs shows the new model.
-4. Do the same for **gemini-4-argon** on Pro and run a Decision Layer evaluation.
+3. Choose **Use gemini-4-hydrogen** on Flash and press **Test and save**. Then run an Agency Library upload and check AI Costs shows the new model.
+4. Do the same for **gemini-4-carbon** on Pro and run a Decision Layer evaluation on a video. Then try **gemini-4-neon** on the same video and compare the score, the notes and the time it took. Keep whichever reads the clip better. Neon is cheaper ($3 / $15 against Carbon's $4 / $20 from Dec 1). Neon works only on the Gemini API. If the page says the API in use is Vertex, Neon's test fails, and Carbon on Vertex needs a verified enterprise account.
 5. Do the same for **gemini-3.5-flash-lite** on Flash-Lite, then upload something and check moderation still decides it. If a scan can't run, the upload now waits for an admin rather than going live.
+
+The Gemini 4 models ignore temperature, top_p and top_k. They answer HTTP 400 to a thinking budget or to thinking level "minimal". The app sends neither; Remix's prompt helper asks Flash for thinking level "low", which they accept.

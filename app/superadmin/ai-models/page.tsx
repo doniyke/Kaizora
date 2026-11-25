@@ -140,7 +140,7 @@ export default function AiModelsPage() {
             </div>
 
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {[status.suggested, status.defaultModel]
+              {[...status.suggested, status.defaultModel]
                 .filter((model) => model !== trimmed)
                 .map((model) => (
                   <button
