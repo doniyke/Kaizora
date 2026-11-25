@@ -76,7 +76,7 @@ export interface TierStatus {
   label: string;
   use: string;
   defaultModel: string;
-  suggested: string;
+  suggested: readonly string[];
   active: string;
   isDefault: boolean;
   updatedAt: string | null;

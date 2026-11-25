@@ -1,7 +1,7 @@
 // What each Google model costs, in USD per 1,000,000 tokens: the one table the
 // usage logs, the AI Costs page and the model settings page all read.
 //
-// Rates come from the Gemini API pricing page, checked 2026-11-06. Add a model
+// Rates come from the Gemini API pricing page, checked 2026-11-26. Add a model
 // here when it's adopted: until then its spend is estimated at Pro rates. A
 // price change Google has announced goes in with its date, so logged costs
 // stay right on the day it starts.
@@ -57,6 +57,13 @@ const PRO_3_1: ModelPrice = {
 };
 
 const MODELS: Record<string, PricedModel> = {
+  // Gemini 4 Carbon, Neon and Hydrogen: GA 2026-11-10, -18 and -12 (Standard tier).
+  "gemini-4-carbon": {
+    label: "Gemini 4 Carbon",
+    rates: [flat(2, 10, 2, 0.1), { ...flat(4, 20, 4, 0.2), from: "2026-12-01" }],
+  },
+  "gemini-4-neon": { label: "Gemini 4 Neon", rates: [flat(3, 15, 3, 0.15)] },
+  "gemini-4-hydrogen": { label: "Gemini 4 Hydrogen", rates: [flat(1.5, 7.5, 1.5, 0.075)] },
   "gemini-4-argon": {
     label: "Gemini 4 Argon",
     rates: [flat(2, 10, 2, 0.1), { ...flat(4, 20, 4, 0.2), from: "2026-12-01" }],

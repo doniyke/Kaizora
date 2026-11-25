@@ -21,29 +21,35 @@ export const AI_MODELS = {
  * Nothing detects new models: when Google releases one, update `suggested`,
  * add its price in modelPricing.ts and move this date.
  */
-export const SUGGESTIONS_CHECKED = "Nov 2026";
+export const SUGGESTIONS_CHECKED = "26 Nov 2026";
 
 export const MODEL_TIERS: Record<
   ModelTier,
-  { label: string; use: string; defaultModel: string; suggested: string }
+  /** suggested: best first; the admin page offers each one (an admin can still type any model ID). */
+  { label: string; use: string; defaultModel: string; suggested: readonly string[] }
 > = {
   pro: {
     label: "Pro",
     use: "Decision Layer scoring, marketplace analysis, the brief agent and the marketplace agents.",
     defaultModel: "gemini-3.1-pro-preview",
-    suggested: "gemini-4-argon",
+    // Gemini 4 Carbon (GA 2026-11-10): Google's strongest reasoning model, at Argon's price from Dec 1.
+    // Gemini 4 Neon (GA 2026-11-18): newer and cheaper ($3 / $15), Gemini API only (not on Vertex).
+    // Charles 2026-11-26: "new Gemini models have been released. Let's update and test in staging."
+    suggested: ["gemini-4-carbon", "gemini-4-neon"],
   },
   flash: {
     label: "Flash",
     use: "Agency Library tagging and marketplace image checks.",
     defaultModel: "gemini-3-flash-preview",
-    suggested: "gemini-3.8-flash",
+    // Gemini 4 Hydrogen (GA 2026-11-12): Google's move-up from 3.8 Flash.
+    suggested: ["gemini-4-hydrogen"],
   },
   lite: {
     label: "Flash-Lite",
     use: "Upload moderation, chat and quick replies.",
     defaultModel: "gemini-3.1-flash-lite",
-    suggested: "gemini-3.5-flash-lite",
+    // Still Google's newest Flash-Lite (no Gemini 4 Flash-Lite yet).
+    suggested: ["gemini-3.5-flash-lite"],
   },
 };
 
