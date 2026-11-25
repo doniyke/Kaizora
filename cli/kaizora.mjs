@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// kaizora — command line for Kaizora Remix Studio (agency API keys).
+// kaizora — command line for Kaizora Remix Studio (Kaizora API keys, from MCP & CLI in the app).
 // Every command is one MCP tool call to <site>/api/mcp with your key; the
 // server enforces scopes, rights, estimates, confirmations and rate limits.
 // Requires Node 18+. No dependencies.
@@ -48,7 +48,7 @@ Setup
   kaizora auth logout                              Delete the saved key
 
 Library
-  kaizora assets search [text] [--limit N]          Search your agency library      (library:read)
+  kaizora assets search [text] [--limit N]          Search your agency library      (library:read, agency accounts)
 
 Remix (read: remix:read · actions: remix:write)
   kaizora remix projects                           Your projects
@@ -294,7 +294,7 @@ const commands = {
 
     const url = normalizeBaseUrl(flags.url || process.env.KAIZORA_URL || file?.url || DEFAULT_SITE);
     if (!url) throw new CliError("Give your Kaizora site as https://… (http only for localhost).", EXIT.usage);
-    const key = await askSecret(`API key for ${url} (kz_live_…, from Agency Library → Connections; not shown): `);
+    const key = await askSecret(`API key for ${url} (kz_live_…, from MCP & CLI in Kaizora; not shown): `);
     if (!isApiKey(key)) throw new CliError("That doesn't look like a Kaizora API key (kz_live_…).", EXIT.usage);
     // Check it works before saving it.
     const credits = await callTool({ url, key }, "get_usage_or_credit_status", {}, flags.timeoutS).catch((error) => {

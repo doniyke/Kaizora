@@ -278,8 +278,8 @@ export default function AgencySettingsPage() {
       </div>
       <Notice>
         Your own AI model, MCP keys and the command line are in{" "}
-        <Link href="/agency/connections" className="text-red-300 hover:text-red-200">
-          Connections
+        <Link href="/connections" className="text-red-300 hover:text-red-200">
+          MCP &amp; CLI
         </Link>
         .
       </Notice>

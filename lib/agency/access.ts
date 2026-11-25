@@ -69,6 +69,32 @@ export async function requireAgencyAccount(req: Request): Promise<AgencyAuth> {
   return { ok: true, userId, account };
 }
 
+export type KeyOwnerAuth =
+  | { ok: true; userId: string; agency: boolean }
+  | { ok: false; response: NextResponse };
+
+/**
+ * Who may make and revoke MCP / CLI keys: any signed-in account (Remix Studio scopes), with the library
+ * scopes for an active agency account. A suspended agency account is refused, as before.
+ */
+export async function requireKeyOwner(req: Request): Promise<KeyOwnerAuth> {
+  const userId = await userIdFromAuthHeader(req.headers.get("authorization"));
+  if (!userId) {
+    return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  }
+  const account = await loadAgencyAccount(userId);
+  if (account && account.status !== "active") {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "This agency account is suspended. Contact KAIZORA to reactivate it.", code: "NO_AGENCY_ACCESS" },
+        { status: 403 },
+      ),
+    };
+  }
+  return { ok: true, userId, agency: Boolean(account) };
+}
+
 /** Shared by the worker and the API: reads the bearer user without requiring agency access. */
 export async function userIdFromRequest(req: Request): Promise<string | null> {
   return userIdFromAuthHeader(req.headers.get("authorization"));

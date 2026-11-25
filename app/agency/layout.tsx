@@ -16,7 +16,7 @@ const TABS = [
   { href: "/agency/agents", label: "Agents" },
   { href: "/agency/audit", label: "Audit" },
   { href: "/agency/collections", label: "Client links" },
-  { href: "/agency/connections", label: "Connections" },
+  { href: "/connections", label: "MCP & CLI" },
   { href: "/agency/settings", label: "Settings" },
 ];
 

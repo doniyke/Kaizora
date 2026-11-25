@@ -1,6 +1,6 @@
 # kaizora CLI
 
-Command line for Kaizora Remix Studio, for agencies with an API key. Every command is one call to your Kaizora site's MCP endpoint (`/api/mcp`). Kaizora checks your key's permissions, rights, prices and rate limits on the server; the CLI has no rules of its own.
+Command line for Kaizora Remix Studio, for any Kaizora account with an API key. Every command is one call to your Kaizora site's MCP endpoint (`/api/mcp`). Kaizora checks your key's permissions, rights, prices and rate limits on the server; the CLI has no rules of its own.
 
 Requires Node 18 or newer. No other dependencies. It works on Windows, macOS and Linux.
 
@@ -12,17 +12,17 @@ From npm:
 npm install -g kaizora
 ```
 
-Or straight from Kaizora (the same package): `npm install -g https://kaizora.ai/cli/kaizora.tgz`. The download link is also in Kaizora → Agency Library → Connections.
+Or straight from Kaizora (the same package): `npm install -g https://kaizora.ai/cli/kaizora.tgz`. The download link is also in Kaizora → MCP & CLI (in the side panel).
 
 Working on Kaizora itself: `npm install -g ./cli` from this repository, or `node cli/kaizora.mjs --help` without installing.
 
 ## Set up your key
 
-Create a key in Kaizora → Agency Library → Connections. Tick the permissions you need:
+Create a key in Kaizora → MCP & CLI (in the side panel). Tick the permissions you need:
 
 - `remix:read`: list projects, check status, get results, see credits.
 - `remix:write`: create projects, add files, plan and start remixes.
-- `library:read`: `assets search`.
+- `library:read`: `assets search` (Agency and Enterprise accounts, which have the asset library).
 
 ```bash
 kaizora auth
@@ -65,7 +65,7 @@ Example `plan.json` (the same fields as the studio):
 }
 ```
 
-To use a file from your agency library instead of uploading one, find its id with `kaizora assets search <text>`, then run `kaizora remix add-library <project> <library-file-id> --rights-confirmed`. The library's own rights warnings (for example a recognisable person or a third-party logo) are printed; check them before you continue.
+To use a file from your agency library instead of uploading one, find its id with `kaizora assets search <text>`, then run `kaizora remix add-library <project> <library-file-id> --rights-confirmed`. The library's own rights warnings (for example a recognizable person or a third-party logo) are printed; check them before you continue.
 
 To revise a result, run `kaizora remix revise <project> <version> --changes changes.json`. Only the fields you give change, and it asks before spending credits the same way.
 

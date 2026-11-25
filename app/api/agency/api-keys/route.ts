@@ -1,21 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
-import {
-  API_KEY_SCOPES,
-  DEFAULT_API_KEY_SCOPES,
-  generateApiKey,
-  isApiKeyScope,
-} from "@/lib/agency/apiKeys";
+import { isUuid, requireKeyOwner } from "@/lib/agency/access";
+import { API_KEY_SCOPES, defaultScopesFor, generateApiKey, isApiKeyScope, scopesFor } from "@/lib/agency/apiKeys";
 import { libraryClientNames } from "@/lib/agency/clientScope";
 import { cleanKeyClients } from "@/lib/agency/clientScopeRules";
 
 const MAX_ACTIVE_KEYS = 20;
 const KEY_COLUMNS = "id, name, key_prefix, scopes, last_used_at, revoked_at, created_at";
 
-/** GET /api/agency/api-keys — keys for the MCP endpoint (prefixes only), and the clients a key can be limited to. */
+/**
+ * Keys for the MCP endpoint and the CLI, for every signed-in account (Charles 2026-11-26: regular users get
+ * MCP and CLI too). Remix Studio scopes for everyone; the library scopes and client limits for agency
+ * accounts (lib/agency/apiKeys.ts scopesFor).
+ */
+
+/** GET /api/agency/api-keys — keys (prefixes only), the scopes this account may use, and the clients a key can be limited to. */
 export async function GET(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireKeyOwner(req);
   if (!auth.ok) return auth.response;
 
   const list = (columns: string) =>
@@ -31,8 +32,10 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     keys: data ?? [],
-    scopes: API_KEY_SCOPES,
-    clients: await libraryClientNames(auth.userId).catch(() => []),
+    scopes: Object.fromEntries(scopesFor(auth.agency).map((scope) => [scope, API_KEY_SCOPES[scope]])),
+    default_scopes: defaultScopesFor(auth.agency),
+    clients: auth.agency ? await libraryClientNames(auth.userId).catch(() => []) : [],
+    agency: auth.agency,
   });
 }
 
@@ -41,16 +44,26 @@ export async function GET(req: NextRequest) {
  * nowhere else. Optional `clients`: limit the key to some of the library's clients.
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireKeyOwner(req);
   if (!auth.ok) return auth.response;
 
   const body = await req.json().catch(() => ({}));
   const name = String(body.name ?? "").trim().slice(0, 80) || "MCP key";
-  const scopes = Array.isArray(body.scopes)
-    ? Array.from(new Set(body.scopes.filter((scope: unknown): scope is string => typeof scope === "string" && isApiKeyScope(scope))))
-    : DEFAULT_API_KEY_SCOPES;
+  const scopes: string[] = Array.isArray(body.scopes)
+    ? Array.from(new Set<string>(body.scopes.filter((scope: unknown): scope is string => typeof scope === "string" && isApiKeyScope(scope))))
+    : defaultScopesFor(auth.agency);
   if (scopes.length === 0) {
     return NextResponse.json({ error: "Pick at least one permission." }, { status: 400 });
+  }
+  const allowed = new Set<string>(scopesFor(auth.agency));
+  if (scopes.some((scope) => !allowed.has(scope))) {
+    return NextResponse.json(
+      { error: "The library permissions are for Agency and Enterprise accounts. Your keys can use the Remix Studio.", code: "NO_AGENCY_ACCESS" },
+      { status: 403 },
+    );
+  }
+  if (body.clients && !auth.agency) {
+    return NextResponse.json({ error: "Client limits are for Agency and Enterprise accounts.", code: "NO_AGENCY_ACCESS" }, { status: 403 });
   }
   const clients = cleanKeyClients(body.clients, body.clients ? await libraryClientNames(auth.userId) : []);
   if (!clients.ok) return NextResponse.json({ error: clients.error }, { status: 400 });
@@ -90,7 +103,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE /api/agency/api-keys?id= — revoke; the key stops working immediately. */
 export async function DELETE(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireKeyOwner(req);
   if (!auth.ok) return auth.response;
 
   const id = new URL(req.url).searchParams.get("id");
