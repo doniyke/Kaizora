@@ -47,6 +47,8 @@ const nextConfig: NextConfig = {
     // The MCP endpoint runs the same remix code for agents: reference length,
     // analysis, and the worker run started by confirm_remix_job.
     "/api/mcp": FFMPEG_BINARIES,
+    // The CLI download is packed from cli/ when it is asked for.
+    "/cli/kaizora.tgz": ["./cli/**/*"],
   },
 };
 

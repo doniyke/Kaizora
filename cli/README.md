@@ -6,32 +6,36 @@ Requires Node 18 or newer. No other dependencies. It works on Windows, macOS and
 
 ## Install
 
-From this repository:
+From npm:
 
 ```bash
-npm install -g ./cli
+npm install -g kaizora
 ```
 
-Or run it without installing: `node cli/kaizora.mjs --help`.
+Or straight from Kaizora (the same package): `npm install -g https://kaizora.ai/cli/kaizora.tgz`. The download link is also in Kaizora → Agency Library → Connections.
+
+Working on Kaizora itself: `npm install -g ./cli` from this repository, or `node cli/kaizora.mjs --help` without installing.
 
 ## Set up your key
 
-Create a key in Kaizora → Agency → Settings. Tick the permissions you need:
+Create a key in Kaizora → Agency Library → Connections. Tick the permissions you need:
 
 - `remix:read`: list projects, check status, get results, see credits.
 - `remix:write`: create projects, add files, plan and start remixes.
 - `library:read`: `assets search`.
 
 ```bash
-kaizora auth --url https://your-kaizora-site
+kaizora auth
 ```
+
+It uses https://kaizora.ai unless you give another site, for example `kaizora auth --url https://staging.kaizora.ai`.
 
 `kaizora auth` asks for the key without showing it and checks that it works. It then saves the key in a file only your user can read:
 
 - `~/.config/kaizora/config.json`
 - or `%APPDATA%\kaizora\config.json` on Windows
 
-Never put the key in a command line or in source code. For scripts and CI, set `KAIZORA_API_KEY` (and `KAIZORA_URL`) instead; they override the saved file. `kaizora auth status` shows which key is in use, masked (`kz_live_…1234`). `kaizora auth logout` deletes the saved key.
+Never put the key in a command line or in source code. For scripts and CI, set `KAIZORA_API_KEY` (and `KAIZORA_URL` for a site other than kaizora.ai) instead; they override the saved file. `kaizora auth status` shows which key is in use, masked (`kz_live_…1234`). `kaizora auth logout` deletes the saved key.
 
 ## A remix, start to finish
 

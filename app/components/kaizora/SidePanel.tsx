@@ -20,6 +20,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
   ShieldCheck,
   ShoppingCart,
   ChevronDown,
@@ -96,9 +97,14 @@ function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[]): Array<{
       title: "Business",
       items: [
         { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/creator", gated: true, ...(dashboardItems ? { children: dashboardItems, active: false } : {}) },
-        account.hasAgencyLibrary
-          ? { key: "agency", label: "Agency Library", icon: Library, href: "/agency", gated: true }
-          : { key: "enterprise", label: "Enterprise", icon: Building2, href: "/enterprise" },
+        ...(account.hasAgencyLibrary
+          ? [
+              { key: "agency", label: "Agency Library", icon: Library, href: "/agency", gated: true },
+              // Own model, MCP keys and the CLI, one click from any page (Charles 2026-11-25: "Can't find the
+              // MCP and CLI connection").
+              { key: "connections", label: "Connections", icon: Plug, href: "/agency/connections", gated: true },
+            ]
+          : [{ key: "enterprise", label: "Enterprise", icon: Building2, href: "/enterprise" }]),
         { key: "pricing", label: "Pricing", icon: Tag, href: "/pricing" },
       ],
     },

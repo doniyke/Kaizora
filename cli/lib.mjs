@@ -43,10 +43,13 @@ export function normalizeBaseUrl(raw) {
   return url.origin;
 }
 
-/** Key and site from the environment first, then the config file. */
+/** The site when none is given (--url, KAIZORA_URL or the saved file pick another, such as staging). */
+export const DEFAULT_SITE = "https://kaizora.ai";
+
+/** Key and site from the environment first, then the config file, then kaizora.ai. */
 export function resolveCredentials(env, fileConfig) {
   const key = env.KAIZORA_API_KEY?.trim() || fileConfig?.api_key || null;
-  const url = normalizeBaseUrl(env.KAIZORA_URL || fileConfig?.url || "");
+  const url = normalizeBaseUrl(env.KAIZORA_URL || fileConfig?.url || DEFAULT_SITE);
   return { key: isApiKey(key) ? key.trim() : null, url, keySource: env.KAIZORA_API_KEY ? "KAIZORA_API_KEY" : fileConfig?.api_key ? "config file" : null };
 }
 
