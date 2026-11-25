@@ -65,7 +65,7 @@ function GettingStarted({ overview, account }: { overview: Overview; account: Ag
       done: overview.api_keys > 0,
       title: "Connect your own agents (optional)",
       text: "Give Claude, ChatGPT or your in-house agents access to the library and Remix Studio over MCP or the command line.",
-      href: "/agency/connections#api",
+      href: "/connections#api",
       cta: "Create an API key",
     },
   ];

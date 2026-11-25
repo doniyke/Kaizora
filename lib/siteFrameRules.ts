@@ -55,6 +55,7 @@ const PANEL_PLACES = new Set<string>([
   "/agency",
   "/enterprise",
   "/pricing",
+  "/connections",
   ...CREATOR_PLACES,
   "/superadmin",
   // Opened from the panel itself: Pulse's feed, the credits card (Top up, Usage) and the avatar menu (Profile).

@@ -7,7 +7,7 @@ export const maxDuration = 120;
  * The Kaizora MCP endpoint (Streamable HTTP, stateless).
  *
  * Enterprises point their MCP client at https://<app>/api/mcp with
- * "Authorization: Bearer kz_live_…" — keys are made in Agency Library → Connections (/agency/connections).
+ * "Authorization: Bearer kz_live_…" — keys are made in MCP & CLI (/connections), by any signed-in account.
  */
 export async function POST(req: Request) {
   return handleMcpRequest(req);

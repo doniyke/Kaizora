@@ -12,7 +12,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { loadAgencyAccount } from "@/lib/agency/access";
-import { apiKeyFromHeaders, hashApiKey, type ApiKeyScope } from "@/lib/agency/apiKeys";
+import { OPEN_API_KEY_SCOPES, apiKeyFromHeaders, effectiveScopes, hashApiKey, type ApiKeyScope } from "@/lib/agency/apiKeys";
 import { agentsOverview } from "@/lib/agency/agents";
 import { USAGE_RIGHTS_FLAGS } from "@/lib/agency/classification";
 import { kickWorker } from "@/lib/agency/kick";
@@ -74,6 +74,8 @@ interface McpAuth {
   ownerId: string;
   keyId: string;
   scopes: Set<string>;
+  /** An agency account: the library tools are open to its keys. Other accounts' keys reach the Remix Studio. */
+  agency: boolean;
   /** The clients this key is limited to (lib/agency/clientScopeRules.ts). */
   clientScope: ClientScope;
 }
@@ -90,8 +92,11 @@ async function authenticate(headers: Headers): Promise<McpAuth | null> {
     .maybeSingle();
   if (!data || data.revoked_at) return null;
 
+  // Every account may use its keys (Charles 2026-11-26: regular users get MCP and CLI too); a suspended
+  // agency account may not.
   const account = await loadAgencyAccount(data.owner_id);
-  if (!account || account.status !== "active") return null;
+  if (account && account.status !== "active") return null;
+  const agency = Boolean(account);
 
   // Bounded write traffic: last-used moves at most every five minutes.
   const lastUsed = data.last_used_at ? new Date(data.last_used_at).getTime() : 0;
@@ -102,7 +107,14 @@ async function authenticate(headers: Headers): Promise<McpAuth | null> {
       .eq("id", data.id);
   }
 
-  return { ownerId: data.owner_id, keyId: data.id, scopes: new Set(data.scopes ?? []), clientScope: clientScopeFrom(data.client_names) };
+  return {
+    ownerId: data.owner_id,
+    keyId: data.id,
+    scopes: effectiveScopes(data.scopes, agency),
+    agency,
+    // A limit only ever narrows a key, so it stays even if the account loses agency access.
+    clientScope: clientScopeFrom(data.client_names),
+  };
 }
 
 function json(value: unknown) {
@@ -117,7 +129,11 @@ function buildServer(auth: McpAuth): McpServer {
   const server = new McpServer({ name: "kaizora", version: "1.0.0" });
   const allowed = (scope: ApiKeyScope) => auth.scopes.has(scope);
   const denied = (scope: ApiKeyScope) =>
-    failure(`This API key does not have the "${scope}" scope. Create a key with it in Kaizora → Agency Library → Connections.`);
+    failure(
+      !auth.agency && !OPEN_API_KEY_SCOPES.includes(scope)
+        ? "The asset library is part of KAIZORA's Agency and Enterprise plans (kaizora.ai/enterprise). This key can use the Remix Studio tools."
+        : `This API key does not have the "${scope}" scope. Create a key with it in Kaizora → MCP & CLI.`,
+    );
   // Client-limited keys: account-wide tools are refused; single files must be one of the key's clients.
   const accountWide = (tool: string) => (auth.clientScope.limited && ACCOUNT_WIDE_TOOLS.has(tool) ? failure(LIMITED_KEY_REFUSAL) : null);
   const inScope = (assetIds: string[]) => assetsInClientScope(auth.ownerId, auth.clientScope, assetIds);
@@ -424,7 +440,7 @@ async function runRemixTool(
 
   if (!auth.scopes.has(access.scope)) {
     audit("denied_scope");
-    return failure(`This API key does not have the "${access.scope}" scope. Create a key with it in Kaizora → Agency Library → Connections.`);
+    return failure(`This API key does not have the "${access.scope}" scope. Create a key with it in Kaizora → MCP & CLI.`);
   }
   const limit = access.limiter.take(auth.keyId);
   if (!limit.ok) {

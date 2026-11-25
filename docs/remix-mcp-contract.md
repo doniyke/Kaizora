@@ -173,7 +173,7 @@ Three different credentials are involved, and only one is Kaizora's:
 ### Connect in four steps
 
 1. **Agency account.** The key owner must have an **active agency account**. Others are refused.
-2. **Create a key** in Agency Library → Connections (`/agency/connections`), ticking only the permissions needed:
+2. **Create a key** in MCP & CLI (`/connections`, in the side panel; any signed-in account), ticking only the permissions needed:
    - `remix:read`: projects, status, versions, results and the credit balance.
    - `remix:write`: create projects, add references, plan and revise, and start paid jobs. **Never on by default.**
    - `library:read`: search the agency library.

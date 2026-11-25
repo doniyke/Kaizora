@@ -22,6 +22,32 @@ export type ApiKeyScope = keyof typeof API_KEY_SCOPES;
 
 export const DEFAULT_API_KEY_SCOPES: ApiKeyScope[] = ["library:read", "decision:run"];
 
+/**
+ * What every signed-in account's keys may do: Remix Studio over MCP and the CLI (Charles 2026-11-26: "For
+ * the other platforms even regular users have access to MCP or CLI"). The library, Decision Layer and
+ * listing scopes stay with Agency and Enterprise accounts.
+ */
+export const OPEN_API_KEY_SCOPES: readonly ApiKeyScope[] = ["remix:read", "remix:write"];
+
+/** The scopes this account may put on a key, in API_KEY_SCOPES order. */
+export function scopesFor(agency: boolean): ApiKeyScope[] {
+  return (Object.keys(API_KEY_SCOPES) as ApiKeyScope[]).filter((scope) => agency || OPEN_API_KEY_SCOPES.includes(scope));
+}
+
+/** What a new key gets when no scopes are sent. */
+export function defaultScopesFor(agency: boolean): ApiKeyScope[] {
+  return agency ? DEFAULT_API_KEY_SCOPES : ["remix:read"];
+}
+
+/**
+ * What a stored key may do now: everything it was made with on an agency account, otherwise only the open
+ * scopes (a key made while the account had agency access keeps its Remix Studio tools if access ends).
+ */
+export function effectiveScopes(stored: readonly string[] | null | undefined, agency: boolean): Set<string> {
+  const allowed = new Set<string>(scopesFor(agency));
+  return new Set((stored ?? []).filter((scope) => allowed.has(scope)));
+}
+
 export function isApiKeyScope(value: string): value is ApiKeyScope {
   return Object.prototype.hasOwnProperty.call(API_KEY_SCOPES, value);
 }
