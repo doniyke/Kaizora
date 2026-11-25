@@ -8,6 +8,7 @@ import { mkdir, readFile, stat, writeFile, chmod } from "node:fs/promises";
 import { dirname, basename } from "node:path";
 import { createInterface } from "node:readline";
 import {
+  DEFAULT_SITE,
   EXIT,
   configPath,
   confirmQuestion,
@@ -42,7 +43,7 @@ class CliError extends Error {
 const HELP = `kaizora ${VERSION} — Kaizora Remix Studio from the command line
 
 Setup
-  kaizora auth [--url https://your-kaizora-site]   Save your API key (asked for, never shown)
+  kaizora auth [--url https://kaizora.ai]          Save your API key (asked for, never shown)
   kaizora auth status                              Which key and site are in use
   kaizora auth logout                              Delete the saved key
 
@@ -165,7 +166,7 @@ let requestId = 0;
 
 async function callTool(creds, name, args, timeoutS) {
   if (!creds.key) throw new CliError("No API key. Run `kaizora auth` or set KAIZORA_API_KEY.", EXIT.auth);
-  if (!creds.url) throw new CliError("No Kaizora site. Run `kaizora auth --url https://…` or set KAIZORA_URL.", EXIT.usage);
+  if (!creds.url) throw new CliError("The Kaizora site in KAIZORA_URL or your saved settings isn't an https:// address. Run `kaizora auth --url https://…`.", EXIT.usage);
   let res;
   try {
     res = await fetch(`${creds.url}/api/mcp`, {
@@ -291,9 +292,9 @@ const commands = {
     }
     if (sub) throw new CliError(`Unknown: kaizora auth ${sub}`, EXIT.usage);
 
-    const url = normalizeBaseUrl(flags.url || process.env.KAIZORA_URL || file?.url || (process.stdin.isTTY ? await ask("Kaizora site (https://…): ") : ""));
+    const url = normalizeBaseUrl(flags.url || process.env.KAIZORA_URL || file?.url || DEFAULT_SITE);
     if (!url) throw new CliError("Give your Kaizora site as https://… (http only for localhost).", EXIT.usage);
-    const key = await askSecret("API key (kz_live_…, from Agency → Settings; not shown): ");
+    const key = await askSecret(`API key for ${url} (kz_live_…, from Agency Library → Connections; not shown): `);
     if (!isApiKey(key)) throw new CliError("That doesn't look like a Kaizora API key (kz_live_…).", EXIT.usage);
     // Check it works before saving it.
     const credits = await callTool({ url, key }, "get_usage_or_credit_status", {}, flags.timeoutS).catch((error) => {

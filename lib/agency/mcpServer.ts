@@ -117,7 +117,7 @@ function buildServer(auth: McpAuth): McpServer {
   const server = new McpServer({ name: "kaizora", version: "1.0.0" });
   const allowed = (scope: ApiKeyScope) => auth.scopes.has(scope);
   const denied = (scope: ApiKeyScope) =>
-    failure(`This API key does not have the "${scope}" scope. Create a key with it in Kaizora → Agency → Settings.`);
+    failure(`This API key does not have the "${scope}" scope. Create a key with it in Kaizora → Agency Library → Connections.`);
   // Client-limited keys: account-wide tools are refused; single files must be one of the key's clients.
   const accountWide = (tool: string) => (auth.clientScope.limited && ACCOUNT_WIDE_TOOLS.has(tool) ? failure(LIMITED_KEY_REFUSAL) : null);
   const inScope = (assetIds: string[]) => assetsInClientScope(auth.ownerId, auth.clientScope, assetIds);
@@ -424,7 +424,7 @@ async function runRemixTool(
 
   if (!auth.scopes.has(access.scope)) {
     audit("denied_scope");
-    return failure(`This API key does not have the "${access.scope}" scope. Create a key with it in Kaizora → Agency → Settings.`);
+    return failure(`This API key does not have the "${access.scope}" scope. Create a key with it in Kaizora → Agency Library → Connections.`);
   }
   const limit = access.limiter.take(auth.keyId);
   if (!limit.ok) {

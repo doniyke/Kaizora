@@ -52,6 +52,12 @@ test("the environment key overrides the saved one; bad keys are ignored", () => 
   assert.equal(lib.resolveCredentials({ KAIZORA_API_KEY: "garbage" }, null).key, null);
 });
 
+test("with no site given, the CLI talks to kaizora.ai", () => {
+  assert.equal(lib.DEFAULT_SITE, "https://kaizora.ai");
+  assert.equal(lib.resolveCredentials({ KAIZORA_API_KEY: KEY }, null).url, "https://kaizora.ai");
+  assert.equal(lib.resolveCredentials({}, { url: "https://staging.kaizora.example" }).url, "https://staging.kaizora.example");
+});
+
 test("the key file lives in the user's own folder on every system", () => {
   assert.match(lib.configPath({ APPDATA: "C:\\Users\\a\\AppData\\Roaming" }, "win32"), /kaizora[\\/]config\.json$/);
   assert.equal(lib.configPath({ XDG_CONFIG_HOME: "/home/a/.config" }, "linux"), join("/home/a/.config", "kaizora", "config.json"));

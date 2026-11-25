@@ -7,14 +7,15 @@ What it is, how to switch it on in an environment, and how to test it.
 | Area | Where |
 |---|---|
 | Public enterprise page + contact form | `/enterprise`, `POST /api/enterprise/contact` |
-| Agency library (gated per account) | `/agency` (overview, import, library, agents, audit, client links, settings) |
+| Agency library (gated per account) | `/agency` (overview, import, library, agents, audit, client links, connections, settings) |
 | Superadmin: leads and access | `/superadmin/enterprise`, `/api/admin/enterprise` |
 | Phase 1 — bulk ingest | resumable (TUS) uploads, zip unpacking, Drive/Dropbox/S3 connectors, SHA-256 de-duplication |
 | Phase 2 — classify + score | Gemini Flash classification (content type, style/subject tags, usage-rights flags) + the existing Decision Layer analyzers for the 0-100 score |
 | Phase 3 — audit + fix | 24/7 sweep: corrupt, truncated, unplayable, not-streamable, missing metadata/previews, near-duplicates; safe repairs keep the original |
 | Phase 4 — auto-list | Commerce Intake Agent (listing mode) writes title, description, price; listing goes through normal AI moderation |
-| MCP | `POST /api/mcp` (Streamable HTTP, stateless), keys made in `/agency/settings` |
-| Bring your own model | `/agency/settings` — OpenAI, Anthropic, Azure OpenAI, Gemini (own key) or any OpenAI-compatible endpoint; Gemini stays the default |
+| MCP | `POST /api/mcp` (Streamable HTTP, stateless), keys made in `/agency/connections` |
+| CLI | `kaizora` on npm, or `npm install -g {APP_URL}/cli/kaizora.tgz` (the same package, served from `cli/`); set up in `/agency/connections` |
+| Bring your own model | `/agency/connections` — OpenAI, Anthropic, Azure OpenAI, Gemini (own key) or any OpenAI-compatible endpoint; Gemini stays the default |
 | Agents view | `/agency/agents` — each agent's status, what's running, a 7-day activity feed, and a warning when the scheduler stops |
 | Private Vault | `/agency/settings#vault` — nothing on the account is listed; turning it on unlists everything and switches auto-list off |
 | Private files | "Keep private" on an import, or Mark private in the library (one file or many); private files are never listed |
@@ -117,7 +118,7 @@ for its bucket (custom endpoints work for R2/MinIO).
 ## MCP
 
 - Endpoint: `{NEXT_PUBLIC_APP_URL}/api/mcp`
-- Auth: `Authorization: Bearer kz_live_…` (made in `/agency/settings`; only a
+- Auth: `Authorization: Bearer kz_live_…` (made in `/agency/connections`; only a
   SHA-256 is stored)
 - Tools: `search_library`, `get_asset`, `get_library_overview`,
   `get_audit_report`, `list_imports`, `import_from_storage` (with
@@ -128,6 +129,19 @@ for its bucket (custom endpoints work for R2/MinIO).
 
 Quick check with the MCP Inspector: `npx @modelcontextprotocol/inspector`,
 transport "Streamable HTTP", the URL above, and the bearer header.
+
+## CLI
+
+One package, two ways in:
+- **npm**: `npm install -g kaizora`.
+- **From the site**: `npm install -g {APP_URL}/cli/kaizora.tgz`, or download that file. Each server packs it from `cli/` the first time it's asked for, and keeps it in memory.
+
+Users set it up in `/agency/connections`. It talks to https://kaizora.ai unless given `--url` or `KAIZORA_URL`, for example `kaizora auth --url https://staging.kaizora.ai`.
+
+To publish a new version:
+1. Raise `version` in `cli/package.json` and `VERSION` in `cli/kaizora.mjs`. `tests/kaizoraCli.test.ts` checks `--version`.
+2. From `cli/`, run `npm publish`, signed in to the Kaizora npm account.
+3. The site download follows on the next deploy.
 
 ## Staging test plan
 
@@ -167,6 +181,10 @@ transport "Streamable HTTP", the URL above, and the bearer header.
     that sent the `/enterprise` form but isn't granted yet sees "Request
     received" at `/agency`; granting access sends the "Your Agency Library is
     ready" email and notification.
+17. Connections: the side panel shows Connections under Business on any page
+    (Remix Studio, Campaigns) → own model, MCP access and CLI are there.
+    `npm install -g {APP_URL}/cli/kaizora.tgz` → `kaizora auth --url {APP_URL}`
+    with a remix:read key → `kaizora remix projects` lists the projects.
 
 ## Known limits
 

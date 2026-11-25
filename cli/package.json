@@ -1,11 +1,12 @@
 {
   "name": "kaizora",
   "version": "0.1.0",
-  "description": "Command line for Kaizora Remix Studio (agency API keys)",
+  "description": "Command line for Kaizora Remix Studio and the agency library (Kaizora API keys)",
+  "homepage": "https://kaizora.ai",
+  "keywords": ["kaizora", "mcp", "remix", "ai-video", "cli"],
   "type": "module",
   "bin": { "kaizora": "./kaizora.mjs" },
   "files": ["kaizora.mjs", "lib.mjs", "README.md"],
   "engines": { "node": ">=18" },
-  "private": true,
   "license": "UNLICENSED"
 }

@@ -109,6 +109,6 @@ test("projects and keys: client saved at creation; lists filtered; settings let 
   const route = read("../app/api/agency/api-keys/route.ts");
   assert.match(route, /cleanKeyClients\(body\.clients, body\.clients \? await libraryClientNames\(auth\.userId\) : \[\]\)/);
   assert.doesNotMatch(route, /select\([^)]*key_hash/, "the key hash is never selected or sent back");
-  assert.match(read("../app/agency/settings/page.tsx"), /Limit to clients \(optional\)/);
+  assert.match(read("../app/agency/connections/page.tsx"), /Limit to clients \(optional\)/);
   assert.match(read("../supabase/migrations/20261114_agency_key_client_scope.sql"), /check \(client_names is null or cardinality\(client_names\) between 1 and 20\)/);
 });
