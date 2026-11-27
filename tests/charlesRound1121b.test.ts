@@ -105,7 +105,9 @@ test("a remake whose lips were off: its own LIP SYNC section after SOUND, the li
   const chat = read("../app/remix/studio/[projectId]/AgentChat.tsx");
   assert.match(chat, /export const LIP_SYNC_AFTER_REMAKE =\s+"Fix the lip sync of the new video: the lips must follow the voice\. Redraw the mouths to follow the video's own sound and keep everything else\.";/);
   assert.match(chat, /if \(job\.status === "done" && syncAfterRemake\) \{/);
-  assert.match(chat, /void send\(LIP_SYNC_AFTER_REMAKE\);/, "the request that fixed his clip");
+  assert.match(chat, /void send\(LIP_SYNC_AFTER_REMAKE\)/, "the request that fixed his clip");
   assert.match(chat, /kaizora_remix_synced_\$\{projectId\}/, "once a project");
-  assert.match(read("../app/remix/studio/[projectId]/page.tsx"), /syncAfterRemake=\{project\.source === "decision_layer" && \/LIP SYNC: Fix the lip sync\/\.test\(project\.initial_instruction \?\? ""\)\}/);
+  // The hand-off test moved to handOffSyncRules.ts (one finished video, Charles 2026-11-26).
+  assert.match(read("../app/remix/studio/[projectId]/page.tsx"), /syncAfterRemake=\{syncHandOff\}/);
+  assert.match(read("../lib/remix/handOffSyncRules.ts"), /source === "decision_layer" && typeof initialInstruction === "string" && \/LIP SYNC: Fix the lip sync\/\.test\(initialInstruction\)/);
 });

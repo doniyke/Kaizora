@@ -27,8 +27,11 @@ import { AD_FORMATS, AD_FORMAT_RECIPES, adFormatDefaults, adFormatLabel, isAdFor
 import { QUALITY_TIERS, type QualityTier } from "./modelCatalog.ts";
 import { BACKUP_VIDEO_MAX_SECONDS, INSTRUCTION_MAX } from "./blueprintRules.ts";
 import type { ToolCanvasOutput } from "./toolOutputRules.ts";
+import { AI_MODELS } from "../ai/modelTiers.ts";
 
-export const STUDIO_AGENT_MODEL = "gemini-4-argon";
+// The admin's Pro model (Superadmin → AI Models), like the rest of KAIZORA (Charles 2026-11-27: "Update to follow
+// the admin settings"); it was fixed on Gemini 4 Argon.
+export const STUDIO_AGENT_MODEL = AI_MODELS.pro;
 /** Tool calls the agent may chain for one message before it must answer. */
 export const MAX_TOOL_ROUNDS = 4;
 /** One model step may take this long; a reply that has run this long ends with what is ready (the route allows 120 s). */

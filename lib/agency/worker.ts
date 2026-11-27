@@ -26,6 +26,8 @@ import {
   type LibraryJobKind,
 } from "@/lib/agency/jobs";
 import { withTimeout } from "@/lib/agency/timeouts";
+import { keepRescoreCredits, rescoreReservation } from "@/lib/agency/rescoreBillingRules";
+import { refundCreditReservation, settleCreditReservation } from "@/lib/credits";
 import { runBriefJob, runMatchJob } from "@/lib/campaigns/agents";
 import { runPreviewJob } from "@/lib/campaigns/deliveries";
 import { runPostJob } from "@/lib/campaigns/posts";
@@ -112,6 +114,21 @@ async function recordFinalFailure(job: LibraryJob, error: unknown): Promise<void
   }
 }
 
+/**
+ * A re-score paid for through MCP or the CLI (requestPaidAnalysis): its held credits are kept when a score
+ * came back and refunded when none did or the analysis failed for good. Never throws: the job is already done.
+ */
+async function finishPaidRescore(job: LibraryJob, outcome: "keep" | "refund"): Promise<void> {
+  const reservationId = job.kind === "analyze" ? rescoreReservation(job.payload) : null;
+  if (!reservationId) return;
+  try {
+    if (outcome === "keep") await settleCreditReservation(reservationId);
+    else await refundCreditReservation(reservationId, "the re-score returned no score");
+  } catch (error) {
+    console.error(`[agency/worker] analyze job ${job.id}: could not ${outcome} the re-score credits`, error);
+  }
+}
+
 async function runJob(job: LibraryJob, summary: WorkerSummary): Promise<void> {
   const beat = setInterval(() => {
     heartbeatJob(job.id).catch(() => undefined);
@@ -130,12 +147,14 @@ async function runJob(job: LibraryJob, summary: WorkerSummary): Promise<void> {
     await completeJob(job, result);
     summary.done += 1;
     console.log(`${label} done in ${elapsed()}`);
+    await finishPaidRescore(job, keepRescoreCredits(result) ? "keep" : "refund");
   } catch (error) {
     console.error(`${label} failed after ${elapsed()}`, error);
     const outcome = await failJob(job, error);
     if (outcome === "failed") {
       summary.failed += 1;
       await recordFinalFailure(job, error).catch(() => undefined);
+      await finishPaidRescore(job, "refund");
     } else {
       summary.retrying += 1;
     }

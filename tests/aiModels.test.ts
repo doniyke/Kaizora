@@ -62,8 +62,9 @@ test("every default and suggested model has a price", () => {
   }
 });
 
-test("the Gemini 4 models of November 2026 are suggested and priced (Carbon doubles on Dec 1)", () => {
-  assert.deepEqual(MODEL_TIERS.pro.suggested, ["gemini-4-carbon", "gemini-4-neon"]);
+test("Neon and Hydrogen are the recommended pair, Carbon is not offered, and all three stay priced", () => {
+  // Charles 2026-11-26 on staging: Carbon failed its test call and missed lip sync; "Best combo is Neon and Hydrogen".
+  assert.deepEqual(MODEL_TIERS.pro.suggested, ["gemini-4-neon"]);
   assert.deepEqual(MODEL_TIERS.flash.suggested, ["gemini-4-hydrogen"]);
   const at = (model: string, day: string) => {
     const p = priceFor(model, new Date(`${day}T12:00:00Z`));
@@ -126,6 +127,35 @@ test("an unknown model is estimated, never free", () => {
 test("no file names a tiered model directly: call sites ask for a tier", () => {
   const allowed = new Set(["lib/ai/modelTiers.ts", "lib/ai/modelPricing.ts"]);
   const pattern = /gemini-3(\.1)?-(pro-preview|flash-preview|flash-lite)\b/;
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.tsx?$/.test(entry) && !allowed.has(path) && pattern.test(readFileSync(path, "utf8"))) offenders.push(path);
+    }
+  };
+  ["app", "lib", "scripts"].forEach(walk);
+  assert.deepEqual(offenders, []);
+});
+
+test("the studio's calls leave room for a thinking Pro model", () => {
+  // On staging (11-26) Neon thought ~3,000–3,900 tokens a call; Argon, whose caps these were, barely did.
+  // Thinking counts against maxOutputTokens, so a 1,500 cap would cut the check's answer off.
+  for (const file of ["agentChat", "consistency", "dna", "promptDirector"]) {
+    const source = readFileSync(join("lib/remix", `${file}.ts`), "utf8");
+    for (const m of source.matchAll(/maxOutputTokens:\s*([^,}\n]+)/g)) {
+      const value = m[1].trim();
+      assert.ok(value === "THINKING_MODEL_MAX_OUTPUT_TOKENS" || Number(value) >= 8192, `${file}: maxOutputTokens ${value}`);
+    }
+  }
+});
+
+test("no Google model is fixed in code: the Remix Studio follows the admin setting too", () => {
+  // Charles 2026-11-27: "Update to follow the admin settings" (the studio was fixed on gemini-4-argon).
+  // A customer's own-model placeholder (modelGateway) is only an example in a form, never called.
+  const allowed = new Set(["lib/ai/modelTiers.ts", "lib/ai/modelPricing.ts", "lib/ai/modelGateway.ts"]);
+  const pattern = /"gemini-\d[\w.-]*"/;
   const offenders: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {

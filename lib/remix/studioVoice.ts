@@ -3,6 +3,7 @@
 // them. The dry voice goes to the video model, so
 // the mouth follows clean speech; the final mix becomes the video's sound.
 // Never throws: null means the video model speaks, as before.
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,7 +26,8 @@ import {
   type StockVoice,
 } from "@/lib/remix/voiceRules";
 
-const CAST_MODEL = "gemini-4-argon";
+// The admin's Pro model (Superadmin → AI Models; Charles 2026-11-27); it was fixed on Gemini 4 Argon.
+const CAST_MODEL = AI_MODELS.pro;
 
 function ffmpeg(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {

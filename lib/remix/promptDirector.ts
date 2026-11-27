@@ -1,4 +1,5 @@
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import type { Blueprint, KeepElement } from "@/lib/remix/blueprintRules";
 import { KEEP_PHRASES, referenceLabel, sourceImageFor, type PromptReference } from "@/lib/remix/promptBuilder";
@@ -12,8 +13,9 @@ import {
   type MusicDirection,
 } from "@/lib/remix/promptDirectorRules";
 
-// Gemini 4 Argon: Google's flagship (GA 2026-10-13), the step up from 3.1 Pro; reads images, video and audio, structured JSON.
-const DIRECTOR_MODEL = "gemini-4-argon";
+// The admin's Pro model (Superadmin → AI Models; Charles 2026-11-27: "Update to follow the admin settings"):
+// reads images, video and audio, structured JSON. It was fixed on Gemini 4 Argon.
+const DIRECTOR_MODEL = AI_MODELS.pro;
 const DIRECTOR_TIMEOUT_MS = 40_000; // briefs take 13–18 s
 
 // One brief per job and output kind: automatic retries reuse it (same scene,

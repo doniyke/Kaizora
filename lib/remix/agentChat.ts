@@ -5,6 +5,7 @@ import { recordPrompt } from "@/lib/remix/promptHistory";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
+import { THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getActionCost, refundCreditReservation, reserveCredits, settleCreditReservation } from "@/lib/credits";
 import { ProjectError, loadProject } from "@/lib/remix/projects";
 import { analyzeWithRetry } from "@/lib/remix/autoAnalysis";
@@ -576,7 +577,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
           break;
         }
         const result = await withTimeLimit(
-          model.generateContent({ contents, generationConfig: { temperature: 0.5, maxOutputTokens: 4096 } } as never),
+          model.generateContent({ contents, generationConfig: { temperature: 0.5, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS } } as never),
           AGENT_ROUND_TIMEOUT_MS,
         ).catch((error) => {
           // After a tool already ran, what it made (a priced card, a started video) is still returned.

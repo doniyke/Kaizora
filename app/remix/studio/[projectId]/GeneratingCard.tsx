@@ -18,6 +18,9 @@ const STEPS: Array<{ key: string; label: string; statuses: readonly Job["status"
   { key: "fix", label: "Fixing weak parts", statuses: ["correcting"] },
 ];
 
+/** After the video is made, for a Decision Layer clip whose lips were off (handOffSyncRules.ts). */
+const LIPS_STEP: (typeof STEPS)[number] = { key: "lips", label: "Fixing the lip sync: the finished video opens here", statuses: [] };
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /**
@@ -25,7 +28,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
  * real step the job is on, and the time so far. The job runs on the server, so
  * the creator can leave and come back.
  */
-export default function GeneratingCard({ job }: { job: Job }) {
+export default function GeneratingCard({ job, fixingLips = false }: { job: Job; fixingLips?: boolean }) {
   const startedAt = job.created_at ? new Date(job.created_at).getTime() : null;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -33,9 +36,11 @@ export default function GeneratingCard({ job }: { job: Job }) {
     return () => clearInterval(timer);
   }, []);
   const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : null;
-  const current = STEPS.findIndex((s) => s.statuses.includes(job.status));
+  // A lip sync hand-off: the video is made and its lips are being redrawn, the last step before it shows.
+  const all = fixingLips ? [...STEPS, LIPS_STEP] : STEPS;
+  const current = fixingLips ? all.indexOf(LIPS_STEP) : STEPS.findIndex((s) => s.statuses.includes(job.status));
   // The improve step only shows once a retry is actually running.
-  const steps = STEPS.filter((s) => s.key !== "fix" || job.status === "correcting" || job.auto_retries_used > 0);
+  const steps = all.filter((s) => s.key !== "fix" || job.status === "correcting" || job.auto_retries_used > 0);
 
   return (
     <div role="status" aria-live="polite" className="relative h-full flex items-center justify-center p-6 overflow-hidden">
@@ -50,7 +55,7 @@ export default function GeneratingCard({ job }: { job: Job }) {
 
         <div className="relative space-y-5">
           <div className="space-y-1 text-center">
-            <p className="text-base font-semibold text-white">Kaizora Agent is {job.status === "correcting" ? "improving it" : "on it"}</p>
+            <p className="text-base font-semibold text-white">Kaizora Agent is {fixingLips ? "fixing the lip sync" : job.status === "correcting" ? "improving it" : "on it"}</p>
             {elapsed !== null && <p className="text-sm tabular-nums text-gray-200">Time so far {clock(elapsed)}</p>}
             {/* How long a clip edit usually takes, so it isn't stopped as "stuck" (Charles 2026-11-12). */}
             {job.status_detail?.startsWith("Editing every frame") && <p className="text-[12px] text-gray-400">{job.status_detail}</p>}
@@ -58,7 +63,7 @@ export default function GeneratingCard({ job }: { job: Job }) {
 
           <ol className="space-y-2.5">
             {steps.map((s) => {
-              const index = STEPS.indexOf(s);
+              const index = all.indexOf(s);
               const done = current > index;
               const active = current === index;
               return (
@@ -78,7 +83,7 @@ export default function GeneratingCard({ job }: { job: Job }) {
             })}
           </ol>
 
-          <p className="text-center text-[11px] leading-relaxed text-gray-400">{TIME_CAP_NOTE}</p>
+          {!fixingLips && <p className="text-center text-[11px] leading-relaxed text-gray-400">{TIME_CAP_NOTE}</p>}
 
         </div>
       </div>
