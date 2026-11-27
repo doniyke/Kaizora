@@ -29,6 +29,7 @@ import { readPrefs, readQuality, savePrefs, saveQuality } from "./studioChoices"
 import NarrationBar from "./NarrationBar";
 import AgentChat, { AGENT_ASK_EVENT, AGENT_HIDE_EVENT, AGENT_RESTORE_EVENT } from "./AgentChat";
 import { HAND_OFF_AUTO_FIX } from "@/lib/remix/agentChatRules";
+import { LIPS_WAIT_MS, lipsFixed, lipsPendingKey, oneFinishedVideo, syncsAfterRemake } from "@/lib/remix/handOffSyncRules";
 import AgentPrompt, { AGENT_ENHANCE_EVENT, type Prefs } from "./AgentPrompt";
 import CharacterSheet from "./CharacterSheet";
 import StudioNav from "./StudioNav";
@@ -109,6 +110,36 @@ function RemixCanvasPage() {
     return () => window.removeEventListener(ADD_ELEMENTS_EVENT, open);
   }, []);
   const [job, setJob] = useState<Job | null>(null);
+  // One finished video per lip sync hand-off (lib/remix/handOffSyncRules.ts, Charles 2026-11-26): the remake
+  // is held back while the lip sync tool redraws its mouths, and the fixed copy takes its place.
+  const [lipsPendingSince, setLipsPendingSince] = useState<number | null>(null);
+  const syncHandOff = syncsAfterRemake(project?.source, project?.initial_instruction);
+  const fixingLips = syncHandOff && lipsPendingSince !== null && !lipsFixed(versions);
+  const shownVersions = syncHandOff ? oneFinishedVideo(versions, fixingLips) : versions;
+  const holdLips = useCallback(
+    (on: boolean) => {
+      const since = on ? Date.now() : null;
+      setLipsPendingSince(since);
+      try {
+        if (since) window.localStorage.setItem(lipsPendingKey(projectId), String(since));
+        else window.localStorage.removeItem(lipsPendingKey(projectId));
+      } catch {}
+    },
+    [projectId],
+  );
+  // Not there in time (the lip sync failed on fal): the remake shows after all.
+  useEffect(() => {
+    if (lipsPendingSince === null) return;
+    const timer = window.setTimeout(() => holdLips(false), Math.max(0, lipsPendingSince + LIPS_WAIT_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [lipsPendingSince, holdLips]);
+  // The fixed copy is in: this browser's note isn't needed any more.
+  useEffect(() => {
+    if (!lipsFixed(versions)) return;
+    try {
+      window.localStorage.removeItem(lipsPendingKey(projectId));
+    } catch {}
+  }, [versions, projectId]);
   // Nothing made and nothing running: the prompt sits in the middle of the stage.
   const emptyStage = versions.length === 0 && !(job && !["done", "failed", "cancelled"].includes(job.status));
   // The floating bar (prompt + the agent's thread) is measured, and the canvas and the versions
@@ -376,6 +407,17 @@ function RemixCanvasPage() {
         const v = await loadVersions();
         const latest = lastVersion(v);
         if (latest) setSelectedVersion(latest);
+        // Reopened while the remake's lips were being fixed: keep it held back and watch for the fixed copy.
+        if (syncsAfterRemake(p.source, p.initial_instruction) && v.length && !lipsFixed(v)) {
+          let since = 0;
+          try {
+            since = Number(window.localStorage.getItem(lipsPendingKey(p.id))) || 0;
+          } catch {}
+          if (since && Date.now() - since < LIPS_WAIT_MS) {
+            setLipsPendingSince(since);
+            watchForToolVersion();
+          }
+        }
         const started = v.length === 0 && !activeJob && p.source !== "decision_layer" ? readPending(window.localStorage) : null;
         // Just arrived from the Decision Layer with nothing made yet: the agent starts the fix itself.
         if (autoStart && p.source === "decision_layer" && v.length === 0 && !activeJob) {
@@ -399,7 +441,7 @@ function RemixCanvasPage() {
         setError(err instanceof Error ? err.message : "Could not open this project.");
       }
     })();
-  }, [userId, projectId, loadProject, loadVersions, autoStart, resumed, router]);
+  }, [userId, projectId, loadProject, loadVersions, autoStart, resumed, router, watchForToolVersion]);
 
   // Sent once the project (and so the agent) is on the page. If the agent can't take it,
   // the words come back into the prompt box to send by hand.
@@ -733,6 +775,7 @@ function RemixCanvasPage() {
             projectId={projectId}
             versions={flattenVersions(versions)}
             job={job}
+            fixingLips={fixingLips}
             detail={detail}
             loadingDetail={loadingDetail}
             onMakeChanges={() => {
@@ -797,7 +840,8 @@ function RemixCanvasPage() {
                 void loadProject();
               }}
               onToolRunning={watchForToolVersion}
-              syncAfterRemake={project.source === "decision_layer" && /LIP SYNC: Fix the lip sync/.test(project.initial_instruction ?? "")}
+              syncAfterRemake={syncHandOff}
+              onLipsPending={holdLips}
             />
             <AgentPrompt
               // Compact as soon as the agent is working: the home sections must never sit over the progress card (Charles 2026-11-11).
@@ -815,7 +859,7 @@ function RemixCanvasPage() {
           {/* Every version as a strip under the stage, each with its consistency score. */}
           <VersionList
             projectId={project.id}
-            versions={versions}
+            versions={shownVersions}
             selectedId={selectedVersion}
             onSelect={setSelectedVersion}
             onDeleted={async (id) => {

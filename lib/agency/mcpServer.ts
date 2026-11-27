@@ -22,7 +22,7 @@ import {
   getLibraryAsset,
   libraryOverview,
   listImports,
-  requestAnalysis,
+  requestPaidAnalysis,
   requestListing,
   searchLibrary,
   setPrivacy,
@@ -316,17 +316,27 @@ function buildServer(auth: McpAuth): McpServer {
     {
       title: "Re-run analysis on an asset",
       description:
-        "Queue an asset to be re-classified and re-scored by the Decision Layer. Runs in the background; read the result with get_asset.",
+        "SPENDS CREDITS: the same price as the Decision Layer in the app for this kind of file (a video, an image, audio or text; the reply says how many). Queue an asset to be re-classified and re-scored by the Decision Layer. Runs in the background; read the result with get_asset. The credits are kept only when a score comes back; a file that can't be scored is refunded. Asking again while one is waiting for the same file charges nothing.",
       inputSchema: { asset_id: z.string().uuid() },
     },
     async ({ asset_id }) => {
       if (!allowed("decision:run")) return denied("decision:run");
       if (!(await inScope([asset_id]))) return failure("No asset with that id in this library.");
-      const queued = await requestAnalysis(auth.ownerId, asset_id);
-      if (queued) kickWorker();
-      return queued
-        ? json({ queued: true, asset_id, next: "Call get_asset in a minute or two for the new score." })
-        : failure("No asset with that id in this library.");
+      // Charles 2026-11-27: "MCP/CLI can't be free" → the Decision Layer's own credits (rescoreBillingRules.ts).
+      const request = await requestPaidAnalysis(auth.ownerId, asset_id);
+      if (!request.ok) return failure(request.error);
+      if (!request.queued) {
+        return json({ queued: true, asset_id, credits_charged: 0, note: "A re-score of this file is already waiting; it gives the new score. Nothing more was charged.", next: "Call get_asset in a minute or two for the new score." });
+      }
+      kickWorker();
+      return json({
+        queued: true,
+        asset_id,
+        credits_charged: request.credits,
+        credits_remaining: Number.isFinite(request.remaining) ? request.remaining : null,
+        note: "Credits are kept when the score comes back and refunded if the file can't be scored.",
+        next: "Call get_asset in a minute or two for the new score.",
+      });
     },
   );
 

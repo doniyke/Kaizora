@@ -73,6 +73,8 @@ type Props = {
   onToolRunning?: () => void;
   /** A Decision Layer hand-off whose lips were off: once its remake is made, the lip sync tool runs on it. */
   syncAfterRemake?: boolean;
+  /** The remake is held back while its lips are fixed (true), or shown after all because the lip sync didn't start (false). */
+  onLipsPending?: (pending: boolean) => void;
   /** The panel opened or closed, so the studio can make room for it. */
   onOpenChange?: (open: boolean) => void;
   /** The Budget / Standard / Premium switch next to the prompt. */
@@ -87,7 +89,7 @@ type Props = {
  * itself, and prices paid tools on cards too. The creator's click on a card
  * is the only thing that spends, at the exact price shown.
  */
-export default function AgentChat({ projectId, versionId, job, onJobStarted, onChanged, onToolRunning, syncAfterRemake, onOpenChange, quality, prefs }: Props) {
+export default function AgentChat({ projectId, versionId, job, onJobStarted, onChanged, onToolRunning, syncAfterRemake, onLipsPending, onOpenChange, quality, prefs }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     onOpenChange?.(open);
@@ -166,8 +168,20 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     if (!job || !started.current.has(job.id) || reported.current.has(job.id)) return;
     if (!["done", "failed", "cancelled"].includes(job.status)) return;
     reported.current.add(job.id);
-    const text =
-      job.status === "done"
+    // The remake of a clip whose lips were off: its lips are redrawn next, once (the new version opens first),
+    // and the creator sees one finished video (handOffSyncRules.ts, Charles 2026-11-26).
+    let willSync = false;
+    if (job.status === "done" && syncAfterRemake) {
+      try {
+        willSync = !window.localStorage.getItem(`kaizora_remix_synced_${projectId}`);
+      } catch {
+        willSync = true;
+      }
+      if (willSync) syncPending.current = job.id;
+    }
+    const text = willSync
+      ? "The video is made. Now I'm fixing its lip sync, so the mouths follow the voice: the finished video opens here in a few minutes."
+      : job.status === "done"
         ? `Done — it's on the canvas. ${job.charged_credits} credits charged${job.auto_retries_used ? ` (including ${job.auto_retries_used} automatic fix${job.auto_retries_used === 1 ? "" : "es"})` : ""}${job.reserved_credits > job.charged_credits ? `; ${job.reserved_credits - job.charged_credits} came back` : ""}. ${job.status_detail && job.status_detail !== "Ready" ? job.status_detail + ". " : ""}Other shapes, the poster and frames are being made now. Tell me what to change next.`
         : job.status === "cancelled"
           ? "Stopped. Your credits were refunded. Tell me what to change and I'll make it again."
@@ -176,14 +190,7 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     // A finished result is shown, not covered: the thread folds to its one-line bar ("Done — it's on the canvas…").
     setOpen(job.status !== "done");
     window.dispatchEvent(new Event("credits-updated"));
-    // The remake of a clip whose lips were off: its lips are redrawn next, once (the new version opens first).
-    if (job.status === "done" && syncAfterRemake) {
-      try {
-        if (!window.localStorage.getItem(`kaizora_remix_synced_${projectId}`)) syncPending.current = job.id;
-      } catch {
-        syncPending.current = job.id;
-      }
-    }
+    if (willSync) onLipsPending?.(true);
   }, [job]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The new version is open on the canvas: ask for its lip sync.
@@ -195,7 +202,12 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
       /* asked once this visit */
     }
     syncPending.current = null;
-    void send(LIP_SYNC_AFTER_REMAKE);
+    void send(LIP_SYNC_AFTER_REMAKE).then((res) => {
+      // Running or done: the fixed copy takes the remake's place. Not started (no credits, a card to press, an
+      // error): the remake shows after all, with the agent's card.
+      const lips = res?.actions?.find((a) => a.kind === "tool" && a.tool === "lip_sync");
+      if (!lips?.auto || lips.auto.status === "failed") onLipsPending?.(false);
+    });
   }, [versionId, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // Automatic, no setting: the server runs each request by itself up to AUTO_SPEND_DEFAULT credits;
   // a bigger one (a set of ads) or one above the balance waits for a click on its card.
@@ -235,9 +247,9 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
   }, [messages, busy, open, cards]);
 
-  async function send(textArg: string) {
+  async function send(textArg: string): Promise<{ actions?: ActionCard[] } | null> {
     const text = textArg.trim();
-    if (!text || busy) return;
+    if (!text || busy) return null;
     const next: Message[] = [...messages, { role: "user", content: text }];
     setMessages(next);
     setBusy(true);
@@ -265,11 +277,13 @@ export default function AgentChat({ projectId, versionId, job, onJobStarted, onC
       // (Charles 2026-11-16: "I didn't know something had came back").
       const made = [...(res.actions ?? [])].reverse().find((a) => a.kind === "tool" && a.auto?.status === "done" && a.output);
       if (made?.kind === "tool") openToolResult(made.output?.versionId, made.output);
+      return res;
     } catch (err) {
       setError(err instanceof Error ? err.message : "The agent could not answer.");
       // Keep the message so it can be sent again.
       setMessages(messages);
       window.dispatchEvent(new CustomEvent(AGENT_RESTORE_EVENT, { detail: text }));
+      return null;
     } finally {
       setBusy(false);
     }

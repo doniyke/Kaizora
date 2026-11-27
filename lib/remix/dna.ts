@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import {
@@ -16,8 +18,9 @@ import { ProjectError, assertUuid } from "@/lib/remix/projects";
 import { expectMedia } from "@/lib/remix/fileSniff";
 import { autoRole } from "@/lib/remix/projectRules";
 
-// Gemini 4 Argon: Google's flagship (GA 2026-10-13), the step up from 3.1 Pro; reads images, video and audio, structured JSON.
-const DNA_MODEL = "gemini-4-argon";
+// The admin's Pro model (Superadmin → AI Models; Charles 2026-11-27: "Update to follow the admin settings"):
+// reads images, video and audio, structured JSON. It was fixed on Gemini 4 Argon.
+const DNA_MODEL = AI_MODELS.pro;
 const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
 // Gemini takes inline media up to ~20MB per request; larger clips are analysed from frames.
 const MAX_INLINE_VIDEO_BYTES = 19 * 1024 * 1024;
@@ -75,7 +78,7 @@ export async function analyzeReference(userId: string, projectId: string, refere
       ],
       generationConfig: {
         temperature: 0.2,
-        maxOutputTokens: isAudio ? 4000 : 2000,
+        maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
         responseMimeType: "application/json",
       },
     });
@@ -159,7 +162,7 @@ async function analyzeVideo(bytes: Buffer, size: number, durationSeconds: number
   const model = getGoogleAiClient().getGenerativeModel({ model: DNA_MODEL });
   const result = await model.generateContent({
     contents: [{ role: "user", parts }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 6000, responseMimeType: "application/json" },
+    generationConfig: { temperature: 0.2, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
   });
   logGeminiUsage(result, { feature: "remix_reference_dna", model: DNA_MODEL });
   const parsed = parseVideoDna(result.response.text());

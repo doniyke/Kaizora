@@ -126,6 +126,12 @@ for its bucket (custom endpoints work for R2/MinIO).
   `unlist_asset`, `set_asset_privacy`, `get_agent_activity` — each gated by
   the key's scopes
   (`library:read`, `library:write`, `decision:run`, `listings:write`).
+- `rescore_asset` costs the Decision Layer's own credits for the file type
+  (`decision_layer_video` / `_image` / `_audio` / `_text` in
+  `credit_action_costs`). They are held when it's queued and kept only when a
+  score comes back. A file that can't be scored, or a failed analysis, is
+  refunded, and a second request while one is waiting is free
+  (`lib/agency/rescoreBillingRules.ts`).
 
 Quick check with the MCP Inspector: `npx @modelcontextprotocol/inspector`,
 transport "Streamable HTTP", the URL above, and the bearer header.

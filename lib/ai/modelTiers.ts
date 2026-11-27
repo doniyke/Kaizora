@@ -30,18 +30,19 @@ export const MODEL_TIERS: Record<
 > = {
   pro: {
     label: "Pro",
-    use: "Decision Layer scoring, marketplace analysis, the brief agent and the marketplace agents.",
+    use: "Decision Layer scoring, the Remix Studio (its agent, result checks, lip sync check and file reading), marketplace analysis, the brief agent and the marketplace agents.",
     defaultModel: "gemini-3.1-pro-preview",
-    // Gemini 4 Carbon (GA 2026-11-10): Google's strongest reasoning model, at Argon's price from Dec 1.
-    // Gemini 4 Neon (GA 2026-11-18): newer and cheaper ($3 / $15), Gemini API only (not on Vertex).
-    // Charles 2026-11-26: "new Gemini models have been released. Let's update and test in staging."
-    suggested: ["gemini-4-carbon", "gemini-4-neon"],
+    // Gemini 4 Neon (GA 2026-11-18): $3 / $15. Charles tested it on staging (2026-11-26): "Best combo is Neon
+    // and Hydrogen". Gemini 4 Carbon is no longer offered: it failed its test call (timed out) and, once
+    // running, "could not catch lip sync issues" in the Decision Layer. Its price stays in modelPricing.ts
+    // for the calls already logged.
+    suggested: ["gemini-4-neon"],
   },
   flash: {
     label: "Flash",
     use: "Agency Library tagging and marketplace image checks.",
     defaultModel: "gemini-3-flash-preview",
-    // Gemini 4 Hydrogen (GA 2026-11-12): Google's move-up from 3.8 Flash.
+    // Gemini 4 Hydrogen (GA 2026-11-12): Google's move-up from 3.8 Flash; Neon's pair on staging (2026-11-26).
     suggested: ["gemini-4-hydrogen"],
   },
   lite: {

@@ -35,6 +35,8 @@ type Props = {
   /** The project's other versions, newest first. */
   versions?: CompareVersion[];
   job: Job | null;
+  /** A lip sync hand-off's remake is having its lips fixed: the card stays up until the fixed copy is in (handOffSyncRules.ts). */
+  fixingLips?: boolean;
   detail: VersionDetail | null;
   loadingDetail: boolean;
   onMakeChanges: () => void;
@@ -42,7 +44,7 @@ type Props = {
   onSave: () => Promise<{ listable: boolean; blockReasons: string[]; stemsSaved?: number | null } | null>;
 };
 
-export default function CanvasView({ projectId, versions = [], job, detail, loadingDetail, onMakeChanges, onRename, onSave }: Props) {
+export default function CanvasView({ projectId, versions = [], job, fixingLips = false, detail, loadingDetail, onMakeChanges, onRename, onSave }: Props) {
   const [mode, setMode] = useState<Mode>("single");
   const [compareKey, setCompareKey] = useState<string | null>(null);
   const [split, setSplit] = useState(50);
@@ -77,6 +79,7 @@ export default function CanvasView({ projectId, versions = [], job, detail, load
   const running = job && !["done", "failed", "cancelled"].includes(job.status);
 
   if (running) return <GeneratingCard job={job} />;
+  if (fixingLips && job) return <GeneratingCard job={job} fixingLips />;
 
   if (job?.status === "failed" && !detail) {
     return (

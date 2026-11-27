@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
+import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import type { Blueprint, KeepElement } from "@/lib/remix/blueprintRules";
@@ -44,8 +46,9 @@ import {
   type ProbeFinding,
 } from "@/lib/remix/syncProbeRules";
 
-// Gemini 4 Argon: Google's flagship (GA 2026-10-13), the step up from 3.1 Pro; reads images, video and audio, structured JSON.
-const CHECK_MODEL = "gemini-4-argon";
+// The admin's Pro model (Superadmin → AI Models; Charles 2026-11-27: "Update to follow the admin settings"):
+// reads images, video and audio, structured JSON. It was fixed on Gemini 4 Argon.
+const CHECK_MODEL = AI_MODELS.pro;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
 
@@ -93,7 +96,7 @@ async function checkSpeech(video: Buffer, blueprint: Blueprint, threshold: numbe
         { inlineData: { mimeType: "audio/mpeg", data: sound.toString("base64") } },
         { text: buildSpeechCheckPrompt(lines) },
       ] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 1500, responseMimeType: "application/json" },
+      generationConfig: { temperature: 0, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
     const rated = parseVisualAnswer(result.response.text(), [...LISTENING_ELEMENTS], "ai_listening_check", threshold);
@@ -127,7 +130,7 @@ async function checkLipSync(video: Buffer, threshold: number): Promise<Record<st
           { text: buildLipSyncCheckPrompt() },
         ] }],
         // Room for the words and gaps it lists (a thinking model spends part of this thinking).
-        generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
       } as never);
     const result = await ask(true).catch((error) => {
       console.warn("[remix/consistency] sync check at a set frame rate failed, asking at the default:", (error as Error).message);
@@ -166,7 +169,7 @@ async function probeLipTiming(video: Buffer): Promise<ProbeFinding | null> {
     const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
     const result = await model.generateContent({
       contents: [{ role: "user", parts }],
-      generationConfig: { temperature: 0, maxOutputTokens: 3000, responseMimeType: "application/json" },
+      generationConfig: { temperature: 0, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
     } as never);
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
     const mouths = parseMouthAnswer(result.response.text(), frames.length);
@@ -317,7 +320,7 @@ export async function validateRemixOutput(input: {
     const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
     const result = await model.generateContent({
       contents: [{ role: "user", parts }],
-      generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+      generationConfig: { temperature: 0, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
     const expected = [...checkable, ...extra];
@@ -392,7 +395,7 @@ async function checkEditedScene(
     const model = getGoogleAiClient().getGenerativeModel({ model: CHECK_MODEL });
     const result = await model.generateContent({
       contents: [{ role: "user", parts }],
-      generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+      generationConfig: { temperature: 0, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
     const rated = parseVisualAnswer(result.response.text(), elements, "ai_visual_check", threshold);
@@ -445,7 +448,7 @@ async function validateAudioOutput(
           ],
         },
       ],
-      generationConfig: { temperature: 0, maxOutputTokens: 4000, responseMimeType: "application/json" },
+      generationConfig: { temperature: 0, maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS, responseMimeType: "application/json" },
     });
     logGeminiUsage(result, { feature: "remix_consistency_check", model: CHECK_MODEL });
     return toValidationOutcome(parseVisualAnswer(result.response.text(), elements, "ai_listening_check", threshold));

@@ -8,6 +8,8 @@ import { enqueueJobs, JOB_PRIORITY, type NewJob } from "@/lib/agency/jobs";
 import { decideAutoList } from "@/lib/agency/listingRules";
 import { LIBRARY_ASSET_COLUMNS, routeToAutoList, type LibraryAssetRow } from "@/lib/agency/analyze";
 import { removeObjects, signedUrl, signedUrls } from "@/lib/agency/storage";
+import { RESCORE_RESERVATION_KEY, rescoreAction } from "@/lib/agency/rescoreBillingRules";
+import { getActionCost, refundCreditReservation, reserveCredits } from "@/lib/credits";
 
 export const LIBRARY_LIST_COLUMNS =
   "id, title, file_name, modality, content_type, style_tags, subject_tags, folder_tags, usage_rights_flags, score, score_verdict, health, listing_status, listing_note, listed_asset_id, is_private, client_name, campaign_name, format_tags, status, status_detail, thumbnail_path, size_bytes, width, height, duration_seconds, source, source_path, import_id, audit_acknowledged_at, created_at";
@@ -314,6 +316,59 @@ export async function requestAnalysis(ownerId: string, assetId: string): Promise
     { owner_id: ownerId, kind: "analyze", library_asset_id: assetId, priority: JOB_PRIORITY.analyze - 10 },
   ]);
   return true;
+}
+
+export type PaidAnalysisRequest =
+  | { ok: true; queued: true; credits: number; action: string; remaining: number }
+  | { ok: true; queued: false; credits: 0; reason: "already_queued" }
+  | { ok: false; reason: "not_found" | "not_scorable" | "insufficient_credits"; error: string };
+
+/**
+ * A re-score asked for through MCP or the CLI, at the Decision Layer's price for the file type
+ * (rescoreBillingRules.ts). The credits are held now; the worker keeps them when a score comes back
+ * and refunds them otherwise. An analysis already waiting for this file is not charged twice.
+ */
+export async function requestPaidAnalysis(ownerId: string, assetId: string): Promise<PaidAnalysisRequest> {
+  const { data: asset } = await supabaseAdmin
+    .from("library_assets")
+    .select("id, modality, file_name")
+    .eq("id", assetId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!asset) return { ok: false, reason: "not_found", error: "No asset with that id in this library." };
+  const action = rescoreAction(asset.modality);
+  if (!action) return { ok: false, reason: "not_scorable", error: "This kind of file can't be scored by the Decision Layer." };
+
+  const credits = await getActionCost(action);
+  const reservation = await reserveCredits(ownerId, action, credits, `Decision Layer re-score through MCP: ${String(asset.file_name ?? "").slice(0, 80)}`);
+  if (!reservation.success) return { ok: false, reason: "insufficient_credits", error: reservation.error };
+
+  await supabaseAdmin
+    .from("library_assets")
+    .update({ status: "queued", status_detail: null })
+    .eq("id", assetId)
+    .neq("status", "processing");
+  let queued = 0;
+  try {
+    queued = await enqueueJobs([
+      {
+        owner_id: ownerId,
+        kind: "analyze",
+        library_asset_id: assetId,
+        priority: JOB_PRIORITY.analyze - 10,
+        payload: reservation.reservationId ? { [RESCORE_RESERVATION_KEY]: reservation.reservationId } : {},
+      },
+    ]);
+  } catch (error) {
+    await refundCreditReservation(reservation.reservationId, "re-score could not be queued");
+    throw error;
+  }
+  if (queued === 0) {
+    // One is already waiting for this file: it gives the new score, and nothing more is charged.
+    await refundCreditReservation(reservation.reservationId, "re-score already queued");
+    return { ok: true, queued: false, credits: 0, reason: "already_queued" };
+  }
+  return { ok: true, queued: true, credits: reservation.reservationId ? credits : 0, action, remaining: reservation.remaining };
 }
 
 export async function requestAudit(ownerId: string, assetId: string): Promise<boolean> {
