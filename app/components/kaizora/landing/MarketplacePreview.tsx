@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Music, FileText } from "lucide-react";
 import type { PublicWork } from "./usePublicWork";
+import { viewsLabel } from "@/lib/viewCountRules";
 
 const SHOWN = 8;
 
@@ -58,7 +59,10 @@ export default function MarketplacePreview({ items, loading, skip = [] }: { item
                 </div>
                 <div className="p-3">
                   <p className="truncate text-[13px] font-medium text-white group-hover:text-rose-100 transition-colors">{w.title}</p>
-                  <p className="mt-0.5 truncate text-[12px] text-gray-400">by @{w.creator}</p>
+                  <p className="mt-0.5 truncate text-[12px] text-gray-400">
+                    by @{w.creator}
+                    {w.views > 0 && ` · ${viewsLabel(w.views)}`}
+                  </p>
                 </div>
               </Link>
             ))}

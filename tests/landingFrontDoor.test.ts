@@ -195,7 +195,7 @@ test("photos kept from a visit go into the studio after sign-up; Elements is beh
 test("a video on the example wall plays on the landing page, with its sound and controls", () => {
   const wall = read("../app/components/kaizora/landing/ExampleWall.tsx");
   assert.match(wall, /<button key=\{w\.id\} type="button" onClick=\{\(\) => setPlaying\(w\)\}/, "a video card is a button that plays it");
-  assert.match(wall, /<WallPlayer work=\{playing\} onClose=\{close\} \/>/);
+  assert.match(wall, /<WallPlayer work=\{playing\} views=\{playing \? viewsOf\(playing\) : 0\} onClose=\{close\} onCounted=\{counted\} \/>/);
   assert.match(wall, /<Link key=\{w\.id\} href=\{`\/assets\/\$\{w\.id\}`\}/, "a picture still opens its listing");
   const player = read("../app/components/kaizora/landing/WallPlayer.tsx");
   const video = player.slice(player.indexOf("<video"), player.indexOf("/>", player.indexOf("<video")));
@@ -205,4 +205,45 @@ test("a video on the example wall plays on the landing page, with its sound and 
   assert.match(player, /role="dialog"/);
   assert.match(player, /e\.key === "Escape"/);
   assert.match(player, /href=\{`\/assets\/\$\{work\.id\}`\}/, "the listing is one tap away");
+});
+
+// ── Charles 2026-11-27: "Will the videos have a view count?" … "Yes add counting" ──
+
+const views = await import(new URL("../lib/viewCountRules.ts", import.meta.url).href);
+
+test("view counts read like a video site: 1 view, 12 views, 1.2K, 3.4M", () => {
+  assert.equal(views.viewsLabel(1), "1 view");
+  assert.equal(views.viewsLabel(0), "0 views");
+  assert.equal(views.viewsLabel(12), "12 views");
+  assert.equal(views.shortCount(999), "999");
+  assert.equal(views.shortCount(1000), "1K");
+  assert.equal(views.shortCount(1250), "1.2K");
+  assert.equal(views.shortCount(12_900), "12K");
+  assert.equal(views.shortCount(999_999), "999K");
+  assert.equal(views.shortCount(3_450_000), "3.4M");
+  assert.equal(views.shortCount(Number.NaN), "0");
+  assert.equal(views.shortCount(-5), "0");
+});
+
+test("a landing page play counts once per video per browser session", () => {
+  const store = memoryStore();
+  assert.equal(views.shouldCountView(store, "a"), true);
+  assert.equal(views.shouldCountView(store, "a"), false, "tapping it again doesn't inflate it");
+  assert.equal(views.shouldCountView(store, "b"), true);
+  assert.equal(views.shouldCountView(null, "a"), true, "no storage: counted, like the listing page");
+  const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+  assert.equal(views.shouldCountView(broken, "a"), true);
+});
+
+test("the landing counts a real play through the listing's own view route, and shows the counts", () => {
+  const player = read("../app/components/kaizora/landing/WallPlayer.tsx");
+  assert.match(player, /onPlaying=\{countPlay\}/, "counted when it really plays, not when the player opens");
+  assert.match(player, /fetch\(`\/api\/assets\/\$\{assetId\}\/view`/);
+  assert.match(player, /Authorization: `Bearer \$\{token\}`/, "the owner's own plays are skipped by the server");
+  assert.match(player, /viewsLabel\(views\)/);
+  const wall = read("../app/components/kaizora/landing/ExampleWall.tsx");
+  assert.match(wall, /<ViewsChip views=\{viewsOf\(w\)\} \/>/);
+  assert.match(read("../app/components/kaizora/landing/usePublicWork.ts"), /owner_id, views_count"\)/);
+  assert.match(read("../app/components/kaizora/landing/MarketplacePreview.tsx"), /viewsLabel\(w\.views\)/);
+  assert.match(read("../app/api/assets/[id]/view/route.ts"), /userData\.user\.id === asset\.owner_id/);
 });
