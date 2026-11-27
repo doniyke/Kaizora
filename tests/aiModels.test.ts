@@ -64,7 +64,7 @@ test("every default and suggested model has a price", () => {
 
 test("Neon and Hydrogen are the recommended pair, Carbon is not offered, and all three stay priced", () => {
   // Charles 2026-11-26 on staging: Carbon failed its test call and missed lip sync; "Best combo is Neon and Hydrogen".
-  assert.deepEqual(MODEL_TIERS.pro.suggested, ["gemini-4-neon"]);
+  assert.deepEqual(MODEL_TIERS.pro.suggested, ["gemini-4-neon", "gemini-4-argon"], "Argon one click away, to compare (Charles 11-27)");
   assert.deepEqual(MODEL_TIERS.flash.suggested, ["gemini-4-hydrogen"]);
   const at = (model: string, day: string) => {
     const p = priceFor(model, new Date(`${day}T12:00:00Z`));

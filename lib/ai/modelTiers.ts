@@ -36,7 +36,9 @@ export const MODEL_TIERS: Record<
     // and Hydrogen". Gemini 4 Carbon is no longer offered: it failed its test call (timed out) and, once
     // running, "could not catch lip sync issues" in the Decision Layer. Its price stays in modelPricing.ts
     // for the calls already logged.
-    suggested: ["gemini-4-neon"],
+    // Gemini 4 Argon is offered too (Charles 2026-11-27: "You removed argon?"): the Remix Studio ran on it,
+    // fixed in code, until it moved to this tier, so switching back to compare is one click.
+    suggested: ["gemini-4-neon", "gemini-4-argon"],
   },
   flash: {
     label: "Flash",

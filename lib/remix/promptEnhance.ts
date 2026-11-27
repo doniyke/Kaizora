@@ -11,6 +11,8 @@ import { recentMemory } from "@/lib/remix/agentMemory";
 import { playbook, smallImage } from "@/lib/remix/agentContext";
 import { AGENT_CHAT_ACTION_KEY, MAX_REFERENCE_IMAGES, buildProjectContext, type ContextReference } from "@/lib/remix/agentChatRules";
 import { modelReferences } from "@/lib/remix/sheetRules";
+import { listSubjectNames } from "@/lib/remix/savedSubjects";
+import { elementName, enhanceLibraryLine } from "@/lib/remix/libraryMatchRules";
 import {
   ENHANCE_BACKUP,
   ENHANCE_BACKUP_AFTER_MS,
@@ -57,10 +59,12 @@ async function write(writer: Writer, system: string, parts: Part[]) {
 export async function enhancePrompt(userId: string, projectId: string, raw: unknown): Promise<{ kind: string; prompt: string; learnedFrom: number; charged: number }> {
   const parsed = enhanceSchema.safeParse(raw ?? {});
   if (!parsed.success) throw new ProjectError(400, "Write your idea (up to 4,000 characters).");
-  const [{ project, references }, memory, cost] = await Promise.all([
+  const [{ project, references }, memory, cost, library] = await Promise.all([
     loadProjectElements(userId, projectId),
     recentMemory(userId),
     getActionCost(AGENT_CHAT_ACTION_KEY),
+    // The saved names, kept word for word in the brief so the studio pulls them in (libraryMatchRules.ts).
+    listSubjectNames(userId).catch(() => []),
   ]);
 
   // The elements as the model will get them (a sheet in place of its angles); their pictures
@@ -86,7 +90,8 @@ export async function enhancePrompt(userId: string, projectId: string, raw: unkn
       }
       contextRefs.push({ position: r.position, role: r.role, media_type: r.media_type, dna_status: r.dna_status ?? null, dna: (r.dna ?? null) as never, attached: Boolean(img) });
     }
-    parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, null, project.initial_plan ?? null) });
+    const libraryLine = enhanceLibraryLine(library, contextRefs.map((r) => elementName(r.dna)).filter((n): n is string => n !== null));
+    parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, null, project.initial_plan ?? null, libraryLine) });
     if (memory) parts.push({ text: memory });
     parts.push({ text: buildEnhanceInstruction(parsed.data) });
 

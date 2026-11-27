@@ -50,6 +50,45 @@ export function closestLibraryItem<T extends LibraryItem>(said: string, items: r
   return top.length === 1 ? top[0].i : null;
 }
 
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The saved library items a written brief names, word for word (Charles 2026-11-27: "The agent is no longer
+ * able to pull in elements"). An Enhanced prompt is planned without the agent, so add_from_library never ran
+ * and "Cleo" was made from words as a stranger. Whole names only, ignoring case; a name inside a longer one
+ * that is also named ("Kaela" in "Young Kaela") is the longer one; a name two items share ("VIVA FORM", a
+ * product and an outfit) is left to the creator, as closestLibraryItem does.
+ */
+export function namedInText<T extends LibraryItem>(text: string, items: readonly T[]): T[] {
+  const lower = ` ${String(text ?? "").toLowerCase()} `;
+  const counts = new Map<string, number>();
+  for (const i of items) if (nameKey(i.name)) counts.set(nameKey(i.name), (counts.get(nameKey(i.name)) ?? 0) + 1);
+  const found: Array<{ item: T; at: number[]; len: number }> = [];
+  for (const item of items) {
+    const key = nameKey(item.name);
+    if (!key || counts.get(key) !== 1) continue;
+    const at = [...lower.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escape(key)}(?![\\p{L}\\p{N}])`, "gu"))].map((m) => m.index ?? 0);
+    if (at.length) found.push({ item, at, len: key.length });
+  }
+  // Each mention belongs to the longest name covering it.
+  return found
+    .filter((f) => f.at.some((start) => !found.some((g) => g.len > f.len && g.at.some((s) => s <= start && start + f.len <= s + g.len))))
+    .map((f) => f.item);
+}
+
+/**
+ * Enhance's line about the library: the saved names a request may use, to be kept word for word so the
+ * studio finds them when the brief is made (Charles's "10 Hand Bag" came back as "product 10", 2026-11-27).
+ */
+export function enhanceLibraryLine(items: readonly LibraryItem[], projectNames: readonly string[]): string | null {
+  const here = new Set(projectNames.map(nameKey));
+  const missing = items.filter((i) => i.name.trim() && !here.has(nameKey(i.name))).slice(0, LIBRARY_NAMES_MAX);
+  if (!missing.length) return null;
+  return `Creator's saved library (not in this project yet; the studio adds any the brief names before it makes the video). When the request uses one of these, write its name exactly as here, never "product 10", "the reference" or a description in its place: ${missing
+    .map((i) => `"${i.name.trim().slice(0, 60).replace(/"/g, "'")}" (${i.kind})`)
+    .join(", ")}`;
+}
+
 /** The agent's line about the library: what the creator saved and this project doesn't have yet. */
 export function libraryContextLine(items: readonly LibraryItem[], projectNames: readonly string[]): string | null {
   const here = new Set(projectNames.map(nameKey));
