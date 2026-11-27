@@ -12,6 +12,8 @@ export type PublicWork = {
   media: ReturnType<typeof resolveAssetMedia>;
   price: string;
   creator: string;
+  /** Times the listing was opened or its video played on the landing page (viewCountRules.ts). */
+  views: number;
 };
 
 type Row = {
@@ -22,6 +24,7 @@ type Row = {
   thumbnail_path: string | null;
   price_cents: number | null;
   owner_id: string | null;
+  views_count: number | null;
 };
 
 /**
@@ -37,7 +40,7 @@ export function usePublicWork(limit = 48): { items: PublicWork[]; loading: boole
     (async () => {
       const { data, error } = await supabase
         .from("assets")
-        .select("id, title, content_type, storage_path, thumbnail_path, price_cents, owner_id")
+        .select("id, title, content_type, storage_path, thumbnail_path, price_cents, owner_id, views_count")
         .eq("is_public", true)
         .order("created_at", { ascending: false })
         .limit(limit);
@@ -63,6 +66,7 @@ export function usePublicWork(limit = 48): { items: PublicWork[]; loading: boole
             media: resolveAssetMedia(r),
             price: !r.price_cents || Number(r.price_cents) === 0 ? "Free" : `$${(Number(r.price_cents) / 100).toFixed(2)}`,
             creator: (r.owner_id && names.get(r.owner_id)) || "Kaizora creator",
+            views: Math.max(0, Number(r.views_count) || 0),
           }))
           .filter((w) => w.media.kind !== "none"),
       );

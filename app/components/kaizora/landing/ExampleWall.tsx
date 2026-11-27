@@ -2,9 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, Eye, Play } from "lucide-react";
 import type { PublicWork } from "./usePublicWork";
 import WallPlayer from "./WallPlayer";
+import { shortCount, viewsLabel } from "@/lib/viewCountRules";
+
+/** How many times it was seen, on the card's top-left corner; nothing until someone has. */
+function ViewsChip({ views }: { views: number }) {
+  if (views <= 0) return null;
+  return (
+    <span title={viewsLabel(views)} className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-md bg-black/60 backdrop-blur-sm px-1.5 py-0.5 text-[11px] tabular-nums text-gray-200">
+      <Eye className="w-3 h-3" aria-hidden />
+      {shortCount(views)}
+      <span className="sr-only">{views === 1 ? " view" : " views"}</span>
+    </span>
+  );
+}
 
 /** Fewer than this and the wall would look empty: the marketplace cards below carry it instead. */
 const MIN_ITEMS = 4;
@@ -73,6 +86,10 @@ function Caption({ work }: { work: PublicWork }) {
 export default function ExampleWall({ items }: { items: PublicWork[] }) {
   const [playing, setPlaying] = useState<PublicWork | null>(null);
   const close = useCallback(() => setPlaying(null), []);
+  // Plays counted on this visit, added to the loaded counts so the number moves at once.
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  const counted = useCallback((id: string) => setSeen((m) => ({ ...m, [id]: (m[id] ?? 0) + 1 })), []);
+  const viewsOf = (w: PublicWork) => w.views + (seen[w.id] ?? 0);
   const videos = items.filter((w) => w.media.kind === "video");
   const wall = (videos.length >= MIN_ITEMS ? videos : items).slice(0, 20);
   if (wall.length < MIN_ITEMS) return null;
@@ -90,9 +107,10 @@ export default function ExampleWall({ items }: { items: PublicWork[] }) {
       <div className="columns-2 sm:columns-3 lg:columns-4 2xl:columns-5 gap-4">
         {wall.map((w) =>
           w.media.kind === "video" ? (
-            <button key={w.id} type="button" onClick={() => setPlaying(w)} aria-label={`Play ${w.title} by @${w.creator}`} className={CARD}>
+            <button key={w.id} type="button" onClick={() => setPlaying(w)} aria-label={`Play ${w.title} by @${w.creator}${viewsOf(w) ? `, ${viewsLabel(viewsOf(w))}` : ""}`} className={CARD}>
               <WallVideo src={w.media.src} poster={w.media.poster} title={w.title} />
               <Caption work={w} />
+              <ViewsChip views={viewsOf(w)} />
               <span
                 aria-hidden
                 className="absolute right-2.5 top-2.5 grid place-items-center w-9 h-9 rounded-full bg-black/60 text-white backdrop-blur-sm group-hover:bg-rose-500 group-focus-visible:bg-rose-500 transition-colors duration-200"
@@ -107,11 +125,12 @@ export default function ExampleWall({ items }: { items: PublicWork[] }) {
                 <img src={w.media.src} alt={w.title} loading="lazy" className="block w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
               )}
               <Caption work={w} />
+              <ViewsChip views={viewsOf(w)} />
             </Link>
           ),
         )}
       </div>
-      <WallPlayer work={playing} onClose={close} />
+      <WallPlayer work={playing} views={playing ? viewsOf(playing) : 0} onClose={close} onCounted={counted} />
     </section>
   );
 }
