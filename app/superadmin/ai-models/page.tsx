@@ -149,7 +149,8 @@ export default function AiModelsPage() {
                     onClick={() => setInputs((current) => ({ ...current, [status.tier]: model }))}
                   >
                     Use {model}
-                    {model === status.defaultModel ? " (default)" : ` (recommended, ${SUGGESTIONS_CHECKED})`}
+                    {/* Only the first suggestion is the recommendation; the others are offered to compare (Argon, 2026-11-27). */}
+                    {model === status.defaultModel ? " (default)" : model === status.suggested[0] ? ` (recommended, ${SUGGESTIONS_CHECKED})` : ""}
                   </button>
                 ))}
             </div>

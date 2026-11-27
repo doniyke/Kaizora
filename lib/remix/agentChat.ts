@@ -44,7 +44,7 @@ import {
 } from "@/lib/remix/studioAgentRules";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { addSubjectToProject, listSubjectNames } from "@/lib/remix/savedSubjects";
-import { LIBRARY_NAMES_MAX, closestLibraryItem, elementName, libraryContextLine } from "@/lib/remix/libraryMatchRules";
+import { LIBRARY_NAMES_MAX, closestLibraryItem, elementName, libraryContextLine, namedInText } from "@/lib/remix/libraryMatchRules";
 import { nameKey } from "@/lib/remix/sheetRules";
 import { extractVideoFrames } from "@/lib/remix/videoFrames";
 import { toolOutputFor } from "@/lib/remix/toolOutputRules";
@@ -154,6 +154,26 @@ class AgentTools {
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : "That didn't work." };
     }
+  }
+
+  /**
+   * The saved elements a written brief names, brought into the project before it is planned (Charles
+   * 2026-11-27: "The agent is no longer able to pull in elements"). An Enhanced prompt is planned without
+   * the model, so nothing called add_from_library and "Cleo" was made from words. The names added.
+   */
+  async pullNamed(text: string): Promise<string[]> {
+    const items = await listSubjectNames(this.userId).catch(() => []);
+    const added: string[] = [];
+    for (const item of namedInText(text, items)) {
+      if (this.refs.some((r) => nameKey(elementName(r.dna)) === nameKey(item.name))) continue;
+      try {
+        const out = await this.addFromLibrary({ name: item.name });
+        if (out.ok && "added" in out) added.push(String(out.name ?? item.name));
+      } catch (error) {
+        console.warn("[remix/agent-chat] could not add a named library element", item.name, error instanceof Error ? error.message : error);
+      }
+    }
+    return added;
   }
 
   /**
@@ -621,9 +641,12 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
                 ? "This clip's lip sync was already fixed: it's on the canvas."
                 : "The Decision Layer found the lips out of sync. Press the card to fix the lip sync: the mouths will follow your video's own sound.";
       } else if (direct || asWritten) {
+        // The library elements the brief names come in first, as the agent would add them.
+        const pulled = await tools.pullNamed(lastUser);
+        const fromLibrary = pulled.length ? `Added ${pulled.join(" and ")} from your library. ` : "";
         const out = await tools.run("plan_remix", direct ? briefPlanArgs(lastUser) : { instruction: lastUser.slice(0, PLAN_INSTRUCTION_MAX) });
         reply = tools.startedJob
-          ? "Started your video from your prompt. It appears on the canvas when ready."
+          ? `${fromLibrary}Started your video from your prompt. It appears on the canvas when ready.`
           : out.ok === false
             ? `I couldn't plan that: ${String(out.error ?? (out as { blocking?: string[] }).blocking?.join(" ") ?? "try again")}`
             : "";
