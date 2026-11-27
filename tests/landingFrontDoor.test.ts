@@ -188,3 +188,21 @@ test("photos kept from a visit go into the studio after sign-up; Elements is beh
   assert.match(studio, /carryOut\(false\);\n      \}, PHOTO_WAIT_MS\);/, "never sent without them: it waits in the box");
   assert.match(read("../lib/visitorPhotos.ts"), /maxAgeMs: 24 \* 60 \* 60 \* 1000/);
 });
+
+// ── Charles 2026-11-27: "the videos on the landing page have a play button but you can't play the video
+// from the landing page" ──
+
+test("a video on the example wall plays on the landing page, with its sound and controls", () => {
+  const wall = read("../app/components/kaizora/landing/ExampleWall.tsx");
+  assert.match(wall, /<button key=\{w\.id\} type="button" onClick=\{\(\) => setPlaying\(w\)\}/, "a video card is a button that plays it");
+  assert.match(wall, /<WallPlayer work=\{playing\} onClose=\{close\} \/>/);
+  assert.match(wall, /<Link key=\{w\.id\} href=\{`\/assets\/\$\{w\.id\}`\}/, "a picture still opens its listing");
+  const player = read("../app/components/kaizora/landing/WallPlayer.tsx");
+  const video = player.slice(player.indexOf("<video"), player.indexOf("/>", player.indexOf("<video")));
+  assert.match(video, /\bcontrols\b/);
+  assert.match(video, /\bautoPlay\b/);
+  assert.doesNotMatch(video, /\bmuted\b/, "played with its sound");
+  assert.match(player, /role="dialog"/);
+  assert.match(player, /e\.key === "Escape"/);
+  assert.match(player, /href=\{`\/assets\/\$\{work\.id\}`\}/, "the listing is one tap away");
+});
