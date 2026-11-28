@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { ensureProfile } from "@/lib/ensureProfile";
 import { useRouter } from "next/navigation";
 import { trackUpload } from "@/lib/usageTracking";
 import { getLicenseRule, normalizeLicenseSlug } from "@/lib/licenses";
@@ -420,6 +421,11 @@ export default function CreateAssetPage() {
     setLoading(true);
 
     try {
+      // The asset belongs to the account's profile (assets_owner_id_fkey): one is made now if the account
+      // has none, before any file is uploaded (lib/profileRules.ts).
+      const profileReady = await ensureProfile(user);
+      if (!profileReady.ok) throw new Error(`We couldn't set up your profile, so nothing was uploaded. ${profileReady.error}`);
+
       const resolvedLineage = await recomputeRemixLineageForSubmit();
       const finalOriginCreatorId = resolvedLineage?.originCreatorId || user.id;
       const finalOriginLicense =

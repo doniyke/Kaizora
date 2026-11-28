@@ -121,6 +121,8 @@ export default function SignupPage() {
             linkedin_url: formData.linkedin_url || null,
             website_url: formData.website_url || null,
           },
+          // Back through /callback, which makes the profile (lib/profileRules.ts).
+          emailRedirectTo: `${window.location.origin}/callback`,
         },
       });
 

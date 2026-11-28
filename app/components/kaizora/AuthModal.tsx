@@ -150,7 +150,9 @@ export default function AuthModalHost() {
     const { data, error: err } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { full_name: name.trim(), date_of_birth: dob } },
+      // The confirmation link comes back through /callback, which makes the profile (it signs the account in,
+      // so it never reaches the sign-in that used to make it: lib/profileRules.ts).
+      options: { data: { full_name: name.trim(), date_of_birth: dob }, emailRedirectTo: `${window.location.origin}/callback` },
     });
     if (err || !data.user) {
       setError(err?.message || "Signup failed. Please try again.");
@@ -226,7 +228,7 @@ export default function AuthModalHost() {
         {mode === "check" ? (
           <div className="space-y-4">
             <p className="text-sm leading-relaxed text-gray-300">
-              We sent a link to <span className="text-white">{email.trim()}</span>. Open it to confirm your account, then sign in. Whatever you started here is
+              We sent a link to <span className="text-white">{email.trim()}</span>. Open it to confirm your account and you&apos;re signed in. Whatever you started here is
               saved in this browser and picks up where you left off.
             </p>
             <button type="button" onClick={() => switchTo("signin")} className={authSubmitClass}>
