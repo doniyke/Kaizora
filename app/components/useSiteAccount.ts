@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
+import { ensureProfile } from "@/lib/ensureProfile";
 import { clearBetaEmailCookie, setBetaEmailCookie } from "@/lib/betaAccess";
 import { syncSubscriptionCredits } from "@/lib/syncSubscriptionCredits";
 import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
@@ -75,7 +76,10 @@ export function useSiteAccount(): SiteAccount {
         setRole(null);
         return;
       }
-      const { data: profile } = await supabase.from("profiles").select("role, avatar_url, display_name, is_banned").eq("id", user.id).single();
+      const { data: profile, error: profileError } = await supabase.from("profiles").select("role, avatar_url, display_name, is_banned").eq("id", user.id).maybeSingle();
+      // Signed in with no profile (by the confirmation link, say): it is made now, from the sign-up details,
+      // or nothing the account makes can be saved (lib/profileRules.ts).
+      if (!profile && !profileError) void ensureProfile(user);
       // A suspended account is signed out at once.
       if (profile?.is_banned) {
         await supabase.auth.signOut();

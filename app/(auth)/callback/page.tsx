@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { setBetaEmailCookie } from "@/lib/betaAccess";
 import { claimWelcomeCredits } from "@/lib/claimWelcomeCredits";
+import { profileFromUser } from "@/lib/profileRules";
 
 export default function AuthCallback() {
   const router = useRouter();
@@ -31,18 +32,12 @@ export default function AuthCallback() {
         .single();
 
       if (!existingProfile) {
-        await supabase.from("profiles").upsert({
-          id: user.id,
-          date_of_birth: metadataDob,
-          display_name: user.user_metadata?.full_name || user.email,
-          avatar_url: user.user_metadata?.avatar_url || "",
-          bio: user.user_metadata?.bio || null,
-          twitter_url: user.user_metadata?.twitter_url || null,
-          linkedin_url: user.user_metadata?.linkedin_url || null,
-          website_url: user.user_metadata?.website_url || null,
-          role: "user",
-        }, { onConflict: "id" });
-        router.push(metadataDob ? "/" : "/complete-profile");
+        // The same first profile as every other path (lib/profileRules.ts); a failure is logged, and the
+        // site's account hook tries again on the next page.
+        const fresh = profileFromUser(user);
+        const { error: profileError } = await supabase.from("profiles").upsert(fresh, { onConflict: "id" });
+        if (profileError) console.error("[callback] could not create the profile", profileError.message);
+        router.push(fresh.date_of_birth ? "/" : "/complete-profile");
         return;
       }
 
