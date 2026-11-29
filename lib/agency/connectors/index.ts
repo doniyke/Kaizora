@@ -18,6 +18,7 @@ import { uploadStream } from "@/lib/agency/storage";
 import { dropboxConnector } from "@/lib/agency/connectors/dropbox";
 import { googleDriveConnector } from "@/lib/agency/connectors/googleDrive";
 import { s3Connector, type S3Config, type S3Credentials } from "@/lib/agency/connectors/s3";
+import { figmaConnector, type FigmaCredentials } from "@/lib/agency/connectors/figma";
 import {
   ConnectorAuthError,
   type ConnectorClient,
@@ -48,6 +49,8 @@ export function connectorClient(row: ConnectorRow): ConnectorClient {
       return dropboxConnector(decryptJson<{ refreshToken: string }>(row.credentials_encrypted));
     case "google_drive":
       return googleDriveConnector(decryptJson<{ refreshToken: string }>(row.credentials_encrypted));
+    case "figma":
+      return figmaConnector(decryptJson<FigmaCredentials>(row.credentials_encrypted));
   }
 }
 

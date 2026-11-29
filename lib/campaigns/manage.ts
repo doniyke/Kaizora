@@ -34,7 +34,8 @@ const BEFORE_HIRE: CampaignStatus[] = ["drafting_brief", "brief_review", "matchi
 
 export function cleanBrand(input: unknown): Omit<BrandRow, "id" | "owner_id" | "created_at" | "updated_at"> | null {
   const brand = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
-  const name = text(brand.name, 80);
+  // Single-spaced like the library's client names, so a brand and its client match exactly.
+  const name = text(brand.name, 80)?.replace(/\s+/g, " ") ?? null;
   if (!name) return null;
   const website = text(brand.website, 300);
   return {
@@ -81,11 +82,39 @@ async function resolveBrand(ownerId: string, body: Record<string, unknown>): Pro
   }
   const fields = cleanBrand(body.brand);
   if (!fields) throw new CampaignActionError("Tell us which brand this campaign is for.");
+  return saveBrand(ownerId, fields);
+}
+
+/**
+ * A brand by name: the existing one when the account already has a brand (an agency's client) of that
+ * name, with any empty profile field filled in from what was typed; otherwise a new one. One record per
+ * name (20261129_enterprise_workspace.sql), so a campaign and the client's files meet in one workspace.
+ */
+export async function saveBrand(ownerId: string, fields: NonNullable<ReturnType<typeof cleanBrand>>): Promise<BrandRow> {
+  const { data: existing } = await supabaseAdmin
+    .from("campaign_brands")
+    .select("*")
+    .eq("owner_id", ownerId)
+    .eq("name", fields.name)
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  if (existing) {
+    const fill: Record<string, string> = {};
+    for (const [key, value] of Object.entries(fields)) {
+      if (key !== "name" && typeof value === "string" && value && !(existing as Record<string, unknown>)[key]) fill[key] = value;
+    }
+    if (Object.keys(fill).length === 0) return existing as BrandRow;
+    const { data: updated } = await supabaseAdmin.from("campaign_brands").update(fill).eq("id", existing.id).select("*").single();
+    return ((updated ?? existing) as BrandRow);
+  }
   const { data, error } = await supabaseAdmin
     .from("campaign_brands")
     .insert({ owner_id: ownerId, ...fields })
     .select("*")
     .single();
+  // Two requests at once with the same new name: the other one made it, so use that.
+  if (error?.code === "23505") return saveBrand(ownerId, fields);
   if (error || !data) throw new Error(`Could not save the brand: ${error?.message}`);
   return data as BrandRow;
 }

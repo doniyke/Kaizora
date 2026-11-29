@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { AGENCY_ACCOUNT_COLUMNS, requireAgencyAccount } from "@/lib/agency/access";
+import { requireAgencyAccount } from "@/lib/agency/access";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { kickWorker } from "@/lib/agency/kick";
 import { queueAutoListBacklog, queueReaudit, unlistAssets } from "@/lib/agency/library";
 
@@ -12,7 +13,8 @@ import { queueAutoListBacklog, queueReaudit, unlistAssets } from "@/lib/agency/l
  * threshold) queues the files already in the library that now qualify.
  */
 export async function PATCH(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  // Settings are for the owner and admins.
+  const auth = await requireAgencyAccount(req, "manage");
   if (!auth.ok) return auth.response;
 
   const body = await req.json().catch(() => ({}));
@@ -72,9 +74,14 @@ export async function PATCH(req: NextRequest) {
     .from("agency_accounts")
     .update(updates)
     .eq("user_id", auth.userId)
-    .select(AGENCY_ACCOUNT_COLUMNS)
+    .select("*")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, {
+    action: "settings.changed",
+    detail: { summary: Object.keys(updates).join(", ").replace(/_/g, " "), changes: updates },
+    ip: requestIp(req),
+  });
 
   let unlisted = 0;
   let queued = 0;

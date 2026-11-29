@@ -7,7 +7,16 @@ What it is, how to switch it on in an environment, and how to test it.
 | Area | Where |
 |---|---|
 | Public enterprise page + contact form | `/enterprise`, `POST /api/enterprise/contact` |
-| Agency library (gated per account) | `/agency` (overview, import, library, agents, audit, client links, connections, settings) |
+| Enterprise workspace (gated per account; "Enterprise" in the side panel) | `/agency` (overview with security first, clients, library, import, agents, audit, client links, connections, settings) |
+| Team seats and roles | `/agency/team` — invite by email (`/join?token=`), Owner / Admin / Producer / Reviewer / Viewer, optional client limits, seat limit per account (`agency_accounts.seat_limit`, default 10). Teammates act on the owner's data: Enterprise routes via `requireAgencyAccount`, the Studio (`/api/remix/*`) and Campaigns (`/api/campaigns/*`, `/api/social/*`) via the `x-kaizora-workspace` header |
+| Security | `/agency/security` — two-step sign-in (TOTP) and a workspace policy requiring it, company sign-in (SAML SSO; activated by KAIZORA in `/superadmin/enterprise`), allowed invite domains, sign out everywhere |
+| Activity log | `/agency/activity` — every change by people, API keys, client links and agents; append-only (a trigger refuses updates and deletes); CSV export |
+| Approvals | `/agency/approvals` — steps per workspace or client (team steps by role, client steps on a review link); "Send for approval" in the library; review status on files |
+| Client review | Client links with "Let the client comment and approve": notes per file, approve or ask for changes, no account (`POST /api/share/<token>/feedback`) |
+| Reports | `/agency/reports` — files, scores, Studio results and credits, Decision Layer runs, Campaigns spend, deliveries, turnaround, approvals, client comments by client and campaign; CSV |
+| Production at scale | Post performance read back by the campaign sweep; whole-campaign localization (dubbing) and creative tests on a client's page; "Edit shots together" (`/agency/sequence`) joins a project's shots |
+| Training | `/agency/learn` — 10 modules with quizzes; admins see the team's progress |
+| Clients and brands | `/agency/clients`, `/agency/clients/<id>` — one workspace per client: library files, Remix Studio projects, Campaigns, Decision Layer runs and client links, by campaign; the brand kit (logo, colors, fonts, guidelines) the Studio agent, Enhance and the Campaigns brief agent follow. API: `/api/agency/clients/*` |
 | Superadmin: leads and access | `/superadmin/enterprise`, `/api/admin/enterprise` |
 | Phase 1 — bulk ingest | resumable (TUS) uploads, zip unpacking, Drive/Dropbox/S3 connectors, SHA-256 de-duplication |
 | Phase 2 — classify + score | Gemini Flash classification (content type, style/subject tags, usage-rights flags) + the existing Decision Layer analyzers for the 0-100 score |
@@ -55,7 +64,14 @@ run-library-worker (Supabase cron, every minute)
    `supabase/migrations/20261002_enterprise_agency_library.sql`,
    `supabase/migrations/20261015_enterprise_grant_profile_fix.sql`,
    `supabase/migrations/20261016_agency_vault_agents_links.sql`,
-   `supabase/migrations/20261020_library_formats_clients.sql`.
+   `supabase/migrations/20261020_library_formats_clients.sql`, then, for the
+   Clients workspace, `supabase/migrations/20261129_enterprise_workspace.sql`
+   (after the Campaigns, Remix and key-scope migrations). Its last query says
+   `one_record_per_name = false` if an owner already had two brands of the same
+   name; the app copes, but merging them (rename one to the other) and running it
+   again adds the unique index. Then `20261130_enterprise_teams_control.sql`
+   and `20261201_enterprise_reports_scale.sql`. `docs/production_migration_check.sql`
+   lists all three.
 2. **Storage limit.** Storage → Settings → raise the upload file size limit
    above the largest archive an agency will send (Pro plan: up to 500 GB). The
    `agency-library` bucket inherits it.
@@ -73,6 +89,12 @@ run-library-worker (Supabase cron, every minute)
    warning.
 5. **First account.** Have the agency sign up, then grant access in
    `/superadmin/enterprise`.
+6. **Company sign-in (optional).** SAML SSO needs Supabase's SSO add-on (Pro
+   plan). Set `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token) on the
+   app and `/superadmin/enterprise` creates each workspace's SAML provider when you
+   press Activate; without it, run `supabase sso add --type saml --metadata-url
+   <url> --domains <domains>` and paste the provider id there.
+7. **Two-step sign-in** uses Supabase Auth's TOTP MFA, which is on by default.
 
 ## Storage connectors (optional)
 
@@ -194,6 +216,43 @@ To publish a new version:
     `npm install -g {APP_URL}/cli/kaizora.tgz` → `kaizora auth --url {APP_URL}`
     with a remix:read key → `kaizora remix projects` lists the projects.
 
+18. Clients: in the library, set a client on a few files → `/agency/clients`
+    lists it with its counts. Open it → Brand kit: upload a PNG logo, add two
+    colors and a font, write a guideline → saved; an SVG logo is refused.
+    New Studio project → the studio opens; ask the agent for an idea → it
+    follows the guideline. Add existing (projects, Decision Layer runs, client
+    links) files them; Take out un-files them. New campaign → the client is
+    picked. Campaign chips filter files, projects and campaigns.
+19. Client rename and merge: rename a client → its files, projects, runs, links
+    and an API key limited to it follow the new name. Rename it to another
+    client's name → asked to merge → merged. Remove a client a key is limited
+    to → refused with the reason; revoke the key → removed, its files kept.
+20. Overview: Security and access is the first panel (marketplace, API keys,
+    client links, AI model), each with a link to its settings.
+
+21. Team: invite a second address as Producer → the email's link (`/join?token=`)
+    accepts only when signed in with that address; the side panel shows Enterprise;
+    the Studio, opened from the workspace, makes projects the owner sees and charges
+    the workspace's credits. As Reviewer: the library opens, Import is refused, an
+    approval step can be decided. As Viewer limited to one client: only that client's
+    workspace, files and approvals open.
+22. Security: set up two-step sign-in, verify, then require it → a teammate is asked
+    to set it up before the workspace opens. The activity log shows every step above
+    and can't be edited (an UPDATE in the SQL editor is refused).
+23. Approvals: set steps Creative lead (admin) → Client → Legal (reviewer); send files;
+    the sender can't approve their own step; the client step makes a review link; in a
+    private window the client comments, asks for changes, then approves; the files show
+    Approved in the library.
+24. Reports: the period's numbers match what was done in 18–23; CSV opens in a
+    spreadsheet with no formulas run.
+25. Scale: on a client with Studio results, Localize into two languages (dubs appear on
+    each result); Edit shots together on a project with 2+ video results renders a
+    "Sequence of N shots" version; a creative test on two library files shows the
+    leader by score. Connect Figma with a personal access token and import a file link:
+    each top-level frame arrives as a PNG.
+26. MCP: a key with library:read and campaigns:read lists clients, Decision Layer runs,
+    approvals and campaigns; a client-limited key sees its clients only.
+
 ## Known limits
 
 - Archives: `.zip` only (no tar/7z/rar). Nested zips are unpacked two levels deep.
@@ -204,6 +263,22 @@ To publish a new version:
   account enters; that is acceptable for vetted enterprise accounts, but add an
   allow/deny list before opening the tier to self-serve.
 - The MCP endpoint has no per-key rate limit yet.
+- Teammates limited to some clients can't use the Remix Studio or Campaigns for the
+  workspace (the Studio's routes don't narrow by client yet); unlimited Producers and
+  Admins can.
+- In the Studio for a workspace, My Vault lists the teammate's own uploads, not the
+  owner's.
+- Post performance: YouTube returns views, likes and comments. Instagram returns likes and
+  comments; views, saves and shares need Meta's insights permission on the app. TikTok
+  needs the video.list permission. Without them the post shows a note, not numbers.
+- Studio tools (dubbing, captions, upscale…), agent chat and Enhance are charged to the
+  account, not a project, so reports show them apart from client costs.
+- Adobe has no direct connector yet (it needs an Adobe Developer app); agents reach the
+  workspace over MCP and the CLI, and Figma imports directly.
+- Clients are matched by exact name, like the library's client filter and key
+  limits: "Acme" and "acme" are two clients until one is merged into the other.
+- The client workspace's totals cover the whole client; the campaign chips
+  filter its lists (files, Studio projects, Campaigns), not the totals.
 - Client-link password attempts are limited in memory (10 wrong tries per
   link and visitor every 10 minutes), per app server; it resets on deploy.
 - View-only client links show image thumbnails, but stream video and audio

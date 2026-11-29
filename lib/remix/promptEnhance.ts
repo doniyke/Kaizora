@@ -7,6 +7,7 @@ import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { getActionCost, refundCreditReservation, reserveCredits, settleCreditReservation } from "@/lib/credits";
 import { ProjectError, loadProjectElements } from "@/lib/remix/projects";
+import { brandBriefFor } from "@/lib/enterprise/brandForAgents";
 import { recentMemory } from "@/lib/remix/agentMemory";
 import { playbook, smallImage } from "@/lib/remix/agentContext";
 import { AGENT_CHAT_ACTION_KEY, MAX_REFERENCE_IMAGES, buildProjectContext, type ContextReference } from "@/lib/remix/agentChatRules";
@@ -93,6 +94,8 @@ export async function enhancePrompt(userId: string, projectId: string, raw: unkn
     const libraryLine = enhanceLibraryLine(library, contextRefs.map((r) => elementName(r.dna)).filter((n): n is string => n !== null));
     parts.push({ text: buildProjectContext(project.title ?? "Untitled", contextRefs, null, project.initial_plan ?? null, libraryLine) });
     if (memory) parts.push({ text: memory });
+    const brand = await brandBriefFor(userId, (project as { client_name?: string | null }).client_name);
+    if (brand) parts.push({ text: brand });
     parts.push({ text: buildEnhanceInstruction(parsed.data) });
 
     const system = `You are the Kaizora Agent's creative director. You write the prompts that the video and image models follow.${playbook() ? `\n\n# Playbook (agents/kaizora-agent.md)\n${playbook()}` : ""}`;

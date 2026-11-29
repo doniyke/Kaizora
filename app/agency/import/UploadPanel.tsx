@@ -115,12 +115,19 @@ interface RunState {
 
 type Outcome = "done" | "failed" | "paused";
 
-export function UploadPanel({ onImportChanged }: { onImportChanged: () => void }) {
+export function UploadPanel({
+  onImportChanged,
+  initialProject,
+}: {
+  onImportChanged: () => void;
+  /** The client and campaign to start with (from a client's workspace). */
+  initialProject?: { client: string; campaign: string };
+}) {
   const { userId } = useAgency();
   const [files, setFiles] = useState<SelectedFile[]>([]);
   const [label, setLabel] = useState("");
   const [keepPrivate, setKeepPrivate] = useState(false);
-  const [project, setProject] = useState({ client: "", campaign: "" });
+  const [project, setProject] = useState(initialProject ?? { client: "", campaign: "" });
   const [dragging, setDragging] = useState(false);
   // The agency pages only render in the browser (after the access check), so
   // localStorage is available on first render.

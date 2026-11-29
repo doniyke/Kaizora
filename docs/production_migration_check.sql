@@ -1,4 +1,4 @@
--- Which Remix Studio / campaign migrations does this database have? (2026-11-17; through 20261128 on 2026-11-28)
+-- Which Remix Studio / campaign migrations does this database have? (2026-11-17; through 20261201 on 2026-11-29)
 --
 -- Supabase → SQL Editor → paste → Run, on PRODUCTION (or staging). Read only: it changes nothing.
 -- One row per migration; ok = false means it hasn't been run. Run the missing ones from
@@ -49,6 +49,17 @@ from (values
   ('20261127_remix_lipsync_price', exists (select 1 from k where id = 'remix_project_lipsync')),
   -- Every account gets its profile on sign-up (the trigger on auth.users, and the helper it uses).
   ('20261128_profile_on_signup', exists (select 1 from f where proname = 'handle_new_user_profile') and exists (select 1 from f where proname = 'kaizora_birth_date')
-    and exists (select 1 from pg_trigger where tgname = 'on_auth_user_created_make_profile' and tgrelid = 'auth.users'::regclass))
+    and exists (select 1 from pg_trigger where tgname = 'on_auth_user_created_make_profile' and tgrelid = 'auth.users'::regclass)),
+  -- The Enterprise workspace by client and brand: the brand kit, clients on Studio projects, Decision Layer
+  -- runs and client links, and the four client functions.
+  ('20261129_enterprise_workspace', exists (select 1 from c where table_name = 'campaign_brands' and column_name = 'colors')
+    and exists (select 1 from c where table_name = 'decision_layer_evaluations' and column_name = 'client_name')
+    and exists (select 1 from f where proname = 'enterprise_rename_client') and exists (select 1 from f where proname = 'enterprise_remove_client')),
+  -- Team seats and roles, the activity log, SSO, approvals, client feedback on links, training progress.
+  ('20261130_enterprise_teams_control', to_regclass('public.enterprise_members') is not null and to_regclass('public.enterprise_audit_log') is not null
+    and to_regclass('public.enterprise_approvals') is not null and exists (select 1 from c where table_name = 'library_share_links' and column_name = 'allow_feedback')),
+  -- Reports, post performance, whole-campaign localization, creative tests, Figma as a source.
+  ('20261201_enterprise_reports_scale', exists (select 1 from f where proname = 'enterprise_report') and to_regclass('public.enterprise_localizations') is not null
+    and exists (select 1 from c where table_name = 'campaign_posts' and column_name = 'metrics'))
 ) as m(migration, ok)
 order by migration;

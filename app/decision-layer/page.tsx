@@ -17,6 +17,7 @@ import {
 } from "phosphor-react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { workspaceHeaders } from "@/lib/enterprise/workspaceClient";
 import { notifyCreditsChanged } from "@/lib/creditEvents";
 import { useDecisionLayerTour } from "../hooks/useDecisionLayerTour";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -2766,10 +2767,20 @@ function DecisionLayerFlowContent() {
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), CLIENT_LIMIT_MS);
       try {
+        // The session proves who is running it; a run opened from an Enterprise client is the workspace's.
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const clientId = new URLSearchParams(window.location.search).get("client");
+        if (clientId && !formData.has("client_id")) formData.append("client_id", clientId);
         return await fetch(url, {
           method: "POST",
           body: formData,
           signal: controller.signal,
+          headers: {
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+            ...(clientId ? workspaceHeaders() : {}),
+          },
         });
       } finally {
         window.clearTimeout(timer);

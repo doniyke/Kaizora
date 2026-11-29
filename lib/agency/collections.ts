@@ -63,13 +63,26 @@ interface ShareLinkRow {
   view_count: number;
   last_viewed_at: string | null;
   created_at: string;
+  /** The client may comment and approve on the link (20261130). */
+  allow_feedback?: boolean;
+  /** The approval the client decides on through this link (20261130). */
+  approval_id?: string | null;
 }
 
-const LINK_COLUMNS =
-  "id, owner_id, collection_id, label, token_hash, token_encrypted, password_hash, allow_download, expires_at, revoked_at, view_count, last_viewed_at, created_at";
+// "*" so links keep working before 20261130 adds allow_feedback and approval_id.
+const LINK_COLUMNS = "*";
 
 export function shareUrl(token: string): string {
   return `${appBaseUrl()}/share/${token}`;
+}
+
+/** The link's URL from its stored (encrypted) token; null if it can't be read any more. */
+export function shareUrlFor(tokenEncrypted: string): string | null {
+  try {
+    return shareUrl(decryptSecret(tokenEncrypted));
+  } catch {
+    return null;
+  }
 }
 
 /** What the agency sees about a link: never the hashes. */
@@ -87,6 +100,7 @@ function publicLink(row: ShareLinkRow) {
     url,
     has_password: Boolean(row.password_hash),
     allow_download: row.allow_download,
+    allow_feedback: Boolean(row.allow_feedback),
     expires_at: row.expires_at,
     revoked_at: row.revoked_at,
     state: shareLinkState(row),
@@ -154,13 +168,19 @@ export async function listCollections(ownerId: string) {
 
 export async function createCollection(
   ownerId: string,
-  input: { name: string; description?: string | null; assetIds?: string[] },
+  input: { name: string; description?: string | null; assetIds?: string[]; clientName?: string | null },
 ) {
   const name = input.name.trim().slice(0, 120);
   if (!name) throw new Error("Give the collection a name.");
   const { data, error } = await supabaseAdmin
     .from("library_collections")
-    .insert({ owner_id: ownerId, name, description: input.description?.trim().slice(0, 1000) || null })
+    .insert({
+      owner_id: ownerId,
+      name,
+      description: input.description?.trim().slice(0, 1000) || null,
+      // The enterprise client the links are for (20261129); only sent when set.
+      ...(input.clientName ? { client_name: input.clientName } : {}),
+    })
     .select("id, name, description, created_at, updated_at")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Could not create the collection.");
@@ -206,6 +226,16 @@ export async function getCollection(ownerId: string, collectionId: string) {
         .limit(50)
     : { data: [] };
 
+  // What clients said on links that take feedback (20261130; none before it is run).
+  const { data: feedback } = linkRows.length
+    ? await supabaseAdmin
+        .from("library_share_feedback")
+        .select("id, link_id, library_asset_id, kind, name, email, body, created_at")
+        .in("link_id", linkRows.map((link) => link.id))
+        .order("created_at", { ascending: false })
+        .limit(200)
+    : { data: [] };
+
   const thumbnails = await signedUrls(items.map((item) => item.thumbnail_path ?? "").filter(Boolean));
   const labels = new Map(linkRows.map((link) => [link.id, link.label]));
   const names = new Map(items.map((item) => [item.id, item.title || item.file_name]));
@@ -232,6 +262,11 @@ export async function getCollection(ownerId: string, collectionId: string) {
       // Not the IP: a short keyed hash, so "the same visitor" is visible.
       visitor: event.ip_hash ? String(event.ip_hash).slice(0, 6) : null,
       created_at: event.created_at,
+    })),
+    feedback: ((feedback ?? []) as Array<{ id: string; link_id: string; library_asset_id: string | null; kind: string; name: string; email: string | null; body: string | null; created_at: string }>).map((row) => ({
+      ...row,
+      link_label: labels.get(row.link_id) ?? null,
+      asset_name: row.library_asset_id ? names.get(row.library_asset_id) ?? null : null,
     })),
   };
 }
@@ -344,7 +379,15 @@ export async function removeFromCollection(ownerId: string, collectionId: string
 export async function createShareLink(
   ownerId: string,
   collectionId: string,
-  input: { label: string; password?: string | null; allowDownload?: boolean; expiresInDays?: number | null },
+  input: {
+    label: string;
+    password?: string | null;
+    allowDownload?: boolean;
+    expiresInDays?: number | null;
+    /** The client may comment, and approve or ask for changes (20261130). */
+    allowFeedback?: boolean;
+    approvalId?: string | null;
+  },
 ) {
   if (!(await ownsCollection(ownerId, collectionId))) throw new Error("Collection not found.");
   const label = input.label.trim().slice(0, 120);
@@ -364,6 +407,9 @@ export async function createShareLink(
       password_hash: password ? hashSharePassword(password) : null,
       allow_download: Boolean(input.allowDownload),
       expires_at: expiryFromDays(input.expiresInDays ?? null),
+      // Only sent when set, so links still save before 20261130 is run.
+      ...(input.allowFeedback ? { allow_feedback: true } : {}),
+      ...(input.approvalId ? { approval_id: input.approvalId } : {}),
     })
     .select(LINK_COLUMNS)
     .single();
@@ -423,6 +469,14 @@ async function logShareEvent(
 }
 
 /** Find a link by its token and check it's usable by this visitor. */
+export async function unlockShareLink(token: string, visitor: Visitor) {
+  return unlock(token, visitor);
+}
+
+export function shareVisitorHash(ip: string | null | undefined): string | null {
+  return visitorHash(ip);
+}
+
 async function unlock(
   token: string,
   visitor: Visitor,
@@ -507,6 +561,29 @@ export async function openShareLink(token: string, visitor: Visitor) {
     logShareEvent(link, "view", visitor),
   ]);
 
+  // Links that take feedback: what's been said so far, and the decision waiting for the client.
+  let feedback: Array<{ id: string; library_asset_id: string | null; kind: string; name: string; body: string | null; created_at: string }> = [];
+  let decision: { title: string; step: string; open: boolean; status: string } | null = null;
+  if (link.allow_feedback) {
+    const [{ data: rows }, approval] = await Promise.all([
+      supabaseAdmin
+        .from("library_share_feedback")
+        .select("id, library_asset_id, kind, name, body, created_at")
+        .eq("link_id", link.id)
+        .order("created_at")
+        .limit(500),
+      link.approval_id
+        ? supabaseAdmin.from("enterprise_approvals").select("title, status, steps, current_step").eq("id", link.approval_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    feedback = (rows ?? []) as typeof feedback;
+    const a = approval.data as { title: string; status: string; steps: Array<{ name: string; kind: string }>; current_step: number } | null;
+    if (a) {
+      const step = Array.isArray(a.steps) ? a.steps[a.current_step] : null;
+      decision = { title: a.title, step: step?.name ?? "Review", open: a.status === "in_review" && step?.kind === "client", status: a.status };
+    }
+  }
+
   return {
     status: "ok",
     collection: {
@@ -515,6 +592,7 @@ export async function openShareLink(token: string, visitor: Visitor) {
       organization,
       shared_with: link.label,
       allow_download: link.allow_download,
+      allow_feedback: Boolean(link.allow_feedback),
       expires_at: link.expires_at,
     },
     items: ready.map((item) => ({
@@ -528,6 +606,8 @@ export async function openShareLink(token: string, visitor: Visitor) {
       thumbnail_url: item.thumbnail_path ? thumbnails.get(item.thumbnail_path) ?? null : null,
       stream_url: streams.get(item.id) ?? null,
     })),
+    feedback,
+    decision,
   } as const;
 }
 

@@ -76,10 +76,13 @@ test("every MCP tool is covered: account-wide tools refused, single files checke
   assert.match(handler("search_library"), /searchClientFilter\(auth\.clientScope, args\.client\)/);
   assert.match(handler("search_library"), /clients: clientFilter\.clients,/);
 
-  // All 44 tools are accounted for: 11 library tools above, 33 Remix tools through runRemixTool.
+  // All 51 tools are accounted for: 11 library tools above, 7 Enterprise workspace tools (each narrowed to
+  // the key's clients), 33 Remix tools through runRemixTool.
   const tools = [...s.matchAll(/server\.registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
-  assert.equal(tools.length, 44);
-  const library = new Set([...rules.ACCOUNT_WIDE_TOOLS, "get_asset", "rescore_asset", "list_asset_on_marketplace", "unlist_asset", "set_asset_privacy", "search_library"]);
+  assert.equal(tools.length, 51);
+  const workspace = ["list_clients", "get_client_workspace", "list_decision_layer_runs", "get_decision_layer_run", "list_approvals", "list_campaigns", "get_campaign"];
+  for (const tool of workspace) assert.match(handler(tool), /inClients\(|auth\.clientScope\.limited/, `${tool} is narrowed to the key's clients`);
+  const library = new Set([...rules.ACCOUNT_WIDE_TOOLS, "get_asset", "rescore_asset", "list_asset_on_marketplace", "unlist_asset", "set_asset_privacy", "search_library", ...workspace]);
   for (const tool of tools.filter((t) => !library.has(t))) {
     assert.match(s, new RegExp(`runRemixTool\\(\\s*auth,\\s*"${tool}"`), `${tool} goes through the Remix guard`);
   }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { SsoRequests } from "./SsoRequests";
 
 interface Lead {
   id: string;
@@ -310,6 +311,8 @@ export default function SuperadminEnterprisePage() {
           </table>
         </div>
       </section>
+
+      <SsoRequests />
     </div>
   );
 }

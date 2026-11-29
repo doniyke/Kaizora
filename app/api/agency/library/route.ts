@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
 import { searchLibrary } from "@/lib/agency/library";
+import { searchClientFilter } from "@/lib/agency/clientScopeRules";
+import { supabaseAdmin } from "@/lib/supabaseServer";
+
+const REVIEW = new Set(["in_review", "changes_requested", "approved", "none"]);
 
 function numberParam(value: string | null): number | null {
   if (value == null || value === "") return null;
@@ -25,6 +29,10 @@ export async function GET(req: NextRequest) {
   const sort = params.get("sort");
   const importId = params.get("import");
   const visibility = params.get("visibility");
+  // Someone limited to some clients: only those clients' files (a client outside them finds nothing).
+  const scoped = searchClientFilter(auth.actor.clientScope, params.get("client"));
+  if (!scoped.ok) return NextResponse.json({ assets: [], total: 0, limit: 0, offset: 0 });
+  const review = params.get("review");
 
   try {
     const result = await searchLibrary(auth.userId, {
@@ -41,13 +49,23 @@ export async function GET(req: NextRequest) {
       status: params.get("status"),
       importId: isUuid(importId) ? importId : null,
       visibility: visibility === "private" || visibility === "listable" ? visibility : null,
-      client: params.get("client"),
+      client: scoped.client ?? (auth.actor.clientScope.limited ? null : params.get("client")),
+      clients: scoped.clients ?? null,
+      review: review && REVIEW.has(review) ? review : null,
       campaign: params.get("campaign"),
       format: params.get("format"),
       sort: sort === "score" || sort === "name" ? sort : "newest",
       limit: numberParam(params.get("limit")),
       offset: numberParam(params.get("offset")),
     });
+    // Approval status of each file (20261130); left out if that update isn't run yet.
+    const assets = result.assets as unknown as Array<{ id: string; review_status?: string }>;
+    const ids = assets.map((a) => a.id);
+    if (ids.length) {
+      const { data } = await supabaseAdmin.from("library_assets").select("id, review_status").in("id", ids).eq("owner_id", auth.userId);
+      const status = new Map((data ?? []).map((r) => [r.id as string, r.review_status as string]));
+      for (const asset of assets) asset.review_status = status.get(asset.id) ?? "none";
+    }
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 400 });

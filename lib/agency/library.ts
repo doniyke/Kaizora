@@ -36,6 +36,8 @@ export interface LibraryFilters {
   campaign?: string | null;
   /** A format tag: motion, still, audio, 9:16, 16:9, 4k… */
   format?: string | null;
+  /** Approval status (20261130): none, in_review, changes_requested, approved. */
+  review?: string | null;
 
   sort?: "newest" | "score" | "name" | null;
   limit?: number | null;
@@ -96,6 +98,7 @@ export async function searchLibrary(ownerId: string, filters: LibraryFilters) {
   if (filters.campaign === UNASSIGNED) query = query.is("campaign_name", null);
   else if (filters.campaign) query = query.eq("campaign_name", filters.campaign);
   if (filters.format) query = query.contains("format_tags", [filters.format.toLowerCase()]);
+  if (filters.review) query = query.eq("review_status", filters.review);
 
   if (filters.sort === "score") query = query.order("score", { ascending: false, nullsFirst: false }).order("id");
   else if (filters.sort === "name") query = query.order("title", { ascending: true }).order("id");
@@ -573,7 +576,7 @@ export async function deleteLibraryAsset(ownerId: string, assetId: string): Prom
 }
 
 export interface NewImport {
-  source: "upload" | "google_drive" | "dropbox" | "s3";
+  source: "upload" | "google_drive" | "dropbox" | "s3" | "figma";
   label?: string | null;
   /** Client work: every file from this import is private. */
   keepPrivate?: boolean;

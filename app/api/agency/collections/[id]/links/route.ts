@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
 import { createShareLink, revokeShareLink } from "@/lib/agency/collections";
 import { SHARE_EXPIRY_DAYS } from "@/lib/agency/shareLinks";
@@ -26,6 +27,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       password: typeof body.password === "string" ? body.password : null,
       allowDownload: body.allow_download === true,
       expiresInDays: days,
+      allowFeedback: body.allow_feedback === true,
+    });
+    await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, {
+      action: "links.created",
+      targetType: "share_link",
+      targetId: link.id,
+      detail: { summary: `${link.label}${link.has_password ? ", password" : ""}${link.allow_download ? ", downloads on" : ""}${link.allow_feedback ? ", comments and approval" : ""}` },
+      ip: requestIp(req),
     });
     return NextResponse.json({ link });
   } catch (error) {
@@ -40,7 +49,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   if (!isUuid(id) || !isUuid(body.link_id)) return NextResponse.json({ error: "Link not found." }, { status: 404 });
-  return (await revokeShareLink(auth.userId, id, body.link_id))
+  const revoked = await revokeShareLink(auth.userId, id, body.link_id);
+  if (revoked) await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, { action: "links.revoked", targetType: "share_link", targetId: body.link_id, ip: requestIp(req) });
+  return revoked
     ? NextResponse.json({ ok: true })
     : NextResponse.json({ error: "Link not found or already revoked." }, { status: 404 });
 }

@@ -14,6 +14,7 @@ import { ChevronLeft, AlertCircle, PanelLeft, X } from "lucide-react";
 import { friendlyFailure } from "@/lib/remix/friendlyFailure";
 import Dots from "./Dots";
 import { supabase } from "@/lib/supabaseClient";
+import { activeWorkspace } from "@/lib/enterprise/workspaceClient";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
 import ReferenceStack, { ADD_ELEMENTS_EVENT, OPEN_LIBRARY_EVENT } from "./ReferenceStack";
@@ -213,7 +214,9 @@ function RemixCanvasPage() {
         router.push(`/login?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
-      setUserId(data.user.id);
+      // Working for an Enterprise workspace: its projects, uploads and credits (the server checks the role).
+      const workspace = activeWorkspace();
+      setUserId(workspace && workspace.role !== "owner" ? workspace.ownerId : data.user.id);
     });
   }, [router]);
 

@@ -4,6 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { Zap } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { CREDIT_BUCKET_COLUMNS, getCreditBuckets } from "@/lib/creditBuckets";
+import { agencyFetch } from "@/lib/agency/client";
+import { activeWorkspace } from "@/lib/enterprise/workspaceClient";
 
 /** The live credit balance (null while loading); same source and signals as the navbar. */
 export function useCreditBalance(userId: string): number | null {
@@ -13,7 +15,15 @@ export function useCreditBalance(userId: string): number | null {
 
   useEffect(() => {
     let cancelled = false;
+    // Working for an Enterprise workspace someone else owns: its balance, through the API (its row isn't ours to read).
+    const workspace = activeWorkspace();
+    const forWorkspace = Boolean(workspace && workspace.ownerId === userId && workspace.role !== "owner");
     const load = async () => {
+      if (forWorkspace) {
+        const result = await agencyFetch<{ balance: number }>("/api/agency/credits").catch(() => null);
+        if (!cancelled && result) setBalance(result.balance);
+        return;
+      }
       const { data } = await supabase.from("user_credits").select(CREDIT_BUCKET_COLUMNS).eq("user_id", userId).maybeSingle();
       if (!cancelled) setBalance(getCreditBuckets(data).totalBalance);
     };

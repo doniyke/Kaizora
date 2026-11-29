@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { KeyRound, Link2, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch } from "@/lib/agency/client";
 import { formatBytes } from "@/lib/agency/media";
+import { MODEL_PROVIDER_LABELS } from "@/lib/enterprise/securityRules";
 import { AgentCard, StalledNotice, useAgents } from "./agents/useAgents";
 import { useAgency, type AgencyAccountView } from "./context";
 import { importIsActive, ImportProgressRow, type ImportRow } from "./ImportProgress";
-import { compactNumber, EmptyState, Notice, Panel, primaryButtonClass, secondaryButtonClass, StatTile } from "./ui";
+import { compactNumber, EmptyState, Notice, Panel, primaryButtonClass, relativeTime, ScoreBadge, secondaryButtonClass, StatTile } from "./ui";
+import { ClientMark, type ClientCard } from "./clients/shared";
 
 interface Overview {
   stats: Record<string, number>;
@@ -16,6 +19,156 @@ interface Overview {
   audit_events_last_7_days: number;
   collections: number;
   api_keys: number;
+  clients?: number;
+  security?: {
+    api_keys: { live: number; client_limited: number; never_used: number; last_used_at: string | null };
+    links: { live: number; with_password: number; with_expiry: number; downloads: number };
+    model: { provider: string; model: string } | null;
+  };
+}
+
+function SecurityItem({ icon, title, value, note, href, cta }: { icon: ReactNode; title: string; value: string; note: string; href: string; cta: string }) {
+  return (
+    <div className="flex flex-col rounded-xl border border-white/[0.06] bg-[#0d0d0f] p-4">
+      <p className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-gray-400">
+        <span className="text-gray-300" aria-hidden>
+          {icon}
+        </span>
+        {title}
+      </p>
+      <p className="mt-2 text-[15px] font-semibold text-white">{value}</p>
+      <p className="mt-1 flex-1 text-[12px] text-gray-400">{note}</p>
+      <Link href={href} className="mt-3 text-[12px] text-gray-300 underline-offset-2 hover:text-white hover:underline">
+        {cta}
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Security first on the Enterprise overview (Charles 2026-11-27: "Security should be right at the top"): what
+ * leaves the account, who can reach it, and which AI model reads the files. Facts from the account's own settings.
+ */
+function SecurityPanel({ overview, account }: { overview: Overview; account: AgencyAccountView }) {
+  const security = overview.security;
+  if (!security) return null;
+  const { api_keys: keys, links, model } = security;
+  return (
+    <Panel
+      title={
+        <span className="inline-flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-emerald-300" aria-hidden /> Security and access
+        </span>
+      }
+      description="Files are kept in private storage, and every file opens through a signed link that expires. Nothing is listed on the marketplace unless you choose to."
+    >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <SecurityItem
+          icon={<Lock className="h-3.5 w-3.5" />}
+          title="Marketplace"
+          value={account.vault_mode ? "Private Vault on" : account.auto_list_enabled ? `Auto-list at ${account.auto_list_threshold}+` : "Nothing listed automatically"}
+          note={
+            account.vault_mode
+              ? "Nothing on this account is ever listed, by an agent or by hand."
+              : `${compactNumber(overview.stats.listed)} listed · ${compactNumber(overview.stats.private)} private. Files with rights flags are never listed automatically.`
+          }
+          href="/agency/settings#vault"
+          cta="Listing settings"
+        />
+        <SecurityItem
+          icon={<KeyRound className="h-3.5 w-3.5" />}
+          title="API keys"
+          value={keys.live === 0 ? "No keys" : `${keys.live} live ${keys.live === 1 ? "key" : "keys"}`}
+          note={
+            keys.live === 0
+              ? "No agent can reach this account over MCP or the command line."
+              : `${keys.client_limited} limited to clients${keys.never_used ? ` · ${keys.never_used} never used` : ""}${keys.last_used_at ? ` · last used ${relativeTime(keys.last_used_at)}` : ""}.`
+          }
+          href="/connections#api"
+          cta="Review keys"
+        />
+        <SecurityItem
+          icon={<Link2 className="h-3.5 w-3.5" />}
+          title="Client links"
+          value={links.live === 0 ? "No live links" : `${links.live} live ${links.live === 1 ? "link" : "links"}`}
+          note={
+            links.live === 0
+              ? "Nothing is shared outside the account."
+              : `${links.with_password} with a password · ${links.with_expiry} expire · downloads on ${links.downloads}. Every view is logged.`
+          }
+          href="/agency/collections"
+          cta="Review links"
+        />
+        <SecurityItem
+          icon={<Sparkles className="h-3.5 w-3.5" />}
+          title="AI model"
+          value={model ? `Your ${MODEL_PROVIDER_LABELS[model.provider] ?? model.provider} model` : "Google Gemini (default)"}
+          note={
+            model
+              ? `${model.model} tags, checks and scores the library on your own key and provider agreement.`
+              : "Connect your own OpenAI, Anthropic, Azure OpenAI or Gemini key to keep analysis on your provider."
+          }
+          href="/connections#model"
+          cta={model ? "Model settings" : "Use your own model"}
+        />
+      </div>
+    </Panel>
+  );
+}
+
+/** The busiest clients, each a way into its workspace. */
+function ClientsPanel() {
+  const [clients, setClients] = useState<ClientCard[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    agencyFetch<{ clients: ClientCard[] }>("/api/agency/clients")
+      .then((data) => !cancelled && setClients(data.clients))
+      .catch(() => !cancelled && setClients([]));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!clients) return <Skeleton className="h-40 w-full bg-white/10" />;
+  return (
+    <Panel
+      title="Clients and brands"
+      description="Each client's files, Studio projects, Campaigns, Decision Layer runs and client links."
+      actions={
+        <Link href="/agency/clients" className={secondaryButtonClass}>
+          {clients.length > 6 ? `All ${clients.length} clients` : "Open clients"}
+        </Link>
+      }
+    >
+      {clients.length === 0 ? (
+        <EmptyState title="No clients yet">
+          Name a client when you import, or{" "}
+          <Link href="/agency/clients" className="text-white underline underline-offset-2">
+            add one
+          </Link>
+          , and its work comes together in one workspace.
+        </EmptyState>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {clients.slice(0, 6).map((client) => (
+            <Link
+              key={client.id}
+              href={`/agency/clients/${client.id}`}
+              className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-[#0d0d0f] p-3 transition-colors hover:border-white/20"
+            >
+              <ClientMark name={client.name} logoUrl={client.logo_url} color={client.colors[0]} size={40} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-white">{client.name}</span>
+                <span className="block truncate text-[12px] text-gray-400">
+                  {client.files.toLocaleString("en-US")} files · {client.projects} Studio · {client.campaigns} campaigns
+                </span>
+              </span>
+              <ScoreBadge score={client.avg_score} />
+            </Link>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
 }
 
 const CHECKLIST_KEY = "kaizora.agency.checklist.dismissed";
@@ -53,6 +206,13 @@ function GettingStarted({ overview, account }: { overview: Overview; account: Ag
       text: "Turn on auto-list for files that score high enough, or Private Vault to keep everything off the marketplace.",
       href: "/agency/settings",
       cta: "Open settings",
+    },
+    {
+      done: (overview.clients ?? 0) > 0,
+      title: "Set up your clients",
+      text: "Give each client a workspace and a brand kit (logo, colors, fonts, guidelines) the agents follow.",
+      href: "/agency/clients",
+      cta: "Open clients",
     },
     {
       done: overview.collections > 0,
@@ -179,7 +339,8 @@ export default function AgencyOverviewPage() {
   if (total === 0 && overview.imports.length === 0) {
     return (
       <div className="space-y-4 md:space-y-6">
-        <Panel title="Welcome to your Agency Library">
+        <SecurityPanel overview={overview} account={account} />
+        <Panel title="Welcome to your Enterprise workspace">
           <EmptyState title="Your library is empty">
             Upload archives or connect Google Drive, Dropbox or S3. Every file is de-duplicated, tagged, scored by the
             Decision Layer and checked by the audit agent. Nothing goes on the marketplace unless you say so.
@@ -197,6 +358,7 @@ export default function AgencyOverviewPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      <SecurityPanel overview={overview} account={account} />
       {agents.data && <StalledNotice overview={agents.data} onWoken={agents.refresh} />}
       <GettingStarted overview={overview} account={account} />
       {(stats.queued ?? 0) > 0 && (
@@ -238,6 +400,8 @@ export default function AgencyOverviewPage() {
         <StatTile label="Repaired automatically" value={compactNumber(stats.health_repaired)} note={`${compactNumber(overview.audit_events_last_7_days)} audit events this week`} />
         <StatTile label="Healthy" value={compactNumber(stats.health_ok)} note={`${compactNumber(stats.health_unchecked)} not audited yet`} />
       </div>
+
+      <ClientsPanel />
 
       {agents.data && (
         <Panel

@@ -20,6 +20,7 @@ import {
   type PublishResult,
   type SocialCredentials,
   type SocialProvider,
+  metricNumber,
 } from "@/lib/campaigns/social/types";
 
 const GRAPH = "https://graph.instagram.com";
@@ -46,6 +47,28 @@ async function graph<T>(path: string, params: Record<string, string>, method: "G
 }
 
 export const instagram: SocialProvider = {
+  // Likes and comments come with the basic permission; views, saves and shares need Meta's insights
+  // permission (instagram_business_manage_insights), and are left empty without it.
+  async metrics(credentials, externalId) {
+    const base = await graph<{ like_count?: number; comments_count?: number }>(externalId, { fields: "like_count,comments_count", access_token: credentials.access_token });
+    const out = { views: null as number | null, likes: metricNumber(base.like_count), comments: metricNumber(base.comments_count), shares: null as number | null, saves: null as number | null };
+    try {
+      const insights = await graph<{ data?: Array<{ name: string; values?: Array<{ value: number }>; total_value?: { value: number } }> }>(`${externalId}/insights`, {
+        metric: "views,saved,shares",
+        access_token: credentials.access_token,
+      });
+      for (const row of insights.data ?? []) {
+        const value = metricNumber(row.total_value?.value ?? row.values?.[0]?.value);
+        if (row.name === "views") out.views = value;
+        if (row.name === "saved") out.saves = value;
+        if (row.name === "shares") out.shares = value;
+      }
+    } catch {
+      // No insights permission on this app: the basic numbers stand.
+    }
+    return out;
+  },
+
   platform: "instagram",
   label: "Instagram",
 

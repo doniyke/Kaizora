@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
+import { assetsInClientScope } from "@/lib/agency/clientScope";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { kickWorker } from "@/lib/agency/kick";
 import {
   acknowledgeAudit,
@@ -23,6 +25,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!isUuid(id)) return notFound();
+  if (auth.actor.clientScope.limited && !(await assetsInClientScope(auth.userId, auth.actor.clientScope, [id]))) return notFound();
 
   const detail = await getLibraryAsset(auth.userId, id);
   return detail ? NextResponse.json(detail) : notFound();
@@ -44,9 +47,19 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!isUuid(id)) return notFound();
+  if (auth.actor.clientScope.limited && !(await assetsInClientScope(auth.userId, auth.actor.clientScope, [id]))) return notFound();
 
   const body = await req.json().catch(() => ({}));
   const action = body.action ?? null;
+  if (["list", "unlist", "set_project", "private", "listable"].includes(action)) {
+    void logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, {
+      action: "library.changed",
+      targetType: "file",
+      targetId: id,
+      detail: { summary: action === "set_project" ? `client ${body.client_name || "none"}, campaign ${body.campaign_name || "none"}` : String(action).replace("_", " ") },
+      ip: requestIp(req),
+    });
+  }
 
   if (action === "list") {
     const outcome = await requestListing(auth.userId, id);
@@ -93,6 +106,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!isUuid(id)) return notFound();
+  if (auth.actor.clientScope.limited && !(await assetsInClientScope(auth.userId, auth.actor.clientScope, [id]))) return notFound();
 
-  return (await deleteLibraryAsset(auth.userId, id)) ? NextResponse.json({ ok: true }) : notFound();
+  const deleted = await deleteLibraryAsset(auth.userId, id);
+  if (deleted) {
+    await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, { action: "library.deleted", targetType: "file", targetId: id, ip: requestIp(req) });
+  }
+  return deleted ? NextResponse.json({ ok: true }) : notFound();
 }

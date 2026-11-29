@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { isUuid, requireKeyOwner } from "@/lib/agency/access";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { API_KEY_SCOPES, defaultScopesFor, generateApiKey, isApiKeyScope, scopesFor } from "@/lib/agency/apiKeys";
 import { libraryClientNames } from "@/lib/agency/clientScope";
 import { cleanKeyClients } from "@/lib/agency/clientScopeRules";
@@ -98,6 +99,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (auth.agency) {
+    await logActivity(auth.userId, auth.actor ? { id: auth.actor.userId, label: auth.actor.label } : { id: auth.userId, label: "Account owner" }, {
+      action: "keys.created",
+      targetType: "api_key",
+      targetId: (data as { id?: string } | null)?.id ?? null,
+      detail: { summary: `${name} (${scopes.join(", ")})${clients.clients ? ` for ${clients.clients.join(", ")}` : ""}` },
+      ip: requestIp(req),
+    });
+  }
   return NextResponse.json({ key: data, secret: key });
 }
 
@@ -117,5 +127,13 @@ export async function DELETE(req: NextRequest) {
     .is("revoked_at", null)
     .select("id")
     .maybeSingle();
+  if (data && auth.agency) {
+    await logActivity(auth.userId, auth.actor ? { id: auth.actor.userId, label: auth.actor.label } : { id: auth.userId, label: "Account owner" }, {
+      action: "keys.revoked",
+      targetType: "api_key",
+      targetId: id,
+      ip: requestIp(req),
+    });
+  }
   return data ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Key not found." }, { status: 404 });
 }

@@ -217,6 +217,8 @@ interface RecordEvaluationInput {
   // reshaped into a type that would drift from it.
   creatorContext?: object | null;
   creditCost?: number;
+  /** The Enterprise client the run is filed under (20261129). */
+  clientName?: string | null;
 }
 
 /**
@@ -234,6 +236,7 @@ export async function recordDecisionLayerEvaluation({
   evaluation,
   creatorContext,
   creditCost,
+  clientName,
 }: RecordEvaluationInput): Promise<string | null> {
   if (!userId || userId === "anonymous") return null;
 
@@ -251,6 +254,8 @@ export async function recordDecisionLayerEvaluation({
         evaluation,
         creator_context: creatorContext ?? null,
         credit_cost: creditCost ?? null,
+        // Only sent when set, so history still saves before 20261129 is run.
+        ...(clientName ? { client_name: clientName } : {}),
         ...summarizeEvaluation(evaluation, fileNames, mediaType),
       })
       .select("id")

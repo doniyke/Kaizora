@@ -6,28 +6,40 @@ import { supabase } from "@/lib/supabaseClient";
 
 const FEATURES = [
   {
+    title: "Security first",
+    body: "Team seats with roles and client limits, two-step sign-in, company sign-in (SSO with Okta, Microsoft Entra ID or Google Workspace), and an activity log of every change that nobody can edit.",
+  },
+  {
+    title: "One workspace per client",
+    body: "Each client or brand gets its own workspace: library files, Remix Studio projects, Campaigns, Decision Layer runs and client links, by campaign, with a brand kit the agents follow.",
+  },
+  {
     title: "Bulk import, organized for you",
-    body: "Resumable uploads for multi-GB archives, plus Google Drive, Dropbox and S3. Duplicates are dropped, every asset is tagged by type, style and subject, and folder names become filters.",
+    body: "Resumable uploads for multi-GB archives, plus Google Drive, Dropbox, S3 and Figma. Duplicates are dropped, every asset is tagged by type, style, subject and format, and folder names become clients and campaigns.",
   },
   {
     title: "The Decision Layer, at scale",
-    body: "Each asset gets a 0–100 readiness score across six axes, with its biggest weakness and the next step — the same engine creators use, run across your whole library.",
+    body: "Each asset gets a 0–100 readiness score across six axes, with its biggest weakness and the next step, checked against the client's brand kit when you run it for them.",
   },
   {
-    title: "Usage-rights checks",
-    body: "Recognizable faces, minors, third-party logos, commercial music, watermarks and personal data are flagged before anything goes public.",
+    title: "Approvals and client review",
+    body: "Approvals in several steps (creative lead, client, legal). Clients comment on each file and approve on a private link, no account needed.",
   },
   {
-    title: "24/7 audit and repair",
-    body: "An agent re-checks the library around the clock: corrupt, truncated and unplayable files are found, codecs and previews are fixed automatically, originals are always kept.",
+    title: "Usage-rights checks and 24/7 audit",
+    body: "Faces, minors, logos, commercial music, watermarks and personal data are flagged before anything goes public; broken files are found and repaired around the clock, originals kept.",
   },
   {
-    title: "Publish only what you choose",
-    body: "Auto-list assets above your score threshold, or turn on Private Vault to keep client work off the marketplace and share it through private, password-protected client links.",
+    title: "Production at scale",
+    body: "On-brand Remix Studio projects, multi-shot edits, a whole campaign dubbed into 18 languages in one go, creative tests, and post performance fed back to the agents.",
   },
   {
-    title: "Your agents, your model",
-    body: "Connect Claude, ChatGPT or in-house agents to the library over MCP, and run tagging and scoring on your own frontier model if you prefer.",
+    title: "Reports",
+    body: "Output, credits, Campaigns spend, turnaround and approval times by client and campaign, exported as CSV.",
+  },
+  {
+    title: "Your agents, your model, your team trained",
+    body: "Connect Claude, ChatGPT or in-house agents over MCP or the command line with scoped keys, run analysis on your own AI model, and onboard everyone with built-in training modules.",
   },
 ];
 
@@ -46,6 +58,9 @@ const INTERESTS: Array<[string, string]> = [
   ["mcp", "MCP / API access for our agents"],
   ["own_model", "Using our own AI model"],
   ["private_vault", "Private Vault & client links"],
+  ["teams_security", "Team seats, roles, SSO & audit log"],
+  ["approvals", "Approvals & client review"],
+  ["reporting", "Cost & output reports by client"],
 ];
 
 const fieldClass =
@@ -121,12 +136,12 @@ export default function EnterprisePage() {
         <div className="relative mx-auto max-w-5xl text-center">
           <p className="text-xs uppercase tracking-[0.25em] text-red-400">KAIZORA Enterprise</p>
           <h1 className="mt-4 text-3xl leading-tight md:text-6xl font-semibold">
-            Your whole content library — organized, audited and earning.
+            Every client, every campaign, one secure workspace.
           </h1>
           <p className="mx-auto mt-4 max-w-3xl text-sm font-light text-gray-400 md:mt-6 md:text-lg">
-            For agencies and brands with more content than anyone can review. Bring in every file you own; KAIZORA
-            tags it, scores it with the Decision Layer, checks usage rights, repairs what&apos;s broken around the
-            clock, and lists what&apos;s ready to sell.
+            For agencies and brands producing at scale. Bring in every file you own; KAIZORA organizes it by client,
+            scores it with the Decision Layer, checks usage rights, and connects it to the Remix Studio, Campaigns,
+            approvals and reports, with your team, roles and company sign-in.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href="#contact" className="rounded bg-rose-600 px-6 py-3 text-sm font-light text-white transition-colors hover:bg-rose-500 md:text-base">

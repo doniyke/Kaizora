@@ -1827,10 +1827,10 @@ export default function CreateAssetPage() {
             </div>
             {/* Right: AI Suggestions */}
             {(showSuggestions || analyzing) && (
-              <div
-                className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:sticky md:top-41"
-                style={{ maxHeight: "calc(100vh - 10.25rem)" }}
-              >
+              // Sticky beside the form on wide screens, and scrolls on its own: the suggestions run longer than
+              // the screen, and with no scroll of its own the end (tags, category, recommendations) could never be
+              // reached ("Can't scroll down", 2026-11-29). On phones it is under the form, at full length.
+              <div className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:pr-1 md:pb-6 md:sticky md:top-41 md:max-h-[calc(100vh-10.25rem)] md:overflow-y-auto md:overscroll-contain">
                 <div className="flex flex-col">
                   {/* Header */}
                   <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/5">

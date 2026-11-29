@@ -13,12 +13,36 @@ export interface AgencyAccountView {
   vault_mode: boolean;
   min_resolution: "none" | "hd" | "4k";
   loudness_target: "social" | "broadcast" | "off";
+  seat_limit?: number;
+  require_mfa?: boolean;
+  sso_required?: boolean;
+  invite_domains?: string[];
+}
+
+export interface AgencyActorView {
+  owner_id: string;
+  user_id: string;
+  email: string | null;
+  role: "owner" | "admin" | "producer" | "reviewer" | "viewer";
+  /** null: every client. */
+  client_names: string[] | null;
+}
+
+export interface WorkspaceOption {
+  owner_id: string;
+  name: string;
+  role: string;
+  own: boolean;
 }
 
 export interface AgencyContextValue {
   account: AgencyAccountView;
   integrations: { google_drive: boolean; dropbox: boolean; s3: boolean };
+  /** The workspace's owner: storage paths and every query belong to this account. */
   userId: string;
+  /** The person working, their role and client limit. */
+  actor: AgencyActorView;
+  workspaces: WorkspaceOption[];
   setAccount: (account: AgencyAccountView) => void;
 }
 

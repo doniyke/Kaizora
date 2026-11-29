@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { requireAgencyAccount } from "@/lib/agency/access";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { decryptSecret, encryptSecret, maskSecret } from "@/lib/agency/secrets";
 import {
   isModelProvider,
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
  * without pasting the key again. Every save is test-called first.
  */
 export async function PUT(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireAgencyAccount(req, "manage");
   if (!auth.ok) return auth.response;
 
   const body = await req.json().catch(() => ({}));
@@ -104,13 +105,15 @@ export async function PUT(req: NextRequest) {
   );
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, { action: "settings.model_changed", detail: { summary: "Connected its own AI model" }, ip: requestIp(req) });
   return NextResponse.json({ connection: publicView(await loadRow(auth.userId)) });
 }
 
 /** DELETE /api/agency/model — go back to Kaizora's default (Gemini). */
 export async function DELETE(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireAgencyAccount(req, "manage");
   if (!auth.ok) return auth.response;
   await supabaseAdmin.from("enterprise_model_connections").delete().eq("owner_id", auth.userId);
+  await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, { action: "settings.model_changed", detail: { summary: "Back to KAIZORA's default model" }, ip: requestIp(req) });
   return NextResponse.json({ ok: true });
 }

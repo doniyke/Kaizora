@@ -14,7 +14,6 @@ import {
   Gift,
   Images,
   LayoutDashboard,
-  Library,
   LogOut,
   Megaphone,
   Menu,
@@ -39,6 +38,7 @@ import type { SiteAccount } from "../useSiteAccount";
 import { DECISION_LAYER_WELCOME_TRIGGER_KEY } from "../siteNav";
 import { savePending } from "@/lib/landingPending";
 import { activeHref } from "@/lib/siteFrameRules";
+import { setActiveWorkspace, useActiveWorkspace } from "@/lib/enterprise/workspaceClient";
 
 export type PanelItem = {
   key: string;
@@ -83,7 +83,7 @@ const watchCollapsed = (onChange: () => void) => {
  * under Dashboard (Charles 2026-11-22: "When dashboard opens up there still is the other dashboard in business
  * is that by design": one Dashboard, not two).
  */
-function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[]): Array<{ title: string; items: PanelItem[] }> {
+function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[], enterpriseItems?: PanelItem[]): Array<{ title: string; items: PanelItem[] }> {
   return [
     {
       title: "Discover",
@@ -98,7 +98,9 @@ function siteGroups(account: SiteAccount, dashboardItems?: PanelItem[]): Array<{
       items: [
         { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/creator", gated: true, ...(dashboardItems ? { children: dashboardItems, active: false } : {}) },
         account.hasAgencyLibrary
-          ? { key: "agency", label: "Agency Library", icon: Library, href: "/agency", gated: true }
+          // The account's enterprise workspace, where everyone else has the Enterprise page (Charles 2026-11-27:
+          // one Enterprise workspace that connects everything).
+          ? { key: "agency", label: "Enterprise", icon: Building2, href: "/agency", gated: true, ...(enterpriseItems ? { children: enterpriseItems, active: false } : {}) }
           : { key: "enterprise", label: "Enterprise", icon: Building2, href: "/enterprise" },
         // Every account's MCP keys and CLI (Charles 2026-11-26: "No MCP or CLI in the left side panel under
         // business" … "even regular users have access to MCP or CLI").
@@ -146,6 +148,7 @@ export default function SidePanel({
   children,
   adminItems,
   dashboardItems,
+  enterpriseItems,
 }: {
   account: SiteAccount;
   createItems: PanelItem[];
@@ -157,6 +160,8 @@ export default function SidePanel({
   adminItems?: PanelItem[];
   /** On the dashboard's pages: its own pages, listed under Business › Dashboard. */
   dashboardItems?: PanelItem[];
+  /** On the Enterprise workspace's pages: its own pages, listed under Business › Enterprise. */
+  enterpriseItems?: PanelItem[];
 }) {
   const pathname = usePathname();
   const welcome = useWelcomeCredits();
@@ -207,7 +212,7 @@ export default function SidePanel({
         ...(isAdmin ? [{ title: "Admin", items: [{ key: "admin", label: "Admin Dashboard", icon: ShieldCheck, href: "/superadmin" }] }] : []),
         { title: "Create", items: createItems },
         ...extraGroups.map((g) => (Array.isArray(g) ? { title: "", items: g } : g)),
-        ...siteGroups(account, dashboardItems),
+        ...siteGroups(account, dashboardItems, enterpriseItems),
       ];
   // The page shown is marked on every page (Charles 2026-11-21: the panel site-wide): the panel link that
   // stands for it, unless a group sets its own (the studio's tools).
@@ -466,6 +471,7 @@ function CreditsCard({ account, collapsed, welcome }: { account: SiteAccount; co
 /** Who is signed in, their notifications and cart, at the bottom. */
 function AccountRow({ account, collapsed, onNavigate, adminPages = false }: { account: SiteAccount; collapsed: boolean; onNavigate?: () => void; adminPages?: boolean }) {
   const [menu, setMenu] = useState(false);
+  const workspace = useActiveWorkspace();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
@@ -524,8 +530,25 @@ function AccountRow({ account, collapsed, onNavigate, adminPages = false }: { ac
                   </Link>
                   {account.hasAgencyLibrary && (
                     <Link href="/agency" onClick={() => { setMenu(false); onNavigate?.(); }} className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-white/[0.05]">
-                      <Library className="w-3.5 h-3.5" aria-hidden /> Agency library
+                      <Building2 className="w-3.5 h-3.5" aria-hidden /> Enterprise workspace
                     </Link>
+                  )}
+                  {/* A teammate working for someone's workspace: the Studio and Campaigns act for it until they switch back. */}
+                  {workspace && workspace.role !== "owner" && (
+                    <div className="mx-2 my-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2">
+                      <p className="text-[11px] text-gray-400">Working in</p>
+                      <p className="truncate text-[12px] text-white">{workspace.name}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveWorkspace(null);
+                          setMenu(false);
+                        }}
+                        className="mt-1 text-[11px] text-gray-300 underline underline-offset-2 hover:text-white"
+                      >
+                        Work as yourself
+                      </button>
+                    </div>
                   )}
                   <div className="my-1 h-px bg-white/[0.06]" />
                 </>

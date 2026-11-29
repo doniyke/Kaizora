@@ -74,6 +74,7 @@ import {
 } from "@/lib/campaigns/pricing";
 import { productionOf } from "@/lib/campaigns/remixRules";
 import { loadTrust, type Trust } from "@/lib/campaigns/trust";
+import { brandPerformance } from "@/lib/campaigns/postMetrics";
 
 export function briefContextFor(campaign: CampaignRow, brand: BrandRow | null): BriefContext {
   return {
@@ -94,6 +95,9 @@ export function briefContextFor(campaign: CampaignRow, brand: BrandRow | null): 
           description: brand.description,
           audience: brand.audience,
           voice: brand.voice,
+          // The brand kit kept in the Enterprise workspace (20261129).
+          guidelines: brand.guidelines ?? null,
+          colors: brand.colors ?? [],
         }
       : null,
   };
@@ -130,6 +134,8 @@ export async function runBriefJob(job: LibraryJob): Promise<Record<string, unkno
 
   const brand = await loadBrand(campaign.owner_id, campaign.brand_id);
   const context = briefContextFor(campaign, brand);
+  // Creative performance feedback: the brand's best posts so far.
+  if (context.brand) context.brand.performance = await brandPerformance(campaign.owner_id, campaign.brand_id).catch(() => []);
   const connection = await loadModelConnection(campaign.owner_id);
   const scope = { ownerId: campaign.owner_id, brandId: campaign.brand_id };
   const lessons = await recentLessons("campaigns/brief", scope, BRIEF_LESSONS);

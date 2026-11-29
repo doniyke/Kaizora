@@ -11,7 +11,7 @@ import { KeepPrivate } from "./KeepPrivate";
 
 export interface Connector {
   id: string;
-  provider: "google_drive" | "dropbox" | "s3";
+  provider: "google_drive" | "dropbox" | "s3" | "figma";
   label: string;
   config: Record<string, unknown>;
   status: "active" | "error" | "revoked";
@@ -23,10 +23,12 @@ const PROVIDER_LABELS: Record<Connector["provider"], string> = {
   google_drive: "Google Drive",
   dropbox: "Dropbox",
   s3: "Amazon S3",
+  figma: "Figma",
 };
 
 // Google Drive has no location field: the client picks files in Google's Picker.
-const LOCATION_HINTS: Record<"dropbox" | "s3", { label: string; placeholder: string }> = {
+const LOCATION_HINTS: Record<"dropbox" | "s3" | "figma", { label: string; placeholder: string }> = {
+  figma: { label: "Figma file link", placeholder: "https://www.figma.com/design/… (each top-level frame becomes a PNG)" },
   dropbox: { label: "Folder path", placeholder: "/Clients/Acme (empty = whole Dropbox)" },
   s3: { label: "Key prefix", placeholder: "campaigns/2025/ (empty = whole bucket)" },
 };
@@ -51,18 +53,23 @@ function messageFromRedirect(): Message | null {
 export function ConnectionsPanel({
   available,
   onImportChanged,
+  initialProject,
 }: {
   available: { google_drive: boolean; dropbox: boolean; s3: boolean };
   onImportChanged: () => void;
+  /** The client and campaign to start with (from a client's workspace). */
+  initialProject?: { client: string; campaign: string };
 }) {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [message, setMessage] = useState<Message | null>(messageFromRedirect);
   const [busy, setBusy] = useState(false);
   const [showS3, setShowS3] = useState(false);
+  const [showFigma, setShowFigma] = useState(false);
+  const [figmaToken, setFigmaToken] = useState("");
   const [s3, setS3] = useState({ bucket: "", region: "us-east-1", endpoint: "", access_key_id: "", secret_access_key: "" });
   const [importForm, setImportForm] = useState({ connector_id: "", location: "", label: "" });
   const [keepPrivate, setKeepPrivate] = useState(false);
-  const [project, setProject] = useState({ client: "", campaign: "" });
+  const [project, setProject] = useState(initialProject ?? { client: "", campaign: "" });
   // Files chosen in Google's Picker for the selected Drive connection.
   const [picked, setPicked] = useState<PickedDriveFile[]>([]);
   const [version, setVersion] = useState(0);
@@ -116,6 +123,23 @@ export function ConnectionsPanel({
       setS3({ bucket: "", region: "us-east-1", endpoint: "", access_key_id: "", secret_access_key: "" });
       setShowS3(false);
       setMessage({ tone: "success", text: "Bucket connected. Choose a prefix below to import." });
+      load();
+    } catch (err) {
+      setMessage({ tone: "error", text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveFigma = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      await postJson("/api/agency/connectors", { provider: "figma", token: figmaToken });
+      setFigmaToken("");
+      setShowFigma(false);
+      setMessage({ tone: "success", text: "Figma connected. Paste a file link below to import its frames." });
       load();
     } catch (err) {
       setMessage({ tone: "error", text: (err as Error).message });
@@ -228,7 +252,25 @@ export function ConnectionsPanel({
           <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => setShowS3((v) => !v)}>
             {showS3 ? "Cancel" : "Connect an S3 bucket"}
           </button>
+          <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => setShowFigma((v) => !v)}>
+            {showFigma ? "Cancel" : "Connect Figma"}
+          </button>
         </div>
+
+        {showFigma && (
+          <form onSubmit={saveFigma} className="grid gap-3 rounded-2xl border border-white/10 p-4">
+            <p className="text-xs text-gray-400">
+              In Figma: Settings → Security → Personal access tokens → Generate, with read-only access to file content. The token is
+              encrypted before it is stored and never shown again.
+            </p>
+            <input required type="password" placeholder="Figma personal access token" className={inputClass} value={figmaToken} onChange={(e) => setFigmaToken(e.target.value)} autoComplete="off" />
+            <div>
+              <button type="submit" className={primaryButtonClass} disabled={busy}>
+                {busy ? "Checking…" : "Connect Figma"}
+              </button>
+            </div>
+          </form>
+        )}
 
         {showS3 && (
           <form onSubmit={saveS3} className="grid gap-3 rounded-2xl border border-white/10 p-4 md:grid-cols-2">
@@ -320,10 +362,10 @@ export function ConnectionsPanel({
               </div>
             ) : (
               <label className="text-xs text-gray-400">
-                {selected ? LOCATION_HINTS[selected.provider as "dropbox" | "s3"].label : "Location"}
+                {selected ? LOCATION_HINTS[selected.provider as "dropbox" | "s3" | "figma"].label : "Location"}
                 <input
                   className={`${inputClass} mt-1`}
-                  placeholder={selected ? LOCATION_HINTS[selected.provider as "dropbox" | "s3"].placeholder : ""}
+                  placeholder={selected ? LOCATION_HINTS[selected.provider as "dropbox" | "s3" | "figma"].placeholder : ""}
                   value={importForm.location}
                   onChange={(e) => setImportForm({ ...importForm, location: e.target.value })}
                 />

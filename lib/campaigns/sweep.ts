@@ -21,6 +21,7 @@ import { sweepDuePosts } from "@/lib/campaigns/posts";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { sweepRemixRuns } from "@/lib/campaigns/remix";
 import { autoApproveDeliveries, sweepCancellations } from "@/lib/campaigns/cancellations";
+import { refreshPostMetrics } from "@/lib/campaigns/postMetrics";
 
 const HOUR = 3_600_000;
 
@@ -126,6 +127,8 @@ export async function scheduleCampaignSweep(): Promise<Record<string, number>> {
     // No answer to a cancellation request in time accepts it; a delivery nobody reviews is approved.
     cancellations: await run("cancellation answers", sweepCancellations),
     autoApproved: await run("auto-approve deliveries", autoApproveDeliveries),
+    // How posted pieces are doing on the platforms (creative performance feedback).
+    metrics: await run("post metrics", () => refreshPostMetrics()),
   };
 }
 

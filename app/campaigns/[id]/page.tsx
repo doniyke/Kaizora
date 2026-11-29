@@ -116,6 +116,10 @@ interface Post {
   visibility_note: string | null;
   error: string | null;
   posted_at: string | null;
+  /** How it's doing, read back from the platform (Enterprise: performance feedback). */
+  metrics?: { views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null } | null;
+  metrics_at?: string | null;
+  metrics_error?: string | null;
 }
 
 interface Connection {
@@ -1410,6 +1414,20 @@ function PostRow({
           See the post
         </a>
       )}
+      {post.status === "posted" && post.metrics && (
+        <p className="mt-2 text-xs text-gray-300" title={post.metrics_at ? `Updated ${new Date(post.metrics_at).toLocaleString("en-US")}` : undefined}>
+          {[
+            post.metrics.views != null ? `${post.metrics.views.toLocaleString("en-US")} views` : null,
+            post.metrics.likes != null ? `${post.metrics.likes.toLocaleString("en-US")} likes` : null,
+            post.metrics.comments != null ? `${post.metrics.comments.toLocaleString("en-US")} comments` : null,
+            post.metrics.shares != null ? `${post.metrics.shares.toLocaleString("en-US")} shares` : null,
+            post.metrics.saves != null ? `${post.metrics.saves.toLocaleString("en-US")} saves` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "No numbers yet"}
+        </p>
+      )}
+      {post.status === "posted" && !post.metrics && post.metrics_error && <p className="mt-2 text-xs text-gray-400">Numbers: {post.metrics_error}</p>}
 
       {editing ? (
         <div className="mt-2 space-y-2">

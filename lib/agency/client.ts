@@ -2,6 +2,7 @@
 // /api/agency/*, the same bearer-token pattern the rest of the app uses.
 
 import { supabase } from "@/lib/supabaseClient";
+import { forgetWorkspaceOn, workspaceHeaders } from "@/lib/enterprise/workspaceClient";
 
 export class AgencyRequestError extends Error {
   constructor(
@@ -28,11 +29,14 @@ export async function agencyFetch<T>(path: string, init: RequestInit = {}): Prom
     headers: {
       ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      // The Enterprise workspace being worked in (checked by the server on every request).
+      ...workspaceHeaders(),
       ...init.headers,
     },
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
+    forgetWorkspaceOn(body.code);
     throw new AgencyRequestError(
       body.error || `Request failed (${response.status})`,
       response.status,
