@@ -15,6 +15,8 @@ import { useSiteAccount } from "./useSiteAccount";
 import { supabase } from "@/lib/supabaseClient";
 import { backTarget, inAdmin, inSiteFrame } from "@/lib/siteFrameRules";
 import { ADMIN_NAV } from "./adminNav";
+import { enterpriseItems } from "./enterpriseNav";
+import { useActiveWorkspace } from "@/lib/enterprise/workspaceClient";
 
 /** Pages seen in this visit (the frame is always mounted): Back goes back only after a page of this site. */
 let pagesSeen = 0;
@@ -35,6 +37,8 @@ function Framed({ pathname, children }: { pathname: string; children: ReactNode 
   const account = useSiteAccount();
   const inDashboard = pathname === "/creator" || pathname.startsWith("/creator/");
   const reports = usePendingReports(inDashboard && Boolean(account.user));
+  const inEnterprise = pathname === "/agency" || pathname.startsWith("/agency/");
+  const workspace = useActiveWorkspace();
   return (
     <div data-site-frame className="relative min-h-screen text-white lg:flex">
       <StudioBackdrop fixed />
@@ -43,6 +47,7 @@ function Framed({ pathname, children }: { pathname: string; children: ReactNode 
         createItems={landingCreateItems()}
         adminItems={inAdmin(pathname) ? ADMIN_NAV : undefined}
         dashboardItems={inDashboard ? dashboardItems(reports) : undefined}
+        enterpriseItems={inEnterprise && account.hasAgencyLibrary ? enterpriseItems(workspace?.role ?? null, Boolean(workspace?.limited)) : undefined}
       />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pt-14 lg:pt-0">
         <BackButton pathname={pathname} />

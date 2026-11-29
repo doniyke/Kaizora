@@ -144,14 +144,15 @@ export function useSiteAccount(): SiteAccount {
     const userId = user?.id;
     if (!userId) return;
     let cancelled = false;
-    supabase
-      .from("agency_accounts")
-      .select("status")
-      .eq("user_id", userId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setAgencyUserId(data?.status === "active" ? userId : null);
-      });
+    Promise.all([
+      supabase.from("agency_accounts").select("status").eq("user_id", userId).maybeSingle(),
+      // A teammate in someone's Enterprise workspace (RLS: their own active memberships).
+      supabase.from("enterprise_members").select("id").eq("user_id", userId).eq("status", "active").limit(1),
+    ]).then(([own, memberships]) => {
+      if (cancelled) return;
+      const member = !memberships.error && (memberships.data ?? []).length > 0;
+      setAgencyUserId(own.data?.status === "active" || member ? userId : null);
+    });
     return () => {
       cancelled = true;
     };

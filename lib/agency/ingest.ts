@@ -39,7 +39,7 @@ import {
 } from "@/lib/agency/storage";
 import { openRemoteZip, zipEntries } from "@/lib/agency/zip";
 
-type LibrarySource = "upload" | "archive" | "google_drive" | "dropbox" | "s3";
+type LibrarySource = "upload" | "archive" | "google_drive" | "dropbox" | "s3" | "figma";
 
 export interface RegisterInput {
   ownerId: string;

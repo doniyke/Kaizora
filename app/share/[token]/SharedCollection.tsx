@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { ClientFeedback, type FeedbackDecision, type FeedbackNote } from "./ClientFeedback";
 
 interface SharedItem {
   id: string;
@@ -22,9 +23,12 @@ interface SharedPayload {
     organization: string | null;
     shared_with: string;
     allow_download: boolean;
+    allow_feedback?: boolean;
     expires_at: string | null;
   };
   items: SharedItem[];
+  feedback?: FeedbackNote[];
+  decision?: FeedbackDecision | null;
 }
 
 type ShareState =
@@ -238,6 +242,20 @@ export function SharedCollection({ token }: { token: string }) {
                   })}`}
               </p>
             </header>
+
+            {state.data.collection.allow_feedback && (
+              <ClientFeedback
+                token={token}
+                password={state.password}
+                items={state.data.items.map((item) => ({ id: item.id, title: item.title }))}
+                feedback={state.data.feedback ?? []}
+                decision={state.data.decision ?? null}
+                onSent={() => {
+                  const current = state.password;
+                  openLink(token, current).then((result) => setState(stateFrom(result, current)));
+                }}
+              />
+            )}
 
             {downloadError && (
               <p className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200" role="alert">

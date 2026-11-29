@@ -13,6 +13,7 @@ export const API_KEY_SCOPES = {
   "library:write": "Start imports and re-run analysis",
   "decision:run": "Run Decision Layer scoring on library assets",
   "listings:write": "List library assets on the marketplace",
+  "campaigns:read": "Read the account's campaigns: briefs, status, deliveries and how the posts did",
   "remix:read": "Read Remix Studio projects, job status, versions, results and the credit balance",
   "remix:write":
     "Create Remix Studio projects, add references, plan remixes and revisions, and start paid remix jobs (each needs an explicit confirm of the estimated credits)",

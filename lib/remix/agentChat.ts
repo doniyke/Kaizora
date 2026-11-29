@@ -8,6 +8,7 @@ import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getActionCost, refundCreditReservation, reserveCredits, settleCreditReservation } from "@/lib/credits";
 import { ProjectError, loadProject } from "@/lib/remix/projects";
+import { brandBriefFor } from "@/lib/enterprise/brandForAgents";
 import { analyzeWithRetry } from "@/lib/remix/autoAnalysis";
 import { NARRATION_LANGUAGES, NARRATION_VOICES } from "@/lib/remix/narrationRules";
 import { adFormatLabel, detectAdFormats, isAdFormat } from "@/lib/remix/adFormatRules";
@@ -558,6 +559,9 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
     // What worked before for this creator (the agent learns from its own past work).
     const memory = await recentMemory(userId);
     if (memory) parts.push({ text: memory });
+    // A project filed under an enterprise client: that client's brand kit (Enterprise workspace).
+    const brand = await brandBriefFor(userId, (project as { client_name?: string | null }).client_name);
+    if (brand) parts.push({ text: brand });
 
     const history = trimHistory(parsed.data.messages);
     const cost = await getActionCost(AGENT_CHAT_ACTION_KEY);

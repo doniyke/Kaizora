@@ -20,6 +20,7 @@ import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { maskSecret } from "@/lib/replicateDebug";
 import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { decisionLayerCaller, withBrand } from "@/lib/enterprise/decisionLayerCaller";
 
 const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
 const GOOGLE_AI_DEBUG_LABEL = getGoogleAiProviderDebugLabel();
@@ -45,7 +46,10 @@ async function evaluate(req: NextRequest) {
   try {
     const formData = await req.formData();
     const files = formData.getAll("files") as File[];
-    const userId = formData.get("userId") as string;
+    // The signed-in person (checked against their session), or the workspace for a client's run.
+    const caller = await decisionLayerCaller(req, formData);
+    if (!caller.ok) return caller.response;
+    const userId = caller.userId;
 
     // Pre-check credits (don't deduct yet)
     let creditCost = 0;
@@ -63,7 +67,7 @@ async function evaluate(req: NextRequest) {
       creditCost = check.cost;
     }
     const creatorContextStr = formData.get("creatorContext") as string;
-    const customPrompt = formData.get("customPrompt") as string | null;
+    const customPrompt = withBrand(formData.get("customPrompt") as string | null, caller.brand);
 
     if (!files || files.length === 0) {
       return NextResponse.json(
@@ -335,6 +339,7 @@ async function evaluate(req: NextRequest) {
     // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
     // a history outage can't turn a paid-for analysis into an error.
     const historyId = await recordDecisionLayerEvaluation({
+      clientName: caller.clientName,
       userId,
       mediaType: "audio",
       files,

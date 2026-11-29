@@ -25,6 +25,7 @@ import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { maskSecret } from "@/lib/replicateDebug";
 import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { decisionLayerCaller, withBrand } from "@/lib/enterprise/decisionLayerCaller";
 import { rateLipSync } from "@/lib/remix/consistency";
 import { withLipSync } from "@/lib/decisionLayerLipSyncRules";
 import { parseMarkerSeconds } from "@/lib/decisionLayerFrameNotes";
@@ -56,7 +57,10 @@ async function evaluate(request: NextRequest) {
   try {
     const formData = await request.formData();
     const files = formData.getAll("files") as File[];
-    const userId = formData.get("userId") as string;
+    // The signed-in person (checked against their session), or the workspace for a client's run.
+    const caller = await decisionLayerCaller(request, formData);
+    if (!caller.ok) return caller.response;
+    const userId = caller.userId;
 
     // Pre-check credits (don't deduct yet)
     let creditCost = 0;
@@ -73,7 +77,7 @@ async function evaluate(request: NextRequest) {
       }
       creditCost = check.cost;
     }
-    const customPrompt = formData.get("customPrompt") as string | null;
+    const customPrompt = withBrand(formData.get("customPrompt") as string | null, caller.brand);
     const conversationContext = formData.get("conversationContext") as string;
     const userConcern = formData.get("userConcern") as string | null;
     // Extract creator context
@@ -401,6 +405,7 @@ demandLevel:
     // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
     // a history outage can't turn a paid-for analysis into an error.
     const historyId = await recordDecisionLayerEvaluation({
+      clientName: caller.clientName,
       userId,
       mediaType: "video",
       files,

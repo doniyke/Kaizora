@@ -51,6 +51,11 @@ export interface BriefBrand {
   description: string | null;
   audience: string | null;
   voice: string | null;
+  /** The brand kit's guidelines and colors (Enterprise workspace), when the brand has them. */
+  guidelines?: string | null;
+  colors?: readonly string[];
+  /** How this brand's earlier posts did, best first (read back from the platforms). */
+  performance?: readonly string[];
 }
 
 export interface BriefContext {
@@ -130,6 +135,11 @@ export function buildBriefPrompt(context: BriefContext, lessons: string[] = [], 
     brand?.description ? `About: ${brand.description}` : null,
     brand?.audience ? `Audience: ${brand.audience}` : null,
     brand?.voice ? `Voice: ${brand.voice}` : null,
+    brand?.guidelines ? `Brand guidelines (follow them; the creator must too): ${brand.guidelines}` : null,
+    brand?.colors?.length ? `Brand colors: ${brand.colors.join(", ")}` : null,
+    brand?.performance?.length
+      ? `What performed best in this brand's earlier posts (lean toward what worked, never copy captions):\n${brand.performance.map((line) => `- ${line}`).join("\n")}`
+      : null,
     "",
     "DELIVERABLES (write notes for each, in this order, using these exact titles)",
     ...pieces.map((piece, index) => {

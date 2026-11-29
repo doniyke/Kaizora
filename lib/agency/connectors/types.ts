@@ -24,7 +24,7 @@ export interface ConnectorClient {
   open(file: RemoteFile): Promise<RemoteStream>;
 }
 
-export type ConnectorProvider = "google_drive" | "dropbox" | "s3";
+export type ConnectorProvider = "google_drive" | "dropbox" | "s3" | "figma";
 
 export interface ConnectorRow {
   id: string;

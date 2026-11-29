@@ -2,6 +2,7 @@
 // errors into answers the pages can show.
 
 import { NextResponse } from "next/server";
+import { WORKSPACE_HEADER, actForWorkspace } from "@/lib/enterprise/workspace";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { isUuid } from "@/lib/agency/access";
 import { CampaignActionError } from "@/lib/campaigns/hiring";
@@ -16,6 +17,16 @@ export async function requireUser(req: Request): Promise<Caller> {
   if (!token) return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const { data } = await supabaseAdmin.auth.getUser(token);
   if (!data?.user) return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  // Working for an Enterprise workspace: its brands, campaigns, payments and social accounts. The creator
+  // side (/api/creator/…) is always the signed-in person's own.
+  const workspace = req.headers.get(WORKSPACE_HEADER);
+  const pathname = new URL(req.url).pathname;
+  const brandSide = pathname === "/api/campaigns" || pathname.startsWith("/api/campaigns/") || pathname === "/api/social" || pathname.startsWith("/api/social/");
+  if (workspace && workspace !== data.user.id && brandSide) {
+    const acting = await actForWorkspace(req, { id: data.user.id, email: data.user.email ?? null, token }, workspace, "campaigns");
+    if (!acting.ok) return { ok: false, response: NextResponse.json({ error: acting.error, code: acting.code }, { status: acting.status }) };
+    return { ok: true, userId: acting.ownerId, email: data.user.email ?? null };
+  }
   return { ok: true, userId: data.user.id, email: data.user.email ?? null };
 }
 

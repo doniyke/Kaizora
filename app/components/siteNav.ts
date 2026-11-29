@@ -27,11 +27,11 @@ export const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
 
 // Agency and Enterprise accounts are already customers: where everyone else
 // sees the Enterprise sales page, they get their library.
-export const AGENCY_NAV_ITEM: PrimaryNavItem = { label: "Agency Library", href: "/agency", gated: true };
+export const AGENCY_NAV_ITEM: PrimaryNavItem = { label: "Enterprise", href: "/agency", gated: true };
 
 /** The Decision Layer greets a visitor who arrives from the navigation with its welcome voice. */
 export const DECISION_LAYER_WELCOME_TRIGGER_KEY = "kz_decision_layer_welcome_trigger";
 
 export function navItemsFor(hasAgencyLibrary: boolean): PrimaryNavItem[] {
-  return hasAgencyLibrary ? PRIMARY_NAV_ITEMS.map((item) => (item.label === "Enterprise" ? AGENCY_NAV_ITEM : item)) : PRIMARY_NAV_ITEMS;
+  return hasAgencyLibrary ? PRIMARY_NAV_ITEMS.map((item) => (item.href === "/enterprise" ? AGENCY_NAV_ITEM : item)) : PRIMARY_NAV_ITEMS;
 }

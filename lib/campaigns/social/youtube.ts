@@ -17,6 +17,7 @@ import {
   type PublishResult,
   type SocialCredentials,
   type SocialProvider,
+  metricNumber,
 } from "@/lib/campaigns/social/types";
 import { youtubeTitle } from "@/lib/campaigns/posting";
 
@@ -40,6 +41,16 @@ async function token(params: Record<string, string>) {
 }
 
 export const youtube: SocialProvider = {
+  async metrics(credentials, externalId) {
+    const data = await fetchJson<{ items?: Array<{ statistics?: Record<string, string> }> }>(
+      `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(externalId)}`,
+      { headers: { Authorization: `Bearer ${credentials.access_token}` } },
+    );
+    const stats = data.items?.[0]?.statistics;
+    if (!stats) throw new Error("YouTube doesn't return this video any more.");
+    return { views: metricNumber(stats.viewCount), likes: metricNumber(stats.likeCount), comments: metricNumber(stats.commentCount), shares: null, saves: null };
+  },
+
   platform: "youtube",
   label: "YouTube",
 

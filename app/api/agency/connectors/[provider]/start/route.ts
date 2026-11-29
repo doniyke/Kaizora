@@ -15,7 +15,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ provider: string }> },
 ) {
-  const auth = await requireAgencyAccount(req);
+  // Connecting a storage account is for the owner and admins.
+  const auth = await requireAgencyAccount(req, "manage");
   if (!auth.ok) return auth.response;
 
   const { provider } = await params;

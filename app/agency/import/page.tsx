@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { agencyFetch } from "@/lib/agency/client";
 import { useAgency } from "../context";
 import { importIsActive, ImportProgressRow, type ImportRow } from "../ImportProgress";
@@ -9,7 +10,18 @@ import { ConnectionsPanel } from "./ConnectionsPanel";
 import { UploadPanel } from "./UploadPanel";
 
 export default function AgencyImportPage() {
+  return (
+    <Suspense>
+      <AgencyImport />
+    </Suspense>
+  );
+}
+
+function AgencyImport() {
   const { integrations } = useAgency();
+  // "Import files" from a client's workspace fills in the client (and campaign).
+  const searchParams = useSearchParams();
+  const project = { client: searchParams.get("client") ?? "", campaign: searchParams.get("campaign") ?? "" };
   const [imports, setImports] = useState<ImportRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -41,8 +53,8 @@ export default function AgencyImportPage() {
   return (
     <div className="space-y-4 md:space-y-6">
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-        <UploadPanel onImportChanged={refresh} />
-        <ConnectionsPanel available={integrations} onImportChanged={refresh} />
+        <UploadPanel onImportChanged={refresh} initialProject={project} />
+        <ConnectionsPanel available={integrations} onImportChanged={refresh} initialProject={project} />
       </div>
 
       <Panel

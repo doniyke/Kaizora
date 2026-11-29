@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { Loader2, LogIn, KeyRound } from "lucide-react";
 import { setBetaEmailCookie } from "@/lib/betaAccess";
 import { finishSignIn } from "@/lib/finishSignIn";
+import { savePending } from "@/lib/landingPending";
 import AuthLayout from "@/app/components/kaizora/AuthLayout";
 import PasswordInput from "@/app/components/kaizora/PasswordInput";
 import {
@@ -255,6 +256,7 @@ const handleAppleLogin = async () => {
       <div className="space-y-3">
         <GoogleButton onClick={handleGoogleLogin} loading={googleLoading} disabled={isLoading} />
         <AppleButton onClick={handleAppleLogin} loading={appleLoading} disabled={isLoading} />
+        <CompanySignIn />
       </div>
 
       <AuthDivider />
@@ -342,5 +344,58 @@ const handleAppleLogin = async () => {
         </button>
       </form>
     </AuthLayout>
+  );
+}
+
+/**
+ * Company sign-in (SAML SSO) for Enterprise workspaces: the work email's domain finds the company's
+ * identity provider. Opens on its own when a workspace sends people here (?sso=1).
+ */
+function CompanySignIn() {
+  // Opens on its own when a workspace sends people here (?sso=1).
+  const asked = React.useSyncExternalStore(
+    () => () => undefined,
+    () => new URLSearchParams(window.location.search).get("sso") === "1",
+    () => false,
+  );
+  const [opened, setOpen] = useState(false);
+  const open = opened || asked;
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const domain = email.trim().toLowerCase().split("@")[1];
+    if (!domain) return setError("Enter your work email address.");
+    setBusy(true);
+    setError(null);
+    // After the identity provider, back to the Enterprise workspace.
+    savePending(window.localStorage, { next: new URLSearchParams(window.location.search).get("redirectTo") || "/agency" });
+    const { data, error: ssoError } = await supabase.auth.signInWithSSO({ domain, options: { redirectTo: `${window.location.origin}/callback` } });
+    if (ssoError || !data?.url) {
+      setBusy(false);
+      setError("Company sign-in isn't set up for that domain. Use your password, or ask your admin.");
+      return;
+    }
+    window.location.href = data.url;
+  };
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-white/25 hover:text-white">
+        Sign in with your company (SSO)
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={go} className="space-y-2 rounded-xl border border-white/10 p-3">
+      <label className="block text-xs text-zinc-400">
+        Work email
+        <input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white focus:border-white/30 focus:outline-none" placeholder="you@company.com" />
+      </label>
+      {error && <p className="text-xs text-red-300">{error}</p>}
+      <button type="submit" disabled={busy} className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/15 disabled:opacity-50">
+        {busy ? "Opening your company sign-in…" : "Continue with SSO"}
+      </button>
+    </form>
   );
 }

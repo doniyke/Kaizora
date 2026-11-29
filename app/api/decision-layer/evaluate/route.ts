@@ -20,6 +20,7 @@ import {
 import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { getGoogleAiProviderDebugLabel, isVertexProvider } from "@/lib/ai/provider";
 import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { decisionLayerCaller, withBrand } from "@/lib/enterprise/decisionLayerCaller";
 import { MAX_FRAME_NOTES } from "@/lib/decisionLayerFrameNotes";
 
 const maskSecret = (value?: string | null) => {
@@ -49,7 +50,10 @@ async function evaluate(request: NextRequest) {
   try {
     const formData = await request.formData();
     const files = formData.getAll("files") as File[];
-    const userId = formData.get("userId") as string;
+    // The signed-in person (checked against their session), or the workspace for a client's run.
+    const caller = await decisionLayerCaller(request, formData);
+    if (!caller.ok) return caller.response;
+    const userId = caller.userId;
 
     // Pre-check credits (don't deduct yet)
     let creditCost = 0;
@@ -66,7 +70,7 @@ async function evaluate(request: NextRequest) {
       }
       creditCost = check.cost;
     }
-    const customPrompt = formData.get("customPrompt") as string | null;
+    const customPrompt = withBrand(formData.get("customPrompt") as string | null, caller.brand);
     const rawAnalysisMode = formData.get("analysisMode");
     const analysisMode: ImageAnalysisMode =
       rawAnalysisMode === "fast" ? "fast" : "full";
@@ -378,6 +382,7 @@ async function evaluate(request: NextRequest) {
     // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
     // a history outage can't turn a paid-for analysis into an error.
     const historyId = await recordDecisionLayerEvaluation({
+      clientName: caller.clientName,
       userId,
       mediaType: "image",
       files,

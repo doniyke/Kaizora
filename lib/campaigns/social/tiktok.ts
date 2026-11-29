@@ -20,6 +20,7 @@ import {
   type PublishResult,
   type SocialCredentials,
   type SocialProvider,
+  metricNumber,
 } from "@/lib/campaigns/social/types";
 
 const API = "https://open.tiktokapis.com/v2";
@@ -79,6 +80,18 @@ export function chunkPlan(size: number): { chunkSize: number; count: number } {
 }
 
 export const tiktokProvider: SocialProvider = {
+  // Needs TikTok's video.list permission on the app; without it the post keeps a note instead of numbers.
+  async metrics(credentials, externalId) {
+    const data = await tiktok<{ videos?: Array<{ view_count?: number; like_count?: number; comment_count?: number; share_count?: number }> }>(
+      "/video/query/?fields=id,view_count,like_count,comment_count,share_count",
+      credentials.access_token,
+      { filters: { video_ids: [externalId] } },
+    );
+    const video = data.videos?.[0];
+    if (!video) throw new Error("TikTok doesn't return this video (it may still be private).");
+    return { views: metricNumber(video.view_count), likes: metricNumber(video.like_count), comments: metricNumber(video.comment_count), shares: metricNumber(video.share_count), saves: null };
+  },
+
   platform: "tiktok",
   label: "TikTok",
 

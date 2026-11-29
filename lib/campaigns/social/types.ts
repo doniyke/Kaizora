@@ -42,6 +42,15 @@ export interface PublishResult {
   visibilityNote: string | null;
 }
 
+/** How a post is doing, as far as the account's permissions let the platform say (null: not available). */
+export interface PostMetrics {
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+}
+
 export interface SocialProvider {
   platform: Platform;
   label: string;
@@ -53,6 +62,13 @@ export interface SocialProvider {
   /** New credentials when the token is close to expiring; null when it's fine. */
   refresh(credentials: SocialCredentials): Promise<SocialCredentials | null>;
   publish(credentials: SocialCredentials, account: { external_id: string; account_name: string }, input: PublishInput): Promise<PublishResult>;
+  /** Read a published post's numbers back (Enterprise: creative performance feedback). */
+  metrics?(credentials: SocialCredentials, externalId: string): Promise<PostMetrics>;
+}
+
+export function metricNumber(value: unknown): number | null {
+  const n = Number(value);
+  return value === undefined || value === null || !Number.isFinite(n) ? null : n;
 }
 
 /** The platform is still processing; the job tries again later and resumes from `resumeId`. */

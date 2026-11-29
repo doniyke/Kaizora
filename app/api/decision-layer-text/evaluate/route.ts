@@ -16,6 +16,7 @@ import {
 } from "@/lib/decisionLayerAnalysisLogs";
 import { shouldExposeDebugUi } from "@/lib/debugLogs";
 import { recordDecisionLayerEvaluation } from "@/lib/decisionLayerHistory";
+import { decisionLayerCaller, withBrand } from "@/lib/enterprise/decisionLayerCaller";
 
 const maskSecret = (value?: string | null) => {
   if (!value) return "Not configured";
@@ -41,7 +42,10 @@ async function evaluate(req: NextRequest) {
   try {
     const formData = await req.formData();
     const files = formData.getAll("files") as File[];
-    const userId = formData.get("userId") as string;
+    // The signed-in person (checked against their session), or the workspace for a client's run.
+    const caller = await decisionLayerCaller(req, formData);
+    if (!caller.ok) return caller.response;
+    const userId = caller.userId;
 
     // Pre-check credits (don't deduct yet)
     let creditCost = 0;
@@ -59,7 +63,7 @@ async function evaluate(req: NextRequest) {
       creditCost = check.cost;
     }
     const creatorContextStr = formData.get("creatorContext") as string;
-    const customPrompt = formData.get("customPrompt") as string | null;
+    const customPrompt = withBrand(formData.get("customPrompt") as string | null, caller.brand);
     const conversationContext = formData.get("conversationContext") as string;
     const userConcern = formData.get("userConcern") as string | null;
 
@@ -306,6 +310,7 @@ async function evaluate(req: NextRequest) {
     // it: `recordDecisionLayerEvaluation` swallows and logs its own failures so
     // a history outage can't turn a paid-for analysis into an error.
     const historyId = await recordDecisionLayerEvaluation({
+      clientName: caller.clientName,
       userId,
       mediaType: "text",
       files,

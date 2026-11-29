@@ -1109,8 +1109,8 @@ export async function sendAgencyAccessGrantedEmail(params: {
   const greeting = organizationName ? `${escapeHtml(organizationName)}'s` : "Your";
 
   const body = `
-    <h2 style="font-weight:400;font-size:20px;margin-bottom:8px;">${greeting} Agency Library is ready</h2>
-    <p style="color:#666;font-size:14px;">Your KAIZORA account now has the Agency Library. Sign in with this email address and open it from the main menu.</p>
+    <h2 style="font-weight:400;font-size:20px;margin-bottom:8px;">${greeting} Enterprise workspace is ready</h2>
+    <p style="color:#666;font-size:14px;">Your KAIZORA account now has the Enterprise workspace. Sign in with this email address and open Enterprise from the side panel.</p>
 
     <div class="info">
       <p style="margin:0 0 8px;font-size:14px;"><strong>1. Import your files.</strong> Upload folders or zip archives, or connect Google Drive, Dropbox or S3.</p>
@@ -1118,13 +1118,37 @@ export async function sendAgencyAccessGrantedEmail(params: {
       <p style="margin:0;font-size:14px;"><strong>3. You decide what's public.</strong> List the best on the marketplace, or turn on Private Vault and share files with clients through private links instead.</p>
     </div>
 
-    <a class="btn" href="${SITE_URL}/agency">Open your Agency Library</a>
+    <a class="btn" href="${SITE_URL}/agency">Open your Enterprise workspace</a>
     <p style="font-size:13px;color:#666;margin-top:24px;">Nothing is listed on the marketplace until you turn auto-list on or list a file yourself.</p>
   `;
 
   await safeSend({
     to,
-    subject: "Your KAIZORA Agency Library is ready",
-    html: layout({ subtitle: "Agency Library", bodyHtml: body }),
+    subject: "Your KAIZORA Enterprise workspace is ready",
+    html: layout({ subtitle: "Enterprise", bodyHtml: body }),
+  });
+}
+
+/** An invite to join an Enterprise workspace. The link carries a one-time token; the address must match. */
+export async function sendWorkspaceInviteEmail(params: {
+  to: string;
+  organizationName: string | null;
+  invitedBy: string | null;
+  roleLabel: string;
+  acceptUrl: string;
+  expiresDays: number;
+}): Promise<void> {
+  const { to, organizationName, invitedBy, roleLabel, acceptUrl, expiresDays } = params;
+  const org = escapeHtml(organizationName || "an Enterprise workspace");
+  const body = `
+    <h2 style="font-weight:400;font-size:20px;margin-bottom:8px;">You're invited to ${org} on KAIZORA</h2>
+    <p style="color:#666;font-size:14px;">${invitedBy ? `${escapeHtml(invitedBy)} invited you` : "You've been invited"} to join as <strong>${escapeHtml(roleLabel)}</strong>.</p>
+    <a class="btn" href="${acceptUrl}">Accept the invite</a>
+    <p style="font-size:13px;color:#666;margin-top:24px;">Sign in, or create your KAIZORA account, with this email address (${escapeHtml(to)}). The invite works for ${expiresDays} days. If you weren't expecting it, you can ignore this email.</p>
+  `;
+  await safeSend({
+    to,
+    subject: `You're invited to ${organizationName || "an Enterprise workspace"} on KAIZORA`,
+    html: layout({ subtitle: "Enterprise", bodyHtml: body }),
   });
 }

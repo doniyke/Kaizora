@@ -53,7 +53,8 @@ test("MCP: each tool goes through the shared guard (scope, rate limit, audit, cl
   const remove = s.slice(s.indexOf('"remove_remix_reference",'));
   assert.match(remove, /destructiveHint: true/, "removing is marked destructive for clients that ask first");
   assert.match(s.slice(s.indexOf('"save_remix_version",')), /It does NOT list or publish anything/);
-  assert.equal([...s.matchAll(/server\.registerTool\(\s*"([a-z_]+)"/g)].length, 44);
+  // 44 library and Remix tools, plus the 7 Enterprise workspace tools (clients, Decision Layer runs, approvals, campaigns).
+  assert.equal([...s.matchAll(/server\.registerTool\(\s*"([a-z_]+)"/g)].length, 51);
 });
 
 test("CLI: the new commands, with their input checks", () => {

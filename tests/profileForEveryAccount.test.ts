@@ -58,3 +58,19 @@ test("a confirmation link comes back through /callback, which makes the profile"
   assert.match(read("../app/(auth)/callback/page.tsx"), /const fresh = profileFromUser\(user\);/);
   assert.doesNotMatch(read("../app/components/kaizora/AuthModal.tsx"), /confirm your account, then sign in/);
 });
+
+// Davis 2026-11-28 ("If you think that's best"): the profile is also made at sign-up itself, by a trigger.
+test("the sign-up trigger makes the same profile, and can never block a sign-up", async () => {
+  const sql = read("../supabase/migrations/20261128_profile_on_signup.sql");
+  assert.match(sql, /create trigger on_auth_user_created_make_profile\s+after insert on auth\.users\s+for each row\s+execute function public\.handle_new_user_profile\(\);/);
+  const body = sql.slice(sql.indexOf("create or replace function public.handle_new_user_profile()"), sql.indexOf("comment on function public.handle_new_user_profile()"));
+  assert.match(body, /exception when others then\s+raise warning/, "an error is logged, never raised");
+  assert.match(body, /on conflict \(id\) do nothing/, "never changes a profile that exists");
+  assert.match(body, /security definer\s+set search_path = public/);
+  // The same columns as the app's first profile (lib/profileRules.ts).
+  const columns = body.match(/insert into public\.profiles \(([^)]+)\)/)![1].split(",").map((c) => c.trim()).sort();
+  assert.deepEqual(columns, Object.keys(profileFromUser({ id: "x" })).sort());
+  assert.match(sql, /p_value !~ '\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$'/);
+  assert.match(sql, /if to_char\(v_date, 'YYYY-MM-DD'\) <> p_value then\s+return null;/, "an impossible date is not kept");
+  assert.match(read("../docs/production_migration_check.sql"), /'20261128_profile_on_signup'/);
+});

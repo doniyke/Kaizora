@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { figmaFileKey } from "@/lib/agency/connectors/figma";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
 import { normalizePickedFiles } from "@/lib/agency/connectors/pickedFiles";
 import { kickWorker } from "@/lib/agency/kick";
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const source = body.source;
-  if (!["upload", "google_drive", "dropbox", "s3"].includes(source)) {
+  if (!["upload", "google_drive", "dropbox", "s3", "figma"].includes(source)) {
     return NextResponse.json({ error: "Unknown import source." }, { status: 400 });
   }
   if (source !== "upload" && !isUuid(body.connector_id)) {
@@ -55,7 +57,12 @@ export async function POST(req: NextRequest) {
         ? { path: location }
         : source === "s3"
           ? { prefix: location }
-          : {};
+          : source === "figma"
+            ? { file_url: location }
+            : {};
+  if (source === "figma" && !figmaFileKey(location)) {
+    return NextResponse.json({ error: "Paste the link to a Figma file." }, { status: 400 });
+  }
 
   try {
     const created = await createImport(auth.userId, {
@@ -68,6 +75,14 @@ export async function POST(req: NextRequest) {
       campaignName: body.campaign_name,
     });
     if (source !== "upload") kickWorker();
+    await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, {
+      action: "library.imported",
+      targetType: "import",
+      targetId: (created as { id?: string }).id ?? null,
+      client: typeof body.client_name === "string" && body.client_name.trim() ? body.client_name.trim() : null,
+      detail: { summary: String(source) },
+      ip: requestIp(req),
+    });
     return NextResponse.json({ import: created });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 400 });

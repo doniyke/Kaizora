@@ -70,6 +70,11 @@ export interface BrandRow {
   description: string | null;
   audience: string | null;
   voice: string | null;
+  /** The brand kit (20261129_enterprise_workspace.sql); absent before it is run. */
+  logo_path?: string | null;
+  colors?: string[];
+  fonts?: string[];
+  guidelines?: string | null;
   created_at: string;
   updated_at: string;
 }

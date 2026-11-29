@@ -59,7 +59,11 @@ export default function NewCampaignPage() {
 function NewCampaignForm() {
   const router = useRouter();
   // "Start a new campaign with …" from the creator directory or a profile.
-  const inviteParam = useSearchParams().get("invite");
+  const searchParams = useSearchParams();
+  const inviteParam = searchParams.get("invite");
+  // "New campaign" from a client's workspace in Enterprise: that client, and the campaign's name.
+  const brandParam = searchParams.get("brand");
+  const nameParam = searchParams.get("name");
   const [invite, setInvite] = useState<{ id: string; name: string } | null>(null);
   const [pool, setPool] = useState<CreatorPool>("everyone");
   const [teamCount, setTeamCount] = useState<number | null>(null);
@@ -68,7 +72,7 @@ function NewCampaignForm() {
   const [brandId, setBrandId] = useState<string>("new");
   const [brand, setBrand] = useState({ name: "", website: "", industry: "", description: "", audience: "", voice: "" });
 
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => (nameParam ?? "").slice(0, 120));
   const [goal, setGoal] = useState<CampaignGoal>("awareness");
   const [product, setProduct] = useState("");
   const [notes, setNotes] = useState("");
@@ -89,12 +93,16 @@ function NewCampaignForm() {
       .then((data) => {
         setBrands(data.brands);
         setIsAgency(data.is_agency);
-        if (data.brands.length > 0) setBrandId(data.brands[0].id);
+        const asked = brandParam ? data.brands.find((b) => b.id === brandParam) : undefined;
+        if (asked) setBrandId(asked.id);
+        else if (data.brands.length > 0) setBrandId(data.brands[0].id);
       })
       .catch(() => undefined);
     agencyFetch<{ count: number }>("/api/campaigns/team")
       .then((data) => setTeamCount(data.count))
       .catch(() => setTeamCount(0));
+    // Loaded once; the brand asked for in the URL is read with them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

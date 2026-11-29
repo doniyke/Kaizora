@@ -4,7 +4,7 @@ import { sendAgencyAccessGrantedEmail } from "@/lib/email";
 import { createNotification } from "@/lib/notifications";
 import { isSuperadminUserId } from "@/lib/superadminServer";
 import { userIdFromAuthHeader } from "@/lib/decisionLayerHistory";
-import { AGENCY_ACCOUNT_COLUMNS, isUuid } from "@/lib/agency/access";
+import { isUuid } from "@/lib/agency/access";
 
 async function requireSuperadmin(req: NextRequest): Promise<string | null> {
   const userId = await userIdFromAuthHeader(req.headers.get("authorization"));
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
 
   const [{ data: leads }, { data: accounts }] = await Promise.all([
     supabaseAdmin.from("enterprise_leads").select("*").order("created_at", { ascending: false }).limit(200),
-    supabaseAdmin.from("agency_accounts").select(AGENCY_ACCOUNT_COLUMNS).order("created_at", { ascending: false }),
+    supabaseAdmin.from("agency_accounts").select("*").order("created_at", { ascending: false }),
   ]);
 
   const withEmails = await Promise.all(
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
       },
       { onConflict: "user_id" },
     )
-    .select(AGENCY_ACCOUNT_COLUMNS)
+    .select("*")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

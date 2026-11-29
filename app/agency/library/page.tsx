@@ -19,6 +19,7 @@ import {
   secondaryButtonClass,
 } from "../ui";
 import { AssetDrawer } from "./AssetDrawer";
+import { SendForApproval } from "./SendForApproval";
 
 interface LibraryCard {
   id: string;
@@ -37,7 +38,15 @@ interface LibraryCard {
   client_name: string | null;
   campaign_name: string | null;
   format_tags: string[];
+  /** Approval status (Approvals): none, in_review, changes_requested, approved. */
+  review_status?: string;
 }
+
+const REVIEW_BADGES: Record<string, { label: string; className: string }> = {
+  in_review: { label: "In review", className: "border-amber-400/40 text-amber-200" },
+  changes_requested: { label: "Changes asked", className: "border-rose-400/40 text-rose-200" },
+  approved: { label: "Approved", className: "border-emerald-400/40 text-emerald-200" },
+};
 
 interface ClientCampaigns {
   client: string | null;
@@ -74,6 +83,7 @@ const FILTER_KEYS = [
   "client",
   "campaign",
   "format",
+  "review",
 ] as const;
 
 const CHIP_LABELS: Record<string, (value: string) => string> = {
@@ -125,6 +135,7 @@ function LibraryBrowser() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   const [collecting, setCollecting] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [clients, setClients] = useState<ClientCampaigns[]>([]);
   const [settingProject, setSettingProject] = useState(false);
   const [project, setProject] = useState({ client: "", campaign: "" });
@@ -376,6 +387,13 @@ function LibraryBrowser() {
           ["", "Any format"],
           ...FORMAT_FILTERS.map((tag) => [tag, FORMAT_LABELS[tag] ?? tag] as [string, string]),
         ])}
+        {select("review", "Approval", [
+          ["", "Any approval status"],
+          ["in_review", "In review"],
+          ["changes_requested", "Changes requested"],
+          ["approved", "Approved"],
+          ["none", "Not sent for approval"],
+        ])}
         {select("visibility", "Privacy", [
           ["", "Private or not"],
           ["private", "Private only"],
@@ -504,6 +522,9 @@ function LibraryBrowser() {
                 )}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <ScoreBadge score={asset.score} />
+                  {asset.review_status && REVIEW_BADGES[asset.review_status] && (
+                    <span className={`rounded-full border px-1.5 py-0.5 text-[11px] ${REVIEW_BADGES[asset.review_status].className}`}>{REVIEW_BADGES[asset.review_status].label}</span>
+                  )}
                   {asset.usage_rights_flags.length > 0 && (
                     <span className="text-[11px] text-amber-200" title="Usage rights to check">
                       ! {asset.usage_rights_flags.length} rights
@@ -533,6 +554,9 @@ function LibraryBrowser() {
           </p>
           <button type="button" className={primaryButtonClass} disabled={bulkBusy} onClick={() => setCollecting(true)}>
             Add to collection
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => setApproving(true)}>
+            Send for approval
           </button>
           <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => setSettingProject(true)}>
             Set client
@@ -602,6 +626,8 @@ function LibraryBrowser() {
           <p className="text-xs text-gray-500 md:col-span-4">A blank field leaves that value as it is.</p>
         </form>
       )}
+
+      {approving && <SendForApproval assetIds={Array.from(picked)} onClose={() => setApproving(false)} />}
 
       {collecting && (
         <AddToCollectionDialog

@@ -7,6 +7,16 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { userIdFromAuthHeader } from "@/lib/decisionLayerHistory";
+import {
+  WORKSPACE_HEADER,
+  noteSeen,
+  policyRefusal,
+  refusalResponse,
+  resolveWorkspace,
+  sessionUser,
+  type WorkspaceActor,
+} from "@/lib/enterprise/workspace";
+import { ROLE_LABELS, can, clientLimitedMayUse, permissionForMethod, type Permission } from "@/lib/enterprise/teamRules";
 
 export interface AgencyAccount {
   user_id: string;
@@ -21,56 +31,95 @@ export interface AgencyAccount {
   /** Delivery specs the audit agent checks files against. */
   min_resolution: "none" | "hd" | "4k";
   loudness_target: "social" | "broadcast" | "off";
+  /** Team and sign-in policies (20261130_enterprise_teams_control.sql). */
+  seat_limit: number;
+  require_mfa: boolean;
+  sso_required: boolean;
+  invite_domains: string[];
+  approval_steps: unknown;
   created_at: string;
   updated_at: string;
 }
 
 export const AGENCY_ACCOUNT_COLUMNS =
-  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, min_resolution, loudness_target, created_at, updated_at";
+  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, min_resolution, loudness_target, seat_limit, require_mfa, sso_required, invite_domains, approval_steps, created_at, updated_at";
+
+/** The policy columns as they are before 20261130 is run: no limits switched on. */
+const POLICY_DEFAULTS = { seat_limit: 10, require_mfa: false, sso_required: false, invite_domains: [] as string[], approval_steps: null };
 
 export async function loadAgencyAccount(userId: string): Promise<AgencyAccount | null> {
+  // "*" so the workspace keeps working before 20261130 adds the policy columns.
   const { data } = await supabaseAdmin
     .from("agency_accounts")
-    .select(AGENCY_ACCOUNT_COLUMNS)
+    .select("*")
     .eq("user_id", userId)
     .maybeSingle();
-  return (data as AgencyAccount | null) ?? null;
+  if (!data) return null;
+  const row = data as Partial<AgencyAccount> & Record<string, unknown>;
+  const account: Record<string, unknown> = {};
+  for (const column of AGENCY_ACCOUNT_COLUMNS.split(", ")) {
+    account[column] = row[column] ?? (POLICY_DEFAULTS as Record<string, unknown>)[column] ?? null;
+  }
+  return account as unknown as AgencyAccount;
 }
 
 export type AgencyAuth =
-  | { ok: true; userId: string; account: AgencyAccount }
+  | {
+      ok: true;
+      /** The workspace's owner: every query is scoped to this account. */
+      userId: string;
+      account: AgencyAccount;
+      /** The person acting, their role and client limit. */
+      actor: WorkspaceActor;
+    }
   | { ok: false; response: NextResponse };
 
-export async function requireAgencyAccount(req: Request): Promise<AgencyAuth> {
-  const userId = await userIdFromAuthHeader(req.headers.get("authorization"));
-  if (!userId) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-    };
+/**
+ * Every Enterprise (agency) API route starts here. The workspace is the caller's own account or one they
+ * are a member of (x-kaizora-workspace); its sign-in policies must be met; the caller's role must allow
+ * `need` (by default: reading for GET, changing for the rest); and someone limited to some clients may
+ * only use the routes that narrow their answers to those clients.
+ */
+export async function requireAgencyAccount(req: Request, need?: Permission): Promise<AgencyAuth> {
+  const user = await sessionUser(req);
+  if (!user) {
+    return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
 
-  const account = await loadAgencyAccount(userId);
-  if (!account || account.status !== "active") {
+  const result = await resolveWorkspace(user, req.headers.get(WORKSPACE_HEADER));
+  if (!result.ok) return { ok: false, response: refusalResponse(result) };
+  const actor = result.actor;
+
+  const policy = policyRefusal(actor, user.token);
+  if (policy && !policy.ok) return { ok: false, response: refusalResponse(policy) };
+
+  const permission = need ?? permissionForMethod(req.method);
+  if (!can(actor.role, permission)) {
     return {
       ok: false,
       response: NextResponse.json(
-        {
-          error: account
-            ? "This agency account is suspended. Contact KAIZORA to reactivate it."
-            : "This account doesn't have agency access yet.",
-          code: "NO_AGENCY_ACCESS",
-        },
+        { error: `As ${ROLE_LABELS[actor.role]} in this workspace you can't do that. Ask an admin.`, code: "ROLE_FORBIDDEN" },
         { status: 403 },
       ),
     };
   }
 
-  return { ok: true, userId, account };
+  if (actor.clientScope.limited && !clientLimitedMayUse(new URL(req.url).pathname)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Your access is limited to certain clients, so this part of the workspace isn't open to you.", code: "CLIENT_LIMITED" },
+        { status: 403 },
+      ),
+    };
+  }
+
+  noteSeen(actor, req);
+  return { ok: true, userId: actor.ownerId, account: actor.account, actor };
 }
 
 export type KeyOwnerAuth =
-  | { ok: true; userId: string; agency: boolean }
+  | { ok: true; userId: string; agency: boolean; actor?: WorkspaceActor }
   | { ok: false; response: NextResponse };
 
 /**
@@ -78,6 +127,16 @@ export type KeyOwnerAuth =
  * scopes for an active agency account. A suspended agency account is refused, as before.
  */
 export async function requireKeyOwner(req: Request): Promise<KeyOwnerAuth> {
+  // Working in a workspace someone else owns: its keys, for its admins only.
+  const workspace = req.headers.get(WORKSPACE_HEADER);
+  if (workspace) {
+    const user = await sessionUser(req);
+    if (user && workspace !== user.id) {
+      const auth = await requireAgencyAccount(req, "manage");
+      if (!auth.ok) return auth;
+      return { ok: true, userId: auth.userId, agency: true, actor: auth.actor };
+    }
+  }
   const userId = await userIdFromAuthHeader(req.headers.get("authorization"));
   if (!userId) {
     return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };

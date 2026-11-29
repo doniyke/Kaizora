@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyFigmaAccess } from "@/lib/agency/connectors/figma";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { isUuid, requireAgencyAccount } from "@/lib/agency/access";
+import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import { CONNECTOR_PUBLIC_COLUMNS } from "@/lib/agency/connectors";
 import { dropboxConfigured } from "@/lib/agency/connectors/dropbox";
 import { googleDriveConfigured } from "@/lib/agency/connectors/googleDrive";
@@ -30,10 +32,31 @@ export async function GET(req: NextRequest) {
  * The keys are checked with a real list call before anything is saved.
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireAgencyAccount(req, "manage");
   if (!auth.ok) return auth.response;
 
   const body = await req.json().catch(() => ({}));
+
+  // Figma: a personal access token with file read access.
+  if (body.provider === "figma") {
+    const token = String(body.token ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return NextResponse.json({ error: "Paste a Figma personal access token." }, { status: 400 });
+    let label: string;
+    try {
+      label = await verifyFigmaAccess({ token });
+    } catch (error) {
+      return NextResponse.json({ error: (error as Error).message }, { status: 400 });
+    }
+    const { data, error } = await supabaseAdmin
+      .from("library_connectors")
+      .insert({ owner_id: auth.userId, provider: "figma", label, credentials_encrypted: encryptJson({ token }), config: {} })
+      .select(CONNECTOR_PUBLIC_COLUMNS)
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, { action: "settings.storage_connected", detail: { summary: `Figma (${label})` }, ip: requestIp(req) });
+    return NextResponse.json({ connector: data });
+  }
+
   const bucket = String(body.bucket ?? "").trim();
   const region = String(body.region ?? "").trim() || "us-east-1";
   const endpoint = String(body.endpoint ?? "").trim() || null;
@@ -70,12 +93,13 @@ export async function POST(req: NextRequest) {
     .select(CONNECTOR_PUBLIC_COLUMNS)
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await logActivity(auth.userId, { id: auth.actor.userId, label: auth.actor.label }, { action: "settings.storage_connected", detail: { summary: String((data as { provider?: string } | null)?.provider ?? "storage") }, ip: requestIp(req) });
   return NextResponse.json({ connector: data });
 }
 
 /** DELETE /api/agency/connectors?id= — disconnect and forget the credentials. */
 export async function DELETE(req: NextRequest) {
-  const auth = await requireAgencyAccount(req);
+  const auth = await requireAgencyAccount(req, "manage");
   if (!auth.ok) return auth.response;
 
   const id = new URL(req.url).searchParams.get("id");

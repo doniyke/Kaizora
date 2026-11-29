@@ -53,6 +53,17 @@ interface CollectionDetail {
     visitor: string | null;
     created_at: string;
   }>;
+  /** What clients said on links that take feedback. */
+  feedback?: Array<{
+    id: string;
+    kind: "comment" | "approved" | "changes_requested";
+    name: string;
+    email: string | null;
+    body: string | null;
+    link_label: string | null;
+    asset_name: string | null;
+    created_at: string;
+  }>;
 }
 
 const EXPIRY_OPTIONS: Array<[string, string]> = [
@@ -78,7 +89,7 @@ const STATE_STYLES: Record<ShareLink["state"], string> = {
 };
 
 function NewLinkForm({ collectionId, onCreated }: { collectionId: string; onCreated: (link: ShareLink) => void }) {
-  const [form, setForm] = useState({ label: "", password: "", allow_download: false, expires: "30" });
+  const [form, setForm] = useState({ label: "", password: "", allow_download: false, allow_feedback: true, expires: "30" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,9 +102,10 @@ function NewLinkForm({ collectionId, onCreated }: { collectionId: string; onCrea
         label: form.label,
         password: form.password || null,
         allow_download: form.allow_download,
+        allow_feedback: form.allow_feedback,
         expires_in_days: form.expires ? Number(form.expires) : null,
       });
-      setForm({ label: "", password: "", allow_download: false, expires: "30" });
+      setForm({ label: "", password: "", allow_download: false, allow_feedback: true, expires: "30" });
       onCreated(link);
     } catch (err) {
       setError((err as Error).message);
@@ -153,6 +165,18 @@ function NewLinkForm({ collectionId, onCreated }: { collectionId: string; onCrea
           <span className="block text-xs text-gray-400">
             Off: the client can view previews only. On: they can download each file at full quality.
           </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-3 md:col-span-2">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 accent-red-500"
+          checked={form.allow_feedback}
+          onChange={(event) => setForm({ ...form, allow_feedback: event.target.checked })}
+        />
+        <span>
+          <span className="text-sm text-white">Let the client comment and approve</span>
+          <span className="block text-xs text-gray-400">They leave notes on each file, then approve the set or ask for changes. You see it here and get notified.</span>
         </span>
       </label>
       {error && (
@@ -412,6 +436,33 @@ export default function AgencyCollectionPage() {
             </div>
           </Panel>
 
+          {(detail.feedback?.length ?? 0) > 0 && (
+            <Panel title="Client feedback" description="Comments, approvals and change requests left on your links.">
+              <ul className="space-y-3">
+                {detail.feedback!.map((note) => (
+                  <li key={note.id} className="text-[13px]">
+                    <p className="text-gray-300">
+                      <span className="text-white">{note.name}</span>
+                      {note.email ? <span className="text-gray-400"> ({note.email})</span> : null}{" "}
+                      {note.kind === "approved" ? (
+                        <span className="text-emerald-300">approved</span>
+                      ) : note.kind === "changes_requested" ? (
+                        <span className="text-rose-300">asked for changes</span>
+                      ) : (
+                        "commented"
+                      )}
+                      {note.asset_name ? ` on ${note.asset_name}` : ""}
+                      <span className="text-gray-500">
+                        {" "}
+                        · {note.link_label} · {relativeTime(note.created_at)}
+                      </span>
+                    </p>
+                    {note.body && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-white/[0.03] px-3 py-2 text-gray-200">{note.body}</p>}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
           <Panel title="Link activity" description="Views and downloads by your clients. Visitors are shown as a short code, not their IP address.">
             {detail.events.length === 0 ? (
               <EmptyState title="No visits yet" />

@@ -19,6 +19,9 @@ const INTERESTS: Record<string, string> = {
   mcp: "MCP / API access for our agents",
   own_model: "Using our own AI model",
   private_vault: "Private Vault & client links",
+  teams_security: "Team seats, roles, SSO & audit log",
+  approvals: "Approvals & client review",
+  reporting: "Cost & output reports by client",
 };
 
 const COMPANY_SIZES = new Set(["1-49", "50-249", "250-999", "1000-4999", "5000+"]);

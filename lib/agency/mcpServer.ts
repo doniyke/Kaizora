@@ -410,10 +410,180 @@ function buildServer(auth: McpAuth): McpServer {
     },
   );
 
+  registerWorkspaceTools(server, auth, { allowed, denied });
   registerRemixReadTools(server, auth);
   registerRemixWriteTools(server, auth);
 
   return server;
+}
+
+// ── The Enterprise workspace: clients, Decision Layer runs, approvals, campaigns ──
+// (build order step 4: "Campaigns and Decision Layer tools on MCP"). A client-limited key sees its clients only.
+
+function registerWorkspaceTools(
+  server: McpServer,
+  auth: McpAuth,
+  scope: { allowed: (s: ApiKeyScope) => boolean; denied: (s: ApiKeyScope) => ReturnType<typeof failure> },
+) {
+  const inClients = (name: string | null | undefined) => !auth.clientScope.limited || (Boolean(name) && auth.clientScope.clients.includes(name as string));
+
+  server.registerTool(
+    "list_clients",
+    {
+      title: "List clients and brands",
+      description: "Every client (or brand) in the workspace with its files, Decision Layer scores, Studio projects, campaigns and client links. Use a client's id with get_client_workspace.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      if (!scope.allowed("library:read")) return scope.denied("library:read");
+      const { listClients } = await import("@/lib/enterprise/clients");
+      return json((await listClients(auth.ownerId)).filter((c) => inClients(c.name)).map((c) => ({ ...c, logo_url: undefined })));
+    },
+  );
+
+  server.registerTool(
+    "get_client_workspace",
+    {
+      title: "One client's workspace",
+      description: "A client's brand kit (voice, audience, colors, fonts, guidelines), totals, campaigns, newest files, Studio projects, Campaigns, Decision Layer runs and client links. Optionally one campaign of it.",
+      inputSchema: { client_id: z.string().uuid(), campaign: z.string().max(80).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ client_id, campaign }) => {
+      if (!scope.allowed("library:read")) return scope.denied("library:read");
+      const { clientWorkspace } = await import("@/lib/enterprise/clients");
+      const workspace = await clientWorkspace(auth.ownerId, client_id, { campaign: campaign ?? null });
+      if (!workspace || !inClients(workspace.client.name)) return failure("No client with that id in this workspace.");
+      return json(workspace);
+    },
+  );
+
+  server.registerTool(
+    "list_decision_layer_runs",
+    {
+      title: "Decision Layer runs",
+      description: "Decision Layer evaluations, newest first: the verdict, readiness score, biggest weakness and the client each is filed under.",
+      inputSchema: { client: z.string().max(80).optional(), limit: z.number().int().min(1).max(50).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ client, limit }) => {
+      if (!scope.allowed("library:read")) return scope.denied("library:read");
+      if (client && !inClients(client)) return json([]);
+      let query = supabaseAdmin
+        .from("decision_layer_evaluations")
+        .select("id, media_type, content_name, decision, headline, readiness_score, confidence, top_pain_point, key_recommendations, client_name, created_at")
+        .eq("user_id", auth.ownerId)
+        .order("created_at", { ascending: false })
+        .limit(limit ?? 20);
+      if (client) query = query.eq("client_name", client);
+      else if (auth.clientScope.limited) query = query.in("client_name", [...auth.clientScope.clients]);
+      const { data, error } = await query;
+      return error ? failure(error.message) : json(data ?? []);
+    },
+  );
+
+  server.registerTool(
+    "get_decision_layer_run",
+    {
+      title: "One Decision Layer run",
+      description: "The full Decision Layer evaluation: every axis score, the frame notes, the coaching roadmap and the exact edits it recommends.",
+      inputSchema: { run_id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ run_id }) => {
+      if (!scope.allowed("library:read")) return scope.denied("library:read");
+      const { data } = await supabaseAdmin
+        .from("decision_layer_evaluations")
+        .select("id, media_type, content_name, decision, headline, readiness_score, readiness_axes, evaluation, client_name, created_at")
+        .eq("id", run_id)
+        .eq("user_id", auth.ownerId)
+        .maybeSingle();
+      if (!data || !inClients(data.client_name as string | null)) return failure("No Decision Layer run with that id.");
+      return json(data);
+    },
+  );
+
+  server.registerTool(
+    "list_approvals",
+    {
+      title: "Approvals",
+      description: "Work sent for approval: its status (in review, changes requested, approved), the step it's at and the client.",
+      inputSchema: { status: z.enum(["in_review", "changes_requested", "approved", "cancelled"]).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ status }) => {
+      if (!scope.allowed("library:read")) return scope.denied("library:read");
+      let query = supabaseAdmin
+        .from("enterprise_approvals")
+        .select("id, title, client_name, campaign_name, status, steps, current_step, created_by_label, created_at, updated_at, decided_at")
+        .eq("owner_id", auth.ownerId)
+        .order("updated_at", { ascending: false })
+        .limit(100);
+      if (status) query = query.eq("status", status);
+      if (auth.clientScope.limited) query = query.in("client_name", [...auth.clientScope.clients]);
+      const { data, error } = await query;
+      return error ? failure(error.message) : json(data ?? []);
+    },
+  );
+
+  const brandNames = async () => {
+    const { data } = await supabaseAdmin.from("campaign_brands").select("id, name").eq("owner_id", auth.ownerId);
+    return new Map((data ?? []).map((b) => [b.id as string, b.name as string]));
+  };
+
+  server.registerTool(
+    "list_campaigns",
+    {
+      title: "List campaigns",
+      description: "The account's campaigns with their brand (client), goal, status, budget and due date, newest first.",
+      inputSchema: { client: z.string().max(80).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ client }) => {
+      if (!scope.allowed("campaigns:read")) return scope.denied("campaigns:read");
+      const brands = await brandNames();
+      const { data, error } = await supabaseAdmin
+        .from("campaigns")
+        .select("id, name, brand_id, goal, status, budget_cents, currency, due_date, created_at, updated_at")
+        .eq("owner_id", auth.ownerId)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) return failure(error.message);
+      return json(
+        (data ?? [])
+          .map((c) => ({ ...c, client: c.brand_id ? brands.get(c.brand_id as string) ?? null : null }))
+          .filter((c) => (!client || c.client === client) && inClients(c.client)),
+      );
+    },
+  );
+
+  server.registerTool(
+    "get_campaign",
+    {
+      title: "One campaign",
+      description: "A campaign's brief, deliverables and their review status, and its posts with the views and engagement the platforms report.",
+      inputSchema: { campaign_id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ campaign_id }) => {
+      if (!scope.allowed("campaigns:read")) return scope.denied("campaigns:read");
+      const { data: campaign } = await supabaseAdmin
+        .from("campaigns")
+        .select("id, name, brand_id, goal, product, status, status_detail, brief, budget_cents, currency, due_date, platforms, deliverable_plan, created_at, delivered_at")
+        .eq("id", campaign_id)
+        .eq("owner_id", auth.ownerId)
+        .maybeSingle();
+      if (!campaign) return failure("No campaign with that id.");
+      const client = campaign.brand_id ? (await brandNames()).get(campaign.brand_id as string) ?? null : null;
+      if (!inClients(client)) return failure("No campaign with that id.");
+      const [{ data: deliverables }, { data: posts }] = await Promise.all([
+        supabaseAdmin.from("campaign_deliverables").select("id, format, modality, status, approved_at").eq("campaign_id", campaign_id),
+        supabaseAdmin.from("campaign_posts").select("id, platform, status, scheduled_for, posted_at, permalink, metrics, metrics_at").eq("campaign_id", campaign_id),
+      ]);
+      return json({ ...campaign, client, deliverables: deliverables ?? [], posts: posts ?? [] });
+    },
+  );
 }
 
 // ── Remix Studio tools (docs/remix-mcp-contract.md) ─────────────────────────
