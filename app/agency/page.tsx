@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { KeyRound, Link2, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -289,7 +290,21 @@ const TYPE_ROWS: Array<{ key: string; label: string }> = [
   { key: "other", label: "Other files" },
 ];
 
+/**
+ * The workspace's front page. Someone limited to some clients can't open the account-wide overview, so
+ * their workspace opens on their clients instead.
+ */
 export default function AgencyOverviewPage() {
+  const { actor } = useAgency();
+  const router = useRouter();
+  const limited = Boolean(actor.client_names);
+  useEffect(() => {
+    if (limited) router.replace("/agency/clients");
+  }, [limited, router]);
+  return limited ? <Skeleton className="h-64 w-full bg-white/10" /> : <WorkspaceOverview />;
+}
+
+function WorkspaceOverview() {
   const { account } = useAgency();
   const agents = useAgents();
   const [overview, setOverview] = useState<Overview | null>(null);
