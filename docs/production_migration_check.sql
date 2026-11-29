@@ -1,4 +1,4 @@
--- Which Remix Studio / campaign migrations does this database have? (2026-11-17; through 20261127 on 2026-11-23)
+-- Which Remix Studio / campaign migrations does this database have? (2026-11-17; through 20261128 on 2026-11-28)
 --
 -- Supabase → SQL Editor → paste → Run, on PRODUCTION (or staging). Read only: it changes nothing.
 -- One row per migration; ok = false means it hasn't been run. Run the missing ones from
@@ -46,6 +46,9 @@ from (values
   ('20261125_campaign_creator_network', to_regclass('public.campaign_team_members') is not null and exists (select 1 from c where table_name = 'campaigns' and column_name = 'invited_creator_ids')),
   -- A data fix: ok once no studio voice is logged at the inflated (1,000×) cost.
   ('20261126_studio_voice_cost_fix', not exists (select 1 from public.ai_usage_logs where feature = 'remix_studio_voice' and model = 'fal-ai/elevenlabs/tts/eleven-v3' and cost_usd >= 1)),
-  ('20261127_remix_lipsync_price', exists (select 1 from k where id = 'remix_project_lipsync'))
+  ('20261127_remix_lipsync_price', exists (select 1 from k where id = 'remix_project_lipsync')),
+  -- Every account gets its profile on sign-up (the trigger on auth.users, and the helper it uses).
+  ('20261128_profile_on_signup', exists (select 1 from f where proname = 'handle_new_user_profile') and exists (select 1 from f where proname = 'kaizora_birth_date')
+    and exists (select 1 from pg_trigger where tgname = 'on_auth_user_created_make_profile' and tgrelid = 'auth.users'::regclass))
 ) as m(migration, ok)
 order by migration;
