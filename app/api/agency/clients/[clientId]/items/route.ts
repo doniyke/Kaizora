@@ -7,7 +7,7 @@ import { logActivity, requestIp } from "@/lib/enterprise/activity";
 
 type Params = { params: Promise<{ clientId: string }> };
 
-/** GET /api/agency/clients/:id/items?kind=projects|decisions|links — work filed under no client yet. */
+/** GET /api/agency/clients/:id/items?kind=files|projects|decisions|links — work filed under no client yet. */
 export async function GET(req: NextRequest, { params }: Params) {
   const auth = await requireAgencyAccount(req);
   if (!auth.ok) return auth.response;
@@ -15,8 +15,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (auth.actor.clientScope.limited) return clientLimitedRefusal();
   const { clientId } = await params;
   const kind = req.nextUrl.searchParams.get("kind");
-  if (!isAssignKind(kind) || kind === "files") {
-    return NextResponse.json({ error: "Choose projects, decisions or links." }, { status: 400 });
+  if (!isAssignKind(kind)) {
+    return NextResponse.json({ error: "Choose files, projects, decisions or links." }, { status: 400 });
   }
   try {
     if (!(await getClientRecord(auth.userId, clientId))) return clientNotFound();

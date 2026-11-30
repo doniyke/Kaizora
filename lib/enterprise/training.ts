@@ -98,7 +98,7 @@ export const TRAINING: TrainingModule[] = [
         body: [
           "Share through client links, never by downloading and emailing files. A link can have a password and an expiry, and downloads can stay off.",
           "Every view and download is logged, and a link can be revoked at once.",
-          "Nothing in the library is listed on the marketplace unless someone lists it or turns on auto-list. With Private Vault on, nothing ever is.",
+          "Your workspace is private: nothing in it is published anywhere. Work leaves it only through the client links your team makes.",
         ],
         action: { label: "See your client links", href: "/agency/collections" },
       },
@@ -113,9 +113,9 @@ export const TRAINING: TrainingModule[] = [
       },
     ],
     quiz: [
-      { question: "What's the safest way to send a client a set of files?", options: ["Download them and email a zip", "A client link with a password and an expiry", "Make the files public on the marketplace"], answer: 1, why: "Client links are private, can expire and be revoked, and every view is logged." },
+      { question: "What's the safest way to send a client a set of files?", options: ["Download them and email a zip", "A client link with a password and an expiry", "Post them in a shared drive anyone can open"], answer: 1, why: "Client links are private, can expire and be revoked, and every view is logged." },
       { question: "Who can edit the activity log?", options: ["Admins", "The owner", "Nobody"], answer: 2, why: "The log is append-only: nobody can change or delete it." },
-      { question: "Private Vault is on. What can be listed on the marketplace?", options: ["Files scored 80+", "Nothing", "Only files an admin lists"], answer: 1, why: "With Private Vault on, nothing on the account is listed, by an agent or by hand." },
+      { question: "How does work leave your workspace?", options: ["It's published automatically when it scores well", "Only through client links your team makes", "Any teammate can make it public"], answer: 1, why: "The workspace is private; client links are the way out, and each one is logged." },
     ],
   },
   {
@@ -180,7 +180,7 @@ export const TRAINING: TrainingModule[] = [
         title: "What the agents do",
         body: [
           "- Tagging: content type, style and subject, format (9:16, 4K…), client and campaign from folder names.",
-          "- Usage rights: faces, minors, logos, music, watermarks and personal data are flagged. Flagged files are never listed automatically.",
+          "- Usage rights: faces, minors, logos, music, watermarks and personal data are flagged. Check them before a file goes to a client.",
           "- Decision Layer: a 0–100 readiness score on six axes for every file.",
           "- Audit: around the clock, broken, cut-off or unplayable files are found and repaired, keeping the original.",
         ],
@@ -188,7 +188,7 @@ export const TRAINING: TrainingModule[] = [
       },
     ],
     quiz: [
-      { question: "A file has a usage-rights flag. Will auto-list put it on the marketplace?", options: ["Yes, if it scores 80+", "No, never automatically", "Only on weekends"], answer: 1, why: "Flagged files are held back from auto-list." },
+      { question: "A file has a usage-rights flag (a face, a logo, music). What should you do?", options: ["Nothing: flags are cosmetic", "Check the rights before it goes to a client", "Delete it at once"], answer: 1, why: "A flag means something in the file may need permission before it's used." },
       { question: "Your upload stopped halfway. What now?", options: ["Start again from scratch", "Choose the same files again: it resumes", "Email support"], answer: 1, why: "Uploads are resumable." },
     ],
   },
@@ -243,9 +243,9 @@ export const TRAINING: TrainingModule[] = [
       },
       {
         key: "studio.sequence",
-        title: "Join shots into a longer edit",
+        title: "Join clips into a longer video",
         body: [
-          "Each generation makes one clip. To make a longer piece, make the shots in one project, then choose Edit shots together on the client's page: pick the shots in order, cut or fade, and render. The edit arrives as a new version in the project.",
+          "Each generation in the Remix Studio makes one short clip. Once a project has two or more videos, press Join clips under Versions in the Studio, click the clips in the order they should play, and press Join clips. The longer video comes back to the project as a new version.",
         ],
       },
       {
@@ -258,7 +258,7 @@ export const TRAINING: TrainingModule[] = [
       },
     ],
     quiz: [
-      { question: "How do you make one longer piece from several short clips?", options: ["It's not possible", "Make the shots, then Edit shots together", "Ask support"], answer: 1, why: "The sequence editor joins a project's shots into one edit." },
+      { question: "How do you make one longer piece from several short clips?", options: ["It's not possible", "Make the clips, then Join clips under Versions in the Studio", "Ask support"], answer: 1, why: "Join clips puts a project's videos together into one longer video." },
       { question: "What does Localize do?", options: ["Translates captions only", "Dubs every result of the client or campaign into the chosen languages", "Changes the brand kit's language"], answer: 1, why: "It runs the Studio's dubbing over the whole set." },
     ],
   },
@@ -388,7 +388,7 @@ export const TRAINING: TrainingModule[] = [
     ],
     quiz: [
       { question: "A freelancer should only see one client. What do you do?", options: ["Make them an Admin", "Invite them with a client limit", "Share your password"], answer: 1, why: "A client limit narrows everything they can see to those clients." },
-      { question: "Before requiring two-step sign-in for everyone, you must…", options: ["Set it up and verify it yourself", "Email everyone", "Turn on Private Vault"], answer: 0, why: "So you can't lock yourself out." },
+      { question: "Before requiring two-step sign-in for everyone, you must…", options: ["Set it up and verify it yourself", "Email everyone", "Remove every API key"], answer: 0, why: "So you can't lock yourself out." },
       { question: "An API key should get…", options: ["Every scope, to be safe", "Only the scopes it needs", "The owner's password"], answer: 1, why: "Least privilege: only what the agent needs." },
     ],
   },

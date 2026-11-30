@@ -176,7 +176,7 @@ export function ModelSettings() {
             </label>
             <p className="text-xs text-gray-500 md:col-span-2">
               The key is encrypted before it is stored and is never shown again. We make one small test call before
-              saving. Audio is sent only to models that accept it (Gemini); others work from frames, file names and
+              saving. Audio is sent only to models that accept audio; others work from frames, file names and
               technical facts.
             </p>
             {message && (

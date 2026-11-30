@@ -46,7 +46,7 @@ interface Workspace {
   limited_keys: number;
 }
 
-type PickerKind = "projects" | "decisions" | "links";
+type PickerKind = "files" | "projects" | "decisions" | "links";
 
 const enc = encodeURIComponent;
 
@@ -73,8 +73,8 @@ function Section({ icon, title, description, actions, children }: { icon: ReactN
 
 function TakeOut({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="text-[12px] text-gray-400 hover:text-white" title="Take it out of this client. Nothing is deleted.">
-      Take out
+    <button type="button" onClick={onClick} className="text-[12px] text-gray-400 hover:text-white" title="Removes it from this client. Nothing is deleted.">
+      Remove
     </button>
   );
 }
@@ -147,7 +147,7 @@ function ClientWorkspace() {
   const takeOut = async (kind: "projects" | "decisions" | "links", id: string) => {
     try {
       await postJson(`/api/agency/clients/${clientId}/items`, { kind, ids: [id] }, "DELETE");
-      setNotice({ tone: "success", text: "Taken out of this client. Nothing was deleted." });
+      setNotice({ tone: "success", text: "Removed from this client. Nothing was deleted." });
       refresh();
     } catch (err) {
       setNotice({ tone: "error", text: (err as Error).message });
@@ -270,7 +270,8 @@ function ClientWorkspace() {
 
       {/* Campaigns of this client: one view of each */}
       {data.campaigns.length > 0 && (
-        <nav className="flex gap-2 overflow-x-auto pb-1" aria-label={`${name}'s campaigns`}>
+        <nav className="flex items-center gap-2 overflow-x-auto pb-1" aria-label={`${name}'s campaigns`}>
+          <span className="shrink-0 text-[12px] uppercase tracking-wider text-gray-400">Show</span>
           {[{ name: null as string | null, label: "All work" }, ...data.campaigns.map((c) => ({ name: c.name as string | null, label: c.name }))].map((chip) => {
             const active = (chip.name ?? null) === (campaign ?? null);
             return (
@@ -291,7 +292,7 @@ function ClientWorkspace() {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <StatTile label="Library files" value={compactNumber(totals.files)} note={`${compactNumber(totals.private_files)} private · ${compactNumber(totals.listed)} listed`} />
+        <StatTile label="Library files" value={compactNumber(totals.files)} note={`${compactNumber(totals.ready)} ready · ${compactNumber(totals.rights_flagged)} with rights to check`} />
         <StatTile label="Average readiness" value={totals.avg_score != null ? `${totals.avg_score}/100` : "—"} note={`${compactNumber(totals.scored)} scored by the Decision Layer`} />
         <StatTile label="Studio projects" value={compactNumber(totals.projects)} note={`${compactNumber(totals.decisions)} Decision Layer runs filed`} />
         <StatTile label="Campaigns" value={compactNumber(totals.campaigns)} note={`${totals.active_campaigns} running · ${compactNumber(totals.links)} client links`} />
@@ -304,18 +305,18 @@ function ClientWorkspace() {
         description={campaign ? `${data.files_total.toLocaleString("en-US")} files in ${campaign}` : `${data.files_total.toLocaleString("en-US")} files`}
         actions={
           <>
+            <button type="button" onClick={() => setPicker("files")} className={secondaryButtonClass}>
+              Add files
+            </button>
             <Link href={`/agency/library?client=${enc(name)}${campaignQuery}`} className={secondaryButtonClass}>
               Open in library
-            </Link>
-            <Link href="/agency/library?client=__unassigned__" className={secondaryButtonClass} title="Select files with no client, then Set client">
-              File library files here
             </Link>
           </>
         }
       >
         {data.files.length === 0 ? (
           <EmptyState title="No files for this client yet">
-            Import files with {name} as the client, or select files in the library and choose Set client.
+            Press Add files to bring in files from your library, or Import new ones for {name}.
           </EmptyState>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -353,12 +354,12 @@ function ClientWorkspace() {
           description="Made on brand: the Studio agent follows this client's brand kit."
           actions={
             <button type="button" onClick={() => setPicker("projects")} className={secondaryButtonClass}>
-              Add existing
+              Add projects
             </button>
           }
         >
           {data.projects.length === 0 ? (
-            <EmptyState title="No Studio projects yet">Start one with New Studio project, or add projects you already made.</EmptyState>
+            <EmptyState title="No Studio projects yet">Start one with New Studio project, or Add projects you already made.</EmptyState>
           ) : (
             <ul className="divide-y divide-white/[0.06]">
               {data.projects.map((project) => (
@@ -380,8 +381,8 @@ function ClientWorkspace() {
                     </span>
                   </Link>
                   {project.versions > 1 && (
-                    <Link href={`/agency/sequence?project=${project.id}`} className="text-[12px] text-gray-400 hover:text-white" title="Join this project's shots into one longer video">
-                      Edit shots together
+                    <Link href={`/remix/sequence?project=${project.id}`} className="text-[12px] text-gray-400 hover:text-white" title="Join this project's videos into one longer video">
+                      Join clips
                     </Link>
                   )}
                   <TakeOut onClick={() => takeOut("projects", project.id)} />
@@ -432,7 +433,7 @@ function ClientWorkspace() {
           actions={
             <>
               <button type="button" onClick={() => setPicker("decisions")} className={secondaryButtonClass}>
-                File a run
+                Add a run
               </button>
               <Link href={`/decision-layer?client=${client.id}`} className={secondaryButtonClass} title="Charged to the workspace, filed here, and checked against the brand kit">
                 Run the Decision Layer
@@ -452,7 +453,7 @@ function ClientWorkspace() {
           )}
           <div className="mt-4">
             {data.decisions.length === 0 ? (
-              <p className="text-[13px] text-gray-400">No Decision Layer runs filed here yet. Use File a run to add one.</p>
+              <p className="text-[13px] text-gray-400">No Decision Layer runs for this client yet. Run one from here, or Add a run you made before.</p>
             ) : (
               <ul className="divide-y divide-white/[0.06]">
                 {data.decisions.map((run) => (
@@ -479,7 +480,7 @@ function ClientWorkspace() {
           actions={
             <>
               <button type="button" onClick={() => setPicker("links")} className={secondaryButtonClass}>
-                Add existing
+                Add links
               </button>
               <button type="button" onClick={startLink} disabled={starting !== null} className={secondaryButtonClass}>
                 {starting === "link" ? "Creating…" : "New client link"}
@@ -526,7 +527,7 @@ function ClientWorkspace() {
           onClose={() => setPicker(null)}
           onFiled={(count) => {
             setPicker(null);
-            setNotice({ tone: "success", text: `${count} filed under ${name}.` });
+            setNotice({ tone: "success", text: `${count} added to ${name}.` });
             refresh();
           }}
         />

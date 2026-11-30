@@ -12,13 +12,14 @@ import { userIdFromAuthHeader } from "@/lib/decisionLayerHistory";
  */
 
 const INTERESTS: Record<string, string> = {
-  bulk_library: "Bulk library import & organization",
+  campaigns: "Campaign management for our clients",
+  bulk_library: "Bulk content import & organization",
   ai_audit: "24/7 audit & repair",
   decision_layer: "Decision Layer scoring at scale",
   auto_listing: "Auto-listing & licensing revenue",
   mcp: "MCP / API access for our agents",
   own_model: "Using our own AI model",
-  private_vault: "Private Vault & client links",
+  private_vault: "Private client review links",
   teams_security: "Team seats, roles, SSO & audit log",
   approvals: "Approvals & client review",
   reporting: "Cost & output reports by client",

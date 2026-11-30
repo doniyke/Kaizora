@@ -88,7 +88,7 @@ export async function renderSequence(
         parent_version_id: shots[shots.length - 1].id,
         media_type: "video",
         output_path: stored.path,
-        label: `Sequence of ${shots.length} shots`,
+        label: `Joined video (${shots.length} clips)`,
       })
       .select("id")
       .single();

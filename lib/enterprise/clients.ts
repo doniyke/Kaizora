@@ -501,7 +501,26 @@ export async function fileUnderClient(ownerId: string, clientId: string, request
 }
 
 /** Items filed under no client yet, for the workspace's "Add" pickers (newest first). */
-export async function unfiledItems(ownerId: string, kind: Exclude<AssignKind, "files">) {
+export async function unfiledItems(ownerId: string, kind: AssignKind) {
+  // Library files with no client yet, newest first, with their thumbnails (Add files on a client's page).
+  if (kind === "files") {
+    const { data } = await supabaseAdmin
+      .from("library_assets")
+      .select("id, title, file_name, modality, score, thumbnail_path, created_at")
+      .eq("owner_id", ownerId)
+      .is("client_name", null)
+      .order("created_at", { ascending: false })
+      .limit(120);
+    const rows = (data ?? []) as Array<{ id: string; title: string | null; file_name: string | null; modality: string; score: number | null; thumbnail_path: string | null; created_at: string }>;
+    const thumbs = await signedUrls(rows.map((r) => r.thumbnail_path ?? "").filter(Boolean));
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title || r.file_name || "File",
+      at: r.created_at,
+      detail: `${r.modality}${r.score != null ? ` · ${r.score}/100` : ""}`,
+      preview: r.thumbnail_path ? { media_type: "image", preview_url: thumbs.get(r.thumbnail_path) ?? null } : null,
+    }));
+  }
   if (kind === "projects") {
     const { data } = await supabaseAdmin
       .from("remix_projects")

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { LayoutGrid, Music, Trash2, X } from "lucide-react";
+import { Clapperboard, LayoutGrid, Music, Trash2, X } from "lucide-react";
 import Dots from "./Dots";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { showGlobalToast } from "@/lib/globalToast";
@@ -128,6 +129,16 @@ export default function VersionList({ projectId, versions, selectedId, onSelect,
           <LayoutGrid className="w-3 h-3" aria-hidden /> All
         </button>
       </div>
+      {/* Two or more videos: join them into one longer video (Charles 2026-11-30: "Still don't see where clips can be put together"). */}
+      {rows.filter((r) => r.media_type === "video").length >= 2 && (
+        <Link
+          href={`/remix/sequence?project=${projectId}`}
+          className="mb-2 flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-white/15 px-2 py-1.5 text-[11px] font-medium text-gray-100 hover:border-white/30 hover:bg-white/[0.06] lg:w-full lg:flex-col lg:gap-0.5 lg:px-1"
+          title="Join these videos into one longer video"
+        >
+          <Clapperboard className="w-3.5 h-3.5" aria-hidden /> Join clips
+        </Link>
+      )}
       <ul className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-x-visible pb-1 [scrollbar-width:thin]">
         {rows.map((node) => {
           const selected = node.id === selectedId;

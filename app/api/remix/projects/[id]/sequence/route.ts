@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string }> };
 /**
  * POST /api/remix/projects/:id/sequence — { version_ids (in order), transition: cut | fade }: join the
  * project's video shots into one edit. Renders in the background; the edit appears as a new version
- * ("Sequence of N shots") and a notification says when it's ready.
+ * ("Joined video (N clips)") and a notification says when it's ready.
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const auth = await requireRemixUser(req);

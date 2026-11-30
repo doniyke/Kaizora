@@ -1,7 +1,8 @@
 "use client";
 
-// Multi-shot edits: choose a Studio project's video shots in order and join them into one longer video.
-// The edit renders in the background and arrives as a new version of the project.
+// Join clips: choose a Remix Studio project's video results in order and join them into one longer video
+// (Charles 2026-11-30: "Still don't see where clips can be put together"; opened from the Studio's Versions
+// strip). The video renders in the background and arrives as a new version of the project.
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -10,7 +11,7 @@ import { ArrowDown, ArrowUp, Film, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { remixFetch } from "@/lib/remix/clientApi";
 import { MAX_CLIPS, MAX_SEQUENCE_SECONDS } from "@/lib/enterprise/sequenceRules";
-import { EmptyState, Notice, Panel, primaryButtonClass, relativeTime, secondaryButtonClass } from "../ui";
+import { EmptyState, Notice, Panel, primaryButtonClass, relativeTime, secondaryButtonClass } from "@/app/agency/ui";
 
 interface VersionNode {
   id: string;
@@ -65,7 +66,7 @@ function SequenceEditor() {
     setNotice(null);
     try {
       await remixFetch(`/api/remix/projects/${projectId}/sequence`, { body: { version_ids: order, transition } });
-      setNotice({ tone: "success", text: "Rendering. The edit appears in the project as a new version, and you get a notification when it's ready." });
+      setNotice({ tone: "success", text: "Joining your clips. The video appears in the project as a new version in a minute or two, and you get a notification when it's ready." });
       setOrder([]);
     } catch (err) {
       setNotice({ tone: "error", text: (err as Error).message });
@@ -74,16 +75,22 @@ function SequenceEditor() {
     }
   };
 
-  if (!projectId) return <EmptyState title="Choose a Studio project first">Open a client, then Edit shots together on one of its Studio projects.</EmptyState>;
+  if (!projectId) {
+    return (
+      <div className="mx-auto max-w-6xl px-3 py-6 md:px-6">
+        <EmptyState title="Open a project first">In the Remix Studio, make two or more videos, then press Join clips under Versions.</EmptyState>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="mx-auto max-w-6xl space-y-4 px-3 py-6 md:space-y-6 md:px-6">
       <Link href={`/remix/studio/${projectId}`} className="inline-block text-[13px] text-gray-400 hover:text-white">
-        ← Back to the project
+        ← Back to the Studio
       </Link>
       <Panel
-        title={`Edit shots together${title ? `: ${title}` : ""}`}
-        description={`Pick the shots in the order they should play (up to ${MAX_CLIPS}, ${MAX_SEQUENCE_SECONDS / 60} minutes in all). They're matched to the first shot's frame size, and shots without sound get silence.`}
+        title={`Join clips into one video${title ? `: ${title}` : ""}`}
+        description={`Click the clips in the order they should play (up to ${MAX_CLIPS}, ${MAX_SEQUENCE_SECONDS / 60} minutes in all). The new video comes back to this project as its own version.`}
       >
         {notice && (
           <div className="mb-4">
@@ -91,7 +98,7 @@ function SequenceEditor() {
           </div>
         )}
         {!shots && <Skeleton className="h-48 w-full bg-white/10" />}
-        {shots && shots.length === 0 && <EmptyState title="No video shots in this project yet">Make some in the Studio, then come back to join them.</EmptyState>}
+        {shots && shots.length === 0 && <EmptyState title="No videos in this project yet">Make two or more in the Studio, then come back to join them.</EmptyState>}
         {shots && shots.length > 0 && (
           <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -117,9 +124,9 @@ function SequenceEditor() {
               })}
             </div>
             <div className="space-y-3">
-              <p className="text-[13px] font-medium text-white">The edit ({order.length} shots)</p>
+              <p className="text-[13px] font-medium text-white">Your video ({order.length} clips)</p>
               {order.length === 0 ? (
-                <p className="text-[12px] text-gray-400">Click shots on the left to add them in order.</p>
+                <p className="text-[12px] text-gray-400">Click clips on the left to add them, in order.</p>
               ) : (
                 <ol className="space-y-1.5">
                   {order.map((id, index) => (
@@ -154,7 +161,7 @@ function SequenceEditor() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={busy || order.length < 2} onClick={render} className={primaryButtonClass}>
-                  {busy ? "Starting…" : "Render the edit"}
+                  {busy ? "Starting…" : "Join clips"}
                 </button>
                 {order.length > 0 && (
                   <button type="button" onClick={() => setOrder([])} className={secondaryButtonClass}>
@@ -162,7 +169,7 @@ function SequenceEditor() {
                   </button>
                 )}
               </div>
-              <p className="text-[12px] text-gray-400">No extra credits: joining shots you already made is free.</p>
+              <p className="text-[12px] text-gray-400">Free: joining clips you already made costs no credits.</p>
             </div>
           </div>
         )}

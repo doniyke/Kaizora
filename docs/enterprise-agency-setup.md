@@ -14,7 +14,7 @@ What it is, how to switch it on in an environment, and how to test it.
 | Approvals | `/agency/approvals` — steps per workspace or client (team steps by role, client steps on a review link); "Send for approval" in the library; review status on files |
 | Client review | Client links with "Let the client comment and approve": notes per file, approve or ask for changes, no account (`POST /api/share/<token>/feedback`) |
 | Reports | `/agency/reports` — files, scores, Studio results and credits, Decision Layer runs, Campaigns spend, deliveries, turnaround, approvals, client comments by client and campaign; CSV |
-| Production at scale | Post performance read back by the campaign sweep; whole-campaign localization (dubbing) and creative tests on a client's page; "Edit shots together" (`/agency/sequence`) joins a project's shots |
+| Production at scale | Post performance read back by the campaign sweep; whole-campaign localization (dubbing) and creative tests on a client's page; "Join clips" under Versions in the Remix Studio (`/remix/sequence`) joins a project's videos into one |
 | Training | `/agency/learn` — 10 modules with quizzes; admins see the team's progress |
 | Clients and brands | `/agency/clients`, `/agency/clients/<id>` — one workspace per client: library files, Remix Studio projects, Campaigns, Decision Layer runs and client links, by campaign; the brand kit (logo, colors, fonts, guidelines) the Studio agent, Enhance and the Campaigns brief agent follow. API: `/api/agency/clients/*` |
 | Superadmin: leads and access | `/superadmin/enterprise`, `/api/admin/enterprise` |
@@ -246,8 +246,8 @@ To publish a new version:
 24. Reports: the period's numbers match what was done in 18–23; CSV opens in a
     spreadsheet with no formulas run.
 25. Scale: on a client with Studio results, Localize into two languages (dubs appear on
-    each result); Edit shots together on a project with 2+ video results renders a
-    "Sequence of N shots" version; a creative test on two library files shows the
+    each result); Join clips (Studio → Versions) on a project with 2+ videos renders a
+    "Joined video (N clips)" version; a creative test on two library files shows the
     leader by score. Connect Figma with a personal access token and import a file link:
     each top-level frame arrives as a PNG.
 26. MCP: a key with library:read and campaigns:read lists clients, Decision Layer runs,

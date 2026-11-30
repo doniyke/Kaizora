@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { USAGE_RIGHTS_FLAGS, type UsageRightsFlag } from "@/lib/agency/classification";
 import { FORMAT_LABELS } from "@/lib/agency/deliveryFormat";
-import { decideAutoList } from "@/lib/agency/listingRules";
-import { formatBytes, type LibraryModality } from "@/lib/agency/media";
+import { formatBytes } from "@/lib/agency/media";
 import {
   dangerButtonClass,
   HealthBadge,
@@ -18,7 +16,6 @@ import {
   secondaryButtonClass,
 } from "../ui";
 import { AddToCollectionDialog } from "../collections/AddToCollection";
-import { useAgency } from "../context";
 
 interface AuditIssue {
   issue: string;
@@ -131,7 +128,6 @@ export function AssetDrawer({
 }) {
   // The library mounts one drawer per asset (keyed by id), so state starts
   // fresh for each asset.
-  const { account } = useAgency();
   const [collecting, setCollecting] = useState(false);
   const [detail, setDetail] = useState<AssetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -217,14 +213,6 @@ export function AssetDrawer({
   };
 
   const asset = detail?.asset;
-  // The same rules the server applies to a manual "list now" (no threshold).
-  const listDecision = asset
-    ? decideAutoList(
-        { ...asset, modality: asset.modality as LibraryModality },
-        { auto_list_enabled: true, auto_list_threshold: 0, vault_mode: account.vault_mode, manual: true },
-      )
-    : null;
-  const listBlocked = listDecision && listDecision.action !== "list" ? listDecision.reason : null;
   const recommendation = asset?.score_details?.recommendation;
   // The engine's own edits are concrete; its recommendation often just
   // restates the biggest issue, so it is only the fallback.
@@ -459,89 +447,24 @@ export function AssetDrawer({
               )}
             </section>
 
-            <section>
-              <h3 className="text-xs uppercase tracking-wider text-gray-500">Privacy</h3>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-gray-300">
-                  {asset.is_private ? (
-                    <>
-                      <span aria-hidden>🔒 </span>Private: client work, never listed on the marketplace.
-                    </>
-                  ) : account.vault_mode ? (
-                    "Private Vault is on, so nothing on this account is listed."
-                  ) : (
-                    "Listable: follows your auto-list rules."
-                  )}
-                </p>
-                <button
-                  type="button"
-                  className={secondaryButtonClass}
-                  disabled={busy}
-                  onClick={() =>
-                    asset.is_private
-                      ? act("listable", "No longer private. It follows your auto-list rules again.")
-                      : act(
-                          "private",
-                          asset.listing_status === "listed"
-                            ? "Marked private and taken off the marketplace."
-                            : "Marked private. It will never be listed.",
-                        )
-                  }
-                >
-                  {asset.is_private ? "Make listable" : "Mark private"}
-                </button>
-              </div>
-            </section>
-
-            <section>
-              <h3 className="text-xs uppercase tracking-wider text-gray-500">Marketplace</h3>
-              <p className="mt-1 text-sm text-gray-300">
-                {asset.listing_status === "listed"
-                  ? "Listed"
-                  : asset.listing_status === "unlisted"
-                    ? "Unlisted"
-                    : asset.listing_status === "blocked"
-                      ? "Held for review"
-                      : asset.listing_status === "failed"
-                        ? "Listing failed"
-                        : "Not listed"}
-                {asset.listing_note && <span className="text-gray-500"> — {asset.listing_note}</span>}
-              </p>
-              {asset.listed_asset_id && (
-                <Link href={`/assets/${asset.listed_asset_id}`} className="mt-1 inline-block text-xs text-red-300 hover:text-red-200">
-                  View listing →
-                </Link>
-              )}
-            </section>
+            {asset.listing_status === "listed" && (
+              <section>
+                <h3 className="text-xs uppercase tracking-wider text-gray-500">Marketplace</h3>
+                <p className="mt-1 text-sm text-gray-300">This file was listed on the marketplace before Enterprise went private.</p>
+              </section>
+            )}
 
             {notice && <Notice>{notice}</Notice>}
 
             <div className="flex flex-wrap gap-2 border-t border-white/10 pt-4">
-              {asset.listing_status === "listed" ? (
+              {asset.listing_status === "listed" && (
                 <button
                   type="button"
                   className={secondaryButtonClass}
                   disabled={busy}
-                  onClick={() => act("unlist", "Taken off the marketplace. List it again any time.")}
+                  onClick={() => act("unlist", "Taken off the marketplace.")}
                 >
-                  Unlist
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={primaryButtonClass}
-                  disabled={busy || Boolean(listBlocked)}
-                  title={listBlocked ?? undefined}
-                  onClick={() =>
-                    act(
-                      "list",
-                      asset.listed_asset_id
-                        ? "Putting it back on the marketplace now."
-                        : "Listing queued. The Commerce Intake Agent is writing it now.",
-                    )
-                  }
-                >
-                  {asset.listing_status === "unlisted" ? "List again" : "List on marketplace"}
+                  Take off the marketplace
                 </button>
               )}
               <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => setCollecting(true)}>
@@ -572,7 +495,6 @@ export function AssetDrawer({
                 Delete
               </button>
             </div>
-            {listBlocked && asset.listing_status !== "listed" && <p className="text-xs text-gray-500">{listBlocked}</p>}
           </div>
         )}
       </aside>

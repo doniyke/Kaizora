@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Lock, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/lib/supabaseClient";
 import { agencyFetch, postJson } from "@/lib/agency/client";
@@ -321,15 +321,6 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
                     >
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Two-step sign-in required
                     </span>
-                  )}
-                  {state.me.account!.vault_mode && (
-                    <Link
-                      href="/agency/settings#vault"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-3 py-1 text-xs text-sky-100 hover:border-sky-300/60"
-                      title="Nothing on this account is listed on the marketplace"
-                    >
-                      <Lock className="h-3.5 w-3.5" aria-hidden /> Private Vault on
-                    </Link>
                   )}
                   {state.me.workspaces.length > 1 && (
                     <label className="flex items-center gap-2 text-xs text-gray-400">

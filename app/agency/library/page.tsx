@@ -7,7 +7,6 @@ import { agencyFetch, postJson } from "@/lib/agency/client";
 import { USAGE_RIGHTS_FLAGS } from "@/lib/agency/classification";
 import { FORMAT_LABELS } from "@/lib/agency/deliveryFormat";
 import { AddToCollectionDialog } from "../collections/AddToCollection";
-import { useAgency } from "../context";
 import {
   dangerButtonClass,
   EmptyState,
@@ -123,7 +122,6 @@ function LibraryBrowser() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { account } = useAgency();
   const [assets, setAssets] = useState<LibraryCard[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -364,13 +362,6 @@ function LibraryBrowser() {
           ["ok", "Healthy"],
           ["unchecked", "Not audited yet"],
         ])}
-        {select("listing", "Listing", [
-          ["", "Listed or not"],
-          ["listed", "Listed"],
-          ["not_listed", "Not listed"],
-          ["unlisted", "Unlisted"],
-          ["blocked", "Held for review"],
-        ])}
         {select("client", "Client", [
           ["", "All clients"],
           ...clients
@@ -393,11 +384,6 @@ function LibraryBrowser() {
           ["changes_requested", "Changes requested"],
           ["approved", "Approved"],
           ["none", "Not sent for approval"],
-        ])}
-        {select("visibility", "Privacy", [
-          ["", "Private or not"],
-          ["private", "Private only"],
-          ["listable", "Not private"],
         ])}
         {select("sort", "Sort", [
           ["", "Newest"],
@@ -502,14 +488,7 @@ function LibraryBrowser() {
                   </span>
                 )}
                 <span className="absolute right-2 top-2 flex flex-col items-end gap-1">
-                  {asset.listing_status === "listed" && (
-                    <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-[11px] text-white">Listed</span>
-                  )}
-                  {asset.is_private && (
-                    <span className="rounded-full bg-sky-950/90 px-2 py-0.5 text-[11px] text-sky-100" title="Client work: never listed">
-                      <span aria-hidden>🔒 </span>Private
-                    </span>
-                  )}
+
                 </span>
               </div>
               <div className="space-y-1.5 p-2.5">
@@ -560,24 +539,6 @@ function LibraryBrowser() {
           </button>
           <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => setSettingProject(true)}>
             Set client
-          </button>
-          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("private")}>
-            Mark private
-          </button>
-          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("listable")}>
-            Make listable
-          </button>
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={bulkBusy || account.vault_mode}
-            title={account.vault_mode ? "Private Vault is on, so nothing is listed." : undefined}
-            onClick={() => runBulk("list")}
-          >
-            List
-          </button>
-          <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("unlist")}>
-            Unlist
           </button>
           <button type="button" className={secondaryButtonClass} disabled={bulkBusy} onClick={() => runBulk("reanalyze")}>
             Re-analyze

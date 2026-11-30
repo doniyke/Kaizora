@@ -66,7 +66,7 @@ const PANEL_PLACES = new Set<string>([
 ]);
 
 /** Pages that already have their own back link at the top. */
-const OWN_BACK = ["/cart", "/assets", "/marketplace/bundles", "/decision-layer/history", "/purchase/checkout", "/remix/studio/transform", "/remix/studio/regenerate"];
+const OWN_BACK = ["/cart", "/assets", "/marketplace/bundles", "/decision-layer/history", "/purchase/checkout", "/remix/studio/transform", "/remix/studio/regenerate", "/remix/sequence"];
 
 /** Where "up" goes from under a path that has no page of its own (the longest match wins). */
 const PARENT: Record<string, string> = {

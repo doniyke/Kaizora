@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAgency } from "../context";
 import { EmptyState, Notice, Panel, relativeTime } from "../ui";
 import { AgentCard, StalledNotice, useAgents, type AgentKey } from "./useAgents";
 
@@ -12,11 +11,10 @@ const AGENT_FILTERS: Array<{ key: AgentKey | "all"; label: string }> = [
   { key: "import", label: "Import" },
   { key: "analysis", label: "Decision Layer" },
   { key: "audit", label: "Audit" },
-  { key: "listing", label: "Listing" },
 ];
 
 const RUNNING_VERBS: Record<string, string> = {
-  connector_sync: "Listing files in",
+  connector_sync: "Reading files in",
   ingest_upload: "Importing",
   ingest_remote: "Copying in",
   unpack_archive: "Unpacking",
@@ -32,7 +30,6 @@ const TONE_STYLES = {
 };
 
 export default function AgencyAgentsPage() {
-  const { account } = useAgency();
   const { data, error, refresh } = useAgents();
   const [filter, setFilter] = useState<AgentKey | "all">("all");
   const [showRoutine, setShowRoutine] = useState(false);
@@ -58,22 +55,12 @@ export default function AgencyAgentsPage() {
     <div className="space-y-4 md:space-y-6">
       <StalledNotice overview={data} onWoken={refresh} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {data.agents.map((agent) => (
+      <div className="grid gap-3 sm:grid-cols-3">
+        {/* No listing agent in Enterprise: it never lists on the marketplace (Charles 2026-11-30). */}
+        {data.agents.filter((agent) => agent.key !== "listing").map((agent) => (
           <AgentCard key={agent.key} agent={agent} />
         ))}
       </div>
-
-      <p className="text-xs text-gray-500">
-        {account.vault_mode
-          ? "Private Vault is on: the listing agent never lists anything, and audio and video are scored by a single AI provider."
-          : account.auto_list_enabled
-            ? `The listing agent lists files that score ${account.auto_list_threshold}+ with clean usage rights and a clean audit.`
-            : "Auto-list is off, so the listing agent only acts when you list a file yourself."}{" "}
-        <Link href="/agency/settings" className="text-red-300 hover:text-red-200">
-          Change in Settings
-        </Link>
-      </p>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr] lg:gap-6">
         <Panel title="Working on now" description="Updates every few seconds while the agents are busy.">

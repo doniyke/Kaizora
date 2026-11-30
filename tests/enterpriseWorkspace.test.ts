@@ -9,6 +9,8 @@ const security = await import(new URL("../lib/enterprise/securityRules.ts", impo
 
 const root = new URL("..", import.meta.url).pathname;
 const read = (path: string) => readFileSync(join(root, path), "utf8");
+/** A file without its comments: what people actually see. */
+const visible = (path: string) => read(path).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const migration = read("supabase/migrations/20261129_enterprise_workspace.sql");
 
 test("client names are cleaned like the library's, so names match exactly", () => {
@@ -214,6 +216,42 @@ test("the side panel and the overview: Enterprise, security first", () => {
   const overview = read("app/agency/page.tsx");
   const full = overview.slice(overview.indexOf("export default function AgencyOverviewPage"));
   const ret = full.slice(full.lastIndexOf("return ("));
-  assert.ok(ret.indexOf("<SecurityPanel") < ret.indexOf("<GettingStarted"), "security comes first");
+  const at = (tag: string) => {
+    const index = ret.indexOf(tag);
+    assert.ok(index >= 0, `${tag} is on the overview`);
+    return index;
+  };
+  assert.ok(at("<SecurityStrip") < at("<GettingStarted"), "security comes first");
+  // Enterprise is campaigns and bulk content management (Charles 2026-11-30): campaigns right after getting started.
+  assert.ok(at("<GettingStarted") < at("<CampaignsPanel") && at("<CampaignsPanel") < at("<ClientsPanel"), "campaigns come next");
   assert.match(read("app/components/enterpriseNav.ts"), /label: "Clients", icon: Building2, href: "\/agency\/clients"/);
+});
+
+test("Charles 2026-11-30: a signed-in Enterprise customer opening /enterprise lands in the workspace, not the sales form", () => {
+  const page = read("app/enterprise/page.tsx");
+  assert.match(page, /from\("agency_accounts"\)\.select\("status"\)/);
+  assert.match(page, /from\("enterprise_members"\)\.select\("id"\)\.eq\("user_id", data\.user\.id\)\.eq\("status", "active"\)/);
+  assert.match(page, /router\.replace\("\/agency"\)/);
+  // Nothing about the marketplace or the models we run on.
+  assert.doesNotMatch(visible("app/enterprise/page.tsx"), /Gemini|OpenAI|Anthropic|marketplace/i);
+});
+
+test("Charles 2026-11-30: no marketplace in the Enterprise workspace, imports always private", () => {
+  for (const file of ["app/agency/agents/page.tsx", "app/agency/settings/page.tsx", "app/agency/layout.tsx", "app/agency/import/KeepPrivate.tsx", "app/agency/collections/page.tsx"]) {
+    assert.doesNotMatch(visible(file), /listing agent|Auto-list|Private Vault is on|appears on the marketplace/, file);
+  }
+  for (const file of ["app/agency/import/UploadPanel.tsx", "app/agency/import/ConnectionsPanel.tsx"]) {
+    assert.match(read(file), /keep_private: true/, file);
+  }
+  assert.doesNotMatch(read("app/agency/clients/[clientId]/page.tsx"), /totals\.listed/);
+  assert.doesNotMatch(visible("app/agency/security/page.tsx"), /Gemini|OpenAI|Anthropic/);
+});
+
+test("Charles 2026-11-30: Join clips sits in the Studio, under Versions, and the joined version says so", () => {
+  const rail = read("app/remix/studio/[projectId]/VersionList.tsx");
+  assert.match(rail, /href=\{`\/remix\/sequence\?project=\$\{projectId\}`\}/);
+  assert.match(rail, /Join clips/);
+  assert.match(read("app/remix/sequence/page.tsx"), /Join clips/);
+  assert.match(read("lib/enterprise/sequence.ts"), /label: `Joined video \(\$\{shots\.length\} clips\)`/);
+  assert.match(read("lib/siteFrameRules.ts"), /"\/remix\/sequence"/);
 });
