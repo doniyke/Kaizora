@@ -68,7 +68,6 @@ export function ConnectionsPanel({
   const [figmaToken, setFigmaToken] = useState("");
   const [s3, setS3] = useState({ bucket: "", region: "us-east-1", endpoint: "", access_key_id: "", secret_access_key: "" });
   const [importForm, setImportForm] = useState({ connector_id: "", location: "", label: "" });
-  const [keepPrivate, setKeepPrivate] = useState(false);
   const [project, setProject] = useState(initialProject ?? { client: "", campaign: "" });
   // Files chosen in Google's Picker for the selected Drive connection.
   const [picked, setPicked] = useState<PickedDriveFile[]>([]);
@@ -198,13 +197,12 @@ export function ConnectionsPanel({
         connector_id: connector.id,
         ...(connector.provider === "google_drive" ? { files: picked } : { location: importForm.location }),
         label: importForm.label || null,
-        keep_private: keepPrivate,
+        keep_private: true,
         client_name: project.client,
         campaign_name: project.campaign,
       });
       setImportForm((current) => ({ ...current, location: "", label: "" }));
       setPicked([]);
-      setKeepPrivate(false);
       setProject({ client: "", campaign: "" });
       setMessage({
         tone: "success",
@@ -383,7 +381,7 @@ export function ConnectionsPanel({
               onChange={(e) => setImportForm({ ...importForm, label: e.target.value })}
             />
             <ClientCampaign client={project.client} campaign={project.campaign} onChange={setProject} />
-            <KeepPrivate checked={keepPrivate} onChange={setKeepPrivate} />
+            <KeepPrivate />
             <div className="md:col-span-2">
               <button
                 type="submit"

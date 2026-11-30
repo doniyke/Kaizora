@@ -126,7 +126,6 @@ export function UploadPanel({
   const { userId } = useAgency();
   const [files, setFiles] = useState<SelectedFile[]>([]);
   const [label, setLabel] = useState("");
-  const [keepPrivate, setKeepPrivate] = useState(false);
   const [project, setProject] = useState(initialProject ?? { client: "", campaign: "" });
   const [dragging, setDragging] = useState(false);
   // The agency pages only render in the browser (after the access check), so
@@ -170,7 +169,7 @@ export function UploadPanel({
         const created = await postJson<{ import: { id: string } }>("/api/agency/imports", {
           source: "upload",
           label: label.trim() || null,
-          keep_private: keepPrivate,
+          keep_private: true,
           client_name: project.client,
           campaign_name: project.campaign,
         });
@@ -360,7 +359,6 @@ export function UploadPanel({
       setPending(null);
       setFiles([]);
       setLabel("");
-      setKeepPrivate(false);
     }
     onImportChanged();
   };
@@ -467,7 +465,7 @@ export function UploadPanel({
             />
           )}
           {!matchingResume && <ClientCampaign client={project.client} campaign={project.campaign} onChange={setProject} />}
-          {!matchingResume && <KeepPrivate checked={keepPrivate} onChange={setKeepPrivate} />}
+          {!matchingResume && <KeepPrivate />}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryButtonClass} onClick={() => start(matchingResume ? pending : null)}>
               {matchingResume ? "Resume upload" : "Start upload"}

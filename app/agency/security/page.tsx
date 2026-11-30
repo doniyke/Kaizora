@@ -312,11 +312,11 @@ export default function SecurityPage() {
         <ul className="grid gap-3 text-[13px] text-gray-300 md:grid-cols-2">
           {[
             "Files are kept in private storage. Every file opens through a signed link that expires.",
-            "Nothing is listed on the marketplace unless you list it or turn on auto-list. Private Vault keeps everything off it.",
+            "Your workspace is private: work leaves it only through the client links your team makes.",
             "API keys are stored only as a hash and shown once. Each key has scopes and can be limited to some clients.",
             "Client links can have a password and an expiry, and every view and download is logged.",
             "Storage tokens and your own AI model's key are encrypted at rest.",
-            `Every change in the workspace is in the activity log, which can't be edited or deleted.${s.model ? ` Your files are analyzed by your own ${s.model.provider} model.` : ""}`,
+            `Every change in the workspace is in the activity log, which can't be edited or deleted.${s.model ? " Your files are analyzed on your own AI model, under your own provider agreement." : ""}`,
           ].map((line) => (
             <li key={line} className="flex gap-2">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden />

@@ -56,7 +56,7 @@ export default function AgencyCollectionsPage() {
     <div className="space-y-4 md:space-y-6">
       <Panel
         title="Client links"
-        description="Group files into a collection and send a client a private link to it. Nothing here appears on the marketplace, and clients don't need a KAIZORA account."
+        description="Group files into a collection and send a client a private link to it. Only people you send the link to can open it, and clients don't need a KAIZORA account."
       >
         <form onSubmit={create} className="flex flex-wrap gap-2">
           <input

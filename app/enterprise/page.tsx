@@ -1,8 +1,37 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
+
+// Enterprise is campaigns and bulk content management, not the marketplace (Charles 2026-11-30).
+const PILLARS = [
+  {
+    eyebrow: "Campaign management",
+    title: "Run every client's campaigns from one place",
+    points: [
+      "Briefs written by an agent in each client's voice and brand guidelines",
+      "Creators matched and booked, or your own team in the Remix Studio",
+      "Every piece reviewed, approved and paid per piece",
+      "Approvals in steps: creative lead, client, legal",
+      "Posting to Instagram, TikTok and YouTube, and the results fed back into the next brief",
+      "A whole campaign localized into other languages in one go",
+    ],
+  },
+  {
+    eyebrow: "Bulk content management",
+    title: "Every file, organized by client and campaign",
+    points: [
+      "Import thousands of files: folders, zips, Google Drive, Dropbox, S3, Figma",
+      "Tagged by type, style, subject and format; duplicates dropped",
+      "Scored by the Decision Layer, with usage rights checked",
+      "Audited around the clock, with broken files repaired",
+      "Shared with clients through private review links where they comment and approve",
+      "Reports on output, spend and turnaround per client and campaign",
+    ],
+  },
+];
 
 const FEATURES = [
   {
@@ -11,53 +40,43 @@ const FEATURES = [
   },
   {
     title: "One workspace per client",
-    body: "Each client or brand gets its own workspace: library files, Remix Studio projects, Campaigns, Decision Layer runs and client links, by campaign, with a brand kit the agents follow.",
+    body: "Each client or brand has its own page: campaigns, content, Studio projects, Decision Layer runs and review links, with a brand kit the agents follow.",
   },
   {
-    title: "Bulk import, organized for you",
-    body: "Resumable uploads for multi-GB archives, plus Google Drive, Dropbox, S3 and Figma. Duplicates are dropped, every asset is tagged by type, style, subject and format, and folder names become clients and campaigns.",
+    title: "Private by default",
+    body: "Your workspace is private. Work leaves it only through the client links your team makes, each with a password, an expiry and a view log.",
   },
   {
-    title: "The Decision Layer, at scale",
-    body: "Each asset gets a 0–100 readiness score across six axes, with its biggest weakness and the next step, checked against the client's brand kit when you run it for them.",
+    title: "Your team, trained",
+    body: "Built-in training modules with quizzes, so producers, reviewers and freelancers know the workflow from day one.",
   },
   {
-    title: "Approvals and client review",
-    body: "Approvals in several steps (creative lead, client, legal). Clients comment on each file and approve on a private link, no account needed.",
-  },
-  {
-    title: "Usage-rights checks and 24/7 audit",
-    body: "Faces, minors, logos, commercial music, watermarks and personal data are flagged before anything goes public; broken files are found and repaired around the clock, originals kept.",
-  },
-  {
-    title: "Production at scale",
-    body: "On-brand Remix Studio projects, multi-shot edits, a whole campaign dubbed into 18 languages in one go, creative tests, and post performance fed back to the agents.",
+    title: "Your own agents",
+    body: "Connect your own AI agents over MCP or the command line with scoped keys: clients, campaigns, approvals, content and the Remix Studio.",
   },
   {
     title: "Reports",
-    body: "Output, credits, Campaigns spend, turnaround and approval times by client and campaign, exported as CSV.",
-  },
-  {
-    title: "Your agents, your model, your team trained",
-    body: "Connect Claude, ChatGPT or in-house agents over MCP or the command line with scoped keys, run analysis on your own AI model, and onboard everyone with built-in training modules.",
+    body: "Credits, Campaigns spend, output, turnaround and approval times by client and campaign, exported as CSV.",
   },
 ];
 
 const STEPS = [
-  { title: "Import", body: "Upload archives or connect your storage. Every file is fingerprinted once." },
-  { title: "Organize & score", body: "AI tags, rights checks and Decision Layer scores, asset by asset." },
-  { title: "Audit & fix", body: "Broken files are repaired or flagged — continuously, not once." },
-  { title: "List or share", body: "Ready assets go to market, or to clients through private links. You decide." },
+  { title: "Brief", body: "Pick the client. The brief agent writes the brief in their voice." },
+  { title: "Produce", body: "Matched creators, or your team in the Remix Studio, on brand." },
+  { title: "Approve", body: "Your team's steps, then the client on a private link." },
+  { title: "Deliver", body: "Approved pieces are filed in the client's library." },
+  { title: "Post", body: "Scheduled to each platform, localized where needed." },
+  { title: "Learn", body: "How each post did feeds the next brief." },
 ];
 
 const INTERESTS: Array<[string, string]> = [
-  ["bulk_library", "Bulk library import & organization"],
+  ["campaigns", "Campaign management for our clients"],
+  ["bulk_library", "Bulk content import & organization"],
   ["ai_audit", "24/7 audit & repair"],
   ["decision_layer", "Decision Layer scoring at scale"],
-  ["auto_listing", "Auto-listing & licensing revenue"],
   ["mcp", "MCP / API access for our agents"],
   ["own_model", "Using our own AI model"],
-  ["private_vault", "Private Vault & client links"],
+  ["private_vault", "Private client review links"],
   ["teams_security", "Team seats, roles, SSO & audit log"],
   ["approvals", "Approvals & client review"],
   ["reporting", "Cost & output reports by client"],
@@ -68,7 +87,12 @@ const fieldClass =
 const labelClass = "block text-xs md:text-sm text-gray-300 mb-1 md:mb-2";
 
 export default function EnterprisePage() {
-  const [hasLibrary, setHasLibrary] = useState(false);
+  const router = useRouter();
+  // An Enterprise customer (the owner, or a teammate) is sent to their workspace: the sales page and its form are
+  // for people who don't have one yet (Charles 2026-11-30: "If I already have an enterprise account why should I
+  // see the form again"). "checking" until we know, so a customer never sees the form flash up.
+  const [access, setAccess] = useState<"checking" | "none" | "customer">("checking");
+  const hasLibrary = access === "customer";
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
@@ -87,18 +111,25 @@ export default function EnterprisePage() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
+      if (!data.user) {
+        setAccess("none");
+        return;
+      }
       setSignedInEmail(data.user.email ?? null);
       setForm((current) => ({ ...current, email: current.email || data.user!.email || "" }));
-      // RLS lets an account read its own agency row.
-      const { data: account } = await supabase
-        .from("agency_accounts")
-        .select("status")
-        .eq("user_id", data.user.id)
-        .maybeSingle();
-      setHasLibrary(account?.status === "active");
+      // RLS lets a person read their own agency row and their own active memberships.
+      const [{ data: account }, { data: memberships }] = await Promise.all([
+        supabase.from("agency_accounts").select("status").eq("user_id", data.user.id).maybeSingle(),
+        supabase.from("enterprise_members").select("id").eq("user_id", data.user.id).eq("status", "active").limit(1),
+      ]);
+      if (account?.status === "active" || (memberships ?? []).length > 0) {
+        setAccess("customer");
+        router.replace("/agency");
+      } else {
+        setAccess("none");
+      }
     })();
-  }, []);
+  }, [router]);
 
   const update = (key: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -128,6 +159,14 @@ export default function EnterprisePage() {
     }
   };
 
+  if (access !== "none") {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-sm text-gray-400">
+        {access === "customer" ? "Opening your Enterprise workspace…" : ""}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen text-white">
       {/* Hero */}
@@ -136,12 +175,12 @@ export default function EnterprisePage() {
         <div className="relative mx-auto max-w-5xl text-center">
           <p className="text-xs uppercase tracking-[0.25em] text-red-400">KAIZORA Enterprise</p>
           <h1 className="mt-4 text-3xl leading-tight md:text-6xl font-semibold">
-            Every client, every campaign, one secure workspace.
+            Run every client&apos;s campaigns and content in one secure workspace.
           </h1>
           <p className="mx-auto mt-4 max-w-3xl text-sm font-light text-gray-400 md:mt-6 md:text-lg">
-            For agencies and brands producing at scale. Bring in every file you own; KAIZORA organizes it by client,
-            scores it with the Decision Layer, checks usage rights, and connects it to the Remix Studio, Campaigns,
-            approvals and reports, with your team, roles and company sign-in.
+            For agencies and brands producing at scale: briefs, creators, production, approvals, posting and results
+            for every campaign, and every file organized, scored and checked, by client. Your team works in one place,
+            with roles, company sign-in and a full activity log.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href="#contact" className="rounded bg-rose-600 px-6 py-3 text-sm font-light text-white transition-colors hover:bg-rose-500 md:text-base">
@@ -149,65 +188,61 @@ export default function EnterprisePage() {
             </a>
             {hasLibrary && (
               <Link href="/agency" className="rounded border border-white/20 px-6 py-3 text-sm font-light text-gray-200 transition-colors hover:border-white/40 md:text-base">
-                Open your library
+                Open your workspace
               </Link>
             )}
           </div>
         </div>
       </section>
 
-      {/* What's included */}
-      <section className="px-3 pb-12 md:px-6 md:pb-24">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="text-xl font-light md:text-3xl">What&apos;s included</h2>
-          <div className="mt-6 grid gap-3 md:mt-10 md:grid-cols-3 md:gap-5">
-            {FEATURES.map((feature) => (
-              <div key={feature.title} className="rounded-2xl border border-white/10 bg-[#121214] p-5 md:p-6">
-                <h3 className="text-sm font-medium text-white md:text-base">{feature.title}</h3>
-                <p className="mt-2 text-xs font-light leading-relaxed text-gray-400 md:text-sm">{feature.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Built for your stack */}
-      <section className="px-3 pb-12 md:px-6 md:pb-24">
+      {/* The two pillars */}
+      <section className="px-3 pb-12 md:px-6 md:pb-20">
         <div className="mx-auto grid max-w-6xl gap-3 md:grid-cols-2 md:gap-5">
-          <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-white/[0.04] to-transparent p-6 md:p-8 bg-[#121214]">
-            <p className="text-xs uppercase tracking-[0.2em] text-red-400">MCP</p>
-            <h3 className="mt-2 text-lg font-light md:text-2xl">Your agents, connected to your library</h3>
-            <p className="mt-3 text-xs font-light leading-relaxed text-gray-400 md:text-sm">
-              Claude, ChatGPT, Gemini or your in-house agents work with KAIZORA directly over the Model Context
-              Protocol: search the library, pull audit reports, start imports, re-score and list assets — with
-              scoped API keys you control.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-[#121214] p-6 md:p-8">
-            <p className="text-xs uppercase tracking-[0.2em] text-red-400">Bring your own model</p>
-            <h3 className="mt-2 text-lg font-light md:text-2xl">Your content, your AI provider</h3>
-            <p className="mt-3 text-xs font-light leading-relaxed text-gray-400 md:text-sm">
-              KAIZORA runs on Gemini by default. Connect your own OpenAI, Anthropic, Azure OpenAI or Gemini key and
-              your library&apos;s tagging, rights checks, scoring and listing copy run through the model your
-              company has already approved.
-            </p>
-          </div>
+          {PILLARS.map((pillar) => (
+            <div key={pillar.eyebrow} className="rounded-2xl border border-white/[0.06] bg-[#121214] p-6 md:p-8">
+              <p className="text-xs uppercase tracking-[0.2em] text-red-400">{pillar.eyebrow}</p>
+              <h2 className="mt-2 text-xl font-semibold md:text-2xl">{pillar.title}</h2>
+              <ul className="mt-4 space-y-2.5">
+                {pillar.points.map((point) => (
+                  <li key={point} className="flex gap-2.5 text-sm text-gray-300">
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" aria-hidden />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="px-3 pb-12 md:px-6 md:pb-24">
+      {/* How a campaign runs */}
+      <section className="px-3 pb-12 md:px-6 md:pb-20">
         <div className="mx-auto max-w-6xl">
-          <h2 className="text-xl font-light md:text-3xl">How it works</h2>
-          <ol className="mt-6 grid gap-3 md:mt-10 md:grid-cols-4 md:gap-5">
+          <h2 className="text-xl font-semibold md:text-3xl">How a campaign runs</h2>
+          <ol className="mt-6 grid gap-3 sm:grid-cols-3 md:mt-8 lg:grid-cols-6 md:gap-4">
             {STEPS.map((step, index) => (
-              <li key={step.title} className="rounded-2xl border border-white/10 p-5 bg-[#121214]">
+              <li key={step.title} className="rounded-2xl border border-white/[0.06] bg-[#121214] p-5">
                 <p className="text-xs text-red-400">0{index + 1}</p>
-                <h3 className="mt-2 text-sm font-medium md:text-base">{step.title}</h3>
-                <p className="mt-1 text-xs font-light text-gray-400 md:text-sm">{step.body}</p>
+                <h3 className="mt-2 text-sm font-semibold md:text-base">{step.title}</h3>
+                <p className="mt-1 text-xs text-gray-400 md:text-sm">{step.body}</p>
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* What's included */}
+      <section className="px-3 pb-12 md:px-6 md:pb-24">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="text-xl font-semibold md:text-3xl">Built for teams</h2>
+          <div className="mt-6 grid gap-3 md:mt-8 md:grid-cols-3 md:gap-5">
+            {FEATURES.map((feature) => (
+              <div key={feature.title} className="rounded-2xl border border-white/[0.06] bg-[#121214] p-5 transition-colors hover:border-white/20 md:p-6">
+                <h3 className="text-sm font-semibold text-white md:text-base">{feature.title}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-gray-400 md:text-sm">{feature.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -216,8 +251,8 @@ export default function EnterprisePage() {
         <div className="mx-auto max-w-3xl">
           <h2 className="text-xl font-light text-red-500 md:text-4xl">Talk to us about Enterprise</h2>
           <p className="mt-2 text-xs font-light text-gray-400 md:text-base">
-            Tell us about your team and your library. We&apos;ll come back within one business day to set up a
-            walkthrough on your own content.
+            Tell us about your team, your clients and your campaigns. We&apos;ll come back within one business day to set
+            up a walkthrough on your own work.
           </p>
 
           {status === "sent" ? (

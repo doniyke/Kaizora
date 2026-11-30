@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { EmptyState, Notice, primaryButtonClass, relativeTime, secondaryButtonClass } from "../ui";
 
-type Kind = "projects" | "decisions" | "links";
+type Kind = "files" | "projects" | "decisions" | "links";
 
 interface Item {
   id: string;
@@ -15,9 +15,10 @@ interface Item {
 }
 
 const COPY: Record<Kind, { title: string; empty: string }> = {
-  projects: { title: "Add Remix Studio projects", empty: "Every Studio project with a result is already filed under a client." },
-  decisions: { title: "File Decision Layer runs", empty: "Every Decision Layer run is already filed under a client." },
-  links: { title: "Add client links", empty: "Every client-link collection is already filed under a client." },
+  files: { title: "Add library files", empty: "Every file in your library already belongs to a client. Import new files on the Import page." },
+  projects: { title: "Add Remix Studio projects", empty: "Every Studio project with a result already belongs to a client." },
+  decisions: { title: "Add Decision Layer runs", empty: "Every Decision Layer run already belongs to a client." },
+  links: { title: "Add client links", empty: "Every client link already belongs to a client." },
 };
 
 /** Work filed under no client yet; tick some and file them under this one. */
@@ -74,7 +75,7 @@ export function AddExisting({
       const { changed } = await postJson<{ changed: number }>(`/api/agency/clients/${clientId}/items`, {
         kind,
         ids: [...chosen],
-        ...(kind === "projects" && campaign ? { campaign } : {}),
+        ...((kind === "projects" || kind === "files") && campaign ? { campaign } : {}),
       });
       onFiled(changed);
     } catch (err) {
@@ -97,8 +98,8 @@ export function AddExisting({
         <div className="border-b border-white/[0.06] px-5 py-4">
           <p className="text-[15px] font-semibold text-white">{COPY[kind].title}</p>
           <p className="mt-1 text-[13px] text-gray-400">
-            Filed under {clientName}
-            {kind === "projects" && campaign ? `, campaign ${campaign}` : ""}. Only work that isn&apos;t filed under another client is listed.
+            They&apos;ll belong to {clientName}
+            {(kind === "projects" || kind === "files") && campaign ? `, in the ${campaign} campaign` : ""}. Only work that doesn&apos;t belong to a client yet is listed.
           </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
@@ -132,7 +133,7 @@ export function AddExisting({
             Cancel
           </button>
           <button type="button" onClick={file} disabled={saving || chosen.size === 0} className={primaryButtonClass}>
-            {saving ? "Filing…" : chosen.size ? `File ${chosen.size} under ${clientName}` : "Choose some"}
+            {saving ? "Adding…" : chosen.size ? `Add ${chosen.size} to ${clientName}` : "Choose some"}
           </button>
         </div>
       </div>

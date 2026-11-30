@@ -143,6 +143,9 @@ export async function POST(req: NextRequest) {
         organization_name: String(body.organization_name ?? lead?.company ?? "").trim().slice(0, 160) || null,
         lead_id: lead?.id ?? null,
         granted_by: adminId,
+        // Enterprise is campaigns and content management, not the marketplace (Charles 2026-11-30): a new
+        // workspace starts private. A re-grant keeps what the account had.
+        ...(before ? {} : { vault_mode: true, auto_list_enabled: false }),
       },
       { onConflict: "user_id" },
     )
