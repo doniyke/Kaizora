@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     after(async () => {
       try {
         const versionId = await renderSequence(ownerId, id, shots, request.transition);
-        await createNotification({ user_id: ownerId, type: "enterprise_update", title: "Your edit is ready", body: `${shots.length} shots joined.`, link: `/remix/studio/${id}?version=${versionId}` });
+        await createNotification({ user_id: ownerId, type: "enterprise_update", title: "Your joined video is ready", body: `${shots.length} clips joined into one video.`, link: `/remix/studio/${id}?version=${versionId}` });
       } catch (error) {
         await createNotification({ user_id: ownerId, type: "enterprise_update", title: "The edit couldn't be made", body: (error as Error).message.slice(0, 300), link: `/remix/studio/${id}` });
       }
