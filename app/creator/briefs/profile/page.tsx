@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Check, Circle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import type { AssetMedia } from "@/lib/assetMedia";
@@ -21,6 +23,7 @@ import {
   secondaryButtonClass,
   type CreatorCardData,
 } from "@/app/campaigns/ui";
+import TryABrief from "./TryABrief";
 
 interface Profile {
   open_to_briefs: boolean;
@@ -70,6 +73,7 @@ const BLANK: Profile = {
 const FORMAT_LABELS: Record<string, string> = { video: "Video", image: "Photo", audio: "Audio" };
 
 export default function CampaignProfilePage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [card, setCard] = useState<CreatorCardData | null>(null);
   const [options, setOptions] = useState<PortfolioOption[]>([]);
@@ -79,6 +83,7 @@ export default function CampaignProfilePage() {
   const [payouts, setPayouts] = useState<StripePayoutStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feePercent, setFeePercent] = useState(0);
 
@@ -98,21 +103,40 @@ export default function CampaignProfilePage() {
     getStripePayoutStatus().then(setPayouts).catch(() => setPayouts(null));
   }, []);
 
+  // Closing the tab with changes on the page asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+
   if (!profile) {
     return (
       <div className="p-4 md:p-6">{error ? <Notice tone="error">{error}</Notice> : <Skeleton className="h-96 w-full bg-white/10" />}</div>
     );
   }
 
+  const changed = () => {
+    setSaved(false);
+    setDirty(true);
+  };
   const update = (patch: Partial<Profile>) => {
     setProfile({ ...profile, ...patch });
-    setSaved(false);
+    changed();
   };
+  const rateCents = Object.fromEntries(
+    Object.entries(rates)
+      .filter(([, value]) => value.trim() !== "")
+      .map(([key, value]) => [key, Math.round(Number(value) * 100)]),
+  ) as Partial<Record<RateKey, number>>;
+  const minimumCents = minimum.trim() ? Math.round(Number(minimum) * 100) : 0;
   const toggle = (list: string[], value: string, max: number) =>
     list.includes(value) ? list.filter((item) => item !== value) : list.length < max ? [...list, value] : list;
 
-  async function save() {
-    if (!profile) return;
+  /** True when it saved. */
+  async function save(patch: Partial<Profile> = {}): Promise<boolean> {
+    if (!profile) return false;
     setSaving(true);
     setError(null);
     try {
@@ -120,12 +144,9 @@ export default function CampaignProfilePage() {
         "/api/creator/campaign-profile",
         {
           ...profile,
-          rates: Object.fromEntries(
-            Object.entries(rates)
-              .filter(([, value]) => value.trim() !== "")
-              .map(([key, value]) => [key, Math.round(Number(value) * 100)]),
-          ),
-          minimum_cents: minimum.trim() ? Math.round(Number(minimum) * 100) : 0,
+          ...patch,
+          rates: rateCents,
+          minimum_cents: minimumCents,
           languages: languages.split(",").map((item) => item.trim()).filter(Boolean),
         },
         "PUT",
@@ -133,8 +154,11 @@ export default function CampaignProfilePage() {
       setProfile({ ...BLANK, ...result.profile });
       setCard(result.card);
       setSaved(true);
+      setDirty(false);
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -153,16 +177,24 @@ export default function CampaignProfilePage() {
             shortlists you.
           </p>
         </div>
-        <button className={primaryButtonClass} onClick={save} disabled={saving}>
+        <button className={primaryButtonClass} onClick={() => save()} disabled={saving}>
           {saving ? "Saving…" : "Save profile"}
         </button>
       </header>
 
       {error && <Notice tone="error">{error}</Notice>}
-      {saved && <Notice tone="success">Saved.{profile.open_to_briefs ? " Brands' matching agents can now find you." : ""}</Notice>}
+      {saved && profile.open_to_briefs && <Notice tone="success">Saved. Brands&apos; matching agents can now find you.</Notice>}
+      {saved && !profile.open_to_briefs && (
+        <Notice>
+          Saved, but brands can&apos;t find you yet: you&apos;re not open to briefs.{" "}
+          <button type="button" className="underline" disabled={saving} onClick={() => save({ open_to_briefs: true })}>
+            Open to briefs now
+          </button>
+        </Notice>
+      )}
       {payouts && payouts !== "completed" && (
         <Notice>
-          Connect a payout account so campaign payments reach you.{" "}
+          You can be hired before you connect a payout account; what you earn waits until you do.{" "}
           <Link href="/creator/creatorSettings?tab=payouts" className="underline">
             Set up payouts
           </Link>
@@ -215,7 +247,7 @@ export default function CampaignProfilePage() {
               </label>
               <label className="text-sm">
                 <span className="text-gray-300">Languages</span>
-                <input className={`${inputClass} mt-1`} value={languages} onChange={(e) => { setLanguages(e.target.value); setSaved(false); }} placeholder="English, Spanish" />
+                <input className={`${inputClass} mt-1`} value={languages} onChange={(e) => { setLanguages(e.target.value); changed(); }} placeholder="English, Spanish" />
               </label>
             </div>
           </Panel>
@@ -271,7 +303,7 @@ export default function CampaignProfilePage() {
 
           <Panel
             title="Rates and your agent"
-            description={`Set your price per piece for each kind of work you offer, once. Your agent prices every brief from these. Each price is for organic use over three months: your agent adds to it when a brand wants paid ads, longer terms or exclusivity, and when the due date is tighter than your turnaround. KAIZORA's ${feePercent}% fee comes out of the price the brand pays.`}
+            description="Set your price per piece once. Your agent prices every brief from it and answers the brand's agent for you. Try a brief below to see exactly what you'd be paid."
           >
             <div className="grid gap-3 md:grid-cols-2">
               {(Object.keys(RATE_KEYS) as RateKey[]).map((key) => (
@@ -285,7 +317,7 @@ export default function CampaignProfilePage() {
                     value={rates[key] ?? ""}
                     onChange={(e) => {
                       setRates({ ...rates, [key]: e.target.value });
-                      setSaved(false);
+                      changed();
                     }}
                     placeholder="Leave empty if you don't offer it"
                   />
@@ -299,7 +331,7 @@ export default function CampaignProfilePage() {
               ))}
               <label className="text-sm">
                 <span className="text-gray-300">Least you&apos;ll take for a whole job</span>
-                <input className={`${inputClass} mt-1`} type="number" min={0} step="5" value={minimum} onChange={(e) => { setMinimum(e.target.value); setSaved(false); }} placeholder="Optional" />
+                <input className={`${inputClass} mt-1`} type="number" min={0} step="5" value={minimum} onChange={(e) => { setMinimum(e.target.value); changed(); }} placeholder="Optional" />
               </label>
               <label className="text-sm">
                 <span className="text-gray-300">How far below your price your agent may go to fit a budget</span>
@@ -320,13 +352,20 @@ export default function CampaignProfilePage() {
                 </span>
               </span>
             </label>
+            <TryABrief
+              feePercent={feePercent}
+              terms={{ rates: rateCents, minimum_cents: minimumCents, flexibility_percent: profile.flexibility_percent, turnaround_days: profile.turnaround_days, agent_can_accept: profile.agent_can_accept }}
+            />
           </Panel>
 
           <Panel title="Portfolio" description="Up to six of your marketplace listings, shown on your card.">
             {options.length === 0 ? (
               <p className="text-sm text-gray-400">
                 Your approved marketplace listings show up here.{" "}
-                <Link href="/creator/assets/create" className="underline">Upload one</Link>
+                {/* Saved first: leaving for the upload used to lose everything typed here. */}
+                <button type="button" className="underline" disabled={saving} onClick={async () => { if (!dirty || (await save())) router.push("/creator/assets/create"); }}>
+                  {dirty ? "Save and upload one" : "Upload one"}
+                </button>
               </p>
             ) : (
               <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
@@ -352,16 +391,54 @@ export default function CampaignProfilePage() {
         </div>
 
         <aside className="space-y-3">
+          <FoundPanel
+            steps={[
+              { done: profile.open_to_briefs, text: "Open to briefs" },
+              { done: profile.niches.length > 0, text: "At least one niche" },
+              { done: Object.values(rateCents).some((cents) => Number(cents) > 0), text: "At least one rate" },
+            ]}
+            dirty={dirty}
+          />
           {card?.level && <RecordPanel card={card} />}
           <p className="text-xs uppercase tracking-wide text-gray-500">What brands see</p>
           {card ? <CreatorCard card={card} /> : <p className="text-sm text-gray-400">Save to see your card.</p>}
-          <p className="text-xs text-gray-500">Brands never see your rates, your lowest price or your agent&apos;s rules — only the price agreed for their job.</p>
-          <button className={`${secondaryButtonClass} w-full`} onClick={save} disabled={saving}>
-            {saving ? "Saving…" : "Save profile"}
-          </button>
+          <p className="text-xs text-gray-500">
+            Brands never see your rate card or your agent&apos;s rules. They see one price for their job: what your agent
+            agreed, or the least you&apos;d take for it when their budget is too low.
+          </p>
         </aside>
       </div>
+
+      {/* Always in view while something isn't saved: the buttons at the top and the end were both off the screen. */}
+      {dirty && (
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#18181b] px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.6)] md:bottom-5 md:px-5">
+          <p className="text-sm text-gray-200">{error ?? "Your changes aren't saved yet."}</p>
+          <button className={primaryButtonClass} onClick={() => save()} disabled={saving}>
+            {saving ? "Saving…" : "Save profile"}
+          </button>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The three things the matching agent needs before it can shortlist this creator. */
+function FoundPanel({ steps, dirty }: { steps: Array<{ done: boolean; text: string }>; dirty: boolean }) {
+  const ready = steps.every((step) => step.done);
+  return (
+    <Panel title="Can brands find you?">
+      <p className={`text-sm ${ready && !dirty ? "text-emerald-300" : "text-gray-300"}`}>
+        {ready ? (dirty ? "Yes, once you save." : "Yes. Matching agents can shortlist you.") : "Not yet. This is what's left:"}
+      </p>
+      <ul className="mt-3 space-y-2 text-sm">
+        {steps.map((step) => (
+          <li key={step.text} className={`flex items-center gap-2 ${step.done ? "text-gray-400" : "text-white"}`}>
+            {step.done ? <Check className="h-4 w-4 text-emerald-400" aria-label="Done" /> : <Circle className="h-4 w-4 text-gray-500" aria-label="To do" />}
+            {step.text}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

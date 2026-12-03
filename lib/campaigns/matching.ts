@@ -15,7 +15,9 @@
 // Pure — the node:test suite loads this file directly.
 
 import {
+  formatUsd,
   platformsForPlan,
+  RATE_KEYS,
   rateKeysForPlan,
   type PlannedDeliverable,
   type RateKey,
@@ -297,6 +299,77 @@ export function pickShortlist(
   }
   picks.push(...rest.slice(0, room).map((row) => tag(row, false)));
   return { picks, skipped, widened };
+}
+
+// ── When nobody fits ────────────────────────────────────────────────────────
+
+/** Why the shortlist is empty, and the budget that would fill it. */
+export type MatchGap =
+  | { kind: "nobody_open"; suggested_budget_cents: null }
+  | { kind: "over_budget"; creators: number; suggested_budget_cents: number }
+  | { kind: "no_rate"; creators: number; missing: RateKey[]; suggested_budget_cents: null }
+  | { kind: "all_asked"; suggested_budget_cents: null }
+  /** Someone fits by now (they opened to briefs, or the budget went up): look again. */
+  | { kind: "fits_now"; suggested_budget_cents: null };
+
+/**
+ * The true reason nobody was shortlisted. "A bigger budget or wider niches find more" was said every time,
+ * also when no creator was open to briefs at all and neither could help (Charles 2026-11-30: "How do we work
+ * around this"). Niches never rule anyone out; only a missing rate or the price does.
+ */
+export function matchGap(
+  campaign: MatchCampaign,
+  profiles: CandidateProfile[],
+  options: { exclude?: Iterable<string>; pool?: CreatorPool; team?: Iterable<string> } = {},
+): MatchGap {
+  const team = new Set(options.team ?? []);
+  const asked = new Set(options.exclude ?? []);
+  const reachable = normalizePool(options.pool) === "team_only" ? profiles.filter((p) => team.has(p.user_id)) : profiles;
+  if (reachable.length === 0) return { kind: "nobody_open", suggested_budget_cents: null };
+  const left = reachable.filter((p) => !asked.has(p.user_id));
+  if (left.length === 0) return { kind: "all_asked", suggested_budget_cents: null };
+
+  // Priced as if invited, so a price far over the budget is known instead of ruled out.
+  const floors: number[] = [];
+  const missing = new Map<RateKey, number>();
+  for (const profile of left) {
+    const result = scoreCandidate(campaign, profile, { invited: true });
+    if (result.eligible) floors.push(result.facts.floor_cents);
+    else for (const key of result.missing ?? []) missing.set(key, (missing.get(key) ?? 0) + 1);
+  }
+  if (floors.length > 0) {
+    const lowest = Math.min(...floors);
+    if (lowest <= campaign.ceiling_cents * OVER_BUDGET_TOLERANCE) return { kind: "fits_now", suggested_budget_cents: null };
+    return { kind: "over_budget", creators: floors.length, suggested_budget_cents: lowest };
+  }
+  return {
+    kind: "no_rate",
+    creators: left.length,
+    missing: [...missing].sort((a, b) => b[1] - a[1]).map(([key]) => key),
+    suggested_budget_cents: null,
+  };
+}
+
+/** The reason in the brand's words. */
+export function gapMessage(gap: MatchGap, options: { pool?: CreatorPool; budget_cents: number }): string {
+  const yours = normalizePool(options.pool) === "team_only";
+  switch (gap.kind) {
+    case "nobody_open":
+      return yours ? "None of your own creators is open to briefs right now." : "No creator is open to briefs right now.";
+    case "all_asked":
+      return `Every ${yours ? "one of your creators" : "creator"} who could make this was already asked.`;
+    case "fits_now":
+      return "A creator who fits is open to briefs now.";
+    case "over_budget":
+      return `${gap.creators === 1 ? "One creator" : `${gap.creators} creators`} could make this, but the lowest price is ${formatUsd(gap.suggested_budget_cents)} and your budget is ${formatUsd(options.budget_cents)}.`;
+    case "no_rate": {
+      const kinds = gap.missing.map((key) => RATE_KEYS[key].label.toLowerCase()).join(" or ");
+      const who = yours ? "of your creators " : "";
+      return kinds
+        ? `None ${who}${yours ? "" : "of the creators "}open to briefs offers ${kinds} work yet, and this brief needs it.`
+        : `None ${who}${yours ? "" : "of the creators "}open to briefs can price this job.`;
+    }
+  }
 }
 
 /** Why the brand's own choice put this creator on the shortlist, first in the reasons. */

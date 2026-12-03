@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { REDRAFT_NOTE_MAX, type CampaignBrief } from "@/lib/campaigns/brief";
@@ -193,8 +193,19 @@ interface CampaignView {
   remix: RemixWork | null;
   /** Set while the agent could still take the campaign over; problem says why it can't. */
   agent_offer: { problem: string | null } | null;
+  /** The matching agent found nobody: why, and the budget that would change it. */
+  match_gap?: MatchGap | null;
   events: FeedEvent[];
 }
+
+interface MatchGap {
+  kind: "nobody_open" | "over_budget" | "no_rate" | "all_asked" | "fits_now";
+  message: string;
+  suggested_budget_cents: number | null;
+}
+
+/** The matching agent is done and has nobody: it waits for a person, or for a creator who fits. */
+const foundNobody = (view: CampaignView | null) => view?.campaign.status === "matching" && view.campaign.status_detail === "no_candidates";
 
 const AGENTS_WORKING = new Set(["drafting_brief", "matching", "delivering"]);
 /** Before a creator is picked: who the shortlist comes from can still change. */
@@ -202,7 +213,7 @@ const POOL_EDITABLE = new Set(["drafting_brief", "brief_review", "matching", "ch
 const OPEN_FOR_CHOICE = new Set(["choosing", "awaiting_creator", "awaiting_payment"]);
 
 function isWorking(view: CampaignView | null): boolean {
-  if (!view) return false;
+  if (!view || foundNobody(view)) return false;
   return (
     AGENTS_WORKING.has(view.campaign.status) ||
     view.deliverables.some((row) => row.status === "checking") ||
@@ -214,7 +225,7 @@ function isWorking(view: CampaignView | null): boolean {
 export default function CampaignPage() {
   const { id } = useParams<{ id: string }>();
   // While an agent is working (or a delivery is being checked, or a post going out), look again every few seconds.
-  const live = useLiveData<CampaignView>(`/api/campaigns/${id}`, (data) => (isWorking(data) ? 5000 : null));
+  const live = useLiveData<CampaignView>(`/api/campaigns/${id}`, (data) => (isWorking(data) ? 5000 : foundNobody(data) ? 30_000 : null));
   const view = live.data;
   const [actionError, setError] = useState<string | null>(null);
   const error = actionError ?? live.error;
@@ -321,7 +332,7 @@ export default function CampaignPage() {
           {["matching", "choosing", "awaiting_creator", "awaiting_payment"].includes(campaign.status) && (
             <CreatorsSection view={view} busy={busy} onQuote={quoteAction} run={run} />
           )}
-          {view.agent_offer && <AgentOffer campaignId={campaign.id} offer={view.agent_offer} reviewing={campaign.status === "brief_review"} busy={busy} run={run} />}
+          {view.agent_offer && !foundNobody(view) && <AgentOffer campaignId={campaign.id} offer={view.agent_offer} reviewing={campaign.status === "brief_review"} busy={busy} run={run} />}
           {view.deliverables.length > 0 && <ProductionSection view={view} busy={busy} run={run} />}
           {(campaign.status === "delivered" || campaign.status === "completed") && (
             <>
@@ -677,16 +688,16 @@ function CreatorsSection({
   const { campaign } = view;
   const [openTranscript, setOpenTranscript] = useState<string | null>(null);
 
+  if (foundNobody(view)) return <NobodyFound view={view} busy={busy} run={run} />;
+
   if (campaign.status === "matching") {
-    const stuck = campaign.status_detail === "no_candidates" || campaign.status_detail === "match_failed";
+    const stuck = campaign.status_detail === "match_failed";
     return (
       <Panel
         title="Creators"
         description={
           stuck
-            ? campaign.status_detail === "no_candidates"
-              ? "No creators fit this campaign yet. The matching agent looks again every day — a bigger budget or wider niches find more."
-              : "The matching agent hit a problem. Try again."
+            ? "The matching agent hit a problem. Try again."
             : campaign.creator_pool === "team_only"
               ? "The matching agent is scoring your creators, and the agents are agreeing a price with the best three."
               : campaign.creator_pool === "team_first"
@@ -813,6 +824,117 @@ function CreatorsSection({
         </div>
       )}
     </Panel>
+  );
+}
+
+/**
+ * Nobody fits: the true reason, and what gets the campaign made anyway (Charles 2026-11-30: "How do we work
+ * around this"; "If the agent can't find a creator whats the backup plan"). The best way forward comes first.
+ */
+function NobodyFound({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+  const { campaign, match_gap: gap, agent_offer: offer } = view;
+  const [budget, setBudget] = useState("");
+  const [copied, setCopied] = useState(false);
+  const lookAgain = () => postJson(`/api/campaigns/${campaign.id}/actions`, { action: "find_creators" });
+  const suggested = gap?.suggested_budget_cents ?? null;
+  const dollars = budget.trim() ? Number(budget) : suggested !== null ? Math.ceil(suggested / 100) : NaN;
+  const agentCanMakeIt = offer && !offer.problem;
+
+  return (
+    <Panel
+      title="No creator for this one yet"
+      description={`${gap?.message ?? "No creator fits this campaign yet."} I keep looking: as soon as a creator who fits opens to briefs, they're on your shortlist and you get a notification.`}
+      actions={
+        <button className={secondaryButtonClass} disabled={busy !== null} onClick={() => run("find", lookAgain)}>
+          {busy === "find" ? "Looking…" : "Look again now"}
+        </button>
+      }
+    >
+      <p className="text-sm font-medium text-white">You don&apos;t have to wait:</p>
+      <ul className="mt-3 divide-y divide-white/[0.06] rounded-xl border border-white/[0.08]">
+        {suggested !== null && (
+          <WayForward title="Raise the budget" text={`${money(suggested)} is the least a creator who fits would take for this job.`}>
+            <div className="flex items-center gap-2">
+              <span className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+                <input
+                  className={`${inputClass} w-28 pl-6`}
+                  type="number"
+                  min={25}
+                  aria-label="New budget in dollars"
+                  value={budget || String(Math.ceil(suggested / 100))}
+                  onChange={(e) => setBudget(e.target.value)}
+                />
+              </span>
+              <button
+                className={primaryButtonClass}
+                disabled={busy !== null || !(dollars >= 25)}
+                onClick={() =>
+                  run("budget", async () => {
+                    await postJson(`/api/campaigns/${campaign.id}`, { budget_cents: Math.round(dollars * 100) }, "PATCH");
+                    await lookAgain();
+                  }, "Budget changed. The matching agent is looking again.")
+                }
+              >
+                {busy === "budget" ? "Saving…" : "Change it and look again"}
+              </button>
+            </div>
+          </WayForward>
+        )}
+        {agentCanMakeIt && (
+          <WayForward title="Make it with your own agent" text="Your Remix Studio agent makes every piece from your product photos and footage, on your Remix credits. You approve each one, and nobody else is paid.">
+            <MakeWithAgentButton campaignId={campaign.id} busy={busy} run={run} primary={suggested === null} />
+          </WayForward>
+        )}
+        {campaign.creator_pool === "team_only" && (
+          <WayForward title="Let every creator see it" text="This campaign is for your own creators only.">
+            <button
+              className={secondaryButtonClass}
+              disabled={busy !== null}
+              onClick={() =>
+                run("pool", async () => {
+                  await postJson(`/api/campaigns/${campaign.id}`, { creator_pool: "everyone" }, "PATCH");
+                  await lookAgain();
+                }, "The matching agent is looking at every creator.")
+              }
+            >
+              Open it to everyone
+            </button>
+          </WayForward>
+        )}
+        <WayForward title="Bring a creator you know" text="Send them this link. Once they set a rate and open to briefs, your agent finds them by itself.">
+          <div className="flex flex-wrap gap-2">
+            <button
+              className={secondaryButtonClass}
+              onClick={async () => {
+                await navigator.clipboard.writeText(`${window.location.origin}/creator/briefs/profile`);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2500);
+              }}
+            >
+              {copied ? "Copied" : "Copy the link"}
+            </button>
+            {gap?.kind !== "nobody_open" && (
+              <Link href="/campaigns/creators" className={secondaryButtonClass}>
+                Browse creators
+              </Link>
+            )}
+          </div>
+        </WayForward>
+      </ul>
+    </Panel>
+  );
+}
+
+function WayForward({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="text-sm text-white">{title}</p>
+        <p className="mt-0.5 text-xs text-gray-400">{text}</p>
+      </div>
+      {children}
+    </li>
   );
 }
 
@@ -1056,24 +1178,30 @@ function AgentOffer({
       ) : (
         <div className="space-y-2">
           {reviewing && <p className="text-xs text-gray-500">This approves the brief as it is saved now.</p>}
-          <button
-            className={secondaryButtonClass}
-            disabled={busy !== null}
-            onClick={() => {
-              if (confirm("Make this campaign with your Remix Studio agent instead of hiring a creator? Any creator offers are closed.")) {
-                void run(
-                  "produce_with_agent",
-                  () => postJson(`/api/campaigns/${campaignId}/actions`, { action: "produce_with_agent" }),
-                  "Your agent is ready. Pick your files on each deliverable to start.",
-                );
-              }
-            }}
-          >
-            {busy === "produce_with_agent" ? "Setting up…" : "Make it with my agent"}
-          </button>
+          <MakeWithAgentButton campaignId={campaignId} busy={busy} run={run} />
         </div>
       )}
     </Panel>
+  );
+}
+
+function MakeWithAgentButton({ campaignId, busy, run, primary = false }: { campaignId: string; busy: string | null; run: Run; primary?: boolean }) {
+  return (
+    <button
+      className={primary ? primaryButtonClass : secondaryButtonClass}
+      disabled={busy !== null}
+      onClick={() => {
+        if (confirm("Make this campaign with your Remix Studio agent instead of hiring a creator? Any creator offers are closed.")) {
+          void run(
+            "produce_with_agent",
+            () => postJson(`/api/campaigns/${campaignId}/actions`, { action: "produce_with_agent" }),
+            "Your agent is ready. Pick your files on each deliverable to start.",
+          );
+        }
+      }}
+    >
+      {busy === "produce_with_agent" ? "Setting up…" : "Make it with my agent"}
+    </button>
   );
 }
 

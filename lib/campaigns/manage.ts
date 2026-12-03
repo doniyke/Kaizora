@@ -198,6 +198,17 @@ export async function editCampaign(campaign: CampaignRow, body: Record<string, u
   }
 
   // Anything that changes the price only before creators are asked.
+  // Nobody was found, so nobody was asked: the budget can still change (there was no way to, 2026-11-30).
+  if (campaign.status === "matching" && campaign.status_detail === "no_candidates" && body.budget_cents !== undefined) {
+    const budget = budgetFrom(body.budget_cents);
+    if (!budget) throw new CampaignActionError("Set a budget.");
+    if (Object.keys(body).some((key) => key !== "budget_cents")) throw new CampaignActionError("Change the budget on its own.");
+    if (!(await transitionCampaign(campaign.id, "matching", { budget_cents: budget }))) {
+      throw new CampaignActionError("The campaign changed while you were editing. Refresh and try again.", 409);
+    }
+    return;
+  }
+
   const pricing = ["deliverable_plan", "budget_cents", "due_date", "rights", "niches", "revisions_included"].some(
     (key) => body[key] !== undefined,
   );

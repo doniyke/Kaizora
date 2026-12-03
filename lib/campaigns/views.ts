@@ -28,6 +28,7 @@ import {
   type PaymentRow,
   type SubmissionRow,
 } from "@/lib/campaigns/data";
+import { currentMatchGap } from "@/lib/campaigns/agents";
 import { normalizePool, type MatchFacts } from "@/lib/campaigns/matching";
 import { creatorReceives } from "@/lib/campaigns/pricing";
 import { remixAvailable, remixWorkView, type RemixWorkView } from "@/lib/campaigns/remix";
@@ -276,7 +277,11 @@ export async function brandCampaignView(campaign: CampaignRow) {
     ? { problem: planRemixProblem(campaign.deliverable_plan) }
     : null;
 
+  const gap = campaign.status === "matching" && campaign.status_detail === "no_candidates" ? await currentMatchGap(campaign) : null;
+
   return {
+    /** Nobody on the shortlist: why, and the budget that would change it. */
+    match_gap: gap,
     campaign: {
       ...campaignSummary(campaign),
       product: campaign.product,

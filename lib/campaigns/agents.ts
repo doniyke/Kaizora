@@ -56,12 +56,16 @@ import { AGENT_LABELS, brandLink, logEvent, notify } from "@/lib/campaigns/event
 import { CampaignActionError } from "@/lib/campaigns/hiring";
 import {
   factReasons,
+  gapMessage,
+  matchGap,
   normalizePool,
   pickShortlist,
+  scoreCandidate,
   SHORTLIST_SIZE,
   trustReasons,
   type CandidateProfile,
   type MatchCampaign,
+  type MatchGap,
   type RankedCandidate,
 } from "@/lib/campaigns/matching";
 import {
@@ -72,6 +76,7 @@ import {
   type NegotiationOutcome,
   type NegotiationStep,
 } from "@/lib/campaigns/pricing";
+import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { productionOf } from "@/lib/campaigns/remixRules";
 import { loadTrust, type Trust } from "@/lib/campaigns/trust";
 import { brandPerformance } from "@/lib/campaigns/postMetrics";
@@ -255,6 +260,60 @@ function matchCampaignOf(campaign: CampaignRow, today: Date): MatchCampaign {
     due_date: campaign.due_date,
     today,
   };
+}
+
+export interface MatchGapView {
+  kind: MatchGap["kind"];
+  message: string;
+  suggested_budget_cents: number | null;
+}
+
+async function gapFor(campaign: CampaignRow, candidates: CandidateProfile[], asked: string[], trust: Trust): Promise<MatchGapView> {
+  const pool = normalizePool(campaign.creator_pool);
+  const gap = matchGap(matchCampaignOf(campaign, new Date()), candidates, { exclude: asked, pool, team: trust.team.keys() });
+  return { kind: gap.kind, message: gapMessage(gap, { pool, budget_cents: campaign.budget_cents }), suggested_budget_cents: gap.suggested_budget_cents };
+}
+
+/** Why a campaign with nobody on its shortlist has nobody, as things are now. */
+export async function currentMatchGap(campaign: CampaignRow): Promise<MatchGapView> {
+  const [{ candidates }, quotes, trust] = await Promise.all([openCreators(campaign.owner_id), listQuotes(campaign.id), loadTrust(campaign.owner_id)]);
+  return gapFor(campaign, candidates, quotes.map((quote) => quote.creator_id), trust);
+}
+
+/**
+ * A creator opened to briefs or changed their rates: campaigns that found nobody and that this creator fits
+ * are matched again now, not at the next daily look. Returns how many.
+ */
+export async function lookAgainFor(creatorId: string): Promise<number> {
+  const profile = await loadCreatorProfile(creatorId);
+  if (!profile?.open_to_briefs) return 0;
+  const { data, error } = await supabaseAdmin
+    .from("campaigns")
+    .select("*")
+    .eq("status", "matching")
+    .eq("status_detail", "no_candidates")
+    .neq("owner_id", creatorId)
+    .order("created_at", { ascending: true })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  const candidate = candidateFrom(profile);
+  const today = new Date();
+  let woken = 0;
+  for (const campaign of (data ?? []) as CampaignRow[]) {
+    if (!scoreCandidate(matchCampaignOf(campaign, today), candidate).eligible) continue;
+    if (normalizePool(campaign.creator_pool) === "team_only" && !(await loadTrust(campaign.owner_id)).team.has(creatorId)) continue;
+    if ((await listQuotes(campaign.id)).some((quote) => quote.creator_id === creatorId)) continue;
+    if (!(await transitionCampaign(campaign.id, "matching", { status_detail: null }))) continue;
+    await logEvent(campaign.id, {
+      actor: "agent",
+      actorLabel: AGENT_LABELS.matching,
+      kind: "find_creators",
+      message: "A creator who fits just opened to briefs, so I'm looking again.",
+      visibleTo: "brand",
+    });
+    if (await queueCampaignJob({ kind: "campaign_match", ownerId: campaign.owner_id, campaignId: campaign.id, dedupeKey: campaign.id })) woken += 1;
+  }
+  return woken;
 }
 
 function trustFor(campaign: CampaignRow, trust: Trust) {
@@ -451,9 +510,7 @@ export async function runMatchJob(job: LibraryJob): Promise<Record<string, unkno
       actor: "agent",
       actorLabel: AGENT_LABELS.matching,
       kind: "no_candidates",
-      message: pool === "team_only"
-        ? "None of your creators fits this campaign yet. I'll look again every day — add creators to your team, or let every creator see it."
-        : "No creators fit this campaign yet. I'll look again every day — a bigger budget or wider niches find more.",
+      message: `${(await gapFor(campaign, candidates, existing.map((quote) => quote.creator_id), trust)).message} I'll look again as soon as a creator who fits opens to briefs, and every day.`,
       visibleTo: "brand",
     });
     return { shortlisted: 0 };

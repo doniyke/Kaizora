@@ -1,8 +1,9 @@
 import { resolveAssetMedia } from "@/lib/assetMedia";
 import { getPlatformFeePercent } from "@/app/api/admin/platform-fee/route";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { isNiche, isPlatform, RATE_KEYS, type RateKey } from "@/lib/campaigns/catalog";
+import { lookAgainFor } from "@/lib/campaigns/agents";
 import { loadCreatorProfile } from "@/lib/campaigns/data";
 import { badRequest, errorResponse, readBody, requireUser, text } from "@/lib/campaigns/http";
 import { creatorCards } from "@/lib/campaigns/views";
@@ -130,6 +131,8 @@ export async function PUT(req: Request) {
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+    // Campaigns that found nobody don't wait for tomorrow's look.
+    if (open) after(() => lookAgainFor(caller.userId).catch((err) => console.error("[campaigns/look again]", err)));
     const cards = await creatorCards([caller.userId]);
     return NextResponse.json({ profile: data, card: cards.get(caller.userId) ?? null });
   } catch (error) {
