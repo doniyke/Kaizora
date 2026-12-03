@@ -39,10 +39,24 @@ export async function createBlueprint(userId: string, projectId: string, rawInpu
     .order("position", { ascending: true });
   if (refsError) throw new Error(refsError.message);
 
+  // The clip to continue from: a video of this project.
+  const continueId = parsedInput.data.output.type === "video" ? parsedInput.data.continueFromVersionId : undefined;
+  if (continueId) {
+    const { data: source, error: sourceError } = await supabaseAdmin
+      .from("remix_versions")
+      .select("id, project_id, owner_id, media_type")
+      .eq("id", continueId)
+      .maybeSingle();
+    if (sourceError) throw new Error(sourceError.message);
+    if (!source || source.owner_id !== userId || source.project_id !== id) throw new ProjectError(404, "The clip to continue from isn't in this project.");
+    if (source.media_type !== "video") throw new ProjectError(400, "Only a video can be continued.");
+  }
+
   // Only the references the creator chose for this generation (the plan's `sources`, which the worker follows).
   const leftOut = new Set(parsedInput.data.excludeReferenceIds ?? []);
-  const chosen = (refs || []).filter((r) => !leftOut.has(r.id));
-  if (leftOut.size > 0 && chosen.length === 0) {
+  // A clip that continues a video starts from that video, not from the project's source clips (nor their price).
+  const chosen = (refs || []).filter((r) => !leftOut.has(r.id) && !(continueId && r.media_type === "video"));
+  if (leftOut.size > 0 && chosen.length === 0 && !continueId) {
     return { ok: false as const, conflicts: [{ code: "no_references_chosen", severity: "blocking" as const, message: "Every element is left out of this generation. Tap the eye on at least one to use it." }] };
   }
   const built = buildBlueprint(parsedInput.data, chosen as BlueprintReference[]);

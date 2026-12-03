@@ -267,6 +267,8 @@ export const blueprintInputSchema = z
     campaign: campaignTagSchema.optional(),
     /** References the creator left out of this generation: the plan (and the render) use the rest. */
     excludeReferenceIds: z.array(z.string().uuid()).max(50).optional(),
+    /** The next clip of a video: it starts at this version's last frame (continueRules.ts). Video only. */
+    continueFromVersionId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -322,6 +324,8 @@ export type Blueprint = {
   workflow?: RemixWorkflow;
   /** Present when this run is one variant of a campaign set. */
   campaign?: CampaignTag;
+  /** The version this video continues from, at its last frame (absent: it starts on its own). */
+  continueFrom?: { versionId: string };
   conflicts: Conflict[];
   validationPlan: Partial<Record<KeepElement, ValidationMethod>>;
   limitations: string[];
@@ -377,7 +381,7 @@ export function detectConflicts(input: BlueprintInput, refs: BlueprintReference[
 
   // No elements (Charles 2026-11-23: generation without elements): a picture or video is made from the words
   // alone, and the plan says how to keep a person or product the same. An audio remix still needs its track.
-  if (refs.length === 0 && input.output.type !== "audio") {
+  if (refs.length === 0 && input.output.type !== "audio" && !(input.continueFromVersionId && input.output.type === "video")) {
     conflicts.push({ code: NO_ELEMENTS_CODE, severity: "warning", message: NO_ELEMENTS_NOTE });
   }
 
@@ -693,6 +697,7 @@ export function buildBlueprint(input: BlueprintInput, refs: BlueprintReference[]
       ...(input.adFormat && input.output.type !== "audio" ? { adFormat: input.adFormat } : {}),
       workflow: workflowFor(sorted, input.output.type),
       ...(input.campaign ? { campaign: input.campaign } : {}),
+      ...(input.continueFromVersionId && input.output.type === "video" ? { continueFrom: { versionId: input.continueFromVersionId } } : {}),
       conflicts,
       validationPlan: validationPlanFor({ ...input, keep: keepList }, sorted),
       limitations,

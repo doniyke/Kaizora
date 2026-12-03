@@ -28,6 +28,8 @@ export type GenerationRequest = {
   references: GenerationReference[];
   attempt: number;
   strategy: CorrectionStrategy | null;
+  /** The earlier clip this video continues from (a URL of its file); its last frame leads the references. */
+  continueFromUrl?: string | null;
   /** Saves each paid provider request, and hands back the ones a crashed run already paid for (falRun.ts). */
   fal?: FalRunHooks;
 };

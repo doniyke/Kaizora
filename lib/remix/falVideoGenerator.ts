@@ -9,6 +9,8 @@ import { runWithFallback } from "@/lib/remix/orchestrationRules";
 import { classifyProviderError } from "@/lib/remix/providerErrors";
 import { describeRejection } from "@/lib/remix/failureRules";
 import type { GenerationRequest, GenerationResult } from "@/lib/remix/generation";
+import { withLastFrame } from "@/lib/remix/continueRules";
+import { VIDEO_REFERENCE_LIMITS } from "@/lib/remix/blueprintRules";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
@@ -72,6 +74,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   const output = request.blueprint.output;
   if (output.type !== "video") throw new PermanentRemixError("This blueprint is not a video remix.");
   const videoOutput: VideoOutput = output;
+  if (request.continueFromUrl) return continueClip(request, request.continueFromUrl);
 
   let references = [...request.references].sort((a, b) => a.position - b.position);
   let images = references.filter((r) => r.media === "image");
@@ -237,6 +240,33 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   }
 }
 
+/** What the next clip is told about its first picture. */
+const LAST_FRAME_DNA = { subject: "the last frame of the previous clip: the video continues from exactly this moment, the same person, clothes, place and light" };
+
+async function uploadLastFrame(video: Buffer): Promise<string> {
+  ensureConfigured();
+  return fal.storage.upload(new Blob([new Uint8Array(await lastVideoFrame(video))], { type: "image/png" }));
+}
+
+/**
+ * The next clip of a video already made here (Charles 2026-11-30: "pull in the previous video version to
+ * use for reference in order to maintain complete consistency across video clip development"): the
+ * earlier clip's last frame leads, the elements follow, so the two join without a jump.
+ */
+async function continueClip(request: GenerationRequest, clipUrl: string): Promise<GenerationResult> {
+  const frame = {
+    id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null,
+    url: await uploadLastFrame(await fetchBuffer(clipUrl)), dna: LAST_FRAME_DNA,
+  };
+  return falVideoGenerator({
+    ...request,
+    continueFromUrl: null,
+    references: withLastFrame(request.references, frame, VIDEO_REFERENCE_LIMITS.images),
+    // First, so a long brief never pushes it out of the part sent word for word.
+    blueprint: { ...request.blueprint, instruction: `${CONTINUATION_NOTE}\n\n${request.blueprint.instruction ?? ""}`.trim() },
+  });
+}
+
 /**
  * The creator's clip edited for its own length (exact likeness), then the rest made
  * from the elements starting at the edit's last frame, joined and cut to the length asked for.
@@ -250,11 +280,8 @@ async function editThenContinue(
   const first = await editVideo(request, references, plan.clip);
   const firstBytes = await fetchBuffer(first.outputUrl);
   const size = await videoSize(firstBytes);
-  ensureConfigured();
-  const frameUrl = await fal.storage.upload(new Blob([new Uint8Array(await lastVideoFrame(firstBytes))], { type: "image/png" }));
   const lastFrame = {
-    id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null, url: frameUrl,
-    dna: { subject: "the last frame of the previous clip: the video continues from exactly this moment, the same person, clothes, place and light" },
+    id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null, url: await uploadLastFrame(firstBytes), dna: LAST_FRAME_DNA,
   };
   const second = await falVideoGenerator({
     ...request,

@@ -30,6 +30,7 @@ import { JOB_LOCK_WINDOW_MS, UNFINISHED_JOB_STATUSES, runningJobNote } from "@/l
 import { recentMemory, rememberPlan } from "@/lib/remix/agentMemory";
 import { playbook, smallImage } from "@/lib/remix/agentContext";
 import { briefPlanArgs, isFullBrief } from "@/lib/remix/promptEnhanceRules";
+import { continueSource, typeInWords, wantsContinuation, type ContinueCandidate } from "@/lib/remix/continueRules";
 import {
   AGENT_REPLY_BUDGET_MS,
   AGENT_ROUND_TIMEOUT_MS,
@@ -112,6 +113,8 @@ class AgentTools {
   private spent = 0;
   /** This message makes one video at most (a Decision Layer hand-off): never one per ad type. */
   oneVideo = false;
+  /** What the last plan makes, and the version it continues from, for the reply when the model wrote none. */
+  planned: { type: string; continues: number | null } | null = null;
   constructor(
     private userId: string,
     private projectId: string,
@@ -232,24 +235,57 @@ class AgentTools {
     return { ok: results.some((r) => r.ok), one_version_per_ad_type: results };
   }
 
+  /**
+   * The earlier video the next clip starts from, when the creator (or the agent) asks for one: its last
+   * frame leads, in its own shape (Charles 2026-11-30: "pull in the previous video version"). Read from
+   * the creator's words, so it also holds when the request is planned without the model.
+   */
+  private async continuing(args: Record<string, unknown>) {
+    const words = this.request || String(args.instruction ?? "");
+    if (typeInWords(words) === "image") return null;
+    if (args.continue_video !== true && (args.revise_selected === true || !wantsContinuation(words))) return null;
+    const { data, error } = await supabaseAdmin
+      .from("remix_versions")
+      .select("id, media_type, created_at, job_id, output_path, blueprint_id")
+      .eq("project_id", this.projectId)
+      .eq("owner_id", this.userId);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Array<ContinueCandidate & { output_path: string; blueprint_id: string | null }>;
+    const source = continueSource(words, rows, this.versionId);
+    if (!source) return null;
+    const row = rows.find((r) => r.id === source.id)!;
+    const { data: plan } = row.blueprint_id
+      ? await supabaseAdmin.from("remix_blueprints").select("blueprint").eq("id", row.blueprint_id).maybeSingle()
+      : { data: null };
+    const output = (plan?.blueprint as { output?: { type?: string; aspectRatio?: string; resolution?: string } } | undefined)?.output ?? null;
+    return { versionId: source.id, number: source.number, output, shape: { storage_bucket: REMIX_OUTPUTS_BUCKET, storage_path: row.output_path, media_type: "video" } };
+  }
+
   private async planOne(args: Record<string, unknown>, campaign?: Record<string, unknown>) {
-    const revising = args.revise_selected === true;
+    const source = this.prefs?.type === "image" ? null : await this.continuing(args);
+    // The next clip is its own video, not a new version of the one before it.
+    const revising = args.revise_selected === true && !source;
     const parentVersionId = revising ? this.needVersion() : null;
     const base = parentVersionId ? ((await getVersion(this.userId, this.projectId, parentVersionId)).refineInput as Record<string, unknown> | null) : null;
     const input = {
       ...buildPlanInput(args, {
-        refs: this.refs.map((r) => ({ role: r.role, media_type: r.media_type, dna_status: r.dna_status ?? "pending", dna: r.dna, duration_seconds: r.duration_seconds })),
-        mainShape: await mainShape(this.refs, args.output_type),
+        refs: this.refs
+          .filter((r) => !source || r.media_type !== "video")
+          .map((r) => ({ role: r.role, media_type: r.media_type, dna_status: r.dna_status ?? "pending", dna: r.dna, duration_seconds: r.duration_seconds })),
+        mainShape: source ? await shapeOf(source.shape) : await mainShape(this.refs, args.output_type),
         offeredLengths: await offeredLengthsNow(),
         base,
         quality: this.quality,
         prefs: this.prefs,
         request: this.request ?? null,
+        continueFrom: source ? { versionId: source.versionId, output: source.output } : null,
       }),
       ...(campaign ? { campaign } : {}),
       ...(this.excludeReferenceIds.length ? { excludeReferenceIds: this.excludeReferenceIds } : {}),
     };
     const result = await createBlueprint(this.userId, this.projectId, input);
+    this.planned = { type: String(input.output.type), continues: source?.number ?? null };
+    const from = source ? { continues_from: `version ${source.number}, at its last frame` } : {};
     if (!result.ok) {
       return { ok: false, blocking: result.conflicts.map((c: { message: string }) => c.message), next: "Explain the problem to the creator in plain words and what to add or change." };
     }
@@ -260,7 +296,7 @@ class AgentTools {
       planId: stored.id,
       credits: result.estimate.reservedCredits,
       minimum: result.estimate.minimumCredits,
-      summary: planSummary(input),
+      summary: `${planSummary(input)}${source ? ` · continues from v${source.number}` : ""}`,
       warnings: (stored.blueprint.conflicts ?? []).filter((c) => c.severity === "warning").map((c) => c.message),
       parentVersionId,
     };
@@ -272,13 +308,13 @@ class AgentTools {
         this.spent += card.credits;
         this.startedJob = job as Record<string, unknown>;
         card.auto = { status: "started", note: `Started — up to ${card.credits} credits held, within your limit.` };
-        return { ok: true, started_automatically: true, what: card.summary, up_to_credits: card.credits, if_first_passes: card.minimum, note: "Generation STARTED (within the creator's limit). Unused credits come back. The result appears on the canvas." };
+        return { ok: true, started_automatically: true, what: card.summary, ...from, up_to_credits: card.credits, if_first_passes: card.minimum, note: "Generation STARTED (within the creator's limit). Unused credits come back. The result appears on the canvas." };
       } catch (error) {
         card.auto = { status: "failed", note: error instanceof Error ? error.message : "It didn't start." };
         return { ok: true, started_automatically: false, needs_click: true, reason: card.auto.note, up_to_credits: card.credits, note: "It could not start by itself; the card with the price is shown for the creator to press." };
       }
     }
-    return { ok: true, started_automatically: false, needs_click: true, what: card.summary, up_to_credits: card.credits, if_first_passes: card.minimum, note: `Above the creator's limit (${this.limit - this.spent} credits left): a Generate card with this price is shown. Nothing has started or been charged.` };
+    return { ok: true, started_automatically: false, needs_click: true, what: card.summary, ...from, up_to_credits: card.credits, if_first_passes: card.minimum, note: `Above the creator's limit (${this.limit - this.spent} credits left): a Generate card with this price is shown. Nothing has started or been charged.` };
   }
 
   private async shapes(args: Record<string, unknown>) {
@@ -401,7 +437,12 @@ async function mainShape(refs: ProjectRef[], outputType: unknown): Promise<{ wid
   const video = refs.find((r) => r.media_type === "video");
   const image = refs.find((r) => r.media_type === "image");
   const main = (outputType === "image" ? image : video ?? image) ?? null;
-  if (!main) return null;
+  return main ? shapeOf(main) : null;
+}
+
+type ShapeFile = { storage_bucket: string; storage_path: string; media_type: string | null };
+
+async function shapeOf(main: ShapeFile): Promise<{ width: number; height: number } | null> {
   const key = `${main.storage_bucket}/${main.storage_path}`;
   if (!shapes.has(key)) {
     if (shapes.size > 500) shapes.clear();
@@ -410,7 +451,7 @@ async function mainShape(refs: ProjectRef[], outputType: unknown): Promise<{ wid
   return shapes.get(key) ?? null;
 }
 
-async function readShape(main: ProjectRef): Promise<{ width: number; height: number } | null> {
+async function readShape(main: ShapeFile): Promise<{ width: number; height: number } | null> {
   try {
     const { data } = await supabaseAdmin.storage.from(main.storage_bucket).download(main.storage_path);
     if (!data || data.size > MAX_VIDEO_BYTES) return null;
@@ -650,7 +691,7 @@ export async function agentChatReply(userId: string, projectId: string, raw: unk
         const fromLibrary = pulled.length ? `Added ${pulled.join(" and ")} from your library. ` : "";
         const out = await tools.run("plan_remix", direct ? briefPlanArgs(lastUser) : { instruction: lastUser.slice(0, PLAN_INSTRUCTION_MAX) });
         reply = tools.startedJob
-          ? `${fromLibrary}Started your video from your prompt. It appears on the canvas when ready.`
+          ? `${fromLibrary}Started your ${tools.planned?.type === "image" ? "picture" : "video"} from your prompt${tools.planned?.continues ? `, continuing from the last frame of version ${tools.planned.continues}` : ""}. It appears on the canvas when ready.`
           : out.ok === false
             ? `I couldn't plan that: ${String(out.error ?? (out as { blocking?: string[] }).blocking?.join(" ") ?? "try again")}`
             : "";

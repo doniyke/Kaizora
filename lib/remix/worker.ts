@@ -17,7 +17,7 @@ import { remixOutputActionKey } from "@/lib/remix/pricing";
 import { referenceVideoActionKey } from "@/lib/remix/referenceVideoPricing";
 import { planFromWords, type Blueprint } from "@/lib/remix/blueprintRules";
 import { getGenerator } from "@/lib/remix/generation";
-import { storeRemixOutput } from "@/lib/remix/outputStorage";
+import { REMIX_OUTPUTS_BUCKET, storeRemixOutput } from "@/lib/remix/outputStorage";
 import { validateRemixOutput } from "@/lib/remix/consistency";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
 import { missingReferenceMessage, type FailureReference } from "@/lib/remix/failureRules";
@@ -226,7 +226,23 @@ async function processJob(job: RemixJobRow): Promise<void> {
       })),
     );
 
-    const editing = blueprint.output.type === "video" && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts), blueprint.output.sound);
+    // The next clip of a video: the earlier clip's file, whose last frame it starts from.
+    let continueFromUrl: string | null = null;
+    if (blueprint.continueFrom && blueprint.output.type === "video") {
+      const { data: source, error: sourceError } = await supabaseAdmin
+        .from("remix_versions")
+        .select("output_path")
+        .eq("id", blueprint.continueFrom.versionId)
+        .eq("project_id", job.project_id)
+        .eq("owner_id", job.owner_id)
+        .maybeSingle();
+      if (sourceError) throw new Error(sourceError.message);
+      if (!source) throw new PermanentRemixError("The clip this video continues from was deleted. Choose another clip to continue from.");
+      continueFromUrl = await storageFileUrl(REMIX_OUTPUTS_BUCKET, source.output_path, 60 * 60);
+      if (!continueFromUrl) throw new Error("The clip this video continues from could not be opened.");
+    }
+
+    const editing = blueprint.output.type === "video" && !continueFromUrl && !!editSource(references, blueprint.output.duration, hasSpokenLines(blueprint.texts), blueprint.output.sound);
     // Stopped after a render finished: the best one is kept as a version (credits were already refunded).
     keepOnStop = async () => {
       if (!made.length) return;
@@ -293,7 +309,7 @@ async function processJob(job: RemixJobRow): Promise<void> {
                 stopped,
                 deadline,
               };
-              const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy, fal });
+              const r = await generator({ userId: job.owner_id, blueprint, references, attempt, strategy, fal, continueFromUrl });
               generated += 1;
               // Only a whole video Kling made (not a Premium clip edit joined to a Kling continuation).
               if (r.model === KLING_REFERENCE_ENDPOINT && r.fallbackFrom?.includes(KLING_LIKENESS_FALLBACK)) madeOnKling += 1;

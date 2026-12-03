@@ -72,6 +72,8 @@ export function blueprintToInput(blueprint: Blueprint): BlueprintInput {
     ...(blueprint.preset ? { preset: blueprint.preset } : {}),
     // A new version of a UGC ad stays a UGC ad.
     ...(isAdFormat(blueprint.adFormat) ? { adFormat: blueprint.adFormat } : {}),
+    // A new take of a continued clip still starts where the clip before it ends.
+    ...(blueprint.continueFrom ? { continueFromVersionId: blueprint.continueFrom.versionId } : {}),
   };
 }
 

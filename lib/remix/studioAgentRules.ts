@@ -18,6 +18,7 @@ import {
   type KeepElement,
 } from "./blueprintRules.ts";
 import { suggestOutputType } from "./workflowRules.ts";
+import { asksForStill, typeInWords } from "./continueRules.ts";
 import { suggestedKeeps } from "./keepSuggestions.ts";
 import { autoVideoLength, lengthInText, nearestAspect } from "./autoOutput.ts";
 import { VARIANT_RATIOS } from "./variantRules.ts";
@@ -111,6 +112,7 @@ export function studioAgentTools() {
                 items: S("", { enum: [...AD_FORMATS] }),
               },
               revise_selected: { type: "BOOLEAN", description: "True to change the selected result into a new version." },
+              continue_video: { type: "BOOLEAN", description: "True to make the NEXT clip of a video already made in this project (clip 2, the next scene, the rest of a longer commercial): it starts at the earlier video's last frame, so the two join without a jump. The earlier video is the version the creator names, else the selected one, else the newest video. Not with revise_selected." },
             },
             required: ["instruction"],
           },
@@ -201,15 +203,9 @@ export type PlanContext = {
   prefs?: StudioPrefs;
   /** The creator's own message, so their words decide a picture vs a video (not the agent's reading of it). */
   request?: string | null;
+  /** The earlier video this one continues from (continueRules.ts): always a video, in that one's shape and size. */
+  continueFrom?: { versionId: string; output?: { type?: string; aspectRatio?: string; resolution?: string } | null } | null;
 };
-
-/** Words a creator uses when they want a still, not a video. */
-const STILL_WORDS = /\b(image|images|photo|photos|picture|pictures|still|stills|poster|posters|thumbnail|thumbnails|png|jpe?g|headshot|wallpaper)\b/i;
-
-/** True when the creator's own words ask for a still picture. */
-export function asksForStill(request: string | null | undefined): boolean {
-  return STILL_WORDS.test(request ?? "");
-}
 
 /** What the creator fixed by hand under the prompt; each one wins over the agent's guess. */
 export type StudioPrefs = { type?: "image" | "video"; aspectRatio?: string; duration?: number; sound?: "original" | "new"; voice?: "studio" | "model" };
@@ -221,7 +217,7 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null => 
 /** The plan input the studio would send, built from the request and the references. Pure. */
 export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
   const base = (ctx.base ?? null) as {
-    keep?: string[]; change?: Record<string, string>; add?: string[]; texts?: unknown[]; fidelity?: number; threshold?: number; adFormat?: string;
+    keep?: string[]; change?: Record<string, string>; add?: string[]; texts?: unknown[]; fidelity?: number; threshold?: number; adFormat?: string; continueFromVersionId?: string;
     output?: { type?: string; aspectRatio?: string; resolution?: string; duration?: number; audio?: boolean; quality?: string; sound?: string; voice?: string };
   } | null;
   const prefs = ctx.prefs ?? {};
@@ -229,13 +225,23 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
   // (Charles 2026-11-14: the agent read a request as "a still character reference sheet image",
   // then asked him to remove his video; "I'm trying to make a video").
   const agentType = pick(args.output_type, ["image", "video", "audio"] as const);
-  const keepsVideo = agentType === "image" && ctx.request != null && ctx.refs.some((r) => r.media_type === "video") && !asksForStill(ctx.request);
+  // The words say which, whoever wrote the plan (Charles 2026-11-30: "I'm requesting a video based on the
+  // previous version and it keeps generating images"): a long request the agent ran out of time on is
+  // planned as written, with no type, and a project of photos then made a picture.
+  const inWords = typeInWords(ctx.request || str(args.instruction));
+  const keepsVideo = agentType === "image" && ctx.request != null &&
+    (typeInWords(ctx.request) === "video" || (ctx.refs.some((r) => r.media_type === "video") && !asksForStill(ctx.request)));
   const type: OutputType =
     pick(prefs.type, ["image", "video"] as const) ??
+    (ctx.continueFrom ? "video" : null) ??
     (keepsVideo ? "video" : agentType) ??
+    (inWords === "video" ? "video" : null) ??
     (pick(base?.output?.type, ["image", "video", "audio"] as const) as OutputType | null) ??
+    inWords ??
     (suggestOutputType([...ctx.refs]) as OutputType | null) ??
     "image";
+  // Set by hand to a picture, it continues nothing.
+  const continues = type === "video" ? ctx.continueFrom ?? null : null;
 
   const keepAllowed: readonly string[] = type === "audio" ? AUDIO_KEEP_ELEMENTS : VISUAL_KEEP_ELEMENTS;
   const askedKeep = Array.isArray(args.keep) ? args.keep.map(str).filter((k) => keepAllowed.includes(k)) : [];
@@ -265,6 +271,7 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
     const ratios = type === "video" ? VIDEO_ASPECT_RATIOS : IMAGE_ASPECT_RATIOS;
     const aspectRatio =
       pick(prefs.aspectRatio, ratios) ??
+      (continues ? pick(continues.output?.aspectRatio, ratios) : null) ??
       pick(args.aspect_ratio, ratios) ??
       (base?.output?.type === type ? pick(base.output.aspectRatio, ratios) : null) ??
       (adShape ? pick(adShape.aspectRatio, ratios) : null) ??
@@ -315,6 +322,7 @@ export function buildPlanInput(args: PlanArgs, ctx: PlanContext) {
     threshold: base?.threshold ?? 80,
     output,
     ...(adFormat ? { adFormat } : {}),
+    ...(continues ? { continueFromVersionId: continues.versionId } : type === "video" && base?.continueFromVersionId ? { continueFromVersionId: base.continueFromVersionId } : {}),
   };
 }
 
@@ -366,6 +374,8 @@ How to act:
 - Sound of a video made from a reference clip: when the creator asks to keep the original sound pass sound=original (the result is the clip's length and keeps its audio); when they ask for new sound pass sound=new. If they did not say, leave it out.
 - Tell the two kinds of video work apart. A REMIX of a reference video (swap the person, product, setting or style): the clip itself is kept and only that change is made, so the brief names the change and what stays, the length is the clip's, and spoken_lines are left out (the clip keeps its own sound). A NEW video BUILT from reference images or a short clip (an ad, a longer length, new scenes, someone talking): the references give the person, product and look only, so the brief describes the new video beat by beat with its own speech and sound, and never says to copy the clip's footage, timing or audio.
 - To change the selected result, call plan_remix with revise_selected=true.
+- The next clip of a video ("clip 2", "continue from version 1", "now the next scene", "use the previous video as the reference"): call plan_remix with continue_video=true. The new clip starts at the earlier video's last frame and keeps its person, outfit, product, place and light, so write only what happens next, beat by beat. It is always a video, never a picture.
+- A commercial longer than one clip (over 30 seconds, or several minutes): make it as clips, in order. Plan clip 1 now, end its brief on a moment the next clip can pick up (still moving, same direction), and say how many clips you suggest. Each next clip is continue_video=true. When they are all made, the creator joins them for free with Join clips, under Versions.
 - "Turn the selected version into a UGC ad" (or any ad type): call plan_remix with revise_selected=true and that ad_formats. Re-shoot the same people, product, outfit and message the way that ad type is filmed (its hook, beats, camera, light and sound from the Craft library); for a talking ad type write the spoken_lines.
 - Talking videos: when someone speaks to camera (UGC, testimonial, a presenter…) and no voice file is used, write the exact words in spoken_lines — short, natural, real sentences that fit the length. Video models invent words when left to improvise.
 - Ad types: when the creator asks for a UGC, DTC, testimonial, unboxing, problem→solution or before/after ad, pass ad_formats. For several types ("make UGC and DTC versions"), pass them all in ONE plan_remix call: one version per type is made from the same files, with the same product, logo and face kept.

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const bp = await import(new URL("../lib/remix/blueprintRules.ts", import.meta.url).href);
 const sa = await import(new URL("../lib/remix/studioAgentRules.ts", import.meta.url).href);
+const { asksForStill } = await import(new URL("../lib/remix/continueRules.ts", import.meta.url).href);
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
 const img = { role: "character", media_type: "image", dna_status: "ready", dna: { name: "Cleo" }, duration_seconds: null };
@@ -20,8 +21,8 @@ test("a project with a video makes a video unless the creator's own words ask fo
   assert.equal(planType("Make a still image of Cleo for the thumbnail"), "image", "their words ask for a still");
   assert.equal(planType("Replace her", { type: "image" }), "image", "the Type switch under the prompt always wins");
   assert.equal(planType(null), "image", "no request known (other callers): as before");
-  assert.equal(sa.asksForStill("a poster of Cleo"), true);
-  assert.equal(sa.asksForStill("a 10s UGC video of Cleo"), false);
+  assert.equal(asksForStill("a poster of Cleo"), true);
+  assert.equal(asksForStill("a 10s UGC video of Cleo"), false);
   assert.match(sa.buildStudioAgentSystemPrompt(), /Never ask the creator to remove or delete a reference to make something/);
 });
 
@@ -47,7 +48,7 @@ test("the creator picks which elements go into a generation", () => {
   assert.ok(bp.blueprintInputSchema.safeParse({ instruction: "x", excludeReferenceIds: ["11111111-1111-4111-8111-111111111111"] }).success);
   assert.ok(!bp.blueprintInputSchema.safeParse({ instruction: "x", excludeReferenceIds: ["not-a-uuid"] }).success);
   const plans = read("../lib/remix/blueprints.ts");
-  assert.match(plans, /const chosen = \(refs \|\| \[\]\)\.filter\(\(r\) => !leftOut\.has\(r\.id\)\);/);
+  assert.match(plans, /const chosen = \(refs \|\| \[\]\)\.filter\(\(r\) => !leftOut\.has\(r\.id\) &&/);
   assert.match(plans, /Every element is left out of this generation/);
   const worker = read("../lib/remix/worker.ts");
   assert.match(worker, /const planned = new Set\(\(blueprint\.sources \?\? \[\]\)\.map\(\(s\) => s\.referenceId\)\);/, "the render uses the plan's references only");
