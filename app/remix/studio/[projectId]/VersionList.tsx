@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Clapperboard, LayoutGrid, Music, Trash2, X } from "lucide-react";
+import { Clapperboard, LayoutGrid, Loader2, Music, Trash2, X } from "lucide-react";
 import Dots from "./Dots";
+import { openToolResult } from "./ToolKit";
 import { remixFetch } from "@/lib/remix/clientApi";
+import { useJoinClips } from "@/lib/remix/useJoinClips";
 import { showGlobalToast } from "@/lib/globalToast";
 import type { VersionNode } from "./types";
 
@@ -55,6 +57,14 @@ export default function VersionList({ projectId, versions, selectedId, onSelect,
   const [confirming, setConfirming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  // A join started on the Join clips page goes on here: how far it is, then the joined video on the canvas.
+  const join = useJoinClips(projectId, (end) => {
+    if (end.status === "ready") {
+      showGlobalToast("success", "Your joined video is ready: it's open on the canvas.");
+      openToolResult(end.version.id, null);
+    } else if (end.status === "failed") showGlobalToast("error", end.error);
+  });
+  const joinPercent = join.state?.status === "working" ? join.state.percent : null;
   if (rows.length === 0) return null;
 
   async function remove(node: VersionNode) {
@@ -134,9 +144,10 @@ export default function VersionList({ projectId, versions, selectedId, onSelect,
         <Link
           href={`/remix/sequence?project=${projectId}`}
           className="mb-2 flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-white/15 px-2 py-1.5 text-[11px] font-medium text-gray-100 hover:border-white/30 hover:bg-white/[0.06] lg:w-full lg:flex-col lg:gap-0.5 lg:px-1"
-          title="Join these videos into one longer video"
+          title={join.working ? "Your clips are being joined into one video" : "Join these videos into one longer video"}
         >
-          <Clapperboard className="w-3.5 h-3.5" aria-hidden /> Join clips
+          {join.working ? <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" aria-hidden /> : <Clapperboard className="w-3.5 h-3.5" aria-hidden />}
+          <span role={join.working ? "status" : undefined} className="tabular-nums">{join.working ? `Joining${joinPercent !== null ? ` ${joinPercent}%` : "…"}` : "Join clips"}</span>
         </Link>
       )}
       <ul className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-x-visible pb-1 [scrollbar-width:thin]">

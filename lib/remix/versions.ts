@@ -87,6 +87,8 @@ export async function listVersions(userId: string, projectId: string) {
     (data || []).map(async (v) => ({
       id: v.id,
       parent_version_id: v.parent_version_id,
+      /** The generation that made it; null for a tool's copy (a join, an upscale, captions). */
+      job_id: v.job_id,
       created_at: v.created_at,
       label: v.label,
       media_type: v.media_type,

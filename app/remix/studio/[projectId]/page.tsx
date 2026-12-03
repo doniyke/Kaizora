@@ -408,7 +408,9 @@ function RemixCanvasPage() {
         // Resume live progress for a job started before the page was (re)opened.
         if (activeJob) setJob(activeJob);
         const v = await loadVersions();
-        const latest = lastVersion(v);
+        // A link to one version ("Your joined video is ready") opens that one, else the newest.
+        const linked = new URLSearchParams(window.location.search).get("version");
+        const latest = flattenVersions(v).find((x) => x.id === linked)?.id ?? lastVersion(v);
         if (latest) setSelectedVersion(latest);
         // Reopened while the remake's lips were being fixed: keep it held back and watch for the fixed copy.
         if (syncsAfterRemake(p.source, p.initial_instruction) && v.length && !lipsFixed(v)) {
