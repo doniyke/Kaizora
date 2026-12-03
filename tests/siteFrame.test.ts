@@ -101,7 +101,9 @@ test("the frame replaces the navbar, and the creator dashboard's sidebar is a pa
   assert.match(src, /badge: pendingReports \|\| undefined/, "the pending reports count, as on the old sidebar");
   const creator = read("../app/creator/layout.tsx");
   assert.doesNotMatch(creator, /CreatorSidebar/);
-  assert.match(creator, /h-\[calc\(100dvh-3\.5rem\)\] lg:h-screen/, "beside the panel, under the phone bar");
+  assert.match(creator, /h-\[calc\(100dvh-3\.5rem-var\(--back-row\)\)\] lg:h-\[calc\(100dvh-var\(--back-row\)\)\]/, "beside the panel, under the phone bar and the Back row");
+  assert.match(creator, /"--back-row": backTarget\(pathname\) \? "3rem"/, "only where the frame shows Back");
+  assert.match(readFileSync(new URL("../app/components/SiteFrame.tsx", import.meta.url), "utf8"), /className="flex h-12 items-end/, "the row is the 3rem it counts on");
 });
 
 test("the pricing page in the landing page's look", () => {

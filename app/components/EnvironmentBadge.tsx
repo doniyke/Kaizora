@@ -5,10 +5,11 @@ export default function EnvironmentBadge() {
 
   return (
     <div
-      className="pointer-events-none fixed right-4 top-20 z-[100] rounded-full border border-amber-300/40 bg-amber-400 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-black shadow-[0_0_30px_rgba(251,191,36,0.35)]"
+      // A tab on the screen's top edge: lower down it covered a page's own buttons (Create Asset, 2026-11-30).
+      className="pointer-events-none fixed left-1/2 top-0 z-[100] -translate-x-1/2 rounded-b-lg bg-amber-400 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-black"
       aria-label={`${appEnv} environment badge`}
     >
-      Staging Environment
+      Staging
     </div>
   );
 }

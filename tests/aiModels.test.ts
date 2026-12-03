@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const { activeModel, AI_MODELS, FALLBACK_TIER, isValidModelId, MODEL_TIERS, modelSettingKey, modelTierOf, TIER_ORDER } =
+const { activeModel, AI_MODELS, FALLBACK_TIER, isValidModelId, MODEL_TIERS, modelSettingKey, modelTierOf, roomToThink, TIER_ORDER } =
   await import(new URL("../lib/ai/modelTiers.ts", import.meta.url).href);
 const { hasPrice, modelLabel, priceFor, PRICED_MODELS, priceSummary } = await import(
   new URL("../lib/ai/modelPricing.ts", import.meta.url).href
@@ -149,6 +149,17 @@ test("the studio's calls leave room for a thinking Pro model", () => {
       assert.ok(value === "THINKING_MODEL_MAX_OUTPUT_TOKENS" || Number(value) >= 8192, `${file}: maxOutputTokens ${value}`);
     }
   }
+});
+
+test("every Pro call leaves room to think, whatever cap it was written with", () => {
+  // Create Asset's analysis on staging, 11-30: capped at 1,500, Neon thought for 1,500 and wrote nothing.
+  assert.deepEqual(roomToThink(AI_MODELS.pro, { maxOutputTokens: 1500, temperature: 0.7 }), { maxOutputTokens: 8192, temperature: 0.7 });
+  assert.deepEqual(roomToThink(`models/${AI_MODELS.pro}`, { maxOutputTokens: 400 }), { maxOutputTokens: 8192 });
+  assert.deepEqual(roomToThink(AI_MODELS.pro, { maxOutputTokens: 16000 }), { maxOutputTokens: 16000 }, "a higher cap stays");
+  assert.deepEqual(roomToThink(AI_MODELS.pro, { temperature: 0 }), { temperature: 0 }, "no cap: none is added");
+  assert.deepEqual(roomToThink(AI_MODELS.lite, { maxOutputTokens: 150 }), { maxOutputTokens: 150 }, "quick replies stay short");
+  assert.equal(roomToThink(AI_MODELS.pro, undefined), undefined);
+  for (const file of ["vertex", "gemini"]) assert.match(readFileSync(`lib/ai/${file}.ts`, "utf8"), /roomToThink\(/, file);
 });
 
 test("no Google model is fixed in code: the Remix Studio follows the admin setting too", () => {

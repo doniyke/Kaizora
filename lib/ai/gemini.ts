@@ -10,7 +10,7 @@ import {
 } from "@google/generative-ai";
 import { serverLog } from "@/lib/debugLogs";
 import { resolveModel } from "@/lib/ai/modelSettings";
-import { AI_MODELS, FALLBACK_TIER, modelTierOf } from "@/lib/ai/modelTiers";
+import { AI_MODELS, FALLBACK_TIER, modelTierOf, PRO_MIN_OUTPUT_TOKENS, roomToThink } from "@/lib/ai/modelTiers";
 
 export * from "@google/generative-ai";
 
@@ -62,7 +62,7 @@ export interface GeminiTrace {
  * so the analyzers fell back to generic text. A cap only stops runaway
  * output — billing follows the tokens actually used.
  */
-export const THINKING_MODEL_MAX_OUTPUT_TOKENS = 8192;
+export const THINKING_MODEL_MAX_OUTPUT_TOKENS = PRO_MIN_OUTPUT_TOKENS;
 
 export function disableGeminiFallback(
   requestOptions: SingleRequestOptions = {},
@@ -175,6 +175,12 @@ function buildFallbackModel(currentModel: GenerativeModel, fallbackModel: string
     } as ModelParams,
     ((currentModel as any)._requestOptions || {}) as RequestOptions,
   );
+}
+
+/** The request with room to think, when this is a Pro call with a small cap. */
+function withRoomToThink(model: string, request: GenerateContentInput): GenerateContentInput {
+  if (typeof request === "string" || Array.isArray(request) || !request.generationConfig) return request;
+  return { ...request, generationConfig: roomToThink(model, request.generationConfig) };
 }
 
 /** The model to call: a tier becomes the model chosen for it right now. */
@@ -313,6 +319,7 @@ function patchGenerativeModel(model: GenerativeModel) {
     request: GenerateContentInput,
     requestOptions: SingleRequestOptions = {},
   ) {
+    request = withRoomToThink(this.model, request);
     const target = await resolveTarget(this);
     const requestedModel = target.model;
     const label = `generateContent:${normalizeModelName(requestedModel)}`;
@@ -432,6 +439,7 @@ function patchGenerativeModel(model: GenerativeModel) {
     request: GenerateContentInput,
     requestOptions: SingleRequestOptions = {},
   ) {
+    request = withRoomToThink(this.model, request);
     const target = await resolveTarget(this);
     const requestedModel = target.model;
     const label = `generateContentStream:${normalizeModelName(requestedModel)}`;
@@ -563,7 +571,10 @@ export class GoogleGenerativeAI extends BaseGoogleGenerativeAI {
     modelParams: ModelParams,
     requestOptions?: RequestOptions,
   ) {
-    const model = super.getGenerativeModel(modelParams, requestOptions);
+    const model = super.getGenerativeModel(
+      { ...modelParams, generationConfig: roomToThink(modelParams.model, modelParams.generationConfig) },
+      requestOptions,
+    );
     return patchGenerativeModel(model);
   }
 }

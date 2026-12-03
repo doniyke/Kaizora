@@ -75,6 +75,20 @@ export function modelTierOf(model: string): ModelTier | null {
   return TIER_ORDER.find((tier) => AI_MODELS[tier] === name) ?? null;
 }
 
+/** The least a Pro call may be capped at: the model thinks ~1,500–3,900 tokens before it writes a word. */
+export const PRO_MIN_OUTPUT_TOKENS = 8192;
+
+/**
+ * Room to think and then answer. Thinking counts against maxOutputTokens, so a cap written for an older model
+ * (600 for a chat reply, 1,500 for a listing's suggestions) comes back empty on a thinking one: that is why
+ * Create Asset's AI Analysis showed an empty panel (2026-11-30). Only Pro calls are raised; a cap only stops
+ * runaway output, so nothing costs more than what is written. The prompt sets how long an answer is.
+ */
+export function roomToThink<C extends { maxOutputTokens?: number } | undefined>(model: string, config: C): C {
+  if (modelTierOf(model) !== "pro" || !config?.maxOutputTokens || config.maxOutputTokens >= PRO_MIN_OUTPUT_TOKENS) return config;
+  return { ...config, maxOutputTokens: PRO_MIN_OUTPUT_TOKENS };
+}
+
 /** A model id goes into a request URL, so only an id's own characters get through. */
 export function isValidModelId(model: unknown): model is string {
   return typeof model === "string" && /^[a-z0-9][a-z0-9.-]{1,78}[a-z0-9]$/.test(model) && !modelTierOf(model);

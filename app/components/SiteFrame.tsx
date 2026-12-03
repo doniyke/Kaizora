@@ -109,7 +109,8 @@ function BackButton({ pathname }: { pathname: string }) {
   const target = backTarget(pathname);
   if (!target) return null;
   return (
-    <div className="px-4 pt-4 sm:px-6 lg:px-8">
+    // Exactly 3rem high: the creator layout's screen counts on it.
+    <div className="flex h-12 items-end px-4 sm:px-6 lg:px-8">
       <button
         type="button"
         data-back

@@ -11,6 +11,8 @@ import { validateImageFile } from "@/lib/imageValidation";
 import { COMMERCIAL_DERIVATIVE_ERROR } from "@/lib/licenseEnforcement";
 import PayoutSetupBanner from "@/app/components/PayoutSetupBanner";
 import { createVideoThumbnailFromFile } from "@/lib/videoThumbnail";
+import { formatBytes } from "@/lib/agency/media";
+import { useObjectUrl } from "@/lib/useObjectUrl";
 import CategoryPicker from "@/app/components/CategoryPicker";
 import BlueprintEditor from "@/app/components/BlueprintEditor";
 import { contentTypeForCategory } from "@/lib/marketplaceCategories";
@@ -61,6 +63,8 @@ export default function CreateAssetPage() {
   const [contentType, setContentType] = useState("image");
   const [file, setFile] = useState<File | null>(null);
   const [thumbnail, setThumbnail] = useState<File | null>(null);
+  const fileUrl = useObjectUrl(file);
+  const thumbnailUrl = useObjectUrl(thumbnail);
   const [price, setPrice] = useState("");
   const [aiModel, setAiModel] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -748,7 +752,7 @@ export default function CreateAssetPage() {
   }
 
   //
-  async function analyzeFile(file: File, detectedType?: string) {
+  async function analyzeFile(file: File, detectedType?: string, frame?: File | null) {
     setAnalyzing(true);
     setAiSuggestions(null);
 
@@ -756,6 +760,8 @@ export default function CreateAssetPage() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("contentType", detectedType || contentType);
+      // A video is read from its picture, not guessed from its file name.
+      if (frame) formData.append("frame", frame);
 
       const res = await fetch("/api/ai/analyze-asset", {
         method: "POST",
@@ -766,7 +772,7 @@ export default function CreateAssetPage() {
 
       if (data.error) {
         console.error("AI Error:", data.error);
-        alert("AI analysis failed. Please fill manually.");
+        showGlobalToast("error", "The AI couldn't read this file. Fill in the details yourself, or choose the file again to retry.");
       } else {
         setAiSuggestions(data);
         setShowSuggestions(true);
@@ -793,7 +799,7 @@ export default function CreateAssetPage() {
       }
     } catch (error) {
       console.error("Analysis error:", error);
-      alert("AI analysis failed. Please fill manually.");
+      showGlobalToast("error", "The AI couldn't read this file. Fill in the details yourself, or choose the file again to retry.");
     } finally {
       setAnalyzing(false);
     }
@@ -804,10 +810,10 @@ export default function CreateAssetPage() {
 
     switch (field) {
       case "title":
-        setTitle(aiSuggestions.title || "");
+        if (aiSuggestions.title) setTitle(aiSuggestions.title);
         break;
       case "description":
-        setDescription(aiSuggestions.description || "");
+        if (aiSuggestions.description) setDescription(aiSuggestions.description);
         break;
       case "contentType":
         setContentType(aiSuggestions.contentType || contentType);
@@ -827,12 +833,15 @@ export default function CreateAssetPage() {
         }
         break;
       case "all":
-        setTitle(aiSuggestions.title || "");
-        setDescription(aiSuggestions.description || "");
+        // Only what it suggested: a missing suggestion never empties a field already filled in.
+        if (aiSuggestions.title) setTitle(aiSuggestions.title);
+        if (aiSuggestions.description) setDescription(aiSuggestions.description);
         setContentType(aiSuggestions.contentType || contentType);
-        setPrice(aiSuggestions.suggestedPrice?.toString() || "");
-        setSelectedCategory(aiSuggestions.category || "");
-        setSelectedSubcategory(aiSuggestions.subcategory || "");
+        if (aiSuggestions.suggestedPrice) setPrice(aiSuggestions.suggestedPrice.toString());
+        if (aiSuggestions.category) {
+          setSelectedCategory(aiSuggestions.category);
+          setSelectedSubcategory(aiSuggestions.subcategory || "");
+        }
         if (Array.isArray(aiSuggestions.tags)) {
           setTags(aiSuggestions.tags.slice(0, 8));
         }
@@ -1230,7 +1239,7 @@ export default function CreateAssetPage() {
   return (
     <div className="min-h-screen text-white">
       {/* Header */}
-      <div className="border-b border-white/5 bg-black/50 backdrop-blur-sm sticky top-14 lg:top-0 z-20">
+      <div className="border-b border-white/5 bg-black/80 backdrop-blur-sm sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-3 md:px-6 py-3 md:py-4 flex items-center justify-between">
           <div>
             <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Create Asset</h1>
@@ -1260,7 +1269,7 @@ export default function CreateAssetPage() {
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-3 md:px-6 pt-20 md:pt-24 pb-3 md:pb-6">
+      <div className="max-w-7xl mx-auto px-3 md:px-6 pt-4 md:pt-6 pb-3 md:pb-6">
         <PayoutSetupBanner className="mb-4 md:mb-6" />
 
         <form id="create-asset-form" onSubmit={handleCreateAsset}>
@@ -1279,6 +1288,8 @@ export default function CreateAssetPage() {
                   accept="image/*,video/*,audio/*,.pdf,.txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.css,.html,.xml,.yml,.yaml"
                   onChange={async (e) => {
                     const selectedFile = e.target.files?.[0] || null;
+                    // Emptied, so choosing the same file again (to retry the analysis) is noticed.
+                    e.target.value = "";
                     if (!selectedFile) {
                       setFile(null);
                       setThumbnail(null);
@@ -1304,6 +1315,7 @@ export default function CreateAssetPage() {
                       detectContentTypeFromFile(selectedFile);
                     setContentType(detectedType);
 
+                    let frame: File | null = null;
                     if (detectedType === "video") {
                       const generatedThumbBlob =
                         await createVideoThumbnailFromFile(selectedFile);
@@ -1313,15 +1325,14 @@ export default function CreateAssetPage() {
                           /\.[^/.]+$/,
                           "",
                         );
-                        setThumbnail(
-                          new File(
-                            [generatedThumbBlob],
-                            `${baseName}-thumb.jpg`,
-                            {
-                              type: "image/jpeg",
-                            },
-                          ),
+                        frame = new File(
+                          [generatedThumbBlob],
+                          `${baseName}-thumb.jpg`,
+                          {
+                            type: "image/jpeg",
+                          },
                         );
+                        setThumbnail(frame);
                       } else {
                         setThumbnail(null);
                       }
@@ -1329,7 +1340,7 @@ export default function CreateAssetPage() {
                       setThumbnail(null);
                     }
 
-                    await analyzeFile(selectedFile, detectedType);
+                    await analyzeFile(selectedFile, detectedType, frame);
 
                     // If automation is ON, auto-publish the asset
                     if (automationEnabled) {
@@ -1359,30 +1370,31 @@ export default function CreateAssetPage() {
                 />
                 <label
                   htmlFor="file-upload"
-                  className="block w-full h-full min-h-[320px] p-4 bg-white/[0.02] border border-white/10 hover:border-white/20 transition-all cursor-pointer relative overflow-hidden rounded-xl"
+                  className="block w-full min-h-[320px] p-4 bg-white/[0.02] border border-white/10 hover:border-white/20 transition-all cursor-pointer relative overflow-hidden rounded-xl"
                 >
                   {file ? (
                     // File Preview
-                    <div className="h-full flex flex-col">
+                    <div className="flex flex-col">
                       {/* Preview Area */}
-                      <div className="flex-1 flex items-center justify-center mb-4">
+                      <div className="flex min-h-[200px] items-center justify-center mb-4">
                         {file.type.startsWith("image/") ? (
                           <img
-                            src={URL.createObjectURL(file)}
+                            src={fileUrl ?? undefined}
                             alt="Preview"
-                            className="max-w-full max-h-full object-contain rounded"
+                            className="max-w-full max-h-[420px] object-contain rounded"
                           />
                         ) : file.type.startsWith("video/") ? (
                           <video
-                            src={URL.createObjectURL(file)}
+                            src={fileUrl ?? undefined}
                             controls
-                            className="max-w-full max-h-full rounded"
+                            playsInline
+                            className="max-w-full max-h-[420px] rounded"
                           />
                         ) : file.type.startsWith("audio/") ? (
                           <div className="w-full">
                             <MusicNote className="w-16 h-16 text-red-400 mb-4 mx-auto" />
                             <audio
-                              src={URL.createObjectURL(file)}
+                              src={fileUrl ?? undefined}
                               controls
                               className="w-full"
                             />
@@ -1402,17 +1414,17 @@ export default function CreateAssetPage() {
 
                       {/* File Info */}
                       <div className="bg-black/60 backdrop-blur-sm p-3 rounded space-y-1">
-                        <p className="text-xs text-white font-medium truncate">
+                        <p className="text-xs text-white font-medium truncate" title={file.name}>
                           {file.name}
                         </p>
                         <p className="text-xs text-gray-400">
-                          {(file.size / 1024).toFixed(2)} KB
+                          {formatBytes(file.size)}
                         </p>
                       </div>
                     </div>
                   ) : (
                     // Default Upload UI
-                    <div className="flex flex-col items-center justify-center h-full text-center py-12">
+                    <div className="flex min-h-[288px] flex-col items-center justify-center text-center py-12">
                       <Upload className="w-8 h-8 text-gray-500 mb-3" />
                       <p className="text-xs font-medium text-gray-400 mb-1">
                         Drop file or click
@@ -1462,16 +1474,16 @@ export default function CreateAssetPage() {
                       {thumbnail ? (
                         <div className="flex items-center gap-3">
                           <img
-                            src={URL.createObjectURL(thumbnail)}
+                            src={thumbnailUrl ?? undefined}
                             alt="Thumbnail"
-                            className="w-16 h-16 object-cover rounded"
+                            className="w-16 h-16 shrink-0 object-cover rounded"
                           />
-                          <div className="flex-1">
-                            <p className="text-xs text-white truncate">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs text-white truncate" title={thumbnail.name}>
                               {thumbnail.name}
                             </p>
                             <p className="text-xs text-gray-500">
-                              {(thumbnail.size / 1024).toFixed(1)} KB
+                              {formatBytes(thumbnail.size)}
                             </p>
                           </div>
                           <button
@@ -1480,7 +1492,7 @@ export default function CreateAssetPage() {
                               e.preventDefault();
                               setThumbnail(null);
                             }}
-                            className="text-xs text-red-400 hover:text-red-300"
+                            className="shrink-0 text-xs text-red-400 hover:text-red-300"
                           >
                             Remove
                           </button>
@@ -1830,7 +1842,7 @@ export default function CreateAssetPage() {
               // Sticky beside the form on wide screens, and scrolls on its own: the suggestions run longer than
               // the screen, and with no scroll of its own the end (tags, category, recommendations) could never be
               // reached ("Can't scroll down", 2026-11-29). On phones it is under the form, at full length.
-              <div className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:pr-1 md:pb-6 md:sticky md:top-41 md:max-h-[calc(100vh-10.25rem)] md:overflow-y-auto md:overscroll-contain">
+              <div className="w-full md:w-1/3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8 md:pr-1 md:pb-6 md:sticky md:top-29 md:max-h-[calc(100dvh-13.75rem)] lg:max-h-[calc(100dvh-10.25rem)] md:overflow-y-auto md:overscroll-contain">
                 <div className="flex flex-col">
                   {/* Header */}
                   <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/5">
@@ -1855,10 +1867,9 @@ export default function CreateAssetPage() {
                       <p className="text-xs text-gray-500">Analyzing...</p>
                     </div>
                   ) : aiSuggestions ? (
-                    <AISuggestionsContent
-                      aiSuggestions={aiSuggestions}
-                      applySuggestion={applySuggestion}
-                    />
+                    // Called, not rendered as a component: it is made inside this page, so as a component
+                    // every key typed in the form threw the panel away and drew it again.
+                    AISuggestionsContent({ aiSuggestions, applySuggestion })
                   ) : null}
                 </div>
               </div>

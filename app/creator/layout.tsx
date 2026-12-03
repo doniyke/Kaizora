@@ -1,9 +1,17 @@
 "use client";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter, usePathname } from "next/navigation";
+import { backTarget } from "@/lib/siteFrameRules";
+
+/**
+ * The screen beside the side panel, less the Back row the site frame puts above a sub-page (3rem): without
+ * that, Create Asset and the other sub-pages ended below the screen and their last part could never be
+ * scrolled to (Charles 2026-11-30: "Scrolling issue").
+ */
+const SCREEN = "h-[calc(100dvh-3.5rem-var(--back-row))] lg:h-[calc(100dvh-var(--back-row))] overflow-hidden";
 
 export default function CreatorLayout({
   children,
@@ -12,6 +20,7 @@ export default function CreatorLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const screen = { "--back-row": backTarget(pathname) ? "3rem" : "0rem" } as CSSProperties;
   const [loading, setLoading] = useState(true);
   const mainRef = useRef<HTMLElement | null>(null);
 
@@ -45,7 +54,7 @@ export default function CreatorLayout({
 
   if (loading) {
     return (
-      <div className="text-white h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden p-3">
+      <div style={screen} className={`text-white p-3 ${SCREEN}`}>
         <Skeleton className="h-10 w-64 bg-white/10 mb-6" />
         <div className="space-y-4">
           <Skeleton className="h-32 w-full bg-white/10" />
@@ -62,7 +71,7 @@ export default function CreatorLayout({
     // screen beside it, scrolling on its own.
     // The dashboard on the landing page's stage, its content in cards (Charles 2026-11-22: "the correct
     // background with cards on the background").
-    <div className="flex text-white h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden">
+    <div style={screen} className={`flex text-white ${SCREEN}`}>
       <main
         ref={mainRef}
         data-lenis-prevent

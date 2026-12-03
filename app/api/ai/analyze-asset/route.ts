@@ -1,6 +1,6 @@
 import { AI_MODELS } from "@/lib/ai/modelTiers";
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@/lib/ai/gemini";
+import { THINKING_MODEL_MAX_OUTPUT_TOKENS } from "@/lib/ai/gemini";
 import { getGoogleAiClient } from "@/lib/ai/googleClient";
 import { logGeminiUsage } from "@/lib/ai/geminiUsage";
 import { taxonomyForPrompt } from "@/lib/marketplaceCategories";
@@ -15,6 +15,8 @@ const CATEGORY_RULES =
   'subcategories, also pick the best-fitting subcategory slug from under it; ' +
   'if it lists none, return an empty string for "subcategory". Never invent ' +
   'a slug that is not listed.';
+/** A frame sent with a video is small; a bigger picture is left out. */
+const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const genAI = getGoogleAiClient();
 const geminiModel = genAI.getGenerativeModel({ model: MODEL });
 
@@ -329,9 +331,15 @@ Respond ONLY with valid JSON.`,
         },
       ];
     }
-    // ===== VIDEOS - AI ANALYZES METADATA =====
+    // ===== VIDEOS - AI SEES A FRAME OF IT =====
     else if (fileType.startsWith("video/")) {
       const extension = fileName.split(".").pop()?.toLowerCase();
+      const frame = formData.get("frame");
+      const framePart =
+        frame instanceof File && frame.type.startsWith("image/") && frame.size <= MAX_FRAME_BYTES
+          ? [{ type: "image_url", image_url: { url: `data:${frame.type};base64,${Buffer.from(await frame.arrayBuffer()).toString("base64")}` } }]
+          : [];
+      const seen = framePart.length > 0;
 
       messageContent = [
         {
@@ -342,15 +350,15 @@ File: ${fileName}
 Format: ${extension?.toUpperCase()}
 Size: ${(fileSize / (1024 * 1024)).toFixed(2)} MB
 
-KAIZORA CATEGORIES FOR VIDEO (pick based on filename and format):
+${seen ? "The picture is the video's opening frame. Describe what it shows: the subject, setting, look and mood. Do not invent action, speech or scenes you cannot see.\n\n" : ""}KAIZORA CATEGORIES FOR VIDEO (pick based on ${seen ? "the picture" : "filename and format"}):
 ${taxonomyForPrompt("video")}
 
 ${CATEGORY_RULES}
 
-Based on file characteristics, provide JSON with:
+Provide JSON with:
 {
   "title": "descriptive title for this video (max 60 chars)",
-  "description": "detailed description of what this video likely contains based on filename and format (100-150 words)",
+  "description": "description of this video for a buyer, based on ${seen ? "the picture" : "filename and format"} (${seen ? "60-120" : "100-150"} words)",
   "contentType": "video",
   "category": "exact-category-slug-from-list-above",
   "subcategory": "exact-subcategory-slug-from-that-category, or \"\" if it has none",
@@ -362,6 +370,7 @@ Based on file characteristics, provide JSON with:
 
 Respond ONLY with valid JSON.`,
         },
+        ...framePart,
       ];
     }
     // ===== OTHER FILES =====
@@ -407,14 +416,16 @@ Respond ONLY with valid JSON.`,
       contents: [{ role: "user", parts: geminiParts }],
       generationConfig: {
         temperature: 0.7,
-        maxOutputTokens: 1500,
+        // Its thinking counts too: at 1,500 it thought until the limit, wrote nothing, and the page showed an
+        // empty panel whose Apply All blanked the form (Charles's recording, 2026-11-30).
+        maxOutputTokens: THINKING_MODEL_MAX_OUTPUT_TOKENS,
         responseMimeType: "application/json",
       },
     });
     logGeminiUsage(result, { feature: "analyze_asset", model: MODEL });
 
-    const content = result.response.text() || "{}";
-    const suggestions = parseModelJson(content);
+    const suggestions = parseModelJson(result.response.text());
+    if (!suggestions?.title && !suggestions?.description) throw new Error("The model returned no suggestions.");
     return NextResponse.json(suggestions);
   } catch (error: any) {
     console.error("AI Analysis Error:", error);

@@ -1,4 +1,5 @@
 import { resolveModel } from "@/lib/ai/modelSettings";
+import { roomToThink } from "@/lib/ai/modelTiers";
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -341,10 +342,10 @@ export class VertexGenerativeModel {
   private async execute(model: string, request: GenerateContentInput, timeoutMs?: number) {
     const accessToken = await getVertexAccessToken();
     const contents = normalizeVertexContents(request);
-    const generationConfig = {
+    const generationConfig = roomToThink(this.model, {
       ...(this.generationConfig || {}),
       ...(extractRequestGenerationConfig(request) || {}),
-    };
+    });
 
     const payload: Record<string, any> = {
       contents,
