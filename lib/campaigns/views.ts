@@ -35,6 +35,10 @@ import { remixAvailable, remixWorkView, type RemixWorkView } from "@/lib/campaig
 import { cancellationView } from "@/lib/campaigns/cancellations";
 import { pieceWaitingForAccount, piecesPaidCents } from "@/lib/campaigns/payments";
 import { planRemixProblem, productionOf } from "@/lib/campaigns/remixRules";
+import { IN_HOUSE_FROM } from "@/lib/campaigns/inHouseRules";
+import { makersOf } from "@/lib/campaigns/makers";
+import { pilotFeatureProblem } from "@/lib/enterprise/pilotRules";
+import { daysBetween, isHistory, madeBy, pieceStats, sumResults, teamInvolved, timeline, type PostNumbers } from "@/lib/campaigns/historyRules";
 import { resolveAssetMedia, type AssetMedia } from "@/lib/assetMedia";
 import { connectionView, listConnections, socialAvailability } from "@/lib/campaigns/social";
 import { listStorefrontDrafts } from "@/lib/campaigns/storefront";
@@ -278,8 +282,38 @@ export async function brandCampaignView(campaign: CampaignRow) {
     : null;
 
   const gap = campaign.status === "matching" && campaign.status_detail === "no_candidates" ? await currentMatchGap(campaign) : null;
+  // In-house (Charles 2026-12-04): who makes it, or who could take it over while no creator is hired.
+  const production = productionOf(campaign);
+  const inHouseOpen = production === "creator" && (IN_HOUSE_FROM as readonly string[]).includes(campaign.status);
+  const makers = production === "team" || inHouseOpen ? await makersOf(campaign.owner_id) : [];
+
+  // The campaign this one was started from ("Run it again"), and the ones started from it.
+  const linked = (kind: string) =>
+    (events as Array<{ kind: string; data: Record<string, unknown> | null }>)
+      .filter((event) => event.kind === kind && typeof event.data?.campaign_id === "string")
+      .map((event) => ({ id: String(event.data!.campaign_id), name: String(event.data!.campaign_name ?? "A campaign") }));
+  const finished = isHistory(campaign.status) || campaign.status === "delivering";
+  const creatorName = campaign.creator_id ? cards.get(campaign.creator_id)?.display_name ?? null : null;
 
   return {
+    /** The campaign's record once it's over: who, when, what it cost, how the pieces went, what the posts did. */
+    record: finished
+      ? {
+          made_by: madeBy(production, creatorName, makers.find((person) => person.id === campaign.maker_id)?.name ?? null),
+          timeline: timeline(campaign, production),
+          days_to_delivery: daysBetween(campaign.created_at, campaign.delivered_at),
+          pieces: pieceStats(deliverables),
+          team: teamInvolved(events as Array<{ actor: string; actor_label: string | null }>),
+          paid_cents: payment && payment.status === "paid" ? payment.total_cents : production === "creator" ? null : 0,
+          results: sumResults(posts as Array<{ status: string; metrics?: Partial<PostNumbers> | null }>),
+          ran_again: linked("ran_again"),
+        }
+      : null,
+    started_from: linked("started_from")[0] ?? null,
+    /** A teammate makes it: who, and who else could. */
+    in_house: production === "team" ? { maker: makers.find((person) => person.id === campaign.maker_id) ?? null, makers } : null,
+    /** No creator hired yet: the team can take it over. */
+    in_house_offer: inHouseOpen ? { makers, problem: pilotFeatureProblem(agency, "in_house") } : null,
     /** Nobody on the shortlist: why, and the budget that would change it. */
     match_gap: gap,
     campaign: {

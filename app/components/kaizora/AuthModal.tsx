@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { trackEvent } from "@/lib/analytics/track";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -164,6 +165,7 @@ export default function AuthModalHost() {
       setBusy(null);
       return;
     }
+    trackEvent("signup", "email");
     // No email to confirm on this project: in at once.
     if (data.session) return carryOn(data.session);
     setBusy(null);

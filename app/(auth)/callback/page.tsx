@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { trackEvent } from "@/lib/analytics/track";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { setBetaEmailCookie } from "@/lib/betaAccess";
@@ -24,6 +25,10 @@ export default function AuthCallback() {
       // Safety net for the signup welcome credits — a no-op once the DB
       // trigger has already granted them.
       void claimWelcomeCredits();
+
+      // A new account made with Google and the like (an email sign-up was counted on its form).
+      const provider = user.app_metadata?.provider;
+      if (provider && provider !== "email" && Date.now() - Date.parse(user.created_at) < 10 * 60_000) trackEvent("signup", provider);
 
       const { data: existingProfile } = await supabase
         .from("profiles")

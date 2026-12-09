@@ -84,7 +84,7 @@ test("the frame replaces the navbar, and the creator dashboard's sidebar is a pa
   assert.match(layout, /<SiteFrame>\{children\}<\/SiteFrame>/);
   assert.doesNotMatch(layout, /Navbar/, "the old navbar is gone");
   assert.match(src0(), /adminItems=\{inAdmin\(pathname\) \? ADMIN_NAV : undefined\}/, "the admin pages' links, in the panel");
-  assert.equal((read("../app/components/adminNav.ts").match(/href: "\/superadmin/g) ?? []).length, 21, "every admin page");
+  assert.equal((read("../app/components/adminNav.ts").match(/href: "\/superadmin/g) ?? []).length, 23, "every admin page");
   assert.doesNotMatch(read("../app/superadmin/layout.tsx"), /<aside|fixed left-0 top-14/, "no second sidebar");
   assert.match(read("../app/components/Footer.tsx"), /if \(!inPanel && !outsideFrame\(pathname\)\) return null;/, "framed pages draw it beside the panel");
   const src = read("../app/components/SiteFrame.tsx");

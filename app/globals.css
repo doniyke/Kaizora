@@ -385,3 +385,14 @@ select optgroup {
   background-color: #111116;
   color: #f3f4f6;
 }
+
+/* ── Enterprise page: client logos drifting by (two copies, moved half their width) ── */
+@keyframes kz-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.kz-marquee { animation: kz-marquee 40s linear infinite; }
+.kz-marquee:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .kz-marquee { animation: none; }
+}

@@ -22,7 +22,7 @@ import { registerLibraryFile } from "@/lib/agency/ingest";
 import { copyObject, LIBRARY_BUCKET } from "@/lib/agency/storage";
 import { formatUsd, rightsSummary } from "@/lib/campaigns/catalog";
 import { creatorReceives } from "@/lib/campaigns/pricing";
-import { productionOf } from "@/lib/campaigns/remixRules";
+import { brandMade } from "@/lib/campaigns/remixRules";
 import {
   DELIVERIES_BUCKET,
   listDeliverables,
@@ -69,8 +69,8 @@ export async function recordApprovedRights(campaign: CampaignRow): Promise<void>
 
 async function recordRights(campaign: CampaignRow, approved: Array<{ submission: SubmissionRow }>, brandName: string | null) {
   const starts = new Date();
-  // Work the brand's own agent made from its own assets is the brand's for good: no term.
-  const termMonths = productionOf(campaign) === "agent" ? 0 : campaign.rights.term_months;
+  // Work the brand's own agent or team made is the brand's for good: no term.
+  const termMonths = brandMade(campaign) ? 0 : campaign.rights.term_months;
   const ends = termMonths > 0 ? addMonths(starts, termMonths).toISOString() : null;
   for (const { submission } of approved) {
     const { error } = await supabaseAdmin.from("campaign_rights").insert({
@@ -169,7 +169,8 @@ export async function runReleaseJob(job: LibraryJob): Promise<Record<string, unk
   if (!job.campaign_id) throw new PermanentJobError("Release job has no campaign.");
   const campaign = await loadCampaign(job.campaign_id);
   if (!campaign || campaign.status !== "delivering") return { skipped: "campaign isn't delivering" };
-  const agentMade = productionOf(campaign) === "agent";
+  // Made by the brand's own agent or team: nobody to pay, and the work is the brand's for good.
+  const agentMade = brandMade(campaign);
   if (!campaign.creator_id && !agentMade) throw new PermanentJobError("Campaign has no creator.");
 
   const [payment, brand, approved] = await Promise.all([

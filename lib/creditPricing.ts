@@ -6,16 +6,17 @@ import { REMIX_PRICE_LIST } from "./remix/marginRules.ts";
  * credit), so a missing row never means a free or under-priced generation. Superadmin edits the rows.
  */
 export const CREDIT_COST_FALLBACKS: Record<string, number> = {
-  decision_layer_image: 10,
-  decision_layer_video: 16,
-  decision_layer_text: 6,
-  decision_layer_audio: 10,
+  // Decision Layer and the first remix flow: their prices of 2026-12-09 × 5.4 (the repricing, lib/creditScale.ts).
+  decision_layer_image: 54,
+  decision_layer_video: 87,
+  decision_layer_text: 33,
+  decision_layer_audio: 54,
   // Long videos (20–30 s) stay out: a missing row means "not offered" until superadmin prices it.
   ...Object.fromEntries(REMIX_PRICE_LIST.filter((row) => !/_(20|25|30)s$/.test(row.action)).map((row) => [row.action, row.credits])),
   // The first remix flow (before projects).
-  remix_audio: 24,
-  remix_video_5s: 30,
-  remix_video_10s: 50,
+  remix_audio: 130,
+  remix_video_5s: 162,
+  remix_video_10s: 270,
 };
 
 export function getFallbackCreditCost(

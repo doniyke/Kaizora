@@ -5,6 +5,7 @@ import { withdrawFromJob } from "@/lib/campaigns/hiring";
 import { startRemixRun, submitRemixRun } from "@/lib/campaigns/remix";
 import { REVIEW_REPLY_MAX } from "@/lib/campaigns/reputation";
 import { replyToReview } from "@/lib/campaigns/reviews";
+import { postCreatorMessage } from "@/lib/campaigns/thread";
 import { badRequest, errorResponse, notFound, readBody, requireUser, text, validId } from "@/lib/campaigns/http";
 import { creatorJobView } from "@/lib/campaigns/views";
 import { cancellationPreview, escalateCancellation, requestCancellation, respondToCancellation, withdrawCancellation } from "@/lib/campaigns/cancellations";
@@ -39,6 +40,7 @@ export async function GET(req: Request, { params }: Params) {
  *   { action: "remix_send", run_id }                                                  → send what the agent made
  *   { action: "withdraw", reason? }                                                   → step back before delivering
  *   { action: "reply_review", reply }                                                 → one public reply to the brand's review
+ *   { action: "message", body }                                                       → write to the brand's team in the thread
  */
 export async function POST(req: Request, { params }: Params) {
   const caller = await requireUser(req);
@@ -124,6 +126,9 @@ export async function POST(req: Request, { params }: Params) {
         return NextResponse.json({ ok: true });
       case "reply_review":
         await replyToReview(campaign, caller.userId, text(body.reply, REVIEW_REPLY_MAX));
+        return NextResponse.json({ ok: true });
+      case "message":
+        await postCreatorMessage(campaign, caller.userId, { body: body.body });
         return NextResponse.json({ ok: true });
       default:
         return badRequest("Unknown action.");

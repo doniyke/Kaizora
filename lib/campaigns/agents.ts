@@ -72,9 +72,9 @@ import {
   creatorPrice,
   feeFor,
   negotiate,
+  plainMessage,
   type CreatorPrice,
   type NegotiationOutcome,
-  type NegotiationStep,
 } from "@/lib/campaigns/pricing";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { productionOf } from "@/lib/campaigns/remixRules";
@@ -338,30 +338,6 @@ export function inviteProblem(name: string, skipped: { reason: string; missing?:
 interface Drafted {
   reasons: Map<string, string[]>;
   messages: Map<string, string[]>;
-}
-
-/** Plain messages for each step, used when the model's are missing or get an amount wrong. */
-export function plainMessage(
-  step: NegotiationStep,
-  askCents: number,
-  names: { brand: string; creator: string },
-  summary: string,
-): string {
-  const amount = formatUsd(step.amount_cents);
-  switch (`${step.from}:${step.action}`) {
-    case "brand_agent:offer":
-      return step.amount_cents < askCents
-        ? `Hi — ${names.brand} has ${amount} for ${summary}. Could ${names.creator} do it for that?`
-        : `Hi — ${names.brand} would like ${summary}. ${names.creator}'s rates come to ${amount}, and we can do that.`;
-    case "creator_agent:accept":
-      return `${amount} works for ${names.creator}. They can start as soon as ${names.brand} confirms.`;
-    case "creator_agent:counter":
-      return `The lowest ${names.creator} can do this for is ${amount}.`;
-    case "brand_agent:decline":
-      return `${amount} is above what I can agree for ${names.brand}. I'll leave it with them to decide.`;
-    default:
-      return `${amount}.`;
-  }
 }
 
 async function draftMatchCopy(
@@ -660,6 +636,9 @@ export async function inviteCreator(
   if (creatorId === campaign.owner_id) throw new CampaignActionError("You can't invite yourself.");
   if (productionOf(campaign) === "agent") {
     throw new CampaignActionError("Your Remix Studio agent is making this campaign, so there's no creator to invite.");
+  }
+  if (productionOf(campaign) === "team") {
+    throw new CampaignActionError("Your team is making this campaign in-house, so there's no creator to invite.");
   }
   const [profile, people] = await Promise.all([loadCreatorProfile(creatorId), peopleById([creatorId])]);
   const name = people.get(creatorId)?.display_name ?? "This creator";

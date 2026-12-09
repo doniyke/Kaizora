@@ -25,13 +25,13 @@ export default function PrivacyPage() {
         "Supabase — managed database, authentication, file storage, and edge compute.",
         "Stripe — payments processing for buyers.",
         "Stripe Connect — payouts and tax reporting for sellers.",
-        "AI providers — generation and evaluation. The current portfolio is summarised on our AI Disclosure page; specific providers may change over time.",
+        "AI providers — generation and evaluation. The current portfolio is summarized on our AI Disclosure page; specific providers may change over time.",
       ],
     },
     {
       number: "4",
       title: "Retention",
-      content: "We retain account data for the life of the account and for a reasonable period after deletion to satisfy legal, accounting, and fraud-prevention obligations. Anonymised analytics may be retained indefinitely.",
+      content: "We retain account data for the life of the account and for a reasonable period after deletion to satisfy legal, accounting, and fraud-prevention obligations. Anonymized analytics may be retained indefinitely.",
     },
     {
       number: "5",

@@ -59,7 +59,8 @@ test("a result that arrives while the page looks is shown at once, so the page k
 
 test("no watermark on what the brand's own agent made from the brand's own files", () => {
   const deliveries = read("lib/campaigns/deliveries.ts");
-  assert.match(deliveries, /const watermark = productionOf\(campaign\) !== "agent";/);
+  // The brand's own agent or team (brandMade): nobody's work to protect (campaignInHouse.test.ts).
+  assert.match(deliveries, /const watermark = !brandMade\(campaign\);/);
   assert.match(deliveries, /renderImagePreview\(submission\.storage_path, imageBuffer, watermark\)/);
   assert.match(deliveries, /\}, watermark\);/, "video");
   assert.match(deliveries, /renderAudioPreview\(submission\.storage_path, probe\.durationSeconds, watermark\)/);
@@ -68,5 +69,5 @@ test("no watermark on what the brand's own agent made from the brand's own files
   assert.match(media, /: \["-filter_complex", `\[0:v\]scale=\$\{size\.width\}:\$\{size\.height\},setsar=1\[v\]`\]\)/);
   assert.match(media, /if \(!watermark\) \{\s+await ffmpegToFile\(\["-v", "error", "-y", "-i", url, "-vn", "-c:a", "aac", "-b:a", "160k"/);
   const page = read("app/campaigns/[id]/page.tsx");
-  assert.match(page, /Your agent's work from your own files isn't watermarked/);
+  assert.match(page, /"Your agent's work from your own files" : "Your team's work"\} isn't watermarked/);
 });

@@ -58,12 +58,12 @@ test("the plan card says what was added and why", () => {
 });
 
 test("built-in prices, the migration and the rollback agree", () => {
-  // Raised to keep 40% at the cheapest credit (Charles 2026-11-15; marginRules.ts, migration 20261122).
-  const expected = { budget: 3, standard: 4, premium: 7 };
+  // 40% at the cheapest credit (Charles 2026-11-15; marginRules.ts), repriced with every credit on 2026-12-10.
+  const expected = { budget: 12, standard: 22, premium: 34 };
   assert.deepEqual({ ...rv.REFERENCE_VIDEO_FALLBACK_CREDITS }, expected);
-  assert.equal(CREDIT_COST_FALLBACKS.remix_reference_video_second_budget, 3);
-  assert.equal(CREDIT_COST_FALLBACKS.remix_reference_video_second_standard, 4);
-  assert.equal(CREDIT_COST_FALLBACKS.remix_reference_video_second, 7);
+  assert.equal(CREDIT_COST_FALLBACKS.remix_reference_video_second_budget, 12);
+  assert.equal(CREDIT_COST_FALLBACKS.remix_reference_video_second_standard, 22);
+  assert.equal(CREDIT_COST_FALLBACKS.remix_reference_video_second, 34);
   // The first prices (2026-11-15 morning), inserted once and never overwritten by that migration.
   const sql = read("supabase/migrations/20261121_remix_reference_video_prices.sql");
   for (const [id, credits] of [["remix_reference_video_second_budget", 2], ["remix_reference_video_second_standard", 2], ["remix_reference_video_second", 6]] as const) {

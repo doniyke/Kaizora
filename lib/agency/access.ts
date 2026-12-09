@@ -10,6 +10,7 @@ import { userIdFromAuthHeader } from "@/lib/decisionLayerHistory";
 import {
   WORKSPACE_HEADER,
   noteSeen,
+  pilotRefusal,
   policyRefusal,
   refusalResponse,
   resolveWorkspace,
@@ -17,6 +18,7 @@ import {
   type WorkspaceActor,
 } from "@/lib/enterprise/workspace";
 import { ROLE_LABELS, can, clientLimitedMayUse, permissionForMethod, type Permission } from "@/lib/enterprise/teamRules";
+import { pilotEnded, pilotFeatureProblem } from "@/lib/enterprise/pilotRules";
 
 export interface AgencyAccount {
   user_id: string;
@@ -37,12 +39,15 @@ export interface AgencyAccount {
   sso_required: boolean;
   invite_domains: string[];
   approval_steps: unknown;
+  /** The paid pilot that switched this workspace on (20261209_enterprise_pilots.sql); null when sales did. */
+  pilot_tier: string | null;
+  pilot_ends_at: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export const AGENCY_ACCOUNT_COLUMNS =
-  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, min_resolution, loudness_target, seat_limit, require_mfa, sso_required, invite_domains, approval_steps, created_at, updated_at";
+  "user_id, tier, status, organization_name, auto_list_enabled, auto_list_threshold, audit_interval_hours, vault_mode, min_resolution, loudness_target, seat_limit, require_mfa, sso_required, invite_domains, approval_steps, pilot_tier, pilot_ends_at, created_at, updated_at";
 
 /** The policy columns as they are before 20261130 is run: no limits switched on. */
 const POLICY_DEFAULTS = { seat_limit: 10, require_mfa: false, sso_required: false, invite_domains: [] as string[], approval_steps: null };
@@ -90,7 +95,7 @@ export async function requireAgencyAccount(req: Request, need?: Permission): Pro
   if (!result.ok) return { ok: false, response: refusalResponse(result) };
   const actor = result.actor;
 
-  const policy = policyRefusal(actor, user.token);
+  const policy = policyRefusal(actor, user.token) ?? pilotRefusal(actor, req.method);
   if (policy && !policy.ok) return { ok: false, response: refusalResponse(policy) };
 
   const permission = need ?? permissionForMethod(req.method);
@@ -134,7 +139,7 @@ export async function requireKeyOwner(req: Request): Promise<KeyOwnerAuth> {
     if (user && workspace !== user.id) {
       const auth = await requireAgencyAccount(req, "manage");
       if (!auth.ok) return auth;
-      return { ok: true, userId: auth.userId, agency: true, actor: auth.actor };
+      return { ok: true, userId: auth.userId, agency: workspaceKeys(auth.account), actor: auth.actor };
     }
   }
   const userId = await userIdFromAuthHeader(req.headers.get("authorization"));
@@ -151,7 +156,12 @@ export async function requireKeyOwner(req: Request): Promise<KeyOwnerAuth> {
       ),
     };
   }
-  return { ok: true, userId, agency: Boolean(account) };
+  return { ok: true, userId, agency: workspaceKeys(account) };
+}
+
+/** Keys reach the workspace's library and campaigns; a paid pilot below Pro (or one that's over) keeps the Remix Studio scopes everyone has. */
+function workspaceKeys(account: AgencyAccount | null): boolean {
+  return Boolean(account) && !pilotFeatureProblem(account, "agent_keys") && !pilotEnded(account, Date.now());
 }
 
 /** Shared by the worker and the API: reads the bearer user without requiring agency access. */

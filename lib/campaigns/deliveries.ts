@@ -41,7 +41,7 @@ import {
 } from "@/lib/campaigns/data";
 import { AGENT_LABELS, brandLink, creatorJobLink, logEvent, notify } from "@/lib/campaigns/events";
 import { CampaignActionError } from "@/lib/campaigns/hiring";
-import { isBorrowedAsset, productionOf } from "@/lib/campaigns/remixRules";
+import { brandMade, isBorrowedAsset, productionOf } from "@/lib/campaigns/remixRules";
 import { renderAudioPreview, renderImagePreview, renderVideoPreview } from "@/lib/campaigns/previewMedia";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { payApprovedPieces } from "@/lib/campaigns/payments";
@@ -122,6 +122,8 @@ async function recordSubmission(
   fields: Pick<SubmissionRow, "source" | "source_asset_id" | "file_name" | "mime_type" | "size_bytes" | "storage_path" | "note">,
   /** Set when an agent made it in the Remix Studio: the agent's name for the activity feed. */
   madeBy: string | null = null,
+  /** Set when a teammate made it in-house: who, for the activity feed. */
+  inHouseBy: { id: string; name: string } | null = null,
 ): Promise<SubmissionRow> {
   // On a campaign with no creator the brand is the maker.
   const makerId = campaign.creator_id ?? campaign.owner_id;
@@ -161,6 +163,17 @@ async function recordSubmission(
     payload: { submission_id: inserted.id },
   });
 
+  if (inHouseBy) {
+    await logEvent(campaign.id, {
+      actor: "brand",
+      actorLabel: inHouseBy.name,
+      kind: "submitted",
+      message: `Sent version ${inserted.version} of ${deliverable.title} for review.`,
+      visibleTo: "brand",
+      data: { deliverable_id: deliverable.id, submission_id: inserted.id, author_id: inHouseBy.id },
+    });
+    return inserted;
+  }
   if (madeBy) {
     await logEvent(campaign.id, {
       actor: "agent",
@@ -186,6 +199,8 @@ async function recordSubmission(
 export async function submitUpload(
   campaign: CampaignRow,
   input: { deliverableId: string; path: string; fileName: string; mimeType: string | null; note: string | null },
+  /** inHouseBy: the teammate who made it, on an in-house campaign (inHouse.ts). */
+  options: { inHouseBy?: { id: string; name: string } } = {},
 ): Promise<SubmissionRow> {
   const deliverable = await loadDeliverable(campaign.id, input.deliverableId);
   assertOpenForWork(campaign, deliverable);
@@ -211,7 +226,7 @@ export async function submitUpload(
     size_bytes: size,
     storage_path: input.path,
     note: input.note?.trim().slice(0, 1000) || null,
-  });
+  }, null, options.inHouseBy ?? null);
 }
 
 /**
@@ -321,9 +336,9 @@ export async function runPreviewJob(job: LibraryJob): Promise<Record<string, unk
   // A preview only for a file that opens and is the right kind of media.
   let rendered: { previewPath: string | null; thumbnailPath: string | null } = { previewPath: null, thumbnailPath: null };
   const unusable = checks.some((check) => check.issue === "unreadable" || check.issue === "wrong_media");
-  // The watermark protects a creator's work until it is paid for. What the brand's own agent made from
-  // the brand's own files has nobody to protect: no mark (Charles 2026-11-16).
-  const watermark = productionOf(campaign) !== "agent";
+  // The watermark protects a creator's work until it is paid for. What the brand's own agent or team made
+  // has nobody to protect: no mark (Charles 2026-11-16).
+  const watermark = !brandMade(campaign);
   if (!unusable) {
     try {
       if (modality === "image" && imageBuffer) rendered = await renderImagePreview(submission.storage_path, imageBuffer, watermark);
@@ -373,12 +388,13 @@ export async function runPreviewJob(job: LibraryJob): Promise<Record<string, unk
       .update({ review: "agent_changes_requested", review_notes: note, reviewed_at: new Date().toISOString() })
       .eq("id", submission.id);
     await supabaseAdmin.from("campaign_deliverables").update({ status: "changes_requested" }).eq("id", deliverable.id);
-    const agentMade = productionOf(campaign) === "agent";
+    const production = productionOf(campaign);
+    const agentMade = production === "agent";
     await logEvent(campaign.id, {
       actor: "agent",
       actorLabel: AGENT_LABELS.check,
       kind: "agent_changes_requested",
-      message: `${agentMade ? `${deliverable.title} v${submission.version} can't be used as it is` : `Sent ${deliverable.title} v${submission.version} back to the creator`}: ${blocking.map((check) => check.detail).join(" ")}`,
+      message: `${production !== "creator" ? `${deliverable.title} v${submission.version} can't be used as it is` : `Sent ${deliverable.title} v${submission.version} back to the creator`}: ${blocking.map((check) => check.detail).join(" ")}`,
       data: { submission_id: submission.id },
     });
     await notify(
@@ -389,6 +405,15 @@ export async function runPreviewJob(job: LibraryJob): Promise<Record<string, unk
             title: `${deliverable.title} needs another try`,
             body: `${note}\n\nSend it to the agent again from the campaign page.`,
             link: brandLink(campaign.id),
+          }
+        : production === "team"
+        ? {
+            userId: campaign.maker_id ?? campaign.owner_id,
+            campaignId: campaign.id,
+            title: `${deliverable.title} needs a fix before review`,
+            body: `${note}\n\nUpload a new version on the campaign page.`,
+            link: brandLink(campaign.id),
+            email: { subject: `Fix needed: ${deliverable.title}`, action: "Open the campaign" },
           }
         : {
             userId: submission.creator_id,
@@ -443,9 +468,13 @@ export async function reviewSubmission(
     throw new CampaignActionError("This version isn't waiting for review.");
   }
   const cleanNotes = notes?.trim().slice(0, 2000) || null;
-  const agentMade = productionOf(campaign) === "agent";
+  const production = productionOf(campaign);
+  const agentMade = production === "agent";
+  const ownWork = brandMade(campaign);
+  // In-house: the teammate making it hears about every decision, like a creator does.
+  const maker = production === "team" ? campaign.maker_id ?? null : null;
   if (decision === "changes" && !cleanNotes) {
-    throw new CampaignActionError(agentMade ? "Say what should change." : "Tell the creator what to change.");
+    throw new CampaignActionError(ownWork ? "Say what should change." : "Tell the creator what to change.");
   }
 
   const reviewedAt = new Date().toISOString();
@@ -472,13 +501,26 @@ export async function reviewSubmission(
     await logEvent(campaign.id, {
       actor: "brand",
       kind: "changes_requested",
-      message: agentMade
+      message: ownWork
         ? `Asked for changes to ${deliverable.title}.`
         : `Asked for changes to ${deliverable.title} (round ${rounds} of ${campaign.revisions_included}${over ? ", beyond what was agreed" : ""}).`,
       data: { submission_id: submission.id, notes: cleanNotes },
     });
     // The route sends an agent-made version back to the agent (reviseRemixRun).
     if (agentMade) return { deliverableStatus: "changes_requested", allApproved: false };
+    if (production === "team") {
+      if (maker) {
+        await notify({
+          userId: maker,
+          campaignId: campaign.id,
+          title: `Changes requested: ${deliverable.title}`,
+          body: `${cleanNotes}\n\nUpload a new version on the campaign page.`,
+          link: brandLink(campaign.id),
+          email: { subject: `Changes requested on ${deliverable.title}`, action: "Open the campaign" },
+        });
+      }
+      return { deliverableStatus: "changes_requested", allApproved: false };
+    }
     await notify({
       userId: submission.creator_id,
       campaignId: campaign.id,
@@ -511,6 +553,18 @@ export async function reviewSubmission(
   const remaining = (await listDeliverables(campaign.id)).filter((row) => row.status !== "approved");
   if (remaining.length > 0) {
     if (agentMade) return { deliverableStatus: "approved", allApproved: false };
+    if (production === "team") {
+      if (maker) {
+        await notify({
+          userId: maker,
+          campaignId: campaign.id,
+          title: `${deliverable.title} approved`,
+          body: `${remaining.length} to go: ${remaining.map((row) => `${row.title} (${DELIVERABLE_STATUS[row.status].label.toLowerCase()})`).join(", ")}.`,
+          link: brandLink(campaign.id),
+        });
+      }
+      return { deliverableStatus: "approved", allApproved: false };
+    }
     await notify({
       userId: submission.creator_id,
       campaignId: campaign.id,
@@ -527,7 +581,7 @@ export async function reviewSubmission(
     await logEvent(campaign.id, {
       actor: by,
       kind: "final_cut_approved",
-      message: agentMade ? "Approved the final cut. Unlocking the original files." : "Approved the final cut. Every piece is paid; delivering the campaign.",
+      message: ownWork ? "Approved the final cut. Unlocking the original files." : "Approved the final cut. Every piece is paid; delivering the campaign.",
     });
     await queueCampaignJob({
       kind: "campaign_release",

@@ -1,12 +1,11 @@
 // Relative so this module stays importable from the node:test runner, which
 // does not resolve the "@/" path alias.
 import { isCreditsExpired } from "./creditExpiry.ts";
+import { NEW_PLAN_MONTHLY_CREDITS } from "./creditScale.ts";
 
-export const PLAN_MONTHLY_CREDITS: Record<string, number> = {
-  starter: 200,
-  creator: 700,
-  pro: 1300,
-};
+// Since the repricing (lib/creditScale.ts): the same plan prices, 5.4× the credits (200 → 1,080, 700 → 3,780,
+// 1,300 → 7,020), so the cheapest credit (Pro annual) matches the $50 pack's.
+export const PLAN_MONTHLY_CREDITS: Record<string, number> = { ...NEW_PLAN_MONTHLY_CREDITS };
 
 /**
  * Every column getCreditBuckets() reads. Select this instead of listing the

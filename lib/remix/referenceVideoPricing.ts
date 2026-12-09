@@ -15,7 +15,7 @@ import { wantsSpeech } from "./voiceRules.ts";
 export const REFERENCE_VIDEO_ACTION = "remix_reference_video_second";
 
 /** Credits per second of reference video until superadmin sets a row (at least 40% at the cheapest credit; marginRules.ts). */
-export const REFERENCE_VIDEO_FALLBACK_CREDITS = { budget: 3, standard: 4, premium: 7 } as const;
+export const REFERENCE_VIDEO_FALLBACK_CREDITS = { budget: 12, standard: 22, premium: 34 } as const;
 
 /** The price row for one second of reference video at this quality (Premium: the base row). */
 export function referenceVideoActionKey(quality?: string | null): string {

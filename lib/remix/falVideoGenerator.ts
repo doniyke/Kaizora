@@ -15,7 +15,8 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { REMIX_OUTPUTS_BUCKET } from "@/lib/remix/outputStorage";
 import { storageFileUrl } from "@/lib/remix/storageUrls";
-import { extractVideoFrames, joinFitted, joinVideos, lastVideoFrame, prepareEditClip, trimMedia, videoSize } from "@/lib/remix/videoFrames";
+import { extractVideoFrames, joinFitted, joinVideos, lastVideoFrame, prepareEditClip, probeDurationSeconds, trimMedia, videoSize } from "@/lib/remix/videoFrames";
+import { CONTINUE_FROM_END_UNAVAILABLE, continuationCall, newPartStart, tailWindow, type ContinueMode } from "@/lib/remix/continuationRules";
 import { referenceNeedsCut, sentVideoSeconds } from "@/lib/remix/referenceVideoPricing";
 import { faceCloseUp } from "@/lib/remix/faceCrop";
 import {
@@ -84,8 +85,11 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   // A source video is EDITED, not regenerated: only the requested changes, the rest stays the original.
   // If the edit can't run, a new video is made instead: that is recorded (never silent, §8).
   const fallbacks: string[] = [];
-  const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);
-  if (source) {
+  const continuing = request.continuation ?? null;
+  const source = continuing ? null : editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);
+  if (continuing) {
+    // The next clip of a video: made from the earlier clip's end (continueClip), never an edit of a clip.
+  } else if (source) {
     try {
       return await editVideo(request, references, source);
     } catch (error) {
@@ -120,7 +124,7 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   // The prompt Seedance was given, reused by the Kling fallback.
   let lastPrompt = "";
   // A person's photo plus their (consented) voice, no video: a talking video with lip-sync (klingRules.ts).
-  const talking = talkingAvatarSource(references);
+  const talking = continuing ? null : talkingAvatarSource(references);
   if (talking) {
     try {
       return await makeTalkingAvatar(request, talking.image.url, talking.voice.url, call);
@@ -144,7 +148,8 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   const output = videoOutput;
   // No elements at all (Charles 2026-11-23): made from the words, on the same models' text-to-video endpoints.
   // Those take no sound file, so the model voices any speech itself (no studio voice to lay over the lips).
-  const fromWords = references.length === 0;
+  // A continuation is never from words alone: the earlier clip carries the look.
+  const fromWords = references.length === 0 && !continuing;
   // A studio voice, made first (voiceRules.ts): the model animates the mouth to it and it is the sound.
   const lines = request.blueprint.texts?.find((t) => t.label === SPEECH_LABEL)?.content ?? null;
   const studio = !fromWords && shouldUseStudioVoice({ audio: output.audio, sound: output.sound, voice: output.voice, lines, brief: request.blueprint.instruction, audioRefs: audios.length })
@@ -184,6 +189,10 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   const direction = await directPrompt(request.blueprint, promptRefs, "video");
   const prompt = buildRemixPrompt(request.blueprint, promptRefs, request.strategy as PromptStrategy, "video", direction);
   lastPrompt = prompt;
+  // A continuation also needs the prompt without picture labels, for models given only the frame or the clip.
+  const plainPrompt = continuing ? buildRemixPrompt(request.blueprint, [], request.strategy as PromptStrategy, "video", direction) : prompt;
+  // How the clip that was made carried on, and how much of the earlier clip was sent (for its cost and trim).
+  let continued: { mode: ContinueMode; inputSeconds: number; endpoint: string } | null = null;
 
   ensureConfigured();
   type ShotInput = { prompt: string; imageUrls: string[]; videoUrls: string[]; audioUrls: string[]; seconds: number };
@@ -201,7 +210,12 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   };
   const generateShotOnce = async (shot: ShotInput) => {
     const callModel = async (model: VideoModel): Promise<string> => {
-      const data = await call<{ video?: { url?: string } }>(model.endpoint, videoModelInput(model, shot, output, model.supportsSeed ? seedFor(request) : undefined));
+      const seed = model.supportsSeed ? seedFor(request) : undefined;
+      const next = continuing
+        ? continuationCall(model, { promptWithElements: shot.prompt, plainPrompt, imageUrls: shot.imageUrls, audioUrls: shot.audioUrls, seconds: shot.seconds }, output, seed, continuing)
+        : null;
+      const data = await call<{ video?: { url?: string } }>(next?.endpoint ?? model.endpoint, next?.input ?? videoModelInput(model, shot, output, seed));
+      continued = next ? { mode: next.mode, inputSeconds: next.inputSeconds, endpoint: next.endpoint } : null;
       const url = data?.video?.url;
       // An empty answer is the provider's fault, so the next model may try.
       if (!url) throw Object.assign(new Error(`${model.endpoint} returned no video.`), { status: 502 });
@@ -224,17 +238,22 @@ export async function falVideoGenerator(request: GenerationRequest): Promise<Gen
   // used to be cut into shots made one after another (twice the wait, a request per shot, and a
   // later shot's last-frame picture refused by Seedance as a real person's likeness).
   const run = await generateShot({ prompt, imageUrls: images.map((r) => r.url), videoUrls: await fittedVideoUrls(videos, output.duration), audioUrls: sounds.map((r) => r.url), seconds: output.duration });
-  void logFalUsage(run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration });
+  const made = continued as { mode: ContinueMode; inputSeconds: number; endpoint: string } | null;
+  // A continued clip went to its own endpoint, and the clip sent is billed with the new seconds.
+  void logFalUsage(made?.endpoint ?? run.model.endpoint, { user_id: request.userId, feature: "remix_project_video", duration_seconds: output.duration + (made?.inputSeconds ?? 0) });
   // The song was not sent: it is laid over the finished video, so the creator still gets their exact track.
   // A studio voice is always laid over too: the clean track, never the model's copy of it.
+  // Continued from the clip itself: only what comes after the part sent is the new clip.
+  const newClip = made?.mode === "clip" ? await onlyTheNewPart(request.userId, run.result, output.duration, made.inputSeconds) : run.result;
   const outputUrl = studio
-    ? await layTrack(request.userId, run.result, studio.mixUrl, output.duration)
-    : run.droppedAudio ? await layTrack(request.userId, run.result, sounds[0].url, output.duration) : run.result;
+    ? await layTrack(request.userId, newClip, studio.mixUrl, output.duration)
+    : run.droppedAudio ? await layTrack(request.userId, newClip, sounds[0].url, output.duration) : newClip;
   return withVoiceCost({
     outputUrl,
     provider: run.model.provider,
     model: run.model.endpoint,
-    costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration, videos.length > 0) ?? undefined,
+    // A clip sent to continue from is billed with the new seconds by the models that take one.
+    costUsd: estimateVideoCostUsd(run.model, output.resolution, output.duration + (made?.inputSeconds ?? 0), videos.length > 0 || made?.mode === "clip") ?? undefined,
     ...(run.fallbackFrom.length ? { fallbackFrom: run.fallbackFrom } : {}),
   });
   }
@@ -250,21 +269,66 @@ async function uploadLastFrame(video: Buffer): Promise<string> {
 
 /**
  * The next clip of a video already made here (Charles 2026-11-30: "pull in the previous video version to
- * use for reference in order to maintain complete consistency across video clip development"): the
- * earlier clip's last frame leads, the elements follow, so the two join without a jump.
+ * use for reference in order to maintain complete consistency across video clip development"), started
+ * from the earlier clip's actual end on every tier (continuationRules.ts): the clip's last seconds, or its
+ * last frame as the first frame, depending on the model. When that can't run, the last frame leads the
+ * pictures as before, and the version says so.
  */
 async function continueClip(request: GenerationRequest, clipUrl: string): Promise<GenerationResult> {
-  const frame = {
-    id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null,
-    url: await uploadLastFrame(await fetchBuffer(clipUrl)), dna: LAST_FRAME_DNA,
-  };
-  return falVideoGenerator({
+  const clip = await fetchBuffer(clipUrl);
+  const [frameUrl, clipSeconds] = await Promise.all([uploadLastFrame(clip), probeDurationSeconds(clip).catch(() => null)]);
+  const window = tailWindow(clipSeconds);
+  const tailUrl = window
+    ? await trimMedia(clip, window.start, window.seconds, "video")
+        .then((tail) => fal.storage.upload(new Blob([new Uint8Array(tail)], { type: "video/mp4" })))
+        .catch((error) => {
+          console.warn("[remix/video] could not cut the clip's end, continuing from its last frame:", error instanceof Error ? error.message : error);
+          return null;
+        })
+    : null;
+  // The project's own clips would be edited, not continued: only the elements go with it.
+  const elements = request.references.filter((r) => r.media !== "video");
+  try {
+    return await falVideoGenerator({
+      ...request,
+      continueFromUrl: null,
+      continuation: { frameUrl, tailUrl, tailSeconds: tailUrl && window ? window.seconds : null },
+      references: elements,
+    });
+  } catch (error) {
+    // Lost contact (or stopped, or out of time) may already be billed: never a second request.
+    if (error instanceof FalLostContactError) throw error;
+    console.warn("[remix/video] continuing from the end unavailable, the last frame leads instead:", error instanceof Error ? error.message : error);
+  }
+  const frame = { id: "last-frame", role: "other", position: -1, media: "image", durationSeconds: null, url: frameUrl, dna: LAST_FRAME_DNA };
+  const result = await falVideoGenerator({
     ...request,
+    // Its own names, so a re-run never picks up the request that just failed.
+    ...(request.fal ? { fal: { ...request.fal, resume: (key: string) => request.fal?.resume?.(`frame/${key}`) ?? null, submitted: (key: string, endpoint: string, id: string) => request.fal?.submitted?.(`frame/${key}`, endpoint, id) } } : {}),
     continueFromUrl: null,
+    continuation: null,
     references: withLastFrame(request.references, frame, VIDEO_REFERENCE_LIMITS.images),
     // First, so a long brief never pushes it out of the part sent word for word.
     blueprint: { ...request.blueprint, instruction: `${CONTINUATION_NOTE}\n\n${request.blueprint.instruction ?? ""}`.trim() },
   });
+  return { ...result, fallbackFrom: [CONTINUE_FROM_END_UNAVAILABLE, ...(result.fallbackFrom ?? [])] };
+}
+
+/** An extension answered with the earlier part too: the new part only, stored as its own file. */
+async function onlyTheNewPart(userId: string, videoUrl: string, askedSeconds: number, sentSeconds: number): Promise<string> {
+  try {
+    const bytes = await fetchBuffer(videoUrl);
+    const start = newPartStart(await probeDurationSeconds(bytes), askedSeconds, sentSeconds);
+    if (start <= 0) return videoUrl;
+    const cut = await trimMedia(bytes, start, askedSeconds, "video");
+    const path = `${userId}/edits/${randomUUID()}.mp4`;
+    const { error } = await supabaseAdmin.storage.from(REMIX_OUTPUTS_BUCKET).upload(path, cut, { contentType: "video/mp4" });
+    if (error) throw new Error(error.message);
+    return (await storageFileUrl(REMIX_OUTPUTS_BUCKET, path, 60 * 60)) ?? videoUrl;
+  } catch (error) {
+    console.warn("[remix/video] could not check the continuation's length:", error instanceof Error ? error.message : error);
+    return videoUrl;
+  }
 }
 
 /**

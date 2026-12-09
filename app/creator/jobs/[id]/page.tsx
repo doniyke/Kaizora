@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CreatorThread } from "@/app/campaigns/CampaignThread";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { supabase } from "@/lib/supabaseClient";
 import type { AssetMedia } from "@/lib/assetMedia";
 import type { CampaignBrief } from "@/lib/campaigns/brief";
 import { DELIVERABLE_STATUS, formatFor, PLATFORMS, type DeliverableStatus, type Platform } from "@/lib/campaigns/catalog";
 import {
-  ActivityFeed,
   AssetTile,
   BriefReadOnly,
   CheckList,
@@ -120,7 +120,7 @@ export default function CreatorJobPage() {
       ? 5000
       : remixWorking(data?.remix)
         ? 8000
-        : null,
+        : 20_000, // the brand's team may write at any time
   );
   const view = live.data;
   const [actionError, setError] = useState<string | null>(null);
@@ -256,9 +256,12 @@ export default function CreatorJobPage() {
             </Panel>
           )}
 
-          <Panel title="Activity">
-            <ActivityFeed events={view.events} viewer="creator" />
-          </Panel>
+          <CreatorThread
+            campaignId={campaign.id}
+            events={view.events}
+            closed={campaign.status === "cancelled"}
+            onSent={live.refresh}
+          />
 
           {view.cancellation && (view.cancellation.open || view.cancellation.preview?.needsAnswer || (campaign.status === "cancelled" && view.cancellation.done)) ? (
             <CancellationPanel

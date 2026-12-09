@@ -58,6 +58,21 @@ export function canCreateInWorkspace(role: WorkspaceRole, clientLimited: boolean
 }
 
 /**
+ * How much of Campaigns a request needs: "create" changes things; "read" opens campaigns (every role,
+ * so reviewers and viewers can follow the work they approve or watch); "comment" posts in a campaign's
+ * thread (everyone but viewers). Members limited to some clients stay out, as for creating.
+ */
+/** review: approve a campaign piece or ask for changes (a reviewer's job, as well as an editor's). */
+export type WorkspaceAccess = "create" | "read" | "comment" | "review";
+
+export function canUseWorkspace(role: WorkspaceRole, clientLimited: boolean, access: WorkspaceAccess): boolean {
+  if (clientLimited) return false;
+  if (access === "read") return can(role, "view");
+  if (access === "comment" || access === "review") return can(role, "edit") || can(role, "approve");
+  return can(role, "edit");
+}
+
+/**
  * Enterprise API routes a member limited to some clients may use (with their answers narrowed to those
  * clients). Everything else covers the whole account and is refused, like account-wide tools for a
  * client-limited API key.

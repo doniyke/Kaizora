@@ -152,6 +152,11 @@ export async function POST(req: NextRequest) {
     .select("*")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // Granted here, the workspace is signed for good: a paid pilot's tier limits and end date go
+  // (20261209_enterprise_pilots.sql; an error before that migration is run is ignored).
+  if (data.pilot_tier) {
+    await supabaseAdmin.from("agency_accounts").update({ pilot_tier: null, pilot_started_at: null, pilot_ends_at: null }).eq("user_id", userId);
+  }
 
   if (lead) {
     await supabaseAdmin.from("enterprise_leads").update({ status: "won", user_id: userId }).eq("id", lead.id);

@@ -67,6 +67,15 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "fal-ai/wan/v2.7/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.1, label: "Wan 2.7 Text to Video (Remix Budget, no elements)" },
   "alibaba/wan-3.0/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "Wan 3.0 Text to Video (Remix Budget, no elements, 480p)" },
   "minimax/h3-max/text-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "MiniMax H3 Text to Video (Remix Budget, no elements, 480p)" },
+  // A clip continued from the previous clip's end (Charles 2026-12-04), read on fal.ai 2026-12-05.
+  // Wan 2.7: "$0.10 per second for 720p", 1080p $0.15; logged with the clip sent (its seconds may be billed too).
+  "fal-ai/wan/v2.7/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.1, label: "Wan 2.7 Image to Video (Remix Budget, continue a clip, 720p)" },
+  // "$0.05 480p, $0.10 720p, or $0.20 1080p" per second.
+  "alibaba/wan-3.0/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "Wan 3.0 Image to Video (Remix Budget, continue a clip, 480p)" },
+  // From 2026-11-16: $0.05 at 480p, $0.08 at 768p, $0.16 at 1080p per second.
+  "minimax/h3-max/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.05, label: "MiniMax H3 Image to Video (Remix Budget, continue a clip, 480p)" },
+  // "$0.4730 per second" at 720p; input images are not billed.
+  "bytedance/seedance-2.5/image-to-video": { provider: "fal", unit: "second", amount_usd: 0.473, label: "SeedDance 2.5 Image to Video (Remix, continue a clip)" },
   "fal-ai/minimax-music": { provider: "fal", unit: "run", amount_usd: 0.035, label: "MiniMax Music" },
   "fal-ai/stable-audio": { provider: "fal", unit: "compute_second", amount_usd: 0.000575, label: "Stable Audio (fal)" },
   "fal-ai/demucs": { provider: "fal", unit: "second", amount_usd: 0.0007, label: "Demucs" },

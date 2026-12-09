@@ -13,8 +13,9 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 type Row = { action: string; credits: number; worstUsd: number; verified?: false };
 const LIST = m.REMIX_PRICE_LIST as Row[];
 
-test("the cheapest credit is the Pro annual plan: $1,200 for 1,300 credits a month", () => {
-  assert.equal(Math.round(m.CHEAPEST_CREDIT_USD * 10000) / 10000, 0.0769);
+test("the cheapest credit is the Pro annual plan since the repricing: $1,200 for 7,020 credits a month, a hair under the $50 pack", () => {
+  assert.equal(Math.round(m.CHEAPEST_CREDIT_USD * 100000) / 100000, 0.01425);
+  assert.ok(m.CHEAPEST_CREDIT_USD <= 50 / 3500 && m.CHEAPEST_CREDIT_USD <= 10 / 500 && m.CHEAPEST_CREDIT_USD <= 30 / 1500);
   assert.equal(m.MARGIN_FLOOR, 0.4);
 });
 
@@ -36,12 +37,17 @@ test("credits are whole numbers per unit: a video is a whole number of credits a
   }
 });
 
-test("what was losing money before is fixed", () => {
+test("the prices Charles was shown for the repricing (2026-12-05), and nothing is free", () => {
   const price = (a: string) => LIST.find((r) => r.action === a)!.credits;
-  assert.equal(price("remix_project_video_720p_10s"), 110, "Premium 720p: 8 → 11 a second (was 23%)");
-  assert.equal(price("remix_project_video_480p_10s_standard"), 70, "Standard 480p clip edits run at 720p (was 19%)");
-  assert.equal(price("remix_project_video_480p_10s_budget"), 30, "Budget 2 → 3 a second (was 35%; whole credits)");
-  assert.equal(price("remix_project_video_480p_10s"), 70, "Premium edits run at 1080p whatever the size asked");
+  assert.equal(price("remix_project_video_480p_10s_budget"), 120, "Budget 10 s video: 120 credits ($2.40 on the $10 pack; $3.75 before)");
+  assert.equal(price("remix_project_video_720p_10s_standard"), 360, "Standard 10 s video: 360 credits");
+  assert.equal(price("remix_project_video_720p_10s"), 560, "Premium 10 s video: 560 credits");
+  assert.equal(price("remix_image"), 18, "a picture: 18 credits");
+  assert.equal(price("remix_project_video_480p_10s_standard"), 360, "Standard 480p clip edits run at 720p");
+  assert.equal(price("remix_project_video_480p_10s"), 370, "Premium edits run at 1080p whatever the size asked");
+  // Tools kept their dollar price: × 5.4.
+  assert.equal(price("remix_project_dubbing"), 71);
+  assert.equal(price("remix_project_upscale_video_premium"), 157);
   for (const a of ["remix_project_captions", "remix_project_voice_cleanup", "remix_project_sfx_separation", "remix_project_dubbing", "remix_project_lipsync", "remix_project_narration", "remix_project_upscale_video_standard", "remix_project_upscale_video_premium", "remix_project_upscale_image", "remix_project_agent_chat"]) {
     assert.ok(price(a) > 0, `${a} was free`);
   }
@@ -54,11 +60,15 @@ test("the built-in prices are the list, so a missing row is never free; long vid
   }
 });
 
-test("the migration sets every row of the list, on staging and on a database that never had them", () => {
+test("the migrations set every row of the list, on staging and on a database that never had them", () => {
+  // 20261122 (and 20261127 for lip sync) put every row in; the repricing (20261210) sets each to the list.
   const sql = read("supabase/migrations/20261122_remix_margin_prices.sql");
-  // Tools added later bring their own price migration (lip sync: 20261127).
   const later = read("supabase/migrations/20261127_remix_lipsync_price.sql");
-  for (const r of LIST) assert.match(r.action === "remix_project_lipsync" ? later : sql, new RegExp(`\\('${r.action}', '${r.action}', ${r.credits}, '`), r.action);
+  const rescale = read("supabase/migrations/20261210_credit_rescale.sql");
+  for (const r of LIST) {
+    assert.match(r.action === "remix_project_lipsync" ? later : sql, new RegExp(`\\('${r.action}', '${r.action}', \\d+, '`), `${r.action}: inserted`);
+    assert.match(rescale, new RegExp(`\\('${r.action}', ${r.credits}\\)`), `${r.action}: repriced`);
+  }
   assert.match(later, /on conflict \(id\) do update set credits = excluded\.credits/);
   assert.match(sql, /on conflict \(id\) do update set credits = excluded\.credits, note = excluded\.note, updated_at = now\(\);/);
   const rollback = read("supabase/rollbacks/20261122_remix_margin_prices_rollback.sql");
@@ -83,14 +93,14 @@ test("dubbing is priced per started minute, the same when listed and when charge
 test("the pricing page lists every tool that costs credits", () => {
   const rows = pricingPageRows(LIST.map((r) => ({ id: r.action, action: r.action, credits: r.credits, note: r.action, icon: "Video" })));
   const find = (id: string) => rows.find((r: { id: string }) => r.id === id);
-  assert.equal(find("remix-video-Premium").credits, "7 / 11 / 18");
-  assert.equal(find("remix-video-Standard").credits, "7 / 7 / 14");
-  assert.equal(find("remix-video-Budget").credits, "3");
-  assert.equal(find("remix-reference-video").credits, "7 / 4 / 3");
+  assert.equal(find("remix-video-Premium").credits, "37 / 56 / 98");
+  assert.equal(find("remix-video-Standard").credits, "36 / 36 / 76");
+  assert.equal(find("remix-video-Budget").credits, "12");
+  assert.equal(find("remix-reference-video").credits, "34 / 22 / 12");
   assert.equal(find("remix-tool-remix_project_dubbing").action, "per started minute");
-  assert.equal(find("remix-tool-remix_project_dubbing").credits, "13");
+  assert.equal(find("remix-tool-remix_project_dubbing").credits, "71");
   assert.equal(find("remix-tool-remix_project_agent_chat").note, "Remix Studio — Agent message");
   assert.equal(find("remix-tool-remix_project_lipsync").action, "per second of video");
-  assert.equal(find("remix-tool-remix_project_lipsync").credits, "2");
+  assert.equal(find("remix-tool-remix_project_lipsync").credits, "11");
   assert.equal(rows.filter((r: { id: string }) => r.id.startsWith("remix-tool-")).length, 11);
 });

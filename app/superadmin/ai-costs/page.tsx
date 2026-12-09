@@ -171,6 +171,10 @@ const MODEL_LABELS: Record<string, { name: string; provider: ProviderKey; color:
   "fal-ai/wan/v2.7/text-to-video": { name: "Wan 2.7 Text to Video (Remix Budget, no elements)", provider: "fal", color: "#65a30d" },
   "alibaba/wan-3.0/text-to-video": { name: "Wan 3.0 Text to Video (Remix Budget, no elements)", provider: "fal", color: "#a3e635" },
   "minimax/h3-max/text-to-video": { name: "MiniMax H3 Text to Video (Remix Budget, no elements)", provider: "fal", color: "#d9f99d" },
+  "fal-ai/wan/v2.7/image-to-video": { name: "Wan 2.7 Image to Video (Remix Budget, continue a clip)", provider: "fal", color: "#4d7c0f" },
+  "alibaba/wan-3.0/image-to-video": { name: "Wan 3.0 Image to Video (Remix Budget, continue a clip)", provider: "fal", color: "#bef264" },
+  "minimax/h3-max/image-to-video": { name: "MiniMax H3 Image to Video (Remix Budget, continue a clip)", provider: "fal", color: "#ecfccb" },
+  "bytedance/seedance-2.5/image-to-video": { name: "SeedDance 2.5 Image to Video (Remix, continue a clip)", provider: "fal", color: "#166534" },
   "fal-ai/sync-lipsync/v2/pro": { name: "Sync Lipsync 2.0 Pro (Remix lip sync fix)", provider: "fal", color: "#9d174d" },
   // Replicate
   "meta/musicgen": { name: "MusicGen", provider: "replicate", color: "#3b82f6" },
@@ -278,6 +282,10 @@ const MODEL_PRICE_INFO: Record<string, ModelPriceInfo> = {
   "fal-ai/wan/v2.7/text-to-video": { price: "$0.10", unit: "per second (720p)" },
   "alibaba/wan-3.0/text-to-video": { price: "$0.05", unit: "per second (480p)" },
   "minimax/h3-max/text-to-video": { price: "$0.05", unit: "per second (480p)" },
+  "fal-ai/wan/v2.7/image-to-video": { price: "$0.10", unit: "per second (720p; $0.15 at 1080p)" },
+  "alibaba/wan-3.0/image-to-video": { price: "$0.05", unit: "per second (480p)" },
+  "minimax/h3-max/image-to-video": { price: "$0.05", unit: "per second (480p; $0.08 at 768p)" },
+  "bytedance/seedance-2.5/image-to-video": { price: "$0.4730", unit: "per second (720p)" },
   "fal-ai/sync-lipsync/v2/pro": { price: "$5.00", unit: "per minute of video" },
   // Replicate
   "meta/musicgen": { price: "$0.051", unit: "per run (~37s on A100)" },

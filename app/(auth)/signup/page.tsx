@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics/track";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useState } from "react";
@@ -134,6 +135,7 @@ export default function SignupPage() {
         return;
       }
 
+      trackEvent("signup", "email");
       router.push("/login?registered=true");
     } catch (err: any) {
       setError(err.message || "An error occurred. Please try again.");

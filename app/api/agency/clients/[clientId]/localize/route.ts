@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { pilotFeatureProblem } from "@/lib/enterprise/pilotRules";
 import { requireAgencyAccount } from "@/lib/agency/access";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getClientRecord } from "@/lib/enterprise/clients";
@@ -26,6 +27,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const auth = await requireAgencyAccount(req, "edit");
   if (!auth.ok) return auth.response;
   if (auth.actor.clientScope.limited) return clientLimitedRefusal();
+  // A paid pilot's tier (pilotRules.ts): localizing whole campaigns comes with Pro.
+  const tierProblem = pilotFeatureProblem(auth.account, "localize");
+  if (tierProblem) return NextResponse.json({ error: tierProblem, code: "PILOT_TIER" }, { status: 403 });
   const { clientId } = await params;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {

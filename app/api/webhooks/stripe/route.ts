@@ -189,6 +189,16 @@ async function isCreditSubscriptionObject(subscription: any) {
   return !!plan;
 }
 
+async function getCreditPlanCredits(planId: string) {
+  const { data } = await supabaseAdmin
+    .from("credit_plans")
+    .select("credits")
+    .eq("id", planId)
+    .maybeSingle();
+
+  return Number(data?.credits) || 0;
+}
+
 async function upsertCreditSubscription(subscription: any) {
   const metadata = subscription.metadata || {};
   let userId = metadata.user_id;
@@ -246,7 +256,14 @@ async function upsertCreditSubscription(subscription: any) {
     metadata.billing_interval ||
     planFromPrice?.billing_interval ||
     "month";
-  const creditsPerCycle = Number(metadata.credits) || planFromPrice?.credits || 0;
+  // The plan row is the source of truth. Subscriptions started before the
+  // credit rescale still carry the old credit count in their metadata.
+  const creditsPerCycle =
+    (planFromPrice && planFromPrice.id === planId ? Number(planFromPrice.credits) : 0) ||
+    (await getCreditPlanCredits(planId)) ||
+    Number(metadata.credits) ||
+    Number(planFromPrice?.credits) ||
+    0;
   const periodEnd = getSubscriptionPeriodEnd(subscription);
   const pendingEffectiveDate = existingSubscription?.pending_change_effective_date
     ? new Date(existingSubscription.pending_change_effective_date)
@@ -644,6 +661,14 @@ export async function POST(req: NextRequest) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as any;
+
+        // The paid Enterprise pilot (lib/enterprise/pilot.ts): switch the workspace on.
+        if (session.metadata?.kind === "enterprise_pilot") {
+          const { fulfillPilot } = await import("@/lib/enterprise/pilot");
+          const result = await fulfillPilot(session.id);
+          await logWebhookEvent(eventType, eventId, "success", { sessionId: session.id, pilot: result ? { tier: result.tier.key, started: result.started } : null });
+          break;
+        }
 
         if (session.metadata?.type === "credits") {
           const userId = session.metadata.user_id;

@@ -11,11 +11,22 @@ import { AUTO_SPEND_CHOICES, AUTO_SPEND_DEFAULT } from "../remix/agentChatRules.
 import { IMAGE_ASPECT_RATIOS, INSTRUCTION_MAX, LONG_VIDEO_DURATIONS, VIDEO_ASPECT_RATIOS, VIDEO_DURATIONS } from "../remix/blueprintRules.ts";
 import { INTAKE_MAX_ASSETS } from "../remix/intakeRules.ts";
 
-/** Who makes a campaign's work: a hired creator, or the Remix Studio agent for the brand. */
-export type ProductionMode = "creator" | "agent";
+/**
+ * Who makes a campaign's work: a hired creator, the Remix Studio agent for the brand, or the brand's
+ * own team in-house (a teammate uploads each piece; Charles 2026-12-04, internal teams).
+ */
+export type ProductionMode = "creator" | "agent" | "team";
 
 export function productionOf(campaign: { production?: string | null }): ProductionMode {
-  return campaign.production === "agent" ? "agent" : "creator";
+  return campaign.production === "agent" || campaign.production === "team" ? campaign.production : "creator";
+}
+
+/**
+ * The brand made it itself (its agent or its team): no creator to pay or to protect with a watermark,
+ * and the work is the brand's for good.
+ */
+export function brandMade(campaign: { production?: string | null }): boolean {
+  return productionOf(campaign) !== "creator";
 }
 
 export const REMIX_MAX_ASSETS = INTAKE_MAX_ASSETS;

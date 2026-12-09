@@ -47,5 +47,8 @@ test("the audio migration stores voice consent, enforces it, and adds the price"
   const sql = readSql(toPath(new URL("../supabase/migrations/20261101_remix_audio.sql", import.meta.url)), "utf8");
   assert.match(sql, /voice_consent in \('self', 'written_consent'\)/);
   assert.match(sql, /check \(role <> 'voice' or \(media_type = 'audio' and voice_consent is not null\)\)/);
-  assert.match(sql, new RegExp(`'remix_project_audio', 'remix_project_audio', ${CREDIT_COST_FALLBACKS.remix_project_audio},`));
+  assert.match(sql, /'remix_project_audio', 'remix_project_audio', 10,/, "its first price");
+  // Repriced with every credit on 2026-12-10 (lib/creditScale.ts): the built-in price is the new one.
+  const rescale = readSql(toPath(new URL("../supabase/migrations/20261210_credit_rescale.sql", import.meta.url)), "utf8");
+  assert.match(rescale, new RegExp(`\\('remix_project_audio', ${CREDIT_COST_FALLBACKS.remix_project_audio}\\)`));
 });

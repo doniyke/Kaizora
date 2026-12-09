@@ -2,6 +2,7 @@
 // generator is configured, and jobs fail honestly (and are refunded) instead
 // of pretending to produce a result.
 
+import type { ContinuationSources } from "@/lib/remix/continuationRules";
 import type { Blueprint } from "@/lib/remix/blueprintRules";
 import type { CorrectionStrategy } from "@/lib/remix/pipeline";
 import type { FalRunHooks } from "@/lib/remix/falRun";
@@ -28,8 +29,10 @@ export type GenerationRequest = {
   references: GenerationReference[];
   attempt: number;
   strategy: CorrectionStrategy | null;
-  /** The earlier clip this video continues from (a URL of its file); its last frame leads the references. */
+  /** The earlier clip this video continues from (a URL of its file): the new clip starts from its end. */
   continueFromUrl?: string | null;
+  /** Set by the generator from continueFromUrl: the earlier clip's last frame and last seconds (continuationRules.ts). */
+  continuation?: ContinuationSources | null;
   /** Saves each paid provider request, and hands back the ones a crashed run already paid for (falRun.ts). */
   fal?: FalRunHooks;
 };

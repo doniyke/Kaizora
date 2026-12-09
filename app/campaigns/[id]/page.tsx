@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CampaignThread } from "../CampaignThread";
 import { agencyFetch, postJson } from "@/lib/agency/client";
 import { REDRAFT_NOTE_MAX, type CampaignBrief } from "@/lib/campaigns/brief";
 import {
@@ -17,7 +18,6 @@ import {
   type Platform,
 } from "@/lib/campaigns/catalog";
 import {
-  ActivityFeed,
   BRIEF_LIST_FIELDS,
   BriefReadOnly,
   CheckList,
@@ -48,6 +48,8 @@ import { REVIEW_ASPECTS, REVIEW_COMMENT_MAX } from "@/lib/campaigns/reputation";
 import { CREATOR_POOLS, type CreatorPool } from "@/lib/campaigns/matching";
 import { TrustPills } from "../CreatorPicks";
 import { RemixAgentPanel, remixWorking, type RemixWork } from "../RemixAgent";
+import { HandOff, InHouseUpload, MakerLine, type Maker } from "../InHouse";
+import { CampaignRecord, type CampaignRecordData } from "../CampaignRecord";
 import { CancellationPanel, type CancellationState } from "../CancellationPanel";
 import { REMIX_STUDIO_HREF } from "@/lib/remix/studioPaths";
 
@@ -144,8 +146,8 @@ interface CampaignView {
     revisions_included: number;
     rights_summary: string;
     autopilot: boolean;
-    /** "agent": no creator; the brand's Remix Studio agent makes it. */
-    production: "creator" | "agent";
+    /** "agent": no creator; the brand's Remix Studio agent makes it. "team": a teammate makes it in-house. */
+    production: "creator" | "agent" | "team";
     brief: CampaignBrief | null;
     product: string | null;
     budget_cents: number;
@@ -193,9 +195,19 @@ interface CampaignView {
   remix: RemixWork | null;
   /** Set while the agent could still take the campaign over; problem says why it can't. */
   agent_offer: { problem: string | null } | null;
+  /** Made in-house: who's making it, and who else on the team could. */
+  in_house?: { maker: Maker | null; makers: Maker[] } | null;
+  /** No creator hired yet: who on the team could make it in-house. */
+  in_house_offer?: { makers: Maker[]; problem?: string | null } | null;
+  /** Once it's over: the campaign's record (History). */
+  record?: CampaignRecordData | null;
+  /** "Run it again": the campaign this one was started from. */
+  started_from?: { id: string; name: string } | null;
   /** The matching agent found nobody: why, and the budget that would change it. */
   match_gap?: MatchGap | null;
   events: FeedEvent[];
+  /** The person reading: reviewers and viewers follow the campaign and talk in the thread; the rest change it. */
+  you?: { role: string; person_id?: string; can_edit: boolean; can_review?: boolean; can_send?: boolean };
 }
 
 interface MatchGap {
@@ -205,6 +217,8 @@ interface MatchGap {
 }
 
 /** The matching agent is done and has nobody: it waits for a person, or for a creator who fits. */
+const ROLE_NAMES: Record<string, string> = { reviewer: "a reviewer", viewer: "a viewer" };
+
 const foundNobody = (view: CampaignView | null) => view?.campaign.status === "matching" && view.campaign.status_detail === "no_candidates";
 
 const AGENTS_WORKING = new Set(["drafting_brief", "matching", "delivering"]);
@@ -293,9 +307,13 @@ export default function CampaignPage() {
 
   const { campaign } = view;
   const agentMade = campaign.production === "agent";
+  // Made by the brand's own agent or team: no creator, nobody to pay.
+  const ownWork = campaign.production !== "creator";
   // Without a creator nobody else's work is in it, so the brand can stop at any point before delivery.
   const cancellable = !["delivering", "delivered", "completed", "cancelled"].includes(campaign.status) &&
-    (agentMade || !view.deliverables.some((row) => row.versions.length > 0));
+    (ownWork || !view.deliverables.some((row) => row.versions.length > 0));
+  const canEdit = view.you?.can_edit ?? true;
+  const canReview = view.you?.can_review ?? canEdit;
   const statusDetail = campaign.status_detail && !["no_candidates", "match_failed"].includes(campaign.status_detail)
     ? campaign.status_detail
     : null;
@@ -322,18 +340,37 @@ export default function CampaignPage() {
         <StageTracker stage={campaign.stage} cancelled={campaign.status === "cancelled"} />
       </header>
 
+      {!canEdit && (
+        <Notice>
+          You&apos;re following this campaign as {ROLE_NAMES[view.you?.role ?? ""] ?? "a teammate"}: you can read everything
+          {canReview ? ", approve delivered pieces or ask for changes," : ""} and talk in the{" "}
+          <a href="#thread" className="underline underline-offset-2">thread</a>. Producers and admins make the other changes.
+        </Notice>
+      )}
       {error && <Notice tone="error">{error}</Notice>}
       {notice && <Notice tone="success">{notice}</Notice>}
       {statusDetail && <Notice>{statusDetail}</Notice>}
+      {view.started_from && (
+        <p className="text-xs text-gray-400">
+          Started from{" "}
+          <Link href={`/campaigns/${view.started_from.id}`} className="text-white underline-offset-2 hover:underline">
+            {view.started_from.name}
+          </Link>
+          .
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
         <div className="min-w-0 space-y-4 md:space-y-6">
+          {view.record && <CampaignRecord campaignId={campaign.id} record={view.record} />}
           <BriefSection view={view} busy={busy} run={run} />
           {["matching", "choosing", "awaiting_creator", "awaiting_payment"].includes(campaign.status) && (
             <CreatorsSection view={view} busy={busy} onQuote={quoteAction} run={run} />
           )}
-          {view.agent_offer && !foundNobody(view) && <AgentOffer campaignId={campaign.id} offer={view.agent_offer} reviewing={campaign.status === "brief_review"} busy={busy} run={run} />}
-          {view.deliverables.length > 0 && <ProductionSection view={view} busy={busy} run={run} />}
+          {canEdit && (view.agent_offer || view.in_house_offer) && !foundNobody(view) && (
+            <MakeItYourselves view={view} reviewing={campaign.status === "brief_review"} busy={busy} run={run} />
+          )}
+          {view.deliverables.length > 0 && <ProductionSection view={view} canEdit={canEdit} canReview={canReview} busy={busy} run={run} />}
           {(campaign.status === "delivered" || campaign.status === "completed") && (
             <>
               <DeliverySection view={view} />
@@ -344,14 +381,16 @@ export default function CampaignPage() {
         </div>
 
         <aside className="space-y-4 md:space-y-6">
+          {/* Reviewers and viewers see the settings but can't change them. */}
+          <fieldset disabled={!canEdit} className="min-w-0">
           <Panel title="Details">
             <dl className="space-y-2 text-sm">
               <Row label="Goal" value={GOALS[campaign.goal]?.label ?? campaign.goal} />
-              {agentMade ? (
+              {ownWork ? (
                 <>
-                  <Row label="Made by" value="Your Remix Studio agent" />
+                  <Row label="Made by" value={agentMade ? "Your Remix Studio agent" : `${view.in_house?.maker?.name ?? "Your team"}, in-house`} />
                   <Row label="Due" value={campaign.due_date ?? "No date set"} />
-                  <Row label="Rights" value="Yours, made from your own files" />
+                  <Row label="Rights" value={agentMade ? "Yours, made from your own files" : "Yours, made in-house"} />
                 </>
               ) : (
                 <>
@@ -379,7 +418,7 @@ export default function CampaignPage() {
                 </span>
               </label>
             )}
-            {!agentMade && POOL_EDITABLE.has(campaign.status) && (
+            {!ownWork && POOL_EDITABLE.has(campaign.status) && (
               <label className="mt-4 block text-sm">
                 <span className="text-white">Shortlist from</span>
                 <select
@@ -400,7 +439,7 @@ export default function CampaignPage() {
                 Invited: <span className="text-gray-200">{view.invited!.map((person) => person.name).join(", ")}</span>. Shortlisted first when you approve the brief.
               </p>
             )}
-            {!agentMade && POOL_EDITABLE.has(campaign.status) && (
+            {!ownWork && POOL_EDITABLE.has(campaign.status) && (
               <Link href="/campaigns/creators" className="mt-2 inline-block text-xs text-gray-400 underline-offset-2 hover:text-white hover:underline">
                 Invite a creator by name →
               </Link>
@@ -428,6 +467,9 @@ export default function CampaignPage() {
               </button>
             )}
           </Panel>
+          </fieldset>
+
+          <CampaignThread campaignId={campaign.id} />
 
           {view.payment && (
             <Panel title="Payment">
@@ -452,9 +494,6 @@ export default function CampaignPage() {
             </Panel>
           )}
 
-          <Panel title="Activity">
-            <ActivityFeed events={view.events} viewer="brand" />
-          </Panel>
         </aside>
       </div>
 
@@ -881,6 +920,11 @@ function NobodyFound({ view, busy, run }: { view: CampaignView; busy: string | n
             </div>
           </WayForward>
         )}
+        {view.in_house_offer && !view.in_house_offer.problem && (view.you?.can_edit ?? true) && view.in_house_offer.makers.length > 0 && (
+          <WayForward title="Make it in-house" text="Someone on your team makes each piece and uploads it here. The check agent and your approvals work the same; nobody is paid.">
+            <HandOff campaignId={campaign.id} makers={view.in_house_offer.makers} personId={view.you?.person_id} reviewing={false} busy={busy} run={run} />
+          </WayForward>
+        )}
         {agentCanMakeIt && (
           <WayForward title="Make it with your own agent" text="Your Remix Studio agent makes every piece from your product photos and footage, on your Remix credits. You approve each one, and nobody else is paid.">
             <MakeWithAgentButton campaignId={campaign.id} busy={busy} run={run} primary={suggested === null} />
@@ -948,16 +992,17 @@ const STATUS_TONE: Record<DeliverableStatus, "neutral" | "good" | "warn" | "info
   approved: "good",
 };
 
-function ProductionSection({ view, busy, run }: { view: CampaignView; busy: string | null; run: Run }) {
+function ProductionSection({ view, canEdit, canReview, busy, run }: { view: CampaignView; canEdit: boolean; canReview: boolean; busy: string | null; run: Run }) {
   const { campaign } = view;
   const approved = view.deliverables.filter((row) => row.status === "approved").length;
+  const inHouse = campaign.production === "team" && campaign.status === "in_production";
   return (
     <Panel
       title="Production"
       description={
         campaign.status === "in_production"
-          ? campaign.production === "agent"
-            ? `${approved} of ${view.deliverables.length} approved. Your agent's work from your own files isn't watermarked; approve each one when it's right.`
+          ? campaign.production !== "creator"
+            ? `${approved} of ${view.deliverables.length} approved. ${campaign.production === "agent" ? "Your agent's work from your own files" : "Your team's work"} isn't watermarked; approve each one when it's right.`
             : `${approved} of ${view.deliverables.length} approved. Previews are watermarked; each original unlocks when you approve it.`
           : `${approved} of ${view.deliverables.length} approved.`
       }
@@ -974,6 +1019,17 @@ function ProductionSection({ view, busy, run }: { view: CampaignView; busy: stri
           agent, then comes to you to approve or send back with changes. Nobody else is paid.
         </p>
       )}
+      {inHouse && view.in_house && (
+        <MakerLine
+          campaignId={campaign.id}
+          maker={view.in_house.maker}
+          makers={view.in_house.makers}
+          personId={view.you?.person_id}
+          canEdit={canEdit}
+          busy={busy}
+          run={run}
+        />
+      )}
       <div className="space-y-4">
         {view.deliverables.map((deliverable) => (
           <DeliverableCard
@@ -982,6 +1038,9 @@ function ProductionSection({ view, busy, run }: { view: CampaignView; busy: stri
             deliverable={deliverable}
             revisionsIncluded={campaign.revisions_included}
             remix={campaign.production === "agent" && campaign.status === "in_production" ? view.remix : null}
+            inHouse={inHouse && (view.you?.can_send ?? false)}
+            ownWork={campaign.production !== "creator"}
+            canReview={canReview}
             busy={busy}
             run={run}
           />
@@ -996,6 +1055,9 @@ function DeliverableCard({
   deliverable,
   revisionsIncluded,
   remix,
+  inHouse = false,
+  ownWork = false,
+  canReview = true,
   busy,
   run,
 }: {
@@ -1004,6 +1066,12 @@ function DeliverableCard({
   revisionsIncluded: number;
   /** Set on a campaign the brand's agent makes. */
   remix: RemixWork | null;
+  /** This person sends pieces for an in-house campaign. */
+  inHouse?: boolean;
+  /** Made by the brand's agent or team: no agreed rounds of changes. */
+  ownWork?: boolean;
+  /** Reviewers and editors decide on pieces; viewers only look. */
+  canReview?: boolean;
   busy: string | null;
   run: Run;
 }) {
@@ -1012,7 +1080,7 @@ function DeliverableCard({
   const [notes, setNotes] = useState("");
   const [asking, setAsking] = useState(false);
   const current = deliverable.versions.find((version) => version.id === shown) ?? latest;
-  const reviewable = latest && deliverable.status === "in_review" && latest.status === "ready" && !latest.review && current?.id === latest.id;
+  const reviewable = canReview && latest && deliverable.status === "in_review" && latest.status === "ready" && !latest.review && current?.id === latest.id;
   const format = formatFor(deliverable.format);
 
   return (
@@ -1024,7 +1092,7 @@ function DeliverableCard({
             {[format?.platform ? PLATFORMS[format.platform].label : null, deliverable.aspect, format?.maxSeconds && deliverable.modality !== "image" ? `up to ${format.maxSeconds} s` : null]
               .filter(Boolean)
               .join(" · ")}
-            {deliverable.revision_count > 0 && ` · ${deliverable.revision_count} of ${revisionsIncluded} rounds of changes used`}
+            {deliverable.revision_count > 0 && (ownWork ? ` · ${deliverable.revision_count} round${deliverable.revision_count === 1 ? "" : "s"} of changes` : ` · ${deliverable.revision_count} of ${revisionsIncluded} rounds of changes used`)}
           </p>
         </div>
         <Pill tone={STATUS_TONE[deliverable.status]}>{DELIVERABLE_STATUS[deliverable.status].label}</Pill>
@@ -1106,7 +1174,7 @@ function DeliverableCard({
             {reviewable && asking && (
               <div className="space-y-2">
                 <textarea className={`${inputClass} min-h-20`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should change?" autoFocus />
-                {!remix && deliverable.revision_count >= revisionsIncluded && (
+                {!ownWork && deliverable.revision_count >= revisionsIncluded && (
                   <p className="text-amber-200">You&apos;ve used the {revisionsIncluded} round(s) agreed. The creator can still take this on, but doesn&apos;t have to.</p>
                 )}
                 <div className="flex gap-2">
@@ -1120,7 +1188,7 @@ function DeliverableCard({
                         setNotes("");
                         // The change request is recorded either way; this says the agent didn't start on it.
                         if (result.remix_error) throw new Error(result.remix_error);
-                      }, remix ? "Sent to your agent. It's making a new version." : "Sent to the creator.")
+                      }, remix ? "Sent to your agent. It's making a new version." : ownWork ? "Sent back with your notes." : "Sent to the creator.")
                     }
                   >
                     Send
@@ -1135,6 +1203,9 @@ function DeliverableCard({
         </div>
       )}
 
+      {inHouse && deliverable.status !== "approved" && deliverable.status !== "checking" && (
+        <InHouseUpload campaignId={campaignId} deliverable={deliverable} hasVersion={deliverable.versions.length > 0} busy={busy} run={run} />
+      )}
       {remix && deliverable.status !== "approved" && (
         <RemixAgentPanel
           work={remix}
@@ -1151,36 +1222,31 @@ function DeliverableCard({
   );
 }
 
-// ── Make it with the agent instead ───────────────────────────────────────
+// ── Make it yourselves instead ────────────────────────────────────────────
 
-function AgentOffer({
-  campaignId,
-  offer,
-  reviewing,
-  busy,
-  run,
-}: {
-  campaignId: string;
-  offer: { problem: string | null };
-  reviewing: boolean;
-  busy: string | null;
-  run: Run;
-}) {
+function MakeItYourselves({ view, reviewing, busy, run }: { view: CampaignView; reviewing: boolean; busy: string | null; run: Run }) {
+  const { campaign, agent_offer: agent, in_house_offer: team } = view;
   return (
     <Panel
-      title="Or make it with your own agent"
-      description="No creator: your Remix Studio agent makes every deliverable from your own product photos and footage, on your Remix credits. You approve each one, and nobody else is paid."
+      title="Or make it yourselves"
+      description="No creator: your own team or your Remix Studio agent makes every piece. The check agent and your approvals work the same, and nobody else is paid."
     >
-      {offer.problem ? (
-        <p className="text-xs text-gray-400">
-          {offer.problem} Take it out of the plan to make this campaign with the agent, or hire a creator.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {reviewing && <p className="text-xs text-gray-500">This approves the brief as it is saved now.</p>}
-          <MakeWithAgentButton campaignId={campaignId} busy={busy} run={run} />
-        </div>
-      )}
+      {reviewing && <p className="mb-3 text-xs text-gray-500">Either one approves the brief as it is saved now.</p>}
+      <ul className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08]">
+        {team && team.makers.length > 0 && (
+          <WayForward title="Make it in-house" text={team.problem ?? "Hand it to someone on your team. They upload each piece here and hear about every decision."}>
+            {!team.problem && <HandOff campaignId={campaign.id} makers={team.makers} personId={view.you?.person_id} reviewing={reviewing} busy={busy} run={run} />}
+          </WayForward>
+        )}
+        {agent && (
+          <WayForward
+            title="Make it with your own agent"
+            text={agent.problem ? `${agent.problem} Take it out of the plan to use the agent.` : "Your Remix Studio agent makes each piece from your product photos and footage, on your Remix credits."}
+          >
+            {!agent.problem && <MakeWithAgentButton campaignId={campaign.id} busy={busy} run={run} />}
+          </WayForward>
+        )}
+      </ul>
     </Panel>
   );
 }
@@ -1231,7 +1297,7 @@ function DeliverySection({ view }: { view: CampaignView }) {
           <li key={record.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="text-white">{titles.get(record.deliverable_id) ?? "Deliverable"}</span>
             <span className="text-xs text-gray-400">
-              {record.record_number} · {view.campaign.production === "agent" ? "made by your agent from your files" : view.campaign.rights_summary} · from{" "}
+              {record.record_number} · {view.campaign.production === "agent" ? "made by your agent from your files" : view.campaign.production === "team" ? "made in-house by your team" : view.campaign.rights_summary} · from{" "}
               {new Date(record.starts_at).toLocaleDateString()}
               {record.ends_at ? ` to ${new Date(record.ends_at).toLocaleDateString()}` : ", no end date"}
             </span>

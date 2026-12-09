@@ -15,7 +15,8 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
  */
 
 export const SIGNUP_WELCOME_CREDITS_KEY = "signup_welcome_credits";
-export const DEFAULT_SIGNUP_WELCOME_CREDITS = 50;
+// 50 before the repricing (lib/creditScale.ts): 270 is the same value in the new, smaller credits.
+export const DEFAULT_SIGNUP_WELCOME_CREDITS = 270;
 export const SIGNUP_BONUS_ACTION = "signup_bonus";
 export const SIGNUP_WELCOME_EXPIRY_DAYS_KEY = "signup_welcome_credits_expiry_days";
 

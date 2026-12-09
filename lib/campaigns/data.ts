@@ -38,7 +38,9 @@ export interface CampaignRow {
   rights: RightsTerms;
   autopilot: boolean;
   /** 'agent': no creator; the Remix Studio agent makes it for the brand. Missing before 20261118 is run. */
-  production?: "creator" | "agent";
+  production?: "creator" | "agent" | "team";
+  /** The teammate making an in-house campaign (production "team"). */
+  maker_id?: string | null;
   /** Who the matching agent shortlists from (matching.ts CreatorPool). Missing before 20261125 is run. */
   creator_pool?: string;
   /** Invited before the brief was approved; the matching agent shortlists them first, then clears it. */

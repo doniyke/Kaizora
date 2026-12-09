@@ -17,6 +17,9 @@ export interface AgencyAccountView {
   require_mfa?: boolean;
   sso_required?: boolean;
   invite_domains?: string[];
+  /** A paid pilot (lib/enterprise/pilotRules.ts): its tier and when it ends. */
+  pilot_tier?: string | null;
+  pilot_ends_at?: string | null;
 }
 
 export interface AgencyActorView {

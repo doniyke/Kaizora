@@ -60,7 +60,7 @@ test("audio elements are checked by listening; audio blueprints say so", () => {
 
 test("audio price and ACE-Step edit mode", () => {
   assert.equal(remixOutputActionKey({ type: "audio" }), "remix_project_audio");
-  assert.equal(CREDIT_COST_FALLBACKS.remix_project_audio, 10);
+  assert.equal(CREDIT_COST_FALLBACKS.remix_project_audio, 54, "10 before the repricing, × 5.4");
   assert.equal(aceStepEditMode({ lyrics: "new words" }), "lyrics");
   assert.equal(aceStepEditMode({ lyrics: "new words", genre: "rock" }), "remix");
   assert.equal(aceStepEditMode({ genre: "rock" }), "remix");

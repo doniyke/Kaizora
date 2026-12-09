@@ -74,7 +74,7 @@ interface CampaignOption {
   brand: string | null;
   status: string;
   status_label: string;
-  production?: "creator" | "agent";
+  production?: "creator" | "agent" | "team";
 }
 
 type InviteResult =
@@ -108,7 +108,7 @@ export function InviteMenu({ creatorId, creatorName }: { creatorId: string; crea
         const data = await agencyFetch<{ campaigns: CampaignOption[] }>("/api/campaigns");
         setCampaigns(
           data.campaigns.filter(
-            (campaign) => (INVITABLE_STATUSES as readonly string[]).includes(campaign.status) && campaign.production !== "agent",
+            (campaign) => (INVITABLE_STATUSES as readonly string[]).includes(campaign.status) && (campaign.production ?? "creator") === "creator",
           ),
         );
       } catch (err) {

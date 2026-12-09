@@ -221,15 +221,19 @@ test("the side panel and the overview: Enterprise, security first", () => {
     assert.ok(index >= 0, `${tag} is on the overview`);
     return index;
   };
-  assert.ok(at("<SecurityStrip") < at("<GettingStarted"), "security comes first");
-  // Enterprise is campaigns and bulk content management (Charles 2026-11-30): campaigns right after getting started.
-  assert.ok(at("<GettingStarted") < at("<CampaignsPanel") && at("<CampaignsPanel") < at("<ClientsPanel"), "campaigns come next");
+  assert.ok(at("<SecurityStrip") < at("<HomeHero"), "security comes first");
+  // Charles 2026-12-03 ("All I've seen is cards and forms"): the headline, then what needs this person.
+  assert.ok(at("<HomeHero") < at("<NeedsYou") && at("<NeedsYou") < at("<GettingStarted"), "what needs you comes next");
+  // Enterprise is campaigns and bulk content management (Charles 2026-11-30): campaigns right after getting started,
+  // then the agents at work, then clients.
+  assert.ok(at("<GettingStarted") < at("<CampaignProgress") && at("<CampaignProgress") < at("<AgentsAtWork"), "campaigns come next");
+  assert.ok(at("<AgentsAtWork") < at("<ClientsPanel"), "then the agents at work, then clients");
   assert.match(read("app/components/enterpriseNav.ts"), /label: "Clients", icon: Building2, href: "\/agency\/clients"/);
 });
 
 test("Charles 2026-11-30: a signed-in Enterprise customer opening /enterprise lands in the workspace, not the sales form", () => {
   const page = read("app/enterprise/page.tsx");
-  assert.match(page, /from\("agency_accounts"\)\.select\("status"\)/);
+  assert.match(page, /from\("agency_accounts"\)\.select\("\*"\)/, "every column, so an ended pilot can be told apart");
   assert.match(page, /from\("enterprise_members"\)\.select\("id"\)\.eq\("user_id", data\.user\.id\)\.eq\("status", "active"\)/);
   assert.match(page, /router\.replace\("\/agency"\)/);
   // Nothing about the marketplace or the models we run on.

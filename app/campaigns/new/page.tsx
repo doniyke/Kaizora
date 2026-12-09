@@ -22,13 +22,37 @@ import {
   type Territory,
   type Usage,
 } from "@/lib/campaigns/catalog";
-import { CREATOR_POOLS, type CreatorPool } from "@/lib/campaigns/matching";
+import { CREATOR_POOLS, isCreatorPool, type CreatorPool } from "@/lib/campaigns/matching";
+import { REUSE_PARTS, type ReusePart } from "@/lib/campaigns/historyRules";
+import { trackEvent } from "@/lib/analytics/track";
 import { rightsMultiplier } from "@/lib/campaigns/pricing";
+import { STARTER, starterDueDate } from "@/lib/enterprise/homeRules";
 import { inputClass, Notice, Panel, primaryButtonClass, secondaryButtonClass } from "../ui";
 
 interface BrandOption {
   id: string;
   name: string;
+}
+
+/** "Run it again" (GET /api/campaigns/:id/reuse): a past campaign's parts. */
+interface ReuseView {
+  from: { id: string; name: string };
+  parts: ReusePart[];
+  name: string;
+  brand_id: string | null;
+  goal: CampaignGoal;
+  product: string | null;
+  notes: string | null;
+  niches: string[];
+  deliverable_plan: Array<{ format: string; quantity: number }>;
+  budget_cents: number;
+  revisions_included: number;
+  rights: RightsTerms;
+  posting: { time: string; timezone: string; spacing_hours: number };
+  autopilot: boolean;
+  creator_pool: string;
+  creator: { id: string; name: string } | null;
+  brief_title: string | null;
 }
 
 const FORMAT_GROUPS: Array<{ label: string; platform: Platform | null }> = [
@@ -64,6 +88,13 @@ function NewCampaignForm() {
   // "New campaign" from a client's workspace in Enterprise: that client, and the campaign's name.
   const brandParam = searchParams.get("brand");
   const nameParam = searchParams.get("name");
+  // A starter campaign from the Enterprise home or the demo: a small first campaign, ready to change. ?pilot=1 is
+  // its old address, from before the paid pilot took the name.
+  const starter = searchParams.get("starter") === "1" || searchParams.get("pilot") === "1";
+  // "Run it again" from History or a campaign's record.
+  const fromParam = searchParams.get("from");
+  const [reuse, setReuse] = useState<ReuseView | null>(null);
+  const [parts, setParts] = useState<ReusePart[]>([]);
   const [invite, setInvite] = useState<{ id: string; name: string } | null>(null);
   const [pool, setPool] = useState<CreatorPool>("everyone");
   const [teamCount, setTeamCount] = useState<number | null>(null);
@@ -72,14 +103,14 @@ function NewCampaignForm() {
   const [brandId, setBrandId] = useState<string>("new");
   const [brand, setBrand] = useState({ name: "", website: "", industry: "", description: "", audience: "", voice: "" });
 
-  const [name, setName] = useState(() => (nameParam ?? "").slice(0, 120));
+  const [name, setName] = useState(() => (nameParam ?? (starter ? STARTER.name : "")).slice(0, 120));
   const [goal, setGoal] = useState<CampaignGoal>("awareness");
   const [product, setProduct] = useState("");
   const [notes, setNotes] = useState("");
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState<Record<string, number>>(() => (starter ? { ...STARTER.quantities } : {}));
   const [niches, setNiches] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(() => (starter ? starterDueDate(Date.now()) : ""));
   const [revisions, setRevisions] = useState(2);
   const [rights, setRights] = useState<RightsTerms>(DEFAULT_RIGHTS);
   const [autopilot, setAutopilot] = useState(true);
@@ -94,8 +125,9 @@ function NewCampaignForm() {
         setBrands(data.brands);
         setIsAgency(data.is_agency);
         const asked = brandParam ? data.brands.find((b) => b.id === brandParam) : undefined;
+        // A brand already chosen (from a campaign being run again) stays.
         if (asked) setBrandId(asked.id);
-        else if (data.brands.length > 0) setBrandId(data.brands[0].id);
+        else if (data.brands.length > 0) setBrandId((current) => (current !== "new" ? current : data.brands[0].id));
       })
       .catch(() => undefined);
     agencyFetch<{ count: number }>("/api/campaigns/team")
@@ -117,6 +149,51 @@ function NewCampaignForm() {
       cancelled = true;
     };
   }, [inviteParam]);
+
+  /** Fill in (or clear) what one part of a past campaign gives. */
+  function applyPart(part: ReusePart, on: boolean, past: ReuseView) {
+    if (part === "deliverables") setQuantities(on ? Object.fromEntries(past.deliverable_plan.map((row) => [row.format, row.quantity])) : {});
+    if (part === "budget") {
+      setBudget(on ? String(Math.round(past.budget_cents) / 100) : "");
+      setRevisions(on ? past.revisions_included : 2);
+      setRights(on ? past.rights : DEFAULT_RIGHTS);
+    }
+    if (part === "creator") setInvite(on ? past.creator : null);
+    if (part === "posting") setPosting((current) => (on ? { ...current, ...past.posting } : { start_date: "", time: "17:00", timezone: browserTimeZone(), spacing_hours: 24 }));
+    if (part === "settings") {
+      setAutopilot(on ? past.autopilot : true);
+      setPool(on && isCreatorPool(past.creator_pool) ? past.creator_pool : "everyone");
+    }
+  }
+
+  useEffect(() => {
+    if (!fromParam || !UUID.test(fromParam)) return;
+    let cancelled = false;
+    agencyFetch<ReuseView>(`/api/campaigns/${fromParam}/reuse`)
+      .then((past) => {
+        if (cancelled) return;
+        setReuse(past);
+        setParts(past.parts);
+        // The basics always come over; each part below can be left out.
+        setName(past.name);
+        if (past.brand_id) setBrandId(past.brand_id);
+        setGoal(past.goal);
+        setProduct(past.product ?? "");
+        setNotes(past.notes ?? "");
+        setNiches(past.niches);
+        for (const part of past.parts) applyPart(part, true, past);
+      })
+      .catch((err: Error) => setError(`The campaign to run again couldn't be loaded: ${err.message}`));
+    return () => {
+      cancelled = true;
+    };
+  }, [fromParam]);
+
+  function togglePart(part: ReusePart, on: boolean) {
+    if (!reuse) return;
+    setParts((current) => (on ? [...current, part] : current.filter((p) => p !== part)));
+    applyPart(part, on, reuse);
+  }
 
   const plan = useMemo(
     () => Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([format, quantity]) => ({ format, quantity })),
@@ -164,7 +241,9 @@ function NewCampaignForm() {
         posting: { ...posting, start_date: posting.start_date || null },
         creator_pool: pool,
         ...(invite ? { invite_creator_ids: [invite.id] } : {}),
+        ...(reuse ? { reuse_from: reuse.from.id, reuse_parts: parts } : {}),
       });
+      trackEvent("campaign_created", reuse ? "run again" : starter ? "starter" : undefined);
       router.push(`/campaigns/${created.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -182,6 +261,36 @@ function NewCampaignForm() {
           Cancel
         </Link>
       </div>
+      {reuse && (
+        <Panel
+          title={`Running ${reuse.from.name} again`}
+          description="The client, goal, product and notes are filled in from it. Choose what else to reuse; change anything below."
+        >
+          <ul className="grid gap-2 md:grid-cols-2">
+            {reuse.parts.map((part) => (
+              <li key={part}>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2.5 text-sm has-checked:border-rose-500/40">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-rose-500" checked={parts.includes(part)} onChange={(e) => togglePart(part, e.target.checked)} />
+                  <span>
+                    <span className="block text-white">
+                      {REUSE_PARTS[part].label}
+                      {part === "creator" && reuse.creator ? `: ${reuse.creator.name}` : ""}
+                    </span>
+                    <span className="block text-xs text-gray-500">{REUSE_PARTS[part].hint}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+      {starter && (
+        <Notice>
+          A starter campaign: three short videos for one client, due in three weeks, so you can see the whole flow with real creators. Your agents
+          find the creators and agree the prices; you approve the brief, the creator and the final cut. Add the product and a budget, and
+          change anything you like.
+        </Notice>
+      )}
 
       <Panel
         title={isAgency ? "Which client is it for?" : "Which brand is it for?"}
@@ -486,7 +595,7 @@ function NewCampaignForm() {
           Cancel
         </Link>
         <button type="submit" disabled={saving} className={primaryButtonClass}>
-          {saving ? "Creating…" : "Create and draft the brief"}
+          {saving ? "Creating…" : reuse && parts.includes("brief") ? "Create with the brief ready to review" : "Create and draft the brief"}
         </button>
       </div>
       <p className="text-right text-xs text-gray-500">

@@ -107,7 +107,8 @@ test("the generators take the text route only when there are no references at al
   assert.match(image, /if \(pictures\.length === 0 && !fromWords\) throw/, "a video-only project asking for a picture still says so");
   assert.match(image, /\.\.\.\(fromWords \? \{\} : \{ image_urls: references\.map\(\(r\) => r\.url\) \}\)/);
   const videoGen = read("../lib/remix/falVideoGenerator.ts");
-  assert.match(videoGen, /const fromWords = references\.length === 0;/);
+  // A clip continued from the last one is never made from words: it starts on that clip's last frame.
+  assert.match(videoGen, /const fromWords = references\.length === 0 && !continuing;/);
   assert.match(videoGen, /const route = fromWords\s+\? routeTextVideoModels\(/);
   assert.match(videoGen, /const studio = !fromWords && shouldUseStudioVoice\(/, "no voice file to send: the model voices it");
 });

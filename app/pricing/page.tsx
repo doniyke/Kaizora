@@ -26,6 +26,7 @@ import { pricingPageRows } from "@/lib/remix/pricingPageRows";
 import { QUALITY_INFO, QUALITY_TIERS, type QualityTier } from "@/lib/remix/qualityRules";
 import { openAuth } from "@/app/components/kaizora/AuthModal";
 import { useWelcomeCredits } from "@/app/components/kaizora/useWelcomeCredits";
+import BusinessPlans from "./BusinessPlans";
 
 type AvailableCode = {
   code: string;
@@ -322,6 +323,10 @@ function PlanCard({
 function PricingPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Personal plans and credit packs, or the business plans (Charles 2026-12-09, as on Higgsfield): in the address,
+  // so /enterprise and a sales email can link straight to the business plans.
+  const audience = searchParams.get("for") === "business" ? "business" : "personal";
+  const setAudience = (next: "personal" | "business") => router.replace(next === "business" ? "/pricing?for=business" : "/pricing", { scroll: false });
   const [billingView, setBillingView] = useState<BillingView>("month");
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -622,6 +627,38 @@ function PricingPageInner() {
 
       {/* In the landing page's look (Charles 2026-11-21: "The pricing page for sure needs an ui update"). */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-10 md:pt-14 pb-12 md:pb-20">
+        <div className="mb-8 flex justify-center">
+          <div role="tablist" aria-label="Plans for" className="inline-grid grid-cols-2 rounded-full border border-white/10 bg-[#121214] p-1">
+            {(["personal", "business"] as const).map((key) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={audience === key}
+                onClick={() => setAudience(key)}
+                className={`rounded-full px-5 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+                  audience === key ? "bg-white text-black" : "text-gray-400 hover:text-white"
+                }`}
+              >
+                {key === "personal" ? "Personal" : "Business"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {audience === "business" ? (
+          <>
+            <div className="mb-8 md:mb-10 text-center md:text-left">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-rose-300">Business plans</p>
+              <h1 className="mt-2 text-3xl md:text-5xl font-semibold tracking-tight">Campaigns at scale, for your whole team</h1>
+              <p className="mt-3 max-w-3xl text-[15px] text-gray-400">
+                For brands, agencies and in-house teams: agents run every campaign from brief to posted content, with your clients, your
+                team and real creators.
+              </p>
+            </div>
+            <BusinessPlans />
+          </>
+        ) : (
+        <>
         <div className="mb-8 md:mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="text-center md:text-left">
             <p className="text-[12px] font-semibold uppercase tracking-[0.3em] text-rose-300">Pricing</p>
@@ -790,6 +827,8 @@ function PricingPageInner() {
             </motion.div>
           )}
         </div>
+        </>
+        )}
 
         {/* What a video costs: the studio's own three qualities, per second (as on the prompt box). */}
         <section className="mt-14 md:mt-20" aria-labelledby="costs-title">
@@ -874,14 +913,27 @@ function PricingPageInner() {
           <div className="rounded-2xl border border-white/[0.06] bg-[#121214] p-5 md:p-6">
             <h2 className="text-lg md:text-xl font-semibold">Enterprise &amp; Agency</h2>
             <p className="mt-1.5 text-[14px] text-gray-300 leading-relaxed">
-              Bulk-import your whole content library, score it with the Decision Layer, check usage rights, keep it healthy with a 24/7 audit agent, and connect your own AI model and agents over MCP.
+              Campaigns from brief to posted content for your clients and your team, your whole content library in one place, and your own agents over MCP.
             </p>
-            <Link
-              href="/enterprise"
-              className="mt-4 inline-flex h-10 items-center rounded-xl bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-500 transition-colors"
-            >
-              Talk to us about Enterprise
-            </Link>
+            {audience === "business" ? (
+              <Link
+                href="/enterprise"
+                className="mt-4 inline-flex h-10 items-center rounded-xl border border-white/15 px-4 text-[13px] font-semibold text-gray-100 hover:border-white/30 transition-colors"
+              >
+                See what Enterprise does
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setAudience("business");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="mt-4 inline-flex h-10 items-center rounded-xl bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-500 transition-colors cursor-pointer"
+              >
+                See business plans
+              </button>
+            )}
           </div>
         </div>
 

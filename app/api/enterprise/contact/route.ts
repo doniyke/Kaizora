@@ -23,6 +23,7 @@ const INTERESTS: Record<string, string> = {
   teams_security: "Team seats, roles, SSO & audit log",
   approvals: "Approvals & client review",
   reporting: "Cost & output reports by client",
+  paid_pilot: "A one-month paid pilot",
 };
 
 const COMPANY_SIZES = new Set(["1-49", "50-249", "250-999", "1000-4999", "5000+"]);

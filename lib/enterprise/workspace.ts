@@ -14,13 +14,15 @@ import { logActivity, requestIp } from "@/lib/enterprise/activity";
 import {
   POLICY_MESSAGES,
   ROLE_LABELS,
-  canCreateInWorkspace,
+  canUseWorkspace,
   policyFailure,
   sessionClaims,
   type Role,
+  type WorkspaceAccess,
   type WorkspaceRole,
 } from "@/lib/enterprise/teamRules";
 import { requestLabel } from "@/lib/enterprise/activityRules";
+import { pilotEnded, pilotEndedMessage } from "@/lib/enterprise/pilotRules";
 
 export const WORKSPACE_HEADER = "x-kaizora-workspace";
 
@@ -152,6 +154,13 @@ export async function resolveWorkspace(user: SessionUser, requested: string | nu
 }
 
 /** The workspace's two-step sign-in and SSO rules for this session; null when they're met. */
+/** A paid pilot that has ended: the workspace stays readable; changes are refused (pilotRules.ts). */
+export function pilotRefusal(actor: WorkspaceActor, method: string): WorkspaceResult | null {
+  if (method === "GET" || method === "HEAD") return null;
+  if (!pilotEnded(actor.account, Date.now())) return null;
+  return refuse(403, "PILOT_ENDED", pilotEndedMessage(actor.account.pilot_ends_at!));
+}
+
 export function policyRefusal(actor: WorkspaceActor, token: string): WorkspaceResult | null {
   const failure = policyFailure(
     { require_mfa: actor.account.require_mfa, sso_required: actor.account.sso_required },
@@ -194,19 +203,22 @@ export async function actForWorkspace(
   user: SessionUser,
   requested: string,
   area: "studio" | "campaigns",
-): Promise<{ ok: true; ownerId: string } | Extract<WorkspaceResult, { ok: false }>> {
+  access: WorkspaceAccess = "create",
+): Promise<{ ok: true; ownerId: string; actor: WorkspaceActor } | Extract<WorkspaceResult, { ok: false }>> {
   const result = await resolveWorkspace(user, requested);
   if (!result.ok) return result;
   const actor = result.actor;
-  const policy = policyRefusal(actor, user.token);
+  const policy = policyRefusal(actor, user.token) ?? pilotRefusal(actor, req.method);
   if (policy && !policy.ok) return policy;
-  if (!canCreateInWorkspace(actor.role, actor.clientScope.limited)) {
+  if (!canUseWorkspace(actor.role, actor.clientScope.limited, access)) {
     return refuse(
       403,
       "ROLE_FORBIDDEN",
       actor.clientScope.limited
         ? "Your access is limited to certain clients, so you can't work in the Remix Studio or Campaigns for this workspace."
-        : `As ${ROLE_LABELS[actor.role]} you can see this workspace's work, but not create in the Remix Studio or Campaigns. Ask an admin.`,
+        : access === "comment"
+          ? `As ${ROLE_LABELS[actor.role]} you can read this campaign's thread, but not post in it. Ask an admin.`
+          : `As ${ROLE_LABELS[actor.role]} you can see this workspace's work, but not create in the Remix Studio or Campaigns. Ask an admin.`,
     ) as Extract<WorkspaceResult, { ok: false }>;
   }
   noteSeen(actor, req);
@@ -225,5 +237,5 @@ export async function actForWorkspace(
       });
     }
   }
-  return { ok: true, ownerId: actor.ownerId };
+  return { ok: true, ownerId: actor.ownerId, actor };
 }

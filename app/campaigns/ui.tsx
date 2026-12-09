@@ -458,6 +458,7 @@ export interface FeedEvent {
   actor_label: string | null;
   kind: string;
   message: string;
+  data?: Record<string, unknown> | null;
   created_at: string;
 }
 

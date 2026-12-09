@@ -1,21 +1,26 @@
 "use client";
 
-// The Enterprise overview (Charles 2026-11-30: "Enterprise will be focused on campaigns and bulk content
-// management not the marketplace"; "The overview doesn't refer to campaign management"). Security stays at
-// the top as one line, then campaigns, clients and the content library.
+// The Enterprise home (Charles 2026-11-30: "Enterprise will be focused on campaigns and bulk content management
+// not the marketplace"; "Ask yourself what the agencies or brands would want to see or have access to on the home
+// page"; "All I've seen is cards and forms"). Security stays at the top as one line. Then the headline, what needs
+// this person, every campaign on its milestone track, the agents at work, then clients and the content library.
+// What shows depends on the person's role.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, ClipboardCheck, KeyRound, Link2, Megaphone, ShieldCheck, Users } from "lucide-react";
+import { KeyRound, Link2, ShieldCheck, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agencyFetch } from "@/lib/agency/client";
 import { formatBytes } from "@/lib/agency/media";
-import { AgentCard, StalledNotice, useAgents } from "./agents/useAgents";
+import { StalledNotice, useAgents } from "./agents/useAgents";
 import { useAgency, type AgencyAccountView } from "./context";
 import { importIsActive, ImportProgressRow, type ImportRow } from "./ImportProgress";
-import { compactNumber, EmptyState, Notice, Panel, primaryButtonClass, ScoreBadge, secondaryButtonClass, StatTile } from "./ui";
+import { compactNumber, EmptyState, Notice, Panel, ScoreBadge, secondaryButtonClass, StatTile } from "./ui";
 import { ClientMark, type ClientCard } from "./clients/shared";
+import { AgentsAtWork, CampaignProgress, HomeHero, NeedsYou, TeamMessages } from "./_home/HomeSections";
+import { useHome } from "./_home/useHome";
+import { pilotEndedMessage, pilotStatus } from "@/lib/enterprise/pilotRules";
 
 interface Overview {
   stats: Record<string, number>;
@@ -30,36 +35,7 @@ interface Overview {
   };
 }
 
-interface CampaignRow {
-  id: string;
-  name: string;
-  brand: string | null;
-  status: string;
-  status_label: string;
-  due_date: string | null;
-  deliverables: { total: number; approved: number; review: number };
-  created_at: string;
-}
-
-interface ApprovalRow {
-  id: string;
-  title: string;
-  client_name: string | null;
-  waiting_for_me: boolean;
-  status: string;
-}
-
-const CLOSED = new Set(["completed", "cancelled"]);
 const CHECKLIST_KEY = "kaizora.enterprise.checklist.dismissed";
-
-function dueLabel(date: string | null, now: number): string | null {
-  if (!date) return null;
-  const days = Math.ceil((new Date(`${date}T23:59:59`).getTime() - now) / 86_400_000);
-  if (days < 0) return "overdue";
-  if (days === 0) return "due today";
-  if (days === 1) return "due tomorrow";
-  return `due in ${days} days`;
-}
 
 /** Security, at the top, in one line: each item opens where it's managed. */
 function SecurityStrip({ overview, account, team }: { overview: Overview; account: AgencyAccountView; team: number | null }) {
@@ -91,124 +67,35 @@ function SecurityStrip({ overview, account, team }: { overview: Overview; accoun
   );
 }
 
-/** Campaign management: what's running, what's waiting on you, what's due. */
-function CampaignsPanel() {
-  const [campaigns, setCampaigns] = useState<CampaignRow[] | null>(null);
-  // When the campaigns were loaded: due dates are counted from then.
-  const [now, setNow] = useState(0);
-  const [approvals, setApprovals] = useState<ApprovalRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    agencyFetch<{ campaigns: CampaignRow[] }>("/api/campaigns")
-      .then((data) => {
-        if (cancelled) return;
-        setNow(Date.now());
-        setCampaigns(data.campaigns);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setCampaigns([]);
-        setError(err.message);
-      });
-    agencyFetch<{ approvals: ApprovalRow[] }>("/api/agency/approvals")
-      .then((data) => !cancelled && setApprovals(data.approvals))
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const running = (campaigns ?? []).filter((c) => !CLOSED.has(c.status));
-  const toReview = running.reduce((sum, c) => sum + c.deliverables.review, 0);
-  const myApprovals = approvals.filter((a) => a.waiting_for_me).length;
-  const dueSoon = running.filter((c) => {
-    if (!c.due_date) return false;
-    const days = (new Date(`${c.due_date}T23:59:59`).getTime() - now) / 86_400_000;
-    return days <= 7;
-  }).length;
-
+/** The busiest clients, each a way into its workspace. */
+/** A paid pilot: the days left, or (once it's over) why changes are refused, with the way to carry on. */
+function PilotStrip({ account, now }: { account: AgencyAccountView; now: number }) {
+  const status = pilotStatus(account, now);
+  if (!status || now === 0) return null;
+  if (status.ended) {
+    return (
+      <Notice tone="error">
+        {pilotEndedMessage(status.ends_at)}{" "}
+        <Link href="/enterprise#contact" className="underline underline-offset-2">
+          Talk to us
+        </Link>
+      </Notice>
+    );
+  }
+  const ends = new Date(status.ends_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const left = status.days_left === 0 ? "last day" : `${status.days_left} day${status.days_left === 1 ? "" : "s"} left`;
   return (
-    <Panel
-      title={
-        <span className="inline-flex items-center gap-2">
-          <Megaphone className="h-4 w-4 text-gray-300" aria-hidden /> Campaigns
-        </span>
-      }
-      description="Briefs, creators, deliveries, approvals and posting for every client."
-      actions={
-        <>
-          <Link href="/campaigns" className={secondaryButtonClass}>
-            All campaigns
-          </Link>
-          <Link href="/campaigns/new" className={primaryButtonClass}>
-            New campaign
-          </Link>
-        </>
-      }
-    >
-      {!campaigns ? (
-        <Skeleton className="h-40 w-full bg-white/10" />
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile label="Running" value={running.length} note={`${(campaigns ?? []).length - running.length} finished`} />
-            <StatTile label="Pieces to review" value={toReview} note="Delivered and waiting for you" />
-            <Link href="/agency/approvals" className="block">
-              <StatTile label="Approvals for you" value={myApprovals} note={`${approvals.filter((a) => a.status === "in_review").length} in review in all`} />
-            </Link>
-            <StatTile label="Due in 7 days" value={dueSoon} note="Running campaigns" />
-          </div>
-          {error && (
-            <div className="mt-3">
-              <Notice tone="error">{error}</Notice>
-            </div>
-          )}
-          {running.length === 0 ? (
-            <div className="mt-4">
-              <EmptyState title="No campaigns running">
-                Start one for a client: the brief agent writes it in the client&apos;s voice, matches creators (or your own team), and
-                approved pieces land in that client&apos;s library.
-              </EmptyState>
-            </div>
-          ) : (
-            <ul className="mt-4 divide-y divide-white/[0.06]">
-              {running.slice(0, 8).map((c) => {
-                const due = dueLabel(c.due_date, now);
-                return (
-                  <li key={c.id}>
-                    <Link href={`/campaigns/${c.id}`} className="flex flex-wrap items-center gap-3 py-3 hover:text-white">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] text-white">{c.name}</span>
-                        <span className="block text-[12px] text-gray-400">
-                          {[c.brand, `${c.deliverables.approved} of ${c.deliverables.total} pieces approved`, due].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      {c.deliverables.review > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white">
-                          <ClipboardCheck className="h-3 w-3" aria-hidden /> {c.deliverables.review} to review
-                        </span>
-                      )}
-                      {due === "overdue" && (
-                        <span className="inline-flex items-center gap-1 text-[12px] text-amber-300">
-                          <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Overdue
-                        </span>
-                      )}
-                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[12px] text-gray-300">{c.status_label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </>
-      )}
-    </Panel>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-[#121214] px-4 py-3">
+      <p className="text-sm text-gray-300">
+        <span className="font-semibold text-white">{status.name} pilot</span> · {left} · ends {ends}
+      </p>
+      <Link href="/enterprise#contact" className={secondaryButtonClass}>
+        Talk to us about a plan
+      </Link>
+    </div>
   );
 }
 
-/** The busiest clients, each a way into its workspace. */
 function ClientsPanel() {
   const [clients, setClients] = useState<ClientCard[] | null>(null);
   useEffect(() => {
@@ -345,9 +232,9 @@ export default function AgencyOverviewPage() {
 function WorkspaceOverview() {
   const { account } = useAgency();
   const agents = useAgents();
+  const home = useHome();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [team, setTeam] = useState<number | null>(null);
-  const [campaignsStarted, setCampaignsStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
@@ -369,9 +256,6 @@ function WorkspaceOverview() {
     agencyFetch<{ members: Array<{ status: string }> }>("/api/agency/team")
       .then((data) => setTeam(data.members.filter((m) => m.status === "active").length))
       .catch(() => undefined);
-    agencyFetch<{ campaigns: unknown[] }>("/api/campaigns")
-      .then((data) => setCampaignsStarted(data.campaigns.length > 0))
-      .catch(() => undefined);
   }, []);
 
   // Keep the numbers moving while imports or analysis are in flight.
@@ -383,7 +267,8 @@ function WorkspaceOverview() {
   }, [busy]);
 
   if (error && !overview) return <Notice tone="error">{error}</Notice>;
-  if (!overview) {
+  if (!overview || !home.data) {
+    if (home.error && !home.data) return <Notice tone="error">{home.error}</Notice>;
     return (
       <div className="space-y-4">
         <Skeleton className="h-12 w-full bg-white/10" />
@@ -394,13 +279,21 @@ function WorkspaceOverview() {
 
   const stats = overview.stats;
   const total = stats.total ?? 0;
+  const { data, now } = home;
+  const campaignsStarted = data.counts.running + data.counts.finished > 0;
 
   return (
     <div className="space-y-4 md:space-y-6">
+      <PilotStrip account={account} now={now} />
       <SecurityStrip overview={overview} account={account} team={team} />
       {agents.data && <StalledNotice overview={agents.data} onWoken={agents.refresh} />}
-      <GettingStarted overview={overview} campaignsStarted={campaignsStarted} team={team} />
-      <CampaignsPanel />
+      <HomeHero data={data} now={now} />
+      <NeedsYou data={data} now={now} />
+      {/* Setting up the workspace is for those who run it. */}
+      {data.permissions.manage && <GettingStarted overview={overview} campaignsStarted={campaignsStarted} team={team} />}
+      <CampaignProgress data={data} now={now} />
+      <TeamMessages data={data} />
+      <AgentsAtWork data={data} />
       <ClientsPanel />
 
       <Panel
@@ -443,23 +336,6 @@ function WorkspaceOverview() {
         )}
       </Panel>
 
-      {agents.data && (
-        <Panel
-          title="Agents"
-          actions={
-            <Link href="/agency/agents" className={secondaryButtonClass}>
-              See activity
-            </Link>
-          }
-        >
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {/* The marketplace listing agent has no place in Enterprise, which never lists (Charles 2026-11-30). */}
-            {agents.data.agents.filter((agent) => agent.key !== "listing").map((agent) => (
-              <AgentCard key={agent.key} agent={agent} compact />
-            ))}
-          </div>
-        </Panel>
-      )}
     </div>
   );
 }

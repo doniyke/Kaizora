@@ -26,6 +26,7 @@ import { isCreatorPool, normalizePool } from "@/lib/campaigns/matching";
 import { normalizePosting } from "@/lib/campaigns/posting";
 import { queueCampaignJob } from "@/lib/campaigns/queue";
 import { planRemixProblem } from "@/lib/campaigns/remixRules";
+import { linkReuse, reusedBrief, reuseRequest } from "@/lib/campaigns/history";
 
 export const MIN_BUDGET_CENTS = 2_500;
 export const MAX_BUDGET_CENTS = 10_000_000;
@@ -131,6 +132,9 @@ export async function createCampaign(ownerId: string, body: Record<string, unkno
   // set, so a campaign can still be made before 20261125 is run.
   const pool = normalizePool(body.creator_pool);
   const invited = inviteIdsFrom(body.invite_creator_ids, ownerId, (id) => typeof id === "string" && validId(id));
+  // "Run it again" (historyRules.ts): a past campaign of this owner, and the parts it gives.
+  const reuse = await reuseRequest(ownerId, body);
+  const reuseBrief = Boolean(reuse?.parts.includes("brief"));
 
   const { data, error } = await supabaseAdmin
     .from("campaigns")
@@ -150,14 +154,24 @@ export async function createCampaign(ownerId: string, body: Record<string, unkno
       rights: normalizeRights(body.rights),
       autopilot: body.autopilot === true,
       posting: normalizePosting(body.posting),
-      status: "drafting_brief",
+      // A reused brief needs no draft: it goes straight to the brand's review.
+      status: reuseBrief ? "brief_review" : "drafting_brief",
       ...(pool !== "everyone" ? { creator_pool: pool } : {}),
       ...(invited.length > 0 ? { invited_creator_ids: invited } : {}),
     })
     .select("*")
     .single();
   if (error || !data) throw new Error(`Could not create the campaign: ${error?.message}`);
-  const campaign = data as CampaignRow;
+  let campaign = data as CampaignRow;
+  const brief = reuse && reuseBrief ? await reusedBrief(reuse.past, campaign) : null;
+  if (reuseBrief && brief) {
+    const { data: withBrief } = await supabaseAdmin.from("campaigns").update({ brief }).eq("id", campaign.id).select("*").single();
+    if (withBrief) campaign = withBrief as CampaignRow;
+  } else if (reuseBrief) {
+    // The past brief couldn't be read: the brief agent drafts one as usual.
+    await supabaseAdmin.from("campaigns").update({ status: "drafting_brief" }).eq("id", campaign.id);
+    campaign = { ...campaign, status: "drafting_brief" };
+  }
 
   await logEvent(campaign.id, {
     actor: "brand",
@@ -169,7 +183,10 @@ export async function createCampaign(ownerId: string, body: Record<string, unkno
     }`,
     visibleTo: "brand",
   });
-  await queueCampaignJob({ kind: "campaign_brief", ownerId, campaignId: campaign.id, dedupeKey: campaign.id });
+  if (reuse) await linkReuse(reuse.past, campaign, reuse.parts);
+  if (campaign.status === "drafting_brief") {
+    await queueCampaignJob({ kind: "campaign_brief", ownerId, campaignId: campaign.id, dedupeKey: campaign.id });
+  }
   return campaign;
 }
 

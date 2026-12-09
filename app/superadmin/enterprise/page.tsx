@@ -26,6 +26,9 @@ interface Account {
   status: "active" | "suspended";
   organization_name: string | null;
   auto_list_enabled: boolean;
+  /** A paid pilot (20261209): its tier and end; granting the account here makes it permanent. */
+  pilot_tier?: string | null;
+  pilot_ends_at?: string | null;
   created_at: string;
   library: { total?: number; listed?: number; bytes?: number; health_flagged?: number } | null;
 }
@@ -182,6 +185,11 @@ export default function SuperadminEnterprisePage() {
                   <td className={cell}>
                     <p>{account.organization_name || "—"}</p>
                     <p className="text-xs text-gray-500">{account.email}</p>
+                    {account.pilot_tier && account.pilot_ends_at && (
+                      <p className="mt-1 text-xs text-amber-200">
+                        Paid pilot ({account.pilot_tier}) until {new Date(account.pilot_ends_at).toLocaleDateString()}. Grant it above to make it permanent.
+                      </p>
+                    )}
                   </td>
                   <td className={cell}>
                     <select

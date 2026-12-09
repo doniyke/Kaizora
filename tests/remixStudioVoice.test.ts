@@ -55,7 +55,7 @@ test("the read fits the video, then is cleaned, levelled and given a room", () =
 test("the voice is made first: the model lip-syncs to it and the clean mix is the sound", () => {
   const gen = read("../lib/remix/falVideoGenerator.ts");
   assert.match(gen, /const sounds = voiceRef \? \[voiceRef\] : audios;/);
-  assert.match(gen, /await layTrack\(request\.userId, run\.result, studio\.mixUrl, output\.duration\)/);
+  assert.match(gen, /await layTrack\(request\.userId, newClip, studio\.mixUrl, output\.duration\)/);
   const sv = read("../lib/remix/studioVoice.ts");
   assert.match(sv, /return null;\n {2}\} finally/, "never throws: the video model speaks instead");
 });

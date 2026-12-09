@@ -55,7 +55,8 @@ test("the edit changes only what was asked and keeps the rest of the original", 
 
 test("wiring: a source video is edited first; a content refusal is final; the original sound is kept", () => {
   const g = read("../lib/remix/falVideoGenerator.ts");
-  const at = g.indexOf("const source = editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);");
+  // A clip continued from the last one is made new, never an edit of the project's clips.
+  const at = g.indexOf("const source = continuing ? null : editSource(references, videoOutput.duration, hasSpokenLines(request.blueprint.texts), videoOutput.sound);");
   assert.ok(at > 0 && at < g.indexOf(": routeVideoModels({"), "edit before generating");
   // A refusal is final, and so is lost contact (the edit may still be billed): no new video is made instead.
   assert.match(g, /const isFinal = \(error: unknown\) => error instanceof PermanentRemixError \|\| error instanceof FalLostContactError;/);
@@ -93,7 +94,7 @@ test("a song refused as a 'copy' gets one more take without it, then the song is
   assert.match(g, /const COPYRIGHT_REFUSAL = \/copyright\/i;/);
   assert.match(g, /!shot\.audioUrls\.length \|\| !COPYRIGHT_REFUSAL\.test\(error\.message\)\) throw error;/, "only this refusal, only with a song");
   assert.match(g, /generateShotOnce\(\{ \.\.\.shot, audioUrls: \[\], prompt: shot\.prompt\.replace\(\/@Audio\\d\+\/g, "the music"\) \}\)/);
-  assert.match(g, /run\.droppedAudio \? await layTrack\(request\.userId, run\.result, sounds\[0\]\.url, output\.duration\) : run\.result/);
+  assert.match(g, /run\.droppedAudio \? await layTrack\(request\.userId, newClip, sounds\[0\]\.url, output\.duration\) : newClip/);
 });
 
 test("each version shows only its own try's backup-model note (§8)", () => {

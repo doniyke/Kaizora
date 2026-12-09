@@ -63,7 +63,7 @@ test("stems are stored beside their version and file names round-trip", () => {
 
 test("a split has its own flat, superadmin-editable price", () => {
   assert.equal(sr.STEMS_ACTION_KEY, "remix_project_stems");
-  assert.equal(pricing.getFallbackCreditCost("remix_project_stems"), 10, "a built-in price: never free (Charles 2026-11-15: we can't ever lose on credits)");
+  assert.equal(pricing.getFallbackCreditCost("remix_project_stems"), 54, "a built-in price: never free (Charles 2026-11-15: we can't ever lose on credits); 10 × 5.4 since the repricing");
 });
 
 test("honest wording: AI separation with bleed, not regeneration", () => {
